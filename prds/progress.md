@@ -1640,7 +1640,30 @@ node update on every server.
 - PATTERN: tests - permission cases must go through the router; with
   ACLs disabled a missing middleware is invisible.
 
+## 2026-11-28 — Task 5.2 complete
+
+- #113 (5.3), #104 and #105 merged. volume status -type host|csi: host
+  section first, prefix lookup across both types (server-side prefix on
+  the host list), one match shows detail, several are listed; -short,
+  -verbose, -json/-t. One formatter for status detail and create
+  -verbose. With no -type a 403 or 404 on the host list leaves the host
+  section out, so CSI-only tokens keep the inherited output and exit
+  code; a 0.1.1 server answers type=host with 200 and null, which shows
+  an empty host section.
+- volume delete -type host: Delete for a plugin volume, Deregister for
+  a registered one with "directory kept"; -force passed. volume
+  deregister -type host. volume claim list/delete. volume orphan
+  list/delete with -mode required; the wildcard namespace is refused
+  before the prompt. Destructive host commands prompt on a terminal,
+  -y skips, no terminal without -y refuses.
+- Review MINOR, one fix round: the CSI exit code with no -type, and the
+  orphan wildcard. 15 overlay mutations all killed.
+- DHV-T rows renumbered to 233..274 after #113 took 218..232; parallel
+  branches now take separate ranges (5.4 uses 300 upward).
+- PATTERN: contract - give parallel branches disjoint DHV-T ranges up
+  front; renumbering at merge time is avoidable work.
+
 ## Resume point
 
 - Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phase 4 is done. 5.1 (#112) and 5.3 are merged. Next: 5.2 and 5.4.
+- Phase 4 is done. 5.1, 5.2 and 5.3 are done. Next: 5.4, then phase 6.

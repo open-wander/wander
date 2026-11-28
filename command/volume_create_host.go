@@ -6,7 +6,6 @@ package command
 import (
 	"fmt"
 
-	humanize "github.com/dustin/go-humanize"
 	"github.com/hashicorp/hcl/hcl/ast"
 	"github.com/open-wander/wander/api"
 )
@@ -60,7 +59,7 @@ func (c *VolumeCreateCommand) hostMonitor(client *api.Client, vol *api.HostVolum
 		if vol.State != last && (terminal || started) {
 			c.Ui.Output(fmt.Sprintf("Volume %s is %s", id, vol.State))
 			if verbose {
-				c.Ui.Output(formatHostVolumeVerbose(vol))
+				c.Ui.Output(c.formatHostVolume(vol, true, false))
 			}
 		}
 		last, started = vol.State, true
@@ -86,19 +85,4 @@ func (c *VolumeCreateCommand) hostMonitor(client *api.Client, vol *api.HostVolum
 		}
 		vol = next
 	}
-}
-
-// formatHostVolumeVerbose lists the fields of a volume for -verbose.
-func formatHostVolumeVerbose(vol *api.HostVolume) string {
-	return formatKV([]string{
-		fmt.Sprintf("ID|%s", vol.ID),
-		fmt.Sprintf("Name|%s", vol.Name),
-		fmt.Sprintf("Namespace|%s", vol.Namespace),
-		fmt.Sprintf("Plugin ID|%s", vol.PluginID),
-		fmt.Sprintf("Node ID|%s", vol.NodeID),
-		fmt.Sprintf("Node Pool|%s", vol.NodePool),
-		fmt.Sprintf("Capacity|%s", humanize.IBytes(uint64(max(vol.CapacityBytes, 0)))),
-		fmt.Sprintf("State|%s", vol.State),
-		fmt.Sprintf("Description|%s", vol.StatusDescription),
-	})
 }

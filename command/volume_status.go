@@ -24,11 +24,14 @@ func (c *VolumeStatusCommand) Help() string {
 	helpText := `
 Usage: nomad volume status [options] <id>
 
-  Display status information about a CSI volume. If no volume id is given, a
-  list of all volumes will be displayed.
+  Display status information about a CSI or dynamic host volume. If no volume
+  id is given, a list of all volumes will be displayed: dynamic host volumes
+  first, then CSI volumes. The id may be a prefix. A prefix that matches more
+  than one volume lists the matches and exits with status 1.
 
   When ACLs are enabled, this command requires a token with the
-  'csi-read-volume' and 'csi-list-volumes' capability for the volume's
+  'csi-read-volume' and 'csi-list-volumes' capability for a CSI volume's
+  namespace, and the 'host-volume-read' capability for a host volume's
   namespace.
 
 General Options:
@@ -38,7 +41,9 @@ General Options:
 Status Options:
 
   -type <type>
-    List only volumes of type <type>.
+    List only volumes of type <type>: "csi" or "host". By default both are
+    listed. With -json or -t and no -type, a list shows CSI volumes only, so
+    that the output is one document; use -type host for host volumes.
 
   -short
     Display short output. Used only when a single volume is being
@@ -63,7 +68,7 @@ func (c *VolumeStatusCommand) Synopsis() string {
 func (c *VolumeStatusCommand) AutocompleteFlags() complete.Flags {
 	return mergeAutocompleteFlags(c.Meta.AutocompleteFlags(FlagSetClient),
 		complete.Flags{
-			"-type":    predictVolumeType,
+			"-type":    predictVolumeTypes,
 			"-short":   complete.PredictNothing,
 			"-verbose": complete.PredictNothing,
 			"-json":    complete.PredictNothing,
@@ -112,6 +117,12 @@ func (c *VolumeStatusCommand) Run(args []string) int {
 		return 1
 	}
 
+	volType, ok := parseVolumeTypeFlag(typeArg, "")
+	if !ok {
+		c.Ui.Error(errVolumeType)
+		return 1
+	}
+
 	// Truncate alloc and node IDs unless full length is requested
 	c.length = shortId
 	if c.verbose {
@@ -130,12 +141,24 @@ func (c *VolumeStatusCommand) Run(args []string) int {
 		id = args[0]
 	}
 
-	code := c.csiStatus(client, id)
-	if code != 0 {
-		return code
+	if id != "" {
+		return c.status(client, id, volType)
 	}
 
-	// Extend this section with other volume implementations
-
-	return 0
+	// A list of both types prints two documents, so with -json or -t the
+	// default stays the CSI list that this command always printed.
+	if volType == "" && (c.json || len(c.template) > 0) {
+		volType = volumeTypeCSI
+	}
+	code := 0
+	if volType != volumeTypeCSI {
+		code = c.hostList(client, volType == "")
+	}
+	if volType != volumeTypeHost {
+		// A host listing that failed does not hide the CSI volumes.
+		if csiCode := c.csiStatus(client, ""); csiCode != 0 {
+			code = csiCode
+		}
+	}
+	return code
 }
