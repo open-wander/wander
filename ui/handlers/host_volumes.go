@@ -6,7 +6,6 @@ package handlers
 import (
 	"math"
 	"net/http"
-	"net/url"
 	"sort"
 	"strings"
 
@@ -34,27 +33,43 @@ func NewHostVolumesHandler(h *Handler) *HostVolumesHandler {
 	return &HostVolumesHandler{handler: h}
 }
 
-// ServeHTTP routes /ui/host-volumes and /ui/host-volumes/{id}.
+// ServeHTTP routes the dynamic host volume pages:
+//
+//	GET  /ui/host-volumes                                  list
+//	GET  /ui/host-volumes/{id}                             detail
+//	GET, POST /ui/host-volumes/create | register           forms
+//	GET, POST /ui/host-volumes/{id}/edit                   update form
+//	POST /ui/host-volumes/{id}/delete                      delete or deregister
+//	POST /ui/host-volumes/{id}/claims/{claimID}/delete     delete one claim
+//
+// "create" and "register" are reserved before the ID lookup, as the HTTP API
+// reserves them. The list and detail URLs stay GET-only. Any other path is 404
+// for a GET and 405 for another method.
 func (h *HostVolumesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if path != hostVolumesPath && !strings.HasPrefix(path, hostVolumesPath+"/") {
 		http.NotFound(w, r)
 		return
 	}
-	if r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if strings.Trim(path, "/") == strings.Trim(hostVolumesPath, "/") {
-		h.List(w, r)
-		return
-	}
-	volumeID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(path, hostVolumesPath+"/"), "/"))
-	if err != nil || volumeID == "" || strings.Contains(volumeID, "/") {
+	route, found := h.route(strings.Trim(strings.TrimPrefix(path, hostVolumesPath), "/"))
+	if !found {
+		if r.Method != http.MethodGet {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		http.NotFound(w, r)
 		return
 	}
-	h.Detail(w, r, volumeID)
+	if !route.allows(r.Method) {
+		w.Header().Set("Allow", strings.Join(route.methods, ", "))
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if r.Method == http.MethodPost && !hostVolumeWriteAllowed(r) {
+		http.Error(w, "Cross-site request refused", http.StatusForbidden)
+		return
+	}
+	route.serve(w, r)
 }
 
 // hostVolumeQueryOptions scopes an API call to the request's namespace, region
@@ -164,6 +179,10 @@ func (h *HostVolumesHandler) List(w http.ResponseWriter, r *http.Request) {
 		NodeFilter:     nodeFilter,
 		NamespaceParam: params.Get("namespace"),
 		Pagination:     hostvolumespartials.PaginationMeta{Page: page, PerPage: perPage, Total: len(filtered)},
+		// With the wildcard the namespace is chosen in the form, so both
+		// actions are offered and the server decides.
+		CanCreate:   namespace == allNamespaces || hostVolumeAllowed(r, func(p *UserPermissions) bool { return p.CanCreateHostVolume(namespace) }),
+		CanRegister: namespace == allNamespaces || hostVolumeAllowed(r, func(p *UserPermissions) bool { return p.CanRegisterHostVolume(namespace) }),
 	}
 
 	if IsHTMXFromRequest(r) && r.Header.Get("HX-Target") == hostVolumesTableTarget {
@@ -228,6 +247,7 @@ func (h *HostVolumesHandler) Detail(w http.ResponseWriter, r *http.Request, volu
 
 	detail := hostVolumeDetail(volume)
 	claimNamespace := firstNonEmpty(volume.Namespace, namespace)
+	setHostVolumeActionFlags(r, &detail, claimNamespace)
 	claims, _, err := client.HostVolumes().ListClaims(
 		&api.HostVolumeClaimListRequest{VolumeName: volume.Name},
 		hostVolumeQueryOptions(r, claimNamespace),
@@ -307,9 +327,13 @@ func hostVolumeDetail(volume *api.HostVolume) hostvolumespartials.VolumeDetail {
 }
 
 func (h *HostVolumesHandler) renderHostVolumeForbidden(w http.ResponseWriter, r *http.Request, message, namespace string) {
+	h.renderHostVolumeForbiddenFor(w, r, message, hostVolumeCapability, namespace)
+}
+
+func (h *HostVolumesHandler) renderHostVolumeForbiddenFor(w http.ResponseWriter, r *http.Request, message, capability, namespace string) {
 	h.handler.RenderForbidden(w, r, ForbiddenError{
-		Message: message, Capability: hostVolumeCapability, Namespace: namespace,
-		Suggestions: []string{"Contact your administrator to request the 'host-volume-read' capability"},
+		Message: message, Capability: capability, Namespace: namespace,
+		Suggestions: []string{"Contact your administrator to request the '" + capability + "' capability"},
 	})
 }
 

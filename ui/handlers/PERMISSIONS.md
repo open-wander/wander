@@ -81,12 +81,24 @@ func (h *Handler) ListJobs(w http.ResponseWriter, r *http.Request) {
 
 #### Host Volume Capabilities
 - `CanReadHostVolume(namespace string) bool`
+- `CanCreateHostVolume(namespace string) bool`
+- `CanRegisterHostVolume(namespace string) bool`
+- `CanDeleteHostVolume(namespace string) bool`
+- `CanWriteHostVolume(namespace string) bool`
 
 `CanReadHostVolume` answers for one concrete namespace (the `host-volume-read`
 capability). Do not use it to pre-check the wildcard namespace `*`: a token
 scoped to named namespaces holds no capability for `*`, but the server answers a
 wildcard list with the namespaces the token may read. The dynamic host volume
 list therefore pre-checks only a concrete namespace and passes `*` through.
+
+The write helpers map to `host-volume-create`, `host-volume-register`,
+`host-volume-delete` (delete and deregister) and `host-volume-write` (deleting a
+claim). The policy parser already expands the implications: write implies
+create, register and delete, and register implies create, so the helpers need
+no extra rules. The dynamic host volume pages use them only to hide actions the
+token cannot use; the server stays authoritative and a 403 is shown as the
+forbidden state. These helpers are Wander code, not inherited Nomad 1.6.5 code.
 
 #### Generic Capability Check
 - `HasCapability(namespace, capability string) bool`

@@ -217,9 +217,25 @@ func TestDynamicUIRoutesRejectUnsupportedMethods(t *testing.T) {
 		"/ui/csi/plugins/example",
 		"/ui/csi/plugins/example/allocations",
 		"/ui/host-volumes/example",
+		"/ui/host-volumes/create",
+		"/ui/host-volumes/register",
+		"/ui/host-volumes/example/edit",
+		"/ui/host-volumes/example/delete",
+		"/ui/host-volumes/example/claims/claim/delete",
 		"/ui/settings/token",
 		"/ui/evaluations/example",
 		"/ui/deployments/example",
+	})
+}
+
+func TestHostVolumeActionRoutesAcceptOnlyTheirMethods(t *testing.T) {
+	router := NewRouter(NewHandler(nil))
+	// Pages that only read answer a post with 405; the action endpoints that
+	// only write answer a get with 405.
+	assertRoutesHaveStatus(t, router, http.MethodPost, http.StatusMethodNotAllowed, []string{"/ui/host-volumes", "/ui/host-volumes/example"})
+	assertRoutesHaveStatus(t, router, http.MethodGet, http.StatusMethodNotAllowed, []string{
+		"/ui/host-volumes/example/delete",
+		"/ui/host-volumes/example/claims/claim/delete",
 	})
 }
 
@@ -260,6 +276,10 @@ func TestUnknownRoutesReturnNotFound(t *testing.T) {
 		"/ui/servers/example/monitor/not-a-route",
 		"/ui/services/name/extra",
 		"/ui/topology/extra",
+		"/ui/host-volumes/example/unknown",
+		"/ui/host-volumes/example/edit/extra",
+		"/ui/host-volumes/example/claims/claim",
+		"/ui/host-volumes/example/claims/claim/delete/extra",
 		"/ui/settings/not-a-route",
 		"/ui/settings/not-a-route/token",
 		"/ui/access-control/not-a-route",

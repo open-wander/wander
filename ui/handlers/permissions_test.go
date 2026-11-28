@@ -263,3 +263,51 @@ func TestUserPermissions_GetToken(t *testing.T) {
 		t.Error("Expected same token instance")
 	}
 }
+
+// hvPermsFor builds permissions for a client token holding one policy.
+func hvPermsFor(t *testing.T, rules string) *UserPermissions {
+	t.Helper()
+	perms := NewUserPermissions(&ACLTokenInfo{
+		Token:      &api.ACLToken{Type: "client", SecretID: "synthetic-secret"},
+		IsValid:    true,
+		ACLEnabled: true,
+	})
+	if err := perms.parsePolicy(&api.ACLPolicy{Name: "hv", Rules: rules}); err != nil {
+		t.Fatalf("parse policy: %v", err)
+	}
+	return perms
+}
+
+func TestHostVolumeWriteCapabilities(t *testing.T) {
+	for _, test := range []struct {
+		name                                 string
+		rules                                string
+		create, register, remove, writeClaim bool
+	}{
+		{"read only", `namespace "team" { capabilities = ["host-volume-read"] }`, false, false, false, false},
+		{"create only", `namespace "team" { capabilities = ["host-volume-create"] }`, true, false, false, false},
+		{"register implies create", `namespace "team" { capabilities = ["host-volume-register"] }`, true, true, false, false},
+		{"delete only", `namespace "team" { capabilities = ["host-volume-delete"] }`, false, false, true, false},
+		{"write implies create, register and delete", `namespace "team" { capabilities = ["host-volume-write"] }`, true, true, true, true},
+		{"other namespace", `namespace "other" { capabilities = ["host-volume-write"] }`, false, false, false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			perms := hvPermsFor(t, test.rules)
+			for capability, got := range map[string][2]bool{
+				"create":      {perms.CanCreateHostVolume("team"), test.create},
+				"register":    {perms.CanRegisterHostVolume("team"), test.register},
+				"delete":      {perms.CanDeleteHostVolume("team"), test.remove},
+				"write/claim": {perms.CanWriteHostVolume("team"), test.writeClaim},
+			} {
+				if got[0] != got[1] {
+					t.Errorf("%s = %t, want %t", capability, got[0], got[1])
+				}
+			}
+		})
+	}
+
+	disabled := NewUserPermissions(&ACLTokenInfo{IsValid: true})
+	if !disabled.CanCreateHostVolume("x") || !disabled.CanRegisterHostVolume("x") || !disabled.CanDeleteHostVolume("x") || !disabled.CanWriteHostVolume("x") {
+		t.Error("with ACLs disabled every host volume capability is granted")
+	}
+}

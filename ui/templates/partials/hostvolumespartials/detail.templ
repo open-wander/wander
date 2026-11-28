@@ -69,6 +69,11 @@ type VolumeDetail struct {
 	Parameters   []Parameter
 	Attachments  []Attachment
 	Claims       []Claim
+	// CanEdit, CanDelete and CanDeleteClaims say which actions the session may
+	// use. They only hide controls; the server stays authoritative.
+	CanEdit         bool
+	CanDelete       bool
+	CanDeleteClaims bool
 	// ClaimsUnavailable is set when the claim list could not be read; the
 	// rest of the volume is still shown.
 	ClaimsUnavailable bool
@@ -81,12 +86,18 @@ type VolumeDetail struct {
 
 // DetailContent renders the dynamic host volume detail content.
 templ DetailContent(volume VolumeDetail) {
-	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+	<div
+		class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+		x-data={ ModalState(len(volume.Claims)) }
+	>
 		<div class="bg-white dark:bg-neutral-900 shadow-sm rounded-lg p-6 mb-6">
 			<p class="text-sm text-neutral-600 dark:text-neutral-400">Dynamic host volume</p>
-			<div class="flex flex-wrap items-center gap-4">
-				<h1 class="text-3xl font-bold text-neutral-900 dark:text-neutral-100">{ volume.Name }</h1>
-				@StateBadge(volume.State)
+			<div class="flex flex-wrap items-center justify-between gap-4">
+				<div class="flex flex-wrap items-center gap-4">
+					<h1 class="text-3xl font-bold text-neutral-900 dark:text-neutral-100">{ volume.Name }</h1>
+					@StateBadge(volume.State)
+				</div>
+				@ActionBar(volume)
 			</div>
 		</div>
 		<div class="space-y-6">
@@ -269,15 +280,10 @@ templ DetailContent(volume VolumeDetail) {
 					<p class="text-sm text-neutral-500 dark:text-neutral-400">No claims</p>
 				} else {
 					@components.Table(components.TableProps{
-						Columns: []components.Column{
-							{Key: "id", Label: "Claim ID", Align: "left"},
-							{Key: "job", Label: "Job", Align: "left"},
-							{Key: "group", Label: "Task group", Align: "left"},
-							{Key: "alloc", Label: "Allocation", Align: "left"},
-						},
+						Columns: claimColumns(volume.CanDeleteClaims),
 					}) {
 						@components.TableBody() {
-							for _, claim := range volume.Claims {
+							for i, claim := range volume.Claims {
 								<tr>
 									@components.TableCell("left", "") {
 										<span class="font-mono">{ claim.ID }</span>
@@ -290,6 +296,11 @@ templ DetailContent(volume VolumeDetail) {
 									}
 									@components.TableCell("left", "") {
 										@allocationLink(claim.AllocID)
+									}
+									if volume.CanDeleteClaims {
+										@components.TableCell("right", "") {
+											<button type="button" @click={ claimModalName(i) + " = true" } class="btn btn-danger btn-sm" data-hv-action="claim-delete">Delete claim</button>
+										}
 									}
 								</tr>
 							}
@@ -314,6 +325,7 @@ templ DetailContent(volume VolumeDetail) {
 				</dl>
 			}
 		</div>
+		@ActionDialogs(volume)
 	</div>
 }
 
@@ -345,6 +357,19 @@ templ allocationLink(allocationID string) {
 	} else {
 		<a href={ templ.SafeURL("/ui/allocations/" + url.PathEscape(allocationID)) } class="font-mono text-primary-600 dark:text-primary-400 hover:text-primary-700">{ shortID(allocationID) }</a>
 	}
+}
+
+func claimColumns(withActions bool) []components.Column {
+	columns := []components.Column{
+		{Key: "id", Label: "Claim ID", Align: "left"},
+		{Key: "job", Label: "Job", Align: "left"},
+		{Key: "group", Label: "Task group", Align: "left"},
+		{Key: "alloc", Label: "Allocation", Align: "left"},
+	}
+	if withActions {
+		columns = append(columns, components.Column{Key: "actions", Label: "Actions", Align: "right"})
+	}
+	return columns
 }
 
 func valueOrNotReported(value string) string {

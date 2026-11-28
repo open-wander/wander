@@ -40,6 +40,10 @@ type ListProps struct {
 	// is repeated in generated URLs so a filter or page change keeps the scope.
 	NamespaceParam string
 	Pagination     PaginationMeta
+	// CanCreate and CanRegister show the matching header action. They only
+	// hide controls; the server stays authoritative.
+	CanCreate   bool
+	CanRegister bool
 }
 
 // ListContent renders the page content for the dynamic host volumes list.
@@ -52,11 +56,19 @@ templ ListContent(props ListProps) {
 					Host volumes created or registered through the host volume API. CSI volumes are listed under CSI.
 				</p>
 			</div>
-			<div id="host-volumes-loading" class="htmx-indicator" role="status" aria-live="polite">
-				<span class="inline-flex items-center gap-2 text-sm text-primary-600 dark:text-primary-400">
-					@components.Spinner(components.SpinnerProps{Size: "sm"})
-					<span>Loading host volumes</span>
-				</span>
+			<div class="mt-4 flex flex-wrap items-center gap-3 sm:mt-0">
+				<div id="host-volumes-loading" class="htmx-indicator" role="status" aria-live="polite">
+					<span class="inline-flex items-center gap-2 text-sm text-primary-600 dark:text-primary-400">
+						@components.Spinner(components.SpinnerProps{Size: "sm"})
+						<span>Loading host volumes</span>
+					</span>
+				</div>
+				if props.CanCreate {
+					<a href={ templ.SafeURL(formURL("create", props.NamespaceParam)) } class="btn btn-primary btn-md" data-hv-action="create">Create volume</a>
+				}
+				if props.CanRegister {
+					<a href={ templ.SafeURL(formURL("register", props.NamespaceParam)) } class="btn btn-secondary btn-md" data-hv-action="register">Register volume</a>
+				}
 			</div>
 		</div>
 		<form
@@ -246,6 +258,15 @@ func listURL(namespace, node string) string {
 // a wildcard list never produces a wildcard detail link.
 func detailURL(id, namespace string) string {
 	return "/ui/host-volumes/" + url.PathEscape(id) + "?namespace=" + url.QueryEscape(namespace)
+}
+
+// formURL builds the URL of the create or register form, carrying the
+// namespace scope of the list.
+func formURL(action, namespace string) string {
+	if namespace == "" {
+		return "/ui/host-volumes/" + action
+	}
+	return "/ui/host-volumes/" + action + "?namespace=" + url.QueryEscape(namespace)
 }
 
 func shortID(id string) string {

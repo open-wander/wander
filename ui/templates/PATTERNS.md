@@ -261,6 +261,25 @@ ui-watch: ## Watch Templ templates and regenerate on changes
     @$(TEMPL_BIN) generate --watch
 ```
 
+## Write Forms With a Review Step (dynamic host volumes)
+
+`hostvolumespartials/form.templ` and `actions.templ` show a pattern for forms
+that change cluster state:
+
+- One partial (`VolumeForm`) is both the swap target and the form. A post with
+  `step=review` re-renders it read-only with the values in hidden inputs; only
+  `step=confirm` writes. The server validates again on the confirm.
+- Validation answers `422` with the same partial. A summary (`role="alert"`)
+  links to each field, and each message has an `id` that the input names in
+  `aria-describedby`.
+- htmx does not swap `4xx` by default. Requests from elements marked
+  `data-hv-write` are allowed to swap `403`, `404` and `422` through
+  `swapWriteErrors` in `alpine-patterns.js`, which the CSP-safe Alpine build
+  needs as a named method rather than an inline expression.
+- Confirmation dialogs use `components.Modal` with `modalBridge`. The dialog
+  body sits in `<template x-if="isOpen">` so a closed dialog adds no text to
+  the page. A refused action swaps its message into the dialog.
+
 ## Future Patterns to Consider
 
 1. **Error Handling**: Create error page templates
