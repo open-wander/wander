@@ -66,6 +66,11 @@ func (c *VolumeStatusCommand) csiStatus(client *api.Client, id string) int {
 		}
 	}
 
+	return c.csiDetail(client, id, ns)
+}
+
+// csiDetail prints one CSI volume of a namespace.
+func (c *VolumeStatusCommand) csiDetail(client *api.Client, id, ns string) int {
 	// Try querying the volume
 	client.SetNamespace(ns)
 	vol, _, err := client.CSIVolumes().Info(id, nil)

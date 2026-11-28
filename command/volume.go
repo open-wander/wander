@@ -43,6 +43,16 @@ Usage: nomad volume <subcommand> [options]
 
       $ nomad volume delete <external id>
 
+  List the claims that bind task groups to dynamic host volumes, or delete one:
+
+      $ nomad volume claim list
+      $ nomad volume claim delete <claim id>
+
+  List orphaned dynamic host volumes, or remove one from its node:
+
+      $ nomad volume orphan list
+      $ nomad volume orphan delete -mode=<delete|forget> <node id> <volume id>
+
   Please see the individual subcommand help for detailed usage information.
 `
 	return strings.TrimSpace(helpText)
