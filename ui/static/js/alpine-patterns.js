@@ -2531,10 +2531,39 @@ function createSVGTextLabel(x, y, anchor) {
     return label;
 }
 
+/**
+ * Lets htmx swap the answers a dynamic host volume write uses to carry its
+ * message: 403, 404 and 422. htmx does not swap error statuses by default.
+ * Only requests from elements marked data-hv-write are affected.
+ */
+function swapHostVolumeWriteErrors(event) {
+    const detail = event.detail;
+    // detail.elt is the swap target; the element that made the request is in
+    // the request configuration.
+    const requester = detail && detail.requestConfig && detail.requestConfig.elt;
+    if (!requester || !requester.hasAttribute('data-hv-write')) return;
+    if ([403, 404, 422].includes(detail.xhr.status)) {
+        detail.shouldSwap = true;
+        detail.isError = false;
+    }
+}
+
+function hostVolumeWrites() {
+    return {
+        swapWriteErrors(event) {
+            swapHostVolumeWriteErrors(event);
+        }
+    };
+}
+
 function modalBridge(property, state = {}) {
     return {
         ...state,
         parentState: null,
+
+        swapWriteErrors(event) {
+            swapHostVolumeWriteErrors(event);
+        },
 
         init() {
             this.parentState = window.Alpine.$data(this.$root.parentElement);
@@ -2733,6 +2762,7 @@ document.addEventListener('alpine:init', () => {
         searchBar,
         resourceUtilizationChart,
         modalBridge,
+        hostVolumeWrites,
         drainModalBridge,
         scaleControls,
         autoResizeTextArea,

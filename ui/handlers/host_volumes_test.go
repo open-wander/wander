@@ -6,6 +6,7 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -23,6 +24,7 @@ const (
 	hvVolB    = "22222222-aaaa-bbbb-cccc-000000000002"
 	hvVolC    = "33333333-aaaa-bbbb-cccc-000000000003"
 	hvAlloc   = "dddddddd-1111-2222-3333-444444444444"
+	hvNewID   = "99999999-aaaa-bbbb-cccc-000000000009"
 	hvGiB     = int64(1024 * 1024 * 1024)
 	hvScript  = `/srv/<script>alert("path")</script>`
 	hvAttrVal = `" onmouseover="alert(1)`
@@ -32,6 +34,28 @@ const (
 	hvTeamToken  = "synthetic-team-reader"
 	hvTeamPolicy = "team-hv"
 )
+
+// hvTokenPolicies maps a synthetic client token secret to its single policy.
+var hvTokenPolicies = map[string]struct{ name, rules string }{
+	hvTeamToken:     {hvTeamPolicy, `namespace "team" { capabilities = ["host-volume-read"] }`},
+	hvWriterToken:   {"team-hv-writer", `namespace "team" { capabilities = ["host-volume-read", "host-volume-write"] }`},
+	hvRegisterToken: {"team-hv-register", `namespace "team" { capabilities = ["host-volume-read", "host-volume-register"] }`},
+	hvCreateToken:   {"team-hv-create", `namespace "team" { capabilities = ["host-volume-read", "host-volume-create"] }`},
+}
+
+const (
+	hvWriterToken   = "synthetic-team-writer"
+	hvRegisterToken = "synthetic-team-register"
+	hvCreateToken   = "synthetic-team-create"
+)
+
+// hvWrite is one mutating call that reached the fake API.
+type hvWrite struct {
+	Method string
+	Path   string
+	Query  string
+	Body   string
+}
 
 // hvBackend is a fake Nomad API that records host volume calls.
 type hvBackend struct {
@@ -45,6 +69,12 @@ type hvBackend struct {
 	listQueries []string
 	claimCalls  []string
 	infoCalls   []string
+
+	// writes records every PUT and DELETE. When writeStatus is set the write
+	// is refused with that status and writeText as the body.
+	writes      []hvWrite
+	writeStatus int
+	writeText   string
 }
 
 func (b *hvBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -54,13 +84,40 @@ func (b *hvBackend) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.RawQuery
 	switch {
 	case r.URL.Path == "/v1/acl/token/self":
-		if r.Header.Get("X-Nomad-Token") == hvTeamToken {
-			_ = writeJSONNoT(w, &api.ACLToken{AccessorID: "hv-team", SecretID: hvTeamToken, Type: "client", Policies: []string{hvTeamPolicy}})
+		if token := r.Header.Get("X-Nomad-Token"); hvTokenPolicies[token].name != "" {
+			_ = writeJSONNoT(w, &api.ACLToken{AccessorID: "hv-" + token, SecretID: token, Type: "client", Policies: []string{hvTokenPolicies[token].name}})
 			return
 		}
 		http.Error(w, "ACL support disabled", http.StatusBadRequest)
-	case r.URL.Path == "/v1/acl/policy/"+hvTeamPolicy:
-		_ = writeJSONNoT(w, &api.ACLPolicy{Name: hvTeamPolicy, Rules: `namespace "team" { capabilities = ["host-volume-read"] }`})
+	case strings.HasPrefix(r.URL.Path, "/v1/acl/policy/"):
+		for _, policy := range hvTokenPolicies {
+			if r.URL.Path == "/v1/acl/policy/"+policy.name {
+				_ = writeJSONNoT(w, &api.ACLPolicy{Name: policy.name, Rules: policy.rules})
+				return
+			}
+		}
+		http.NotFound(w, r)
+	case r.Method == http.MethodPut || r.Method == http.MethodDelete:
+		body, _ := io.ReadAll(r.Body)
+		b.writes = append(b.writes, hvWrite{Method: r.Method, Path: r.URL.Path, Query: query, Body: string(body)})
+		if b.writeStatus != 0 {
+			http.Error(w, b.writeText, b.writeStatus)
+			return
+		}
+		if r.Method == http.MethodPut {
+			var request api.HostVolumeCreateRequest
+			_ = json.Unmarshal(body, &request)
+			created := &api.HostVolume{ID: hvNewID, Namespace: "team"}
+			if request.Volume != nil {
+				created.Namespace = request.Volume.Namespace
+				if request.Volume.ID != "" {
+					created.ID = request.Volume.ID
+				}
+			}
+			_ = writeJSONNoT(w, &api.HostVolumeWriteResponse{Volume: created})
+			return
+		}
+		_, _ = w.Write([]byte("{}"))
 	case r.URL.Path == "/v1/namespaces" || r.URL.Path == "/v1/regions":
 		_ = writeJSONNoT(w, []string{})
 	case r.URL.Path == "/v1/volumes" && r.URL.Query().Get("type") == "host":

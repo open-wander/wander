@@ -1,0 +1,151 @@
+package hostvolumespartials
+
+import (
+	"encoding/json"
+	"net/url"
+	"strconv"
+
+	"github.com/open-wander/wander/ui/templates/components"
+)
+
+// Origins the API reports. Delete or deregister is chosen from the origin, not
+// from whether a plugin is named.
+const (
+	OriginPluginCreated = "plugin-created"
+	OriginRegistered    = "registered"
+)
+
+// ActionBar renders the volume-level actions the session may use. A volume of
+// unknown origin gets no destructive action.
+templ ActionBar(volume VolumeDetail) {
+	if volume.CanEdit || volume.CanDelete {
+		<div class="flex flex-wrap items-center gap-3" data-hv-actions>
+			if volume.CanEdit {
+				<a
+					href={ templ.SafeURL(volumeActionURL(volume, "edit")) }
+					class="btn btn-secondary btn-md"
+					data-hv-action="edit"
+				>Edit</a>
+			}
+			if volume.CanDelete && volume.Origin == OriginPluginCreated {
+				<button type="button" @click="deleteModal = true" class="btn btn-danger btn-md" data-hv-action="delete">Delete</button>
+			}
+			if volume.CanDelete && volume.Origin == OriginRegistered {
+				<button type="button" @click="deleteModal = true" class="btn btn-danger btn-md" data-hv-action="deregister">Deregister</button>
+			}
+		</div>
+	}
+}
+
+// The dialog bodies sit in x-if templates so the target's text is in the page
+// only while a dialog is open: a closed dialog adds nothing to read or search.
+//
+// ActionDialogs renders the confirmation dialogs for the actions shown. Each
+// dialog names its target and says whether the storage behind it is affected.
+templ ActionDialogs(volume VolumeDetail) {
+	if volume.CanDelete && volume.Origin == OriginPluginCreated {
+		@removeDialog(volume, "Delete dynamic host volume", "Delete volume", "The plugin will delete the volume and its data. This cannot be undone.")
+	}
+	if volume.CanDelete && volume.Origin == OriginRegistered {
+		@removeDialog(volume, "Deregister dynamic host volume", "Deregister volume", "The record is removed from Wander state. The directory on the node is kept and its contents are not changed.")
+	}
+	if volume.CanDeleteClaims {
+		for i, claim := range volume.Claims {
+			@claimDialog(volume, claim, i)
+		}
+	}
+}
+
+templ removeDialog(volume VolumeDetail, title, confirm, effect string) {
+	<div x-data="modalBridge('deleteModal')" @htmx:before-swap="swapWriteErrors">
+		@components.Modal(components.ModalProps{ID: "hv-remove-modal", Title: title, Size: "md", Closable: true}) {
+			@components.ModalBody() {
+				<template x-if="isOpen">
+					<div class="space-y-4" data-hv-dialog="remove">
+						<dl class="grid grid-cols-1 gap-y-2 text-sm text-neutral-900 dark:text-neutral-100">
+							<div><dt class="inline font-medium">Name: </dt><dd class="inline">{ volume.Name }</dd></div>
+							<div><dt class="inline font-medium">ID: </dt><dd class="inline font-mono break-all">{ volume.ID }</dd></div>
+							<div><dt class="inline font-medium">Namespace: </dt><dd class="inline">{ volume.Namespace }</dd></div>
+							<div><dt class="inline font-medium">Node: </dt><dd class="inline font-mono break-all">{ valueOrNotReported(volume.NodeID) }</dd></div>
+						</dl>
+						<p class="text-sm font-medium text-neutral-800 dark:text-neutral-200">{ effect }</p>
+						<div id="hv-remove-result" aria-live="polite"></div>
+					</div>
+				</template>
+			}
+			@components.ModalFooter() {
+				<button type="button" @click="close" class="btn btn-secondary btn-sm">Cancel</button>
+				<button
+					type="button"
+					hx-post={ volumeActionURL(volume, "delete") }
+					hx-target="#hv-remove-result"
+					hx-swap="innerHTML"
+					hx-disabled-elt="this"
+					data-hv-write
+					class="btn btn-danger btn-sm"
+				>{ confirm }</button>
+			}
+		}
+	</div>
+}
+
+templ claimDialog(volume VolumeDetail, claim Claim, index int) {
+	<div x-data={ "modalBridge('" + claimModalName(index) + "')" } @htmx:before-swap="swapWriteErrors">
+		@components.Modal(components.ModalProps{ID: "hv-claim-modal-" + strconv.Itoa(index), Title: "Delete claim", Size: "md", Closable: true}) {
+			@components.ModalBody() {
+				<template x-if="isOpen">
+					<div class="space-y-4" data-hv-dialog="claim">
+						<dl class="grid grid-cols-1 gap-y-2 text-sm text-neutral-900 dark:text-neutral-100">
+							<div><dt class="inline font-medium">Claim ID: </dt><dd class="inline font-mono break-all">{ claim.ID }</dd></div>
+							<div><dt class="inline font-medium">Job: </dt><dd class="inline">{ claim.JobID }</dd></div>
+							<div><dt class="inline font-medium">Task group: </dt><dd class="inline">{ claim.TaskGroup }</dd></div>
+							<div><dt class="inline font-medium">Volume: </dt><dd class="inline">{ volume.Name }</dd></div>
+						</dl>
+						<p class="text-sm font-medium text-neutral-800 dark:text-neutral-200">Only the claim is removed. The volume and its data are not affected.</p>
+						<div id={ "hv-claim-result-" + strconv.Itoa(index) } aria-live="polite"></div>
+					</div>
+				</template>
+			}
+			@components.ModalFooter() {
+				<button type="button" @click="close" class="btn btn-secondary btn-sm">Cancel</button>
+				<button
+					type="button"
+					hx-post={ volumeActionURL(volume, "claims/"+url.PathEscape(claim.ID)+"/delete") }
+					hx-target={ "#hv-claim-result-" + strconv.Itoa(index) }
+					hx-swap="innerHTML"
+					hx-disabled-elt="this"
+					data-hv-write
+					class="btn btn-danger btn-sm"
+				>Delete claim</button>
+			}
+		}
+	</div>
+}
+
+// ActionResult carries the message of a refused dialog action.
+templ ActionResult(banner FormBanner) {
+	<div role="alert" tabindex="-1" autofocus data-hv-banner={ banner.Kind } class="rounded-md border border-error-300 bg-error-50 p-3 dark:border-error-800 dark:bg-error-950/40">
+		<p class="text-sm font-semibold text-error-800 dark:text-error-300">{ banner.Title }</p>
+		<p class="mt-1 text-sm text-error-700 dark:text-error-300 break-words">{ banner.Message }</p>
+	</div>
+}
+
+// ModalState lists the Alpine flags of the dialogs: one for the volume and one
+// per claim.
+func ModalState(claims int) string {
+	state := map[string]bool{"deleteModal": false}
+	for i := 0; i < claims; i++ {
+		state[claimModalName(i)] = false
+	}
+	encoded, _ := json.Marshal(state)
+	return string(encoded)
+}
+
+func claimModalName(index int) string {
+	return "claimModal" + strconv.Itoa(index)
+}
+
+// volumeActionURL builds a namespaced action URL for the volume.
+func volumeActionURL(volume VolumeDetail, action string) string {
+	return "/ui/host-volumes/" + url.PathEscape(volume.ID) + "/" + action + "?namespace=" + url.QueryEscape(volume.Namespace)
+}

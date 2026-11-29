@@ -1,0 +1,11 @@
+package hostvolumes
+
+import (
+	"github.com/open-wander/wander/ui/templates/layouts"
+	"github.com/open-wander/wander/ui/templates/partials/hostvolumespartials"
+)
+
+// Form renders the full create, register or edit page with layout.
+templ Form(layoutProps layouts.PageLayoutProps, props hostvolumespartials.FormProps) {
+	@layouts.PageLayout(layoutProps, hostvolumespartials.FormContent(props))
+}

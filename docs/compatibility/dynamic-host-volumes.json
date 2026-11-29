@@ -213,16 +213,16 @@
     {"id":"DHV-T-187","scenario":"Synthetic scheduling_lifecycle restore-snapshot using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected restore-snapshot outcome.","status":"planned","synthetic":true},
     {"id":"DHV-T-188","scenario":"Synthetic list of invented volumes data-a on node-a and node-b in namespace team, with claims of both volumes and a claim of the same volume ID in another namespace.","expected_outcome":"The page is headed Dynamic host volumes, shows each column, links each name to its own detail page with the volume namespace, counts 2 and 1 claims by namespace and volume ID rather than by the repeated name, and makes exactly one claim list call.","status":"implemented","path":"ui/handlers/host_volumes_test.go","name":"TestHostVolumeListRendersColumnsAndCountsClaimsByVolumeID","synthetic":true},
     {"id":"DHV-T-189","scenario":"Synthetic read of invented volume data-a on node-a in namespace team with capabilities, a constraint, parameters, an attachment, two claims of the volume and a claim of another volume with the same name.","expected_outcome":"Every section is shown with the allocation, node and job links, the lifecycle indexes and the UnixNano times in UTC, and only the claims of this volume are listed; the claim query names the volume and its namespace.","status":"implemented","path":"ui/handlers/host_volumes_test.go","name":"TestHostVolumeDetailRendersEverySection","synthetic":true},
-    {"id":"DHV-T-190","scenario":"Synthetic ui create using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected create outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-191","scenario":"Synthetic ui register using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected register outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-192","scenario":"Synthetic ui update using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected update outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-193","scenario":"Synthetic ui delete using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected delete outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-194","scenario":"Synthetic ui deregister using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected deregister outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-190","scenario":"Synthetic confirmed create of invented volume data-new with plugin mkdir in namespace team, posted while the page namespace is the wildcard.","expected_outcome":"The API receives PUT /v1/volume/host/create with Type host, the volume name, plugin, capacities, capability, constraint and parameter, no ID, and namespace team in the query; the answer carries HX-Redirect to the detail page of the new ID with namespace team.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeCreateConfirmSendsTheVolumeToTheCreateEndpoint","synthetic":true},
+    {"id":"DHV-T-191","scenario":"Synthetic confirmed register of invented volume data-reg on node-a with the existing path /srv/existing.","expected_outcome":"The API receives PUT /v1/volume/host/register with Type host, the node, the host path and no plugin; the answer carries HX-Redirect to the detail page of the new ID.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeRegisterConfirmSendsTheVolumeToTheRegisterEndpoint","synthetic":true},
+    {"id":"DHV-T-192","scenario":"Synthetic edit of invented volume data-a: the form is read back as a browser would submit it, the maximum capacity is changed and the form is confirmed.","expected_outcome":"The form carries the stored constraints, parameters and capabilities and no volume ID field; the update sends the ID, the stored name, plugin, node and namespace, the new maximum and every constraint, parameter and capability, through the create endpoint.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeEditPrefillsAndRoundTripsEveryReplacedField","synthetic":true},
+    {"id":"DHV-T-193","scenario":"Synthetic delete requests for invented volume data-a (plugin-created), invented volume data-b (registered) and a volume with no origin, with a form that claims the opposite origin.","expected_outcome":"The plugin-created volume is deleted, the registered volume is deregistered and a volume with no origin is refused without an API write; the choice follows the stored origin, force is never sent, the write carries the volume namespace and the answer redirects to the list.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeDeleteFollowsTheStoredOrigin","synthetic":true},
+    {"id":"DHV-T-194","scenario":"Synthetic detail pages of invented volumes data-a (plugin-created) and data-b (registered).","expected_outcome":"The registered volume offers Deregister and a dialog that says the record is removed and the directory on the node is kept; the plugin-created volume offers Delete and says the plugin deletes the volume and its data, with no Deregister dialog.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeDetailDialogsNameTheTargetAndWhatIsAffected","synthetic":true},
     {"id":"DHV-T-195","scenario":"Synthetic list of invented volume data-a whose claim list answers 403 or 500.","expected_outcome":"The page answers 200 with the volumes, each claim count is shown as unavailable with the label Claims unavailable and no count of 0 is shown.","status":"implemented","path":"ui/handlers/host_volumes_test.go","name":"TestHostVolumeListClaimFailureDoesNotFailThePage","synthetic":true},
-    {"id":"DHV-T-196","scenario":"Synthetic ui claim-delete using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected claim-delete outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-197","scenario":"Synthetic ui ACL-hidden-actions using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected ACL-hidden-actions outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-198","scenario":"Synthetic ui confirmation using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected confirmation outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-199","scenario":"Synthetic ui namespace-region using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected namespace-region outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-196","scenario":"Synthetic claim delete for claim-1 of invented volume data-a, and for claim-3 which belongs to another volume of the same name.","expected_outcome":"The API receives DELETE /v1/volumes/claim/claim-1 with namespace team and the answer redirects to the volume; claim-3 is refused with 404 and nothing is written.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeClaimDeleteChecksTheClaimBelongsToTheVolume","synthetic":true},
+    {"id":"DHV-T-197","scenario":"Synthetic detail pages of invented volumes under no ACL, a read-only token, a create-only token, a register-only token and a write token, with ready, pending and origin-less volumes.","expected_outcome":"Edit, Delete or Deregister and the per-claim Delete are shown only when the capability for the origin is held, the volume is ready (edit) and the origin is known.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeDetailActionsFollowCapabilityOriginAndState","synthetic":true},
+    {"id":"DHV-T-198","scenario":"Synthetic detail page of invented volume data-a with every action available.","expected_outcome":"The delete dialog names the volume name, ID, namespace and node; the claim dialog names the claim ID, job and task group and says the volume and its data are not affected; each confirm button posts to its own action path.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeDetailDialogsNameTheTargetAndWhatIsAffected","synthetic":true},
+    {"id":"DHV-T-199","scenario":"Synthetic create, register, delete and claim delete posted with a wildcard or other page namespace and the region east.","expected_outcome":"Every write names the namespace of its volume or claim and the region east, and the redirect keeps the region.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeWritesCarryTheNamespaceAndRegionOfTheTarget","synthetic":true},
     {"id":"DHV-T-200","scenario":"Synthetic list whose volume list answers 403 or 500 while the claim list is healthy.","expected_outcome":"The page answers 403 or 503 and is never shown as an empty list.","status":"implemented","path":"ui/handlers/host_volumes_test.go","name":"TestHostVolumeListBackendErrorsAreTruthful","synthetic":true},
     {"id":"DHV-T-201","scenario":"Synthetic audit trail of create, register, update, delete, deregister, forced removals and claim delete using invented volume data-a and node-a.","expected_outcome":"Each volume-changing call and each settlement by the leader writes one Info line under dynamic_host_volume.audit with the actor, namespace, ID, operation and a coded outcome, and never a token secret, host path, parameter, plugin output or client message.","status":"implemented","path":"nomad/host_volume_audit_test.go","name":"TestHostVolumeAudit_Operations","synthetic":true},
     {"id":"DHV-T-202","scenario":"Synthetic claims listed over HTTP using invented claims of volume data-a in two namespaces: each filter, claim_id as a prefix, the namespace wildcard, paging with per_page and next_token, an empty list.","expected_outcome":"GET /v1/volumes/claims returns an array of exactly AllocID, CreateIndex, ID, JobID, ModifyIndex, Namespace, TaskGroupName, VolumeID and VolumeName, [] when empty, with X-Nomad-Index and X-Nomad-NextToken; filter and a claim_id that differs from prefix are 400.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimList","synthetic":true},
@@ -297,7 +297,36 @@
     {"id":"DHV-T-271","scenario":"Synthetic cli status list with no -type while the host list fails with 500, with an invented CSI volume.","expected_outcome":"The host error is printed, the CSI section is still printed and the exit code is 1.","status":"implemented","path":"command/volume_host_status_test.go","name":"TestVolumeStatus_Host_ListOtherErrorStillFails","synthetic":true},
     {"id":"DHV-T-272","scenario":"Synthetic cli status of a CSI prefix with no -type while the host prefix lookup is refused with 403, answered with 404, and fails with 500.","expected_outcome":"With 403 or 404 the CSI detail is printed with exit code 0 and no host error, equal to -type csi, and an unknown prefix is the inherited not found text; with 500 the error is printed, the CSI detail is still shown and the exit code is 1.","status":"implemented","path":"command/volume_host_status_test.go","name":"TestVolumeStatus_Host_PrefixAccessErrorLeavesHostOut","synthetic":true},
     {"id":"DHV-T-273","scenario":"Synthetic cli status with -type host, as a list and by ID, while the host list is refused with 403 and answered with 404.","expected_outcome":"The error is printed and the exit code is 1.","status":"implemented","path":"command/volume_host_status_test.go","name":"TestVolumeStatus_Host_TypeHostAccessErrorFails","synthetic":true},
-    {"id":"DHV-T-274","scenario":"Synthetic cli orphan delete with the wildcard namespace, with -y and with a terminal that would answer y.","expected_outcome":"The fixed text is printed, the exit code is 1, no summary or prompt is shown and no request is sent.","status":"implemented","path":"command/volume_host_orphan_test.go","name":"TestVolumeOrphanDelete_WildcardNamespaceRefused","synthetic":true}
+    {"id":"DHV-T-274","scenario":"Synthetic cli orphan delete with the wildcard namespace, with -y and with a terminal that would answer y.","expected_outcome":"The fixed text is printed, the exit code is 1, no summary or prompt is shown and no request is sent.","status":"implemented","path":"command/volume_host_orphan_test.go","name":"TestVolumeOrphanDelete_WildcardNamespaceRefused","synthetic":true},
+    {"id":"DHV-T-300","scenario":"Synthetic browser session creating invented volume new-vol from the wildcard namespace.","expected_outcome":"An empty form shows a summary and a message linked to each invalid field, the wildcard namespace and a minimum with no maximum are refused, the review lists the values and writes nothing, Back keeps the values and the confirm creates the volume in namespace team and opens its detail page.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-301","scenario":"Synthetic browser session registering invented volume reg-vol with a relative and then an absolute path.","expected_outcome":"The relative path is refused, the review says the existing path will be added to Wander state and its contents will not be copied or modified, and the confirm calls register.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-302","scenario":"Synthetic browser session creating volumes that the fake API refuses with 400, a 500 plugin error containing markup, and 403.","expected_outcome":"The server message, the fixed plugin-error prefix with the escaped markup, and the Access denied state naming host-volume-create are each shown inside the form, which keeps its values; no cluster-unavailable message appears.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-303","scenario":"Synthetic browser session editing invented volume data-a whose host path and parameter hold markup.","expected_outcome":"The form shows the stored identity read-only, pre-fills capacity, constraint and parameters as text, and the confirmed update sends the volume ID, the stored name, plugin and node, the new maximum and every constraint and parameter.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-304","scenario":"Synthetic browser session deleting invented volume data-a through its dialog.","expected_outcome":"The dialog names the volume, ID, namespace and node and says the plugin deletes the data; Cancel writes nothing; Delete volume calls the delete endpoint with namespace team and no force and opens the list.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-305","scenario":"Synthetic browser session deleting invented registered volume data-reg.","expected_outcome":"Only Deregister is offered, the dialog says the directory on the node is kept, and the deregister endpoint is called, not the delete endpoint.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-306","scenario":"Synthetic browser session deleting claim-1 of invented volume data-a.","expected_outcome":"The dialog names the claim, job and task group and says the volume and its data are not affected; the claim endpoint is called with namespace team.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-307","scenario":"Synthetic browser session deleting an invented volume whose fake API answers 409 volume has live claims.","expected_outcome":"The server message is shown inside the open dialog, the page does not navigate and no force option is offered.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-308","scenario":"Synthetic cross-site post of a delete with a foreign Origin and no htmx header, to the real UI server.","expected_outcome":"The answer is 403 and the fake API receives no write.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-309","scenario":"Synthetic browser session with a client token holding host-volume-read only.","expected_outcome":"No Create, Register, Edit, Delete or claim Delete control is shown, a direct post to delete answers 403 naming host-volume-delete without an API write, and the create form answers 403 naming host-volume-create.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-310","scenario":"Synthetic browser session with a client token holding host-volume-read and host-volume-create.","expected_outcome":"Create and Edit of a plugin-created volume are offered; Register, Delete and claim Delete are not.","status":"implemented","path":"ui/tests/e2e/host_volumes_browser_test.go","name":"TestHostVolumeBrowserStates","synthetic":true},
+    {"id":"DHV-T-311","scenario":"Synthetic requests through the router to the create, register, edit, delete and claim-delete paths with allowed and unsupported methods and with unknown extra segments.","expected_outcome":"Allowed methods answer 200, a wrong method answers 405, an unknown extra segment answers 404, and POST on the list and detail stays 405.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeActionRoutes","synthetic":true},
+    {"id":"DHV-T-312","scenario":"Synthetic create and register posts with missing fields, a minimum above or without a maximum, an unreadable size, a half capability row, duplicate or empty parameter keys, the wildcard namespace, a relative path and a NUL in the path.","expected_outcome":"Each answers 422 with the field message, a summary with role alert and aria-describedby on the field, and no API write.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeFormsRejectInvalidInputBeforeReview","synthetic":true},
+    {"id":"DHV-T-313","scenario":"Synthetic create review post.","expected_outcome":"The review shows the values and the Confirm and create button, carries them as hidden inputs, has no step field and writes nothing.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeCreateReviewStepShowsValuesAndWritesNothing","synthetic":true},
+    {"id":"DHV-T-314","scenario":"Synthetic register review post.","expected_outcome":"The review contains the sentence The existing path will be added to Wander state. Its contents will not be copied or modified. and writes nothing.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeRegisterReviewSaysContentsAreNotTouched","synthetic":true},
+    {"id":"DHV-T-315","scenario":"Synthetic confirmed create where the fake API answers 400, 409 or 500 with text containing markup.","expected_outcome":"The answer is 422 with the form, the server text as returned and escaped, the fixed prefix for 5xx, no host path in the message and no redirect.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeWriteErrorsAreShownInsideTheForm","synthetic":true},
+    {"id":"DHV-T-316","scenario":"Synthetic confirmed register where the fake API answers 403.","expected_outcome":"The answer is 403 with Access denied, the capability host-volume-register and the namespace, and no cluster-unavailable text.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeForbiddenWriteShowsTheForbiddenStateNamingTheCapability","synthetic":true},
+    {"id":"DHV-T-317","scenario":"Synthetic writes with tokens that lack the needed capability, through the router.","expected_outcome":"Each answers 403 naming the capability and nothing reaches the API.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeWritesAreRefusedWithoutTheCapabilityBeforeCallingTheAPI","synthetic":true},
+    {"id":"DHV-T-318","scenario":"Synthetic writes with a register-only token and a write token.","expected_outcome":"Register implies create and write implies delete and claim delete, so each write reaches the expected API path.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeGrantedTokensCanWrite","synthetic":true},
+    {"id":"DHV-T-319","scenario":"Synthetic delete where the fake API answers 409 or 400 force is needed.","expected_outcome":"The server message is shown as returned, no force is offered or sent.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeDeleteShowsServerRefusalsAsReturned","synthetic":true},
+    {"id":"DHV-T-320","scenario":"Synthetic delete posts with a cross-site mark, a foreign Origin, no origin or htmx header, an htmx header and a same-origin Origin.","expected_outcome":"Cross-site and unmarked posts answer 403 without an API write; htmx and same-origin posts are accepted.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumePostsRequireAnHTMXOrSameOriginRequest","synthetic":true},
+    {"id":"DHV-T-321","scenario":"Synthetic list pages under no ACL, a read-only token, a register-only token, a create-only token and the wildcard namespace.","expected_outcome":"Create volume and Register volume are shown only when the capability is held, and with the wildcard both are offered.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeListShowsCreateAndRegisterOnlyWhenPermitted","synthetic":true},
+    {"id":"DHV-T-322","scenario":"Synthetic GET of the create and register pages with a token that lacks the capability.","expected_outcome":"Each answers 403 naming the capability.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeFormPagesAreForbiddenWithoutTheCapability","synthetic":true},
+    {"id":"DHV-T-323","scenario":"Synthetic register review whose name and host path hold markup.","expected_outcome":"The review shows them as escaped text.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeReviewEscapesOperatorValues","synthetic":true},
+    {"id":"DHV-T-324","scenario":"Synthetic edit, delete and claim-delete posts with the wildcard page namespace.","expected_outcome":"None reads or writes the API and each says a single namespace is needed.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeSingleVolumeWritesRefuseTheWildcardNamespace","synthetic":true},
+    {"id":"DHV-T-325","scenario":"Synthetic edit post that also posts a different name, plugin and namespace.","expected_outcome":"The update sends the stored name, plugin, namespace and ID, ignoring the posted values.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeEditIgnoresPostedImmutableFieldsAndUsesTheStoredVolume","synthetic":true},
+    {"id":"DHV-T-326","scenario":"Synthetic edit of invented registered volume data-b.","expected_outcome":"The update goes through the register endpoint with the stored host path and no plugin.","status":"implemented","path":"ui/handlers/host_volumes_actions_test.go","name":"TestHostVolumeEditOfARegisteredVolumeUsesRegister","synthetic":true},
+    {"id":"DHV-T-327","scenario":"Synthetic policies granting read, create, register, delete and write in one namespace and ACLs disabled.","expected_outcome":"CanCreateHostVolume, CanRegisterHostVolume, CanDeleteHostVolume and CanWriteHostVolume follow the implications: register implies create, write implies create, register and delete.","status":"implemented","path":"ui/handlers/permissions_test.go","name":"TestHostVolumeWriteCapabilities","synthetic":true},
+    {"id":"DHV-T-328","scenario":"Synthetic POST to the list and detail and GET to the delete and claim-delete paths against an empty backend.","expected_outcome":"The read pages answer 405 to POST and the write-only paths answer 405 to GET.","status":"implemented","path":"ui/handlers/route_contract_test.go","name":"TestHostVolumeActionRoutesAcceptOnlyTheirMethods","synthetic":true}
   ],
   "behaviors": [
     {
@@ -3518,16 +3547,16 @@
       "surface": "ui",
       "operation_field": "create",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for create that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190"]}
+        "contract": {"status":"requirement","value":"Wander policy: GET /ui/host-volumes/create shows the create form. A POST with step=review validates and shows a read-only review, and only a POST with step=confirm calls HostVolumes().Create with the volume Type host. Success answers HX-Redirect to the detail page of the created volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190","DHV-T-300","DHV-T-311","DHV-T-313","DHV-T-328"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: Name, Namespace, Plugin ID and at least one capability (attachment mode file-system with a listed access mode) are required; Node ID and node pool are optional. Capacities are optional sizes read with ParseBytes. A minimum above the maximum, a minimum with no maximum, an empty or duplicate parameter key and the wildcard namespace are refused. The form starts with one capability row, file-system and single-node-writer.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-312","DHV-T-300"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: The review shows every value read-only and carries it as hidden inputs, so the confirm sends what was reviewed and is validated again. A confirmed create answers 200 with HX-Redirect to /ui/host-volumes/{id}?namespace={namespace}.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-313","DHV-T-190"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: A validation failure answers 422 with the form, a summary and a message next to each field. A 400 or 409 from the API shows the server text; a 5xx shows the server text under the fixed words The plugin or the cluster reported an error. No UI message contains the host path or a parameter value, and server text is escaped.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-312","DHV-T-315","DHV-T-302","DHV-T-323"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: Needs host-volume-create in the namespace of the form; register and write imply it. The Create volume control is hidden without it, the server stays authoritative and a 403 is shown as the forbidden state. A POST must be an htmx request or carry a same-origin Origin and not be marked cross-site, otherwise it is 403 before any API call. The UI has no CSRF token; like the other UI forms it relies on the SameSite=Strict token cookie, and this feature adds the header check because ACLs may be disabled.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-317","DHV-T-321","DHV-T-322","DHV-T-320","DHV-T-308"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: Not applicable. The UI keeps no state between the review and the confirm.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-313"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Create is one API call with WriteOptions namespace set to the namespace of the form and the region and token of the request.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-190","DHV-T-199"],"implementation":"implemented"}
       }
     },
     {
@@ -3535,16 +3564,16 @@
       "surface": "ui",
       "operation_field": "register",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for register that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191"]}
+        "contract": {"status":"requirement","value":"Wander policy: GET /ui/host-volumes/register shows the register form with the same review step as create. The confirm calls HostVolumes().Register with Type host and no plugin.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-191","DHV-T-301","DHV-T-311"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: Name, Namespace, Node ID, an absolute host path without a NUL, and at least one capability are required. Capacity, constraint and parameter rules are those of create.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-312","DHV-T-301"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: The review says: The existing path will be added to Wander state. Its contents will not be copied or modified. A confirmed register answers 200 with HX-Redirect to the detail page.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-314","DHV-T-301","DHV-T-191"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: As for create. A 403 names host-volume-register.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-316","DHV-T-312"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: Needs host-volume-register in the namespace of the form; write implies it. The Register volume control is hidden without it and the server stays authoritative.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-317","DHV-T-321","DHV-T-322"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: Not applicable.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-314"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Register records the path and changes nothing on the node; the dialog and the review say so.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-314","DHV-T-301"],"implementation":"implemented"}
       }
     },
     {
@@ -3552,16 +3581,16 @@
       "surface": "ui",
       "operation_field": "update",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for update that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192"]}
+        "contract": {"status":"requirement","value":"Wander policy: GET /ui/host-volumes/{id}/edit opens the same form pre-filled; the confirm sends the stored volume with its ID through Create for a plugin-created volume and through Register for a registered one, because the server refuses an origin mismatch.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192","DHV-T-326","DHV-T-303"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: Editable fields are those the server update copies: RequestedCapacityMinBytes, RequestedCapacityMaxBytes, RequestedCapabilities, Constraints and Parameters. Name, Namespace, Type, Node ID, node pool, plugin ID and host path are shown read-only and are taken from the stored volume on every request, never from the form. The form pre-fills and round-trips every replaced field because the update replaces them as a whole.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192","DHV-T-325","DHV-T-303"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: A confirmed update answers 200 with HX-Redirect to the detail page.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192","DHV-T-303"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: The server answers 409 for a volume that is not ready and the message is shown in the form; Edit is offered only for a ready volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-315"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: Edit needs host-volume-create for a plugin-created volume and host-volume-register for a registered one; it is hidden otherwise. A wildcard page namespace is refused before any call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-317","DHV-T-324","DHV-T-310"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: The volume is read again on every request; a concurrent change is decided by the server.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-325"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Update is one API call with WriteOptions namespace set to the namespace of the stored volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-192","DHV-T-199"],"implementation":"implemented"}
       }
     },
     {
@@ -3569,16 +3598,16 @@
       "surface": "ui",
       "operation_field": "delete",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for delete that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"]}
+        "contract": {"status":"requirement","value":"Wander policy: POST /ui/host-volumes/{id}/delete reads the volume and calls HostVolumes().Delete for a plugin-created volume. The detail page offers Delete only for that origin, behind a dialog with an explicit confirm button.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193","DHV-T-304","DHV-T-311"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: The volume ID comes from the path and the namespace from the page, which must be a single namespace. Force is never sent; it is a follow-up.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193","DHV-T-324"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: Success answers 200 with HX-Redirect to the list in the namespace of the volume. The dialog names the volume name, ID, namespace and node and says the plugin will delete the volume and its data.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198","DHV-T-304","DHV-T-193"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: A 409 volume in use and a 400 force is needed are shown as returned inside the dialog.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-319","DHV-T-307"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: Needs host-volume-delete; the control is hidden without it and a direct post answers 403 before any call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-317","DHV-T-309"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: The volume is read again by the confirming request; the hidden form carries no origin.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Delete is one API call with WriteOptions namespace set to the namespace of the stored volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193","DHV-T-199"],"implementation":"implemented"}
       }
     },
     {
@@ -3586,16 +3615,16 @@
       "surface": "ui",
       "operation_field": "deregister",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for deregister that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194"]}
+        "contract": {"status":"requirement","value":"Wander policy: The same endpoint deregisters a registered volume. The detail page labels the action Deregister and the dialog says the record is removed from Wander state and the directory on the node is kept. A volume with an unknown origin has no destructive action.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-194","DHV-T-305","DHV-T-193"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: As for delete. The call is chosen from the stored origin, not from whether a plugin is named, because the server refuses the wrong call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: Success answers 200 with HX-Redirect to the list.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193","DHV-T-305"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: As for delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-319"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: Needs host-volume-delete, as for delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-317"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: As for delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Deregister is one API call without force and with the namespace of the stored volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193","DHV-T-199"],"implementation":"implemented"}
       }
     },
     {
@@ -3620,16 +3649,16 @@
       "surface": "ui",
       "operation_field": "claim-delete",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for claim-delete that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"]}
+        "contract": {"status":"requirement","value":"Wander policy: POST /ui/host-volumes/{id}/claims/{claimID}/delete removes one claim with HostVolumes().DeleteClaim. The claim must be listed for that volume ID and namespace, otherwise the answer is 404 and nothing is written.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196","DHV-T-306","DHV-T-311"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: The volume is read for its namespace and name, then the claim list is checked for an exact claim ID, volume ID and namespace.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: The dialog names the claim ID, job and task group and says only the claim is removed and the volume and its data are not affected. Success redirects to the volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198","DHV-T-306","DHV-T-196"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: A refusal by the server is shown inside the dialog.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: Needs host-volume-write, which the server requires for a claim delete; the per-claim control is hidden without it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-317","DHV-T-318"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: Not applicable.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: One API call with WriteOptions namespace set to the namespace of the volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-196","DHV-T-199"],"implementation":"implemented"}
       }
     },
     {
@@ -3637,16 +3666,16 @@
       "surface": "ui",
       "operation_field": "ACL-hidden-actions",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for ACL-hidden-actions that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"]}
+        "contract": {"status":"requirement","value":"Wander policy: Actions the session cannot use are not rendered. The server stays authoritative: a post without the capability is 403 before any API call, and a 403 from the API is shown as the forbidden state naming the capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-309","DHV-T-310"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: Create needs host-volume-create, Register host-volume-register, Delete and Deregister host-volume-delete, claim delete host-volume-write, and Edit the capability of the origin of a ready volume. With the wildcard namespace the list offers Create and Register and the form picks the namespace.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-321","DHV-T-327"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: Hidden controls are absent from the page, not disabled.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197","DHV-T-309"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: A 403 is the forbidden state with the capability name, never the cluster-unavailable state.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-316","DHV-T-317","DHV-T-309"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: The policy parser expands the implications: write implies create, register and delete, and register implies create. A browser session with a read-only token and one with a create-only token are tested.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-327","DHV-T-318","DHV-T-309","DHV-T-310"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: Not applicable.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Capabilities are read from the token at each request.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"],"implementation":"implemented"}
       }
     },
     {
@@ -3654,16 +3683,16 @@
       "surface": "ui",
       "operation_field": "confirmation",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for confirmation that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198"]}
+        "contract": {"status":"requirement","value":"Wander policy: Delete, deregister and claim delete each need an explicit confirm in a dialog; create and register need a review step before the confirm. Nothing is written before the confirm.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198","DHV-T-304","DHV-T-313","DHV-T-314"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: The confirm of a removal posts no body; the server decides the call from the stored volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-193"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: Each dialog names its target and says whether the storage behind it is affected: delete removes the volume and its data, deregister keeps the directory, claim delete leaves the volume and its data. Cancel closes the dialog and writes nothing.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-198","DHV-T-304","DHV-T-305","DHV-T-306"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: A refusal is shown inside the open dialog and the dialog stays open.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-307"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: The dialogs are rendered only for actions the session may use.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-197"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: The confirm button is disabled while its request is in flight.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-304"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: A dialog body is in the page only while it is open.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-304"],"implementation":"implemented"}
       }
     },
     {
@@ -3671,16 +3700,16 @@
       "surface": "ui",
       "operation_field": "namespace-region",
       "prd_refs": ["US-015","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for namespace-region that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"]}
+        "contract": {"status":"requirement","value":"Wander policy: Every write passes explicit WriteOptions with the namespace of the volume or claim, and the region and token of the request, because the request client carries the page namespace and the server refuses a differing one.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199","DHV-T-190"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: Create and register use the namespace of the form; edit, delete and claim delete use the namespace of the stored volume. The wildcard is refused before any write.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199","DHV-T-324","DHV-T-312"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: The redirect keeps the namespace and the region.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: A wildcard page namespace for a single volume is answered with a message saying a single namespace is needed, before any API call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-324"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: The token of the request is used.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: Not applicable.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Not applicable.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-199"],"implementation":"implemented"}
       }
     },
     {

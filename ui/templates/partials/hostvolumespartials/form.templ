@@ -1,0 +1,575 @@
+package hostvolumespartials
+
+import (
+	"strconv"
+
+	"github.com/open-wander/wander/ui/templates/components"
+)
+
+// Form modes. Edit uses the volume's own origin to pick create or register.
+const (
+	ModeCreate   = "create"
+	ModeRegister = "register"
+	ModeEdit     = "edit"
+)
+
+// FormValues are the user-editable fields, all as text so an invalid entry
+// can be shown back unchanged. Rows with no content are never stored here.
+type FormValues struct {
+	Name        string
+	Namespace   string
+	PluginID    string
+	NodeID      string
+	NodePool    string
+	HostPath    string
+	CapacityMin string
+	CapacityMax string
+	Capabilities []Capability
+	Constraints  []Constraint
+	Parameters   []Parameter
+}
+
+// FormProblem is one validation message with the field it belongs to.
+type FormProblem struct {
+	Field   string
+	Anchor  string
+	Message string
+}
+
+// FormBanner reports a failure that belongs to no single field: a refusal by
+// the cluster, a plugin error or a forbidden write.
+type FormBanner struct {
+	// Kind is "error" or "forbidden".
+	Kind    string
+	Title   string
+	Message string
+}
+
+// FixedValues are the read-only identity of a volume being edited. The server
+// keeps them as stored, so the edit form shows them and never posts them.
+type FixedValues struct {
+	ID        string
+	Name      string
+	Namespace string
+	Type      string
+	Origin    string
+	NodeID    string
+	NodePool  string
+	PluginID  string
+	HostPath  string
+}
+
+// FormProps drives the create, register and edit forms and their review step.
+type FormProps struct {
+	Mode      string
+	Review    bool
+	Action    string
+	CancelURL string
+	Values    FormValues
+	// Problems lists the field errors; Errors maps a field to its message.
+	Problems []FormProblem
+	Errors   map[string]string
+	Banner   *FormBanner
+	// Fixed is set in edit mode only.
+	Fixed FixedValues
+}
+
+// attachmentModes and accessModes are the only values the API defines.
+var attachmentModes = []string{"file-system"}
+var accessModes = []string{"single-node-reader-only", "single-node-writer", "single-node-single-writer", "single-node-multi-writer"}
+
+// FormContent renders the page content for the create, register and edit forms.
+templ FormContent(props FormProps) {
+	<div
+		class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
+		x-data="hostVolumeWrites"
+		@htmx:before-swap="swapWriteErrors"
+	>
+		<h1 class="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{ formTitle(props) }</h1>
+		<p class="mt-2 text-sm text-neutral-700 dark:text-neutral-300">{ formIntro(props) }</p>
+		<div class="mt-6">
+			@VolumeForm(props)
+		</div>
+	</div>
+}
+
+// VolumeForm is the swap target: the form or its review, with any messages.
+templ VolumeForm(props FormProps) {
+	<div id="host-volume-form" data-hv-form data-hv-step={ stepName(props) }>
+		if props.Banner != nil {
+			@formBanner(props.Banner)
+		}
+		if len(props.Problems) > 0 {
+			<div role="alert" tabindex="-1" autofocus data-hv-summary class="mb-6 rounded-md border border-error-300 bg-error-50 p-4 dark:border-error-800 dark:bg-error-950/40">
+				<h2 class="text-sm font-semibold text-error-800 dark:text-error-300">There is a problem with the volume</h2>
+				<ul class="mt-2 list-disc pl-5 text-sm text-error-700 dark:text-error-300">
+					for _, problem := range props.Problems {
+						<li><a href={ templ.SafeURL("#" + problem.Anchor) } class="underline">{ problem.Message }</a></li>
+					}
+				</ul>
+			</div>
+		}
+		<form
+			method="post"
+			action={ templ.SafeURL(props.Action) }
+			hx-post={ props.Action }
+			hx-target="#host-volume-form"
+			hx-swap="outerHTML"
+			hx-boost="false"
+			hx-indicator="#host-volume-form-loading"
+			hx-disabled-elt="find button[type=submit]"
+			data-hv-write
+			class="space-y-6"
+		>
+			if props.Review {
+				@reviewBody(props)
+			} else {
+				@formBody(props)
+			}
+			<div class="flex flex-wrap items-center gap-3">
+				if props.Review {
+					<button type="submit" name="step" value="confirm" class="btn btn-primary btn-md" data-hv-submit="confirm">{ confirmLabel(props) }</button>
+					<button type="submit" name="step" value="form" class="btn btn-secondary btn-md" data-hv-submit="form">Back to the form</button>
+				} else {
+					<button type="submit" name="step" value="review" class="btn btn-primary btn-md" data-hv-submit="review">Review</button>
+				}
+				<a href={ templ.SafeURL(props.CancelURL) } class="text-sm font-medium text-neutral-600 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200">Cancel</a>
+				<span id="host-volume-form-loading" class="htmx-indicator" role="status" aria-live="polite">
+					<span class="inline-flex items-center gap-2 text-sm text-primary-600 dark:text-primary-400">
+						@components.Spinner(components.SpinnerProps{Size: "sm"})
+						<span>Working</span>
+					</span>
+				</span>
+			</div>
+		</form>
+	</div>
+}
+
+templ formBanner(banner *FormBanner) {
+	<div role="alert" tabindex="-1" autofocus data-hv-banner={ banner.Kind } class="mb-6 rounded-md border border-error-300 bg-error-50 p-4 dark:border-error-800 dark:bg-error-950/40">
+		<h2 class="text-sm font-semibold text-error-800 dark:text-error-300">{ banner.Title }</h2>
+		<p class="mt-1 text-sm text-error-700 dark:text-error-300 break-words">{ banner.Message }</p>
+	</div>
+}
+
+// formBody renders the editable fields.
+templ formBody(props FormProps) {
+	if props.Mode == ModeEdit {
+		@fixedIdentity(props.Fixed)
+	} else {
+		<fieldset class="space-y-4">
+			<legend class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Volume</legend>
+			@textField(props, "name", "Name", props.Values.Name, "", true, "text")
+			@textField(props, "namespace", "Namespace", props.Values.Namespace, "A single namespace; the wildcard is not allowed.", true, "text")
+			if props.Mode == ModeCreate {
+				@textField(props, "plugin_id", "Plugin ID", props.Values.PluginID, "The plugin that creates the volume on a node.", true, "text")
+				@textField(props, "node_id", "Node ID", props.Values.NodeID, "Optional. Leave empty to let the cluster choose a node.", false, "text")
+				@textField(props, "node_pool", "Node pool", props.Values.NodePool, "Optional. Limits where the cluster may place the volume.", false, "text")
+			} else {
+				@textField(props, "node_id", "Node ID", props.Values.NodeID, "The node that holds the directory.", true, "text")
+				@textField(props, "host_path", "Host path", props.Values.HostPath, "The absolute path of the existing directory on that node. Its contents are not copied or modified.", true, "text")
+			}
+		</fieldset>
+	}
+	<fieldset class="space-y-4">
+		<legend class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Capacity</legend>
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			@textField(props, "capacity_min", "Minimum capacity", props.Values.CapacityMin, "For example 512 MiB. Leave empty for no minimum.", false, "text")
+			@textField(props, "capacity_max", "Maximum capacity", props.Values.CapacityMax, "For example 2 GiB. Required when a minimum is set.", false, "text")
+		</div>
+	</fieldset>
+	@capabilityRows(props)
+	@constraintRows(props)
+	@parameterRows(props)
+}
+
+// textField renders a labelled input with its hint and error. The error is
+// linked to the input with aria-describedby.
+templ textField(props FormProps, name, label, value, hint string, required bool, kind string) {
+	<div>
+		<label for={ "hv-" + name } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">
+			{ label }
+			if required {
+				<span class="text-error-600 dark:text-error-400 ml-0.5" aria-hidden="true">*</span>
+				<span class="sr-only">(required)</span>
+			}
+		</label>
+		<input
+			id={ "hv-" + name }
+			name={ name }
+			type={ kind }
+			value={ value }
+			autocomplete="off"
+			spellcheck="false"
+			class={ inputClass(props.Errors[name] != "") }
+			if props.Errors[name] != "" {
+				aria-invalid="true"
+				aria-describedby={ "hv-error-" + name }
+			} else if hint != "" {
+				aria-describedby={ "hv-hint-" + name }
+			}
+		/>
+		if props.Errors[name] != "" {
+			<p id={ "hv-error-" + name } class="form-error">{ props.Errors[name] }</p>
+		} else if hint != "" {
+			<p id={ "hv-hint-" + name } class="form-hint">{ hint }</p>
+		}
+	</div>
+}
+
+templ capabilityRows(props FormProps) {
+	<fieldset class="space-y-3" aria-describedby={ describedBy(props.Errors, "capabilities") }>
+		<legend class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Requested capabilities</legend>
+		<p class="form-hint">At least one attachment and access mode pair is required. A row left on Not set is ignored.</p>
+		for i, row := range capabilityFormRows(props.Values.Capabilities) {
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<div>
+					<label for={ "hv-cap-attachment-" + strconv.Itoa(i) } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Attachment mode</label>
+					<select id={ "hv-cap-attachment-" + strconv.Itoa(i) } name="cap_attachment" class={ inputClass(false) }>
+						@optionList(attachmentModes, row.AttachmentMode)
+					</select>
+				</div>
+				<div>
+					<label for={ "hv-cap-access-" + strconv.Itoa(i) } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Access mode</label>
+					<select
+						id={ "hv-cap-access-" + strconv.Itoa(i) }
+						name="cap_access"
+						class={ inputClass(props.Errors["cap_access"] != "") }
+						if props.Errors["cap_access"] != "" {
+							aria-invalid="true"
+							aria-describedby="hv-error-cap_access"
+						}
+					>
+						@optionList(accessModes, row.AccessMode)
+					</select>
+				</div>
+			</div>
+		}
+		if props.Errors["capabilities"] != "" {
+			<p id="hv-error-capabilities" class="form-error">{ props.Errors["capabilities"] }</p>
+		}
+		if props.Errors["cap_access"] != "" {
+			<p id="hv-error-cap_access" class="form-error">{ props.Errors["cap_access"] }</p>
+		}
+	</fieldset>
+}
+
+templ optionList(values []string, selected string) {
+	<option value="" selected?={ selected == "" }>Not set</option>
+	for _, value := range values {
+		<option value={ value } selected?={ value == selected }>{ value }</option>
+	}
+	if selected != "" && !contains(values, selected) {
+		<option value={ selected } selected>{ selected }</option>
+	}
+}
+
+templ constraintRows(props FormProps) {
+	<fieldset class="space-y-3">
+		<legend class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Constraints</legend>
+		<p class="form-hint">Optional placement constraints. A row with all three fields empty is ignored. Saving replaces the stored constraints.</p>
+		for i, row := range constraintFormRows(props.Values.Constraints) {
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+				<div>
+					<label for={ "hv-con-ltarget-" + strconv.Itoa(i) } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Attribute</label>
+					<input id={ "hv-con-ltarget-" + strconv.Itoa(i) } name="con_ltarget" type="text" value={ row.LTarget } autocomplete="off" spellcheck="false" class={ inputClass(false) }/>
+				</div>
+				<div>
+					<label for={ "hv-con-operand-" + strconv.Itoa(i) } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Operator</label>
+					<input id={ "hv-con-operand-" + strconv.Itoa(i) } name="con_operand" type="text" value={ row.Operand } autocomplete="off" spellcheck="false" class={ inputClass(false) }/>
+				</div>
+				<div>
+					<label for={ "hv-con-rtarget-" + strconv.Itoa(i) } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Value</label>
+					<input id={ "hv-con-rtarget-" + strconv.Itoa(i) } name="con_rtarget" type="text" value={ row.RTarget } autocomplete="off" spellcheck="false" class={ inputClass(false) }/>
+				</div>
+			</div>
+		}
+	</fieldset>
+}
+
+templ parameterRows(props FormProps) {
+	<fieldset class="space-y-3">
+		<legend class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Plugin parameters</legend>
+		<p class="form-hint">Optional key and value pairs passed to the plugin. Keys must be unique. Saving replaces the stored parameters.</p>
+		for i, row := range parameterFormRows(props.Values.Parameters) {
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<div>
+					<label for={ "hv-param-key-" + strconv.Itoa(i) } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Key</label>
+					<input
+						id={ "hv-param-key-" + strconv.Itoa(i) }
+						name="param_key"
+						type="text"
+						value={ row.Key }
+						autocomplete="off"
+						spellcheck="false"
+						class={ inputClass(props.Errors["param_key"] != "") }
+						if props.Errors["param_key"] != "" {
+							aria-invalid="true"
+							aria-describedby="hv-error-param_key"
+						}
+					/>
+				</div>
+				<div>
+					<label for={ "hv-param-value-" + strconv.Itoa(i) } class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1.5">Value</label>
+					<input id={ "hv-param-value-" + strconv.Itoa(i) } name="param_value" type="text" value={ row.Value } autocomplete="off" spellcheck="false" class={ inputClass(false) }/>
+				</div>
+			</div>
+		}
+		if props.Errors["param_key"] != "" {
+			<p id="hv-error-param_key" class="form-error">{ props.Errors["param_key"] }</p>
+		}
+	</fieldset>
+}
+
+// fixedIdentity shows what an update cannot change.
+templ fixedIdentity(fixed FixedValues) {
+	<section aria-labelledby="hv-fixed-heading" class="rounded-md border border-neutral-200 p-4 dark:border-neutral-700">
+		<h2 id="hv-fixed-heading" class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Volume</h2>
+		<p class="form-hint">These fields cannot be changed after the volume exists.</p>
+		<dl class="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+			@dlRow("ID") {
+				<span class="font-mono break-all">{ fixed.ID }</span>
+			}
+			@dlRow("Name") {
+				{ fixed.Name }
+			}
+			@dlRow("Namespace") {
+				{ fixed.Namespace }
+			}
+			@dlRow("Type") {
+				{ valueOrNotReported(fixed.Type) }
+			}
+			@dlRow("Node") {
+				<span class="font-mono break-all">{ valueOrNotReported(fixed.NodeID) }</span>
+			}
+			@dlRow("Node pool") {
+				{ valueOrNotReported(fixed.NodePool) }
+			}
+			if fixed.Origin == "registered" {
+				@dlRow("Host path") {
+					<span class="font-mono break-all">{ valueOrNotReported(fixed.HostPath) }</span>
+				}
+			} else {
+				@dlRow("Plugin ID") {
+					{ valueOrNotReported(fixed.PluginID) }
+				}
+			}
+		</dl>
+	</section>
+}
+
+// reviewBody shows the values read-only and carries them as hidden inputs, so
+// the confirming post sends exactly what was reviewed.
+templ reviewBody(props FormProps) {
+	<section aria-labelledby="hv-review-heading" class="space-y-4">
+		<h2 id="hv-review-heading" tabindex="-1" autofocus class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Review</h2>
+		if props.Mode == ModeRegister {
+			<p data-hv-review-note class="rounded-md border border-neutral-200 p-3 text-sm text-neutral-800 dark:border-neutral-700 dark:text-neutral-200">The existing path will be added to Wander state. Its contents will not be copied or modified.</p>
+		} else if props.Mode == ModeCreate {
+			<p data-hv-review-note class="rounded-md border border-neutral-200 p-3 text-sm text-neutral-800 dark:border-neutral-700 dark:text-neutral-200">The plugin will create this volume on a node. Nothing is created until you confirm.</p>
+		} else {
+			<p data-hv-review-note class="rounded-md border border-neutral-200 p-3 text-sm text-neutral-800 dark:border-neutral-700 dark:text-neutral-200">Saving replaces the capacity, capabilities, constraints and parameters stored for this volume.</p>
+		}
+		<dl class="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+			if props.Mode == ModeEdit {
+				@dlRow("ID") {
+					<span class="font-mono break-all">{ props.Fixed.ID }</span>
+				}
+				@dlRow("Name") {
+					{ props.Fixed.Name }
+				}
+				@dlRow("Namespace") {
+					{ props.Fixed.Namespace }
+				}
+			} else {
+				@dlRow("Name") {
+					{ props.Values.Name }
+				}
+				@dlRow("Namespace") {
+					{ props.Values.Namespace }
+				}
+				if props.Mode == ModeCreate {
+					@dlRow("Plugin ID") {
+						{ props.Values.PluginID }
+					}
+					@dlRow("Node ID") {
+						{ emptyAs(props.Values.NodeID, "Chosen by the cluster") }
+					}
+					@dlRow("Node pool") {
+						{ emptyAs(props.Values.NodePool, "Any") }
+					}
+				} else {
+					@dlRow("Node ID") {
+						<span class="font-mono break-all">{ props.Values.NodeID }</span>
+					}
+					@dlRow("Host path") {
+						<span class="font-mono break-all">{ props.Values.HostPath }</span>
+					}
+				}
+			}
+			@dlRow("Minimum capacity") {
+				{ emptyAs(props.Values.CapacityMin, "Not set") }
+			}
+			@dlRow("Maximum capacity") {
+				{ emptyAs(props.Values.CapacityMax, "Not set") }
+			}
+		</dl>
+		<div>
+			<h3 class="text-sm font-medium text-neutral-500 dark:text-neutral-400">Requested capabilities</h3>
+			<ul class="mt-1 text-sm text-neutral-900 dark:text-neutral-100">
+				for _, row := range props.Values.Capabilities {
+					<li>{ row.AttachmentMode } / { row.AccessMode }</li>
+				}
+			</ul>
+		</div>
+		<div>
+			<h3 class="text-sm font-medium text-neutral-500 dark:text-neutral-400">Constraints</h3>
+			if len(props.Values.Constraints) == 0 {
+				<p class="mt-1 text-sm text-neutral-900 dark:text-neutral-100">None</p>
+			} else {
+				<ul class="mt-1 font-mono text-sm text-neutral-900 dark:text-neutral-100">
+					for _, row := range props.Values.Constraints {
+						<li>{ row.LTarget } { row.Operand } { row.RTarget }</li>
+					}
+				</ul>
+			}
+		</div>
+		<div>
+			<h3 class="text-sm font-medium text-neutral-500 dark:text-neutral-400">Plugin parameters</h3>
+			if len(props.Values.Parameters) == 0 {
+				<p class="mt-1 text-sm text-neutral-900 dark:text-neutral-100">None</p>
+			} else {
+				<ul class="mt-1 font-mono text-sm text-neutral-900 dark:text-neutral-100 break-all">
+					for _, row := range props.Values.Parameters {
+						<li>{ row.Key } = { row.Value }</li>
+					}
+				</ul>
+			}
+		</div>
+		@hiddenValues(props)
+	</section>
+}
+
+templ hiddenValues(props FormProps) {
+	if props.Mode != ModeEdit {
+		<input type="hidden" name="name" value={ props.Values.Name }/>
+		<input type="hidden" name="namespace" value={ props.Values.Namespace }/>
+		<input type="hidden" name="plugin_id" value={ props.Values.PluginID }/>
+		<input type="hidden" name="node_id" value={ props.Values.NodeID }/>
+		<input type="hidden" name="node_pool" value={ props.Values.NodePool }/>
+		<input type="hidden" name="host_path" value={ props.Values.HostPath }/>
+	}
+	<input type="hidden" name="capacity_min" value={ props.Values.CapacityMin }/>
+	<input type="hidden" name="capacity_max" value={ props.Values.CapacityMax }/>
+	for _, row := range props.Values.Capabilities {
+		<input type="hidden" name="cap_attachment" value={ row.AttachmentMode }/>
+		<input type="hidden" name="cap_access" value={ row.AccessMode }/>
+	}
+	for _, row := range props.Values.Constraints {
+		<input type="hidden" name="con_ltarget" value={ row.LTarget }/>
+		<input type="hidden" name="con_operand" value={ row.Operand }/>
+		<input type="hidden" name="con_rtarget" value={ row.RTarget }/>
+	}
+	for _, row := range props.Values.Parameters {
+		<input type="hidden" name="param_key" value={ row.Key }/>
+		<input type="hidden" name="param_value" value={ row.Value }/>
+	}
+}
+
+func inputClass(invalid bool) string {
+	class := "block w-full rounded-md border bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 text-sm py-1.5 px-2 "
+	if invalid {
+		return class + "border-error-500"
+	}
+	return class + "border-neutral-300 dark:border-neutral-600"
+}
+
+func describedBy(errors map[string]string, keys ...string) string {
+	ids := ""
+	for _, key := range keys {
+		if errors[key] != "" {
+			if ids != "" {
+				ids += " "
+			}
+			ids += "hv-error-" + key
+		}
+	}
+	return ids
+}
+
+func stepName(props FormProps) string {
+	if props.Review {
+		return "review"
+	}
+	return "form"
+}
+
+func formTitle(props FormProps) string {
+	switch props.Mode {
+	case ModeRegister:
+		return "Register dynamic host volume"
+	case ModeEdit:
+		return "Edit dynamic host volume"
+	}
+	return "Create dynamic host volume"
+}
+
+func formIntro(props FormProps) string {
+	switch props.Mode {
+	case ModeRegister:
+		return "Record a directory that already exists on a node. Nothing is changed on the node."
+	case ModeEdit:
+		return "Change the capacity, capabilities, constraints and parameters of this volume."
+	}
+	return "Ask a host volume plugin to create a volume on a node."
+}
+
+func confirmLabel(props FormProps) string {
+	switch props.Mode {
+	case ModeRegister:
+		return "Confirm and register"
+	case ModeEdit:
+		return "Confirm and save changes"
+	}
+	return "Confirm and create"
+}
+
+func emptyAs(value, fallback string) string {
+	if value == "" {
+		return fallback
+	}
+	return value
+}
+
+func contains(values []string, value string) bool {
+	for _, candidate := range values {
+		if candidate == value {
+			return true
+		}
+	}
+	return false
+}
+
+// capabilityFormRows adds one spare row, and a first row when there is none.
+func capabilityFormRows(rows []Capability) []Capability {
+	if len(rows) == 0 {
+		rows = []Capability{{AttachmentMode: "file-system", AccessMode: "single-node-writer"}}
+	}
+	return append(append([]Capability{}, rows...), Capability{})
+}
+
+func constraintFormRows(rows []Constraint) []Constraint {
+	spare := 1
+	if len(rows) == 0 {
+		spare = 2
+	}
+	return append(append([]Constraint{}, rows...), make([]Constraint, spare)...)
+}
+
+func parameterFormRows(rows []Parameter) []Parameter {
+	spare := 1
+	if len(rows) == 0 {
+		spare = 2
+	}
+	return append(append([]Parameter{}, rows...), make([]Parameter, spare)...)
+}

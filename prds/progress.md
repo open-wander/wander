@@ -1663,7 +1663,32 @@ node update on every server.
 - PATTERN: contract - give parallel branches disjoint DHV-T ranges up
   front; renumbering at merge time is avoidable work.
 
+## 2026-11-28 — Task 5.4 complete
+
+- #114 (5.2) merged. UI write actions on the host volume pages: create
+  and register forms that check the server's required fields and show
+  errors per field, a review step (register says the path is added to
+  Wander state and its contents are not copied or modified), edit for
+  ready volumes with only the server-updatable fields editable, delete
+  (Delete for a plugin volume, Deregister with "directory kept" for a
+  registered one), claim delete. Dialogs name the target and the effect
+  on storage. Actions follow host-volume-create/-register/-delete/-write.
+- Writes carry the namespace of the volume; the wildcard is refused.
+  New POST routes refuse Sec-Fetch-Site cross-site and accept htmx,
+  same-origin, or an Origin naming this host.
+- Review MINOR. Fixed: a native form post behind a proxy that rewrites
+  Host was refused; Sec-Fetch-Site same-origin is now trusted. Kept: a
+  403 on a write shows an in-form banner naming the capability; the
+  shared modalBridge gained a swap hook limited to data-hv-write; the
+  form repeats form_field markup because that component has no id for
+  aria-describedby.
+- Follow-up to log: the existing variables, jobs and ACL forms have no
+  CSRF token and rely on the SameSite=Strict cookie, which protects
+  nothing when ACLs are disabled.
+- PATTERN: ui - htmx does not swap 4xx bodies; opt in per element
+  rather than globally.
+
 ## Resume point
 
 - Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phase 4 is done. 5.1, 5.2 and 5.3 are done. Next: 5.4, then phase 6.
+- Phases 4 and 5 are done. Next: phase 6 (6.1 to 6.4), then the 0.1.2 release.

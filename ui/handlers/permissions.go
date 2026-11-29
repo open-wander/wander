@@ -371,6 +371,33 @@ func (p *UserPermissions) CanReadHostVolume(namespace string) bool {
 	return p.HasCapability(namespace, acl.NamespaceCapabilityHostVolumeRead)
 }
 
+// CanCreateHostVolume returns true if the user can ask a plugin to create a
+// dynamic host volume in the namespace (host-volume-create). The register and
+// write capabilities imply it.
+func (p *UserPermissions) CanCreateHostVolume(namespace string) bool {
+	return p.HasCapability(namespace, acl.NamespaceCapabilityHostVolumeCreate)
+}
+
+// CanRegisterHostVolume returns true if the user can register an existing
+// directory as a dynamic host volume in the namespace (host-volume-register).
+// The write capability implies it.
+func (p *UserPermissions) CanRegisterHostVolume(namespace string) bool {
+	return p.HasCapability(namespace, acl.NamespaceCapabilityHostVolumeRegister)
+}
+
+// CanDeleteHostVolume returns true if the user can delete or deregister a
+// dynamic host volume in the namespace (host-volume-delete). The write
+// capability implies it.
+func (p *UserPermissions) CanDeleteHostVolume(namespace string) bool {
+	return p.HasCapability(namespace, acl.NamespaceCapabilityHostVolumeDelete)
+}
+
+// CanWriteHostVolume returns true if the user holds host-volume-write in the
+// namespace, which the server requires to delete a sticky claim.
+func (p *UserPermissions) CanWriteHostVolume(namespace string) bool {
+	return p.HasCapability(namespace, acl.NamespaceCapabilityHostVolumeWrite)
+}
+
 // CanReadAgent returns true when the token may read agent-level data such as
 // the monitor stream.
 func (p *UserPermissions) CanReadAgent() bool {
