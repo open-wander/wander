@@ -360,8 +360,9 @@ func dynamicHostVolumeServerOwnedUnchanged(existing, candidate *structs.DynamicH
 
 // MarkDynamicHostVolumesDeleting moves volumes to deleting. A volume already
 // deleting is left untouched, so its modify index still matches a later
-// removal, and is not checked for use again. A volume a live allocation uses is
-// refused. The whole batch is refused if one volume cannot be marked.
+// removal, and is not checked for use again. A volume a live allocation uses,
+// or one a task group claim names, is refused. The whole batch is refused if
+// one volume cannot be marked.
 func (s *StateStore) MarkDynamicHostVolumesDeleting(index uint64, keys []structs.DynamicHostVolumeKey, modifyTime int64) error {
 	return s.writeDynamicHostVolumeBatch(index, TableDynamicHostVolumes, len(keys), func(tx *txn, position int, seen map[string]bool) error {
 		key := keys[position]
@@ -388,16 +389,20 @@ func (s *StateStore) MarkDynamicHostVolumesDeleting(index uint64, keys []structs
 		if inUse {
 			return ErrDynamicHostVolumeStateInUse
 		}
+		if err := dynamicHostVolumeUnclaimed(tx, existing); err != nil {
+			return err
+		}
 		volume := existing.Copy()
 		volume.State, volume.ModifyTime = structs.DynamicHostVolumeStateDeleting, modifyTime
 		return insertDynamicHostVolumeTxn(tx, index, volume)
 	})
 }
 
-// RemoveDynamicHostVolumes removes volumes that are deleting, with their sticky
-// claims in the same transaction. A volume that is already gone is skipped so a
-// retry after a lost reply succeeds. A live allocation that uses a volume still
-// refuses its removal.
+// RemoveDynamicHostVolumes removes volumes that are deleting. A volume that is
+// already gone is skipped so a retry after a lost reply succeeds. A live
+// allocation that uses a volume still refuses its removal, and so does a task
+// group claim: the mark refuses a claimed volume, but a volume marked before
+// that rule can still hold one.
 func (s *StateStore) RemoveDynamicHostVolumes(index uint64, keys []structs.DynamicHostVolumeKey) error {
 	return s.writeDynamicHostVolumeBatch(index, TableDynamicHostVolumes, len(keys), func(tx *txn, position int, seen map[string]bool) error {
 		key := keys[position]
@@ -414,6 +419,32 @@ func (s *StateStore) RemoveDynamicHostVolumes(index uint64, keys []structs.Dynam
 		if existing.State != structs.DynamicHostVolumeStateDeleting {
 			return dynamicHostVolumeTransitionError(existing.State)
 		}
+		inUse, err := dynamicHostVolumeInUse(tx, existing)
+		if err != nil {
+			return err
+		}
+		if inUse {
+			return ErrDynamicHostVolumeStateInUse
+		}
+		if err := dynamicHostVolumeUnclaimed(tx, existing); err != nil {
+			return err
+		}
 		return deleteDynamicHostVolumeTxn(tx, index, existing)
 	})
+}
+
+// dynamicHostVolumeUnclaimed refuses the removal of a volume that a task group
+// claim names, whether or not an allocation holds the claim: a sticky claim
+// keeps its volume until the operator deletes the claim. Force never lifts it.
+// The live-allocation check runs first, so a volume that is both used and
+// claimed is refused as in use.
+func dynamicHostVolumeUnclaimed(tx *txn, vol *structs.DynamicHostVolume) error {
+	claimed, err := dynamicHostVolumeClaimed(tx, vol)
+	if err != nil {
+		return err
+	}
+	if claimed {
+		return ErrDynamicHostVolumeStateClaimed
+	}
+	return nil
 }

@@ -28,6 +28,7 @@ const (
 	// A removal is never recorded failed: it is retried until it succeeds.
 	hostVolumeCodeClientUnreachable = "client_unreachable"
 	hostVolumeCodeVolumeInUse       = "volume_in_use"
+	hostVolumeCodeVolumeClaimed     = "volume_claimed"
 )
 
 // dynamicHostVolumeReconcileSettings are the timings of the leader's retry of
@@ -587,9 +588,11 @@ func (r *dynamicHostVolumeReconciler) forget(key string) {
 
 // prepareRemoval makes the checks that need no client call and reports whether
 // the client must be called. A volume with no node never reached one, so its
-// record is removed at once. A volume a live allocation uses is checked before
-// the call, because the plugin delete wipes the directory and the removal of
-// the record is refused only afterwards. The state of the node is not checked:
+// record is removed at once. A volume a live allocation uses, or one a task
+// group claim names, is checked before the call, because the plugin delete
+// wipes the directory and the removal of the record is refused only
+// afterwards. The mark refuses a claimed volume, so only a volume marked
+// before that rule can still hold a claim; it waits until the claim is deleted. The state of the node is not checked:
 // the call fails and is retried, and force through the RPC is the operator's
 // way out for a node that is gone.
 func (r *dynamicHostVolumeReconciler) prepareRemoval(ctx context.Context, key string, cur *structs.DynamicHostVolume) bool {
@@ -609,6 +612,15 @@ func (r *dynamicHostVolumeReconciler) prepareRemoval(ctx context.Context, key st
 	}
 	if inUse {
 		r.deletingRetry(ctx, key, cur, hostVolumeCodeVolumeInUse)
+		return false
+	}
+	claimed, err := snap.DynamicHostVolumeClaimed(cur)
+	if err != nil {
+		r.wait(key, false)
+		return false
+	}
+	if claimed {
+		r.deletingRetry(ctx, key, cur, hostVolumeCodeVolumeClaimed)
 		return false
 	}
 	return true
@@ -649,6 +661,8 @@ func (r *dynamicHostVolumeReconciler) removeRecord(ctx context.Context, key stri
 	case errors.Is(err, ErrDynamicHostVolumeVersion):
 		r.wait(key, true)
 		r.logger.Debug("waiting for the version gate", "namespace", cur.Namespace, "id", cur.ID)
+	case errors.Is(err, state.ErrDynamicHostVolumeStateClaimed):
+		r.deletingRetry(ctx, key, cur, hostVolumeCodeVolumeClaimed)
 	case errors.Is(err, state.ErrDynamicHostVolumeStateInUse):
 		r.deletingRetry(ctx, key, cur, hostVolumeCodeVolumeInUse)
 	case errors.Is(err, state.ErrDynamicHostVolumeStateTransition):

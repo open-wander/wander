@@ -566,9 +566,9 @@ in `stickyClaimsForPlan` in `nomad/plan_apply.go`.
 | Plan applier | Wander policy | Each new placement is checked again against the snapshot plus the plan. A failure rejects the node's part of the plan with `dynamic host volume sticky claim`, naming nothing. |
 | Claim creation | Observed; mechanism is Wander policy | A claim is created for each dynamic volume a new allocation of a sticky request is placed on and the group has no claim on. The leader generates the claim ID and sends the claims in the plan result, and they are written in the same transaction as the allocations. Several placements on one volume give one claim. |
 | Claim contents | Wander policy | A claim keeps the allocation that created it. A later placement on the volume does not change the claim. `AllocationIndex` is the name index of that allocation. |
-| Skipped claims | Wander policy | When the plan result is applied, a claim is skipped if the group already has one on the volume, if the volume record is gone, or if the job is gone. The allocations are still written. Skipping the claim of a removed job stops a plan that races a purge from leaving a claim that nothing would remove. |
+| Skipped claims | Wander policy | When the plan result is applied, a claim is skipped if the group already has one on the volume, if the volume record is gone, if the volume is deleting, or if the job is gone. The allocations are still written. Skipping the claim of a removed job stops a plan that races a purge from leaving a claim that nothing would remove. Skipping the claim of a deleting volume stops a plan evaluated while the volume was ready, and applied after Raft committed the mark, from leaving a claim that would hold up the removal. |
 | Removal with the job | Observed; mechanism is Wander policy | A job stop keeps the claims. Removing the job from state, by a purge or by job garbage collection, deletes its claims in the same transaction. A child job (periodic or dispatched) holds claims under its own ID, and they go when the child is removed. |
-| Removal with the volume | Decided by the project owner | Deleting a volume deletes the claims on it in the same transaction. This differs from the observed binary, which keeps the claim. |
+| Removal with the volume | Decided by the project owner | A task group claim blocks the delete and the deregistration of its volume, whether or not an allocation holds it, so the claim of a stopped job keeps its volume until the operator deletes the claim (owner decision of 2026-11-29). A removal therefore never deletes a claim. This replaces the earlier rule that deleting a volume deleted its claims in the same transaction. See [Delete and deregister](#delete-deregister-api). |
 | Volume in use | Requirement, Wander policy | The state store refuses to delete a volume while an allocation on its node, in its namespace, requests its name and has not been reported complete, failed or lost by the client. This is the release point of writer accounting. An allocation the server has stopped but that still runs blocks the delete. Refusing a delete because the node is down or unknown, as observed, belongs to the delete operation and is not implemented yet. |
 | Node down or collected | Observed | Volume records and claims are not changed when their node goes down or is garbage collected. A down or missing node is not a placement candidate, so a sticky group with a claim there waits and is not placed on another volume of the name, and it returns to the volume when the node is ready. The record's state is not changed by the server; the observed binary also kept listing it as ready. |
 | No volume collection | Observed | No volume record is removed automatically. Only an operator delete removes one. |
@@ -931,7 +931,7 @@ decision of 2026-11-22. The tag and the minimum version are owner decisions of
 | Outcome | `ready` is accepted from `pending` only. It needs an absolute host path without a NUL byte, and a capacity of zero or more, since a registered volume may not know its size. It clears the diagnostic. `failed` is accepted from `requested` or `pending` and needs a diagnostic. `deleting` is accepted from `deleting` only, needs a diagnostic, and changes only the status description: the state, the times and every other field stay, and the modify index moves with the write. Repeating the stored description changes nothing. It is how the leader stores why a removal is waiting (see [Leader retry of deleting volumes](#deleting-retry)). This changes the apply of the existing outcome type (102); that is acceptable only because 0.1.2 is not released, so no log written by an earlier apply exists. |
 | Update | Only a `ready` volume, with compare-and-set on the modify index and the immutable-field rules. The host path, capacity, diagnostic and attachments belong to the server and the client: an update that differs in any of them is refused, naming the field. |
 | Diagnostic | Stored as `StatusDescription`, cut to 1024 bytes at a character boundary, with invalid UTF-8 replaced. It travels in the existing snapshot record. Keeping host paths of other namespaces out of it is the job of the code that writes it. |
-| Remove | Only from `deleting`. The sticky claims of the volume are deleted in the same apply, and a volume an allocation still uses is refused. |
+| Remove | Only from `deleting`. A volume an allocation still uses is refused, and so is a volume a task group claim names; the claim is never deleted with the volume. The mark (type 103) refuses a claimed volume too, so only a volume marked before that rule can still hold a claim. The changed apply results of 103 and 104 are safe for the same reason as the in-use rule below: Wander 0.1.2 is unreleased. |
 | Node availability | A volume moves between `ready` and `unavailable` in the same Raft apply as the node write: a node register or fingerprint update, a node status update, and a node deregister or batch deregister. Nothing else moves between these two states, and no other path is hooked: drain, eligibility and node events change neither status nor advertised volumes. |
 | Down | A node counts as down when its status is `down` or `disconnected`, or when the node record has been deleted. Counting `disconnected` as down is an owner decision of 2026-11-26. `initializing` and `ready` do not count as down, so a restarting agent whose fingerprint already lists a volume does not keep it unavailable until the status update arrives. |
 | Matching | A volume is advertised when an entry of the node's host volumes carries the volume ID. The entry's name and map key are never compared, and a static volume, which has an empty ID, never counts, so it cannot keep a dynamic volume of the same name ready. |
@@ -1106,6 +1106,7 @@ types in `nomad/structs/dynamic_host_volume_endpoint.go`.
 | Force | Force only skips the call to the node, and only when the node is down, disconnected or not in the state store: the record is removed with no client call. Without force, such a node gives 400 `node is <status>, force is needed to remove the volume` before any write. Force on a node in any other status gives 400 `force is only for a down, disconnected or unknown node, node status is "<status>"`, with the status taken from a fixed list. Force works for delete and deregister. Force never skips the in-use check. |
 | Cross-kind calls | Delete of a registered volume is refused with 400 `volume was registered, use deregister`, and deregister of a plugin-created volume with 400 `volume was created by a plugin, use delete`. A volume with an unknown origin is refused with 400 `volume origin is unknown` by both. The check is made on the stored origin, before any write, and the client is never called. |
 | Volume in use | A volume that a non-terminal allocation uses is refused with 409 `volume in use`, with and without force, before anything is written. The allocations of a disconnected node are unknown, not terminal, so force on such a node usually still gives 409; the allocations of a down node are lost, which is terminal. The mark that follows makes the same check inside the Raft apply, because the plan applier can commit an allocation between the first check and the mark, and the client deletes the directory after the mark. That apply refuses with the same 409, writes nothing and never calls the client. A volume that is already deleting is not checked again by the mark, so its removal refuses instead. |
+| Task group claim | Owner decision of 2026-11-29: a volume that any task group claim names is refused with 409 `volume has a task group claim; delete the claim first`, whether or not an allocation holds the claim, with and without force, by delete and by deregister. The text is fixed and names no job, path or parameter. It is the in-use class: the same status, audited as `in_use`. It is checked from the stored record before the first write, after the in-use check, so a volume both used and claimed is refused as in use. The mark checks it again inside the Raft apply, which closes the window of a claim committed after the first check, and the removal checks it a third time. A repeat of a deleting volume is checked the same way. After `HostVolume.DeleteClaim` the same call succeeds. |
 | No node | A requested or failed volume with no node has nothing on disk. It is removed with no client call and without force. A failed volume that has a node gets the normal client call, which answers success for a volume it no longer holds. |
 | Repeat of a deleting volume | A volume that is already deleting is accepted again: the mark is a no-op and the removal runs the client call again. This is how a retry finishes after a rejection, a transport failure or a lost reply. |
 | Unknown volume | 404 `volume not found`, also for a repeat after the removal and a volume in another namespace. An empty ID is 400 `missing volume ID`. |
@@ -1128,10 +1129,10 @@ volumes; the client call is shared with the delete RPC through `removalCall` in
 | --- | --- |
 | Scope | A volume left `deleting`, whether a delete or deregister RPC failed after the mark, the leader changed, or a record was seeded that way, is driven by the leader's reconciler: a plugin-created volume through `ClientHostVolume.Delete`, a registered one through `ClientHostVolume.Deregister`, and then the removal command (type 104). A volume with no node has nothing on a client and is removed with no call, as the RPC does. The retry of requested and pending volumes is unchanged. |
 | Forever retry | A deleting volume is never recorded `failed`, however long the call fails: the ten minute bound of requested and pending volumes does not apply. The delay starts at 1 second, doubles to a cap of 60 seconds and carries jitter, the same backoff as the other retries, kept in memory and started again after a leadership change. Owner decision of 2026-11-26. |
-| Stored codes | The reason a removal is waiting is stored as the status description, with the outcome command, and is always a fixed code, never a client message, a path or an address: `client_unreachable` (a transport failure, no connection, or a client that could not read its records), `node_not_found` (the node is not in the state store), `volume_in_use`, or the client's rejection reason when it is on the fixed list of the delete RPC and `client_rejected` otherwise. The code is written only when it differs from the stored one, so a volume that keeps failing the same way costs no Raft write. A write does not reset the backoff, so the delay reaches its cap. A refused write (version gate, or the record moved on) never fails the volume. |
+| Stored codes | The reason a removal is waiting is stored as the status description, with the outcome command, and is always a fixed code, never a client message, a path or an address: `client_unreachable` (a transport failure, no connection, or a client that could not read its records), `node_not_found` (the node is not in the state store), `volume_in_use`, `volume_claimed` (a task group claim names the volume), or the client's rejection reason when it is on the fixed list of the delete RPC and `client_rejected` otherwise. The code is written only when it differs from the stored one, so a volume that keeps failing the same way costs no Raft write. A write does not reset the backoff, so the delay reaches its cap. A refused write (version gate, or the record moved on) never fails the volume. |
 | Unknown node | A node that is no longer in the state store is retried too, with `node_not_found`, because the delete RPC with force removes such a record. This differs from a requested or pending volume, which is failed at once. |
 | Down node | The status of the node is not checked. The call fails as `client_unreachable` and is retried forever. Force through the delete or deregister RPC, which skips the client call for a down, disconnected or unknown node, is the operator's way out. |
-| In-use check | Before the client call the reconciler checks, on a new snapshot, that no live allocation uses the volume. A volume in use is stored as `volume_in_use`, no call is made, and it is checked again at the next attempt. Without the check, the plugin delete would wipe the directory and the removal command would refuse the record afterwards. The removal command checks again inside the apply, and a refusal there is stored as `volume_in_use` too. |
+| In-use check | Before the client call the reconciler checks, on a new snapshot, that no live allocation uses the volume. A volume in use is stored as `volume_in_use`, no call is made, and it is checked again at the next attempt. Without the check, the plugin delete would wipe the directory and the removal command would refuse the record afterwards. The removal command checks again inside the apply, and a refusal there is stored as `volume_in_use` too. A deleting volume that a task group claim names is stored as `volume_claimed` in the same way, before any call; the mark refuses a claimed volume, so only one marked before the owner decision of 2026-11-29 can wait here, and it is removed once the claim is deleted. Orphan removal is not affected: it removes a volume the server no longer holds, which no claim can name. |
 | In-flight rule | As for the other states: the volume is marked in flight first, an RPC that holds it is skipped, and the record is read again after the mark. A call past its deadline keeps the volume in flight until it returns, and its answer is then recorded. A call outstanding at stop is abandoned and writes nothing. |
 | Logging | Namespace and ID only. |
 | Orphan detection | Not run by the leader and not stored. An orphan is computed on request by the listing, and removed only by an operator; see [Orphaned volumes](#orphans). The tombstone below prevents the orphan that matters. |
@@ -1422,6 +1423,94 @@ unless it says otherwise. It is implemented in `command/volume_status_host.go`,
 | Tests | Status, delete, deregister and claim list run against a real agent (`TestVolumeStatus_Host_RealAgent`, `TestVolumeDelete_Host_RealAgent`, `TestVolumeClaimList_RealAgent`, `TestVolumeOrphan_RealAgent`). Claim delete and orphan removal need a sticky allocation or a node that advertises an unknown volume, which the test agent does not offer, so they run against a recording fake server that asserts the request, the query and that nothing was sent on ambiguity, refusal or a no answer. |
 | Update | There is no separate update command: a volume is updated by `volume create` or `volume register` with an `id` in the specification. DHV-B-063 stays unresolved. |
 | Inherited code | Changed: `command/volume_status.go` (help, `-type` validation, dispatch), `command/volume_status_csi.go` (the detail step of `csiStatus` moved into `csiDetail`, no behaviour change), `command/volume_delete.go` (flags, help, host dispatch), `command/volume_deregister.go` (flags, help, host dispatch, the answer handling moved to a shared helper with the same texts), `command/volume.go` (help lines) and `command/commands.go` (six registrations). `api/` and the server are unchanged. |
+
+## Concurrency and destructive-operation hardening (server and client) {#hardening}
+
+### Recorded evidence
+
+No public page was consulted for this section. The one documented statement is
+that an in-use volume cannot be deleted (SRC-api); every other rule below is
+Wander policy, and none was observed on another system. The rules are enforced
+by code that already existed and by the changes listed under "Inherited code".
+
+### Wander policy
+
+| Question | Wander policy |
+| --- | --- |
+| Delete in use | A volume is refused with 409 `volume in use` while a live allocation, one that is not terminal on the server or the client, uses it on the node of the volume. The check is made twice: from the stored record before the first write, and again inside the Raft apply of the mark and of the removal, which orders it against the plan applier. |
+| Force | `force` changes only the node-status check: it skips the client call for a node that is down, disconnected or unknown. It never skips the in-use check, and it is 400 on a node that is up. It never skips the ACL check, so a token without `host-volume-delete` gets 403 with or without force and nothing is written. Force never reaches the client, so the confinement of plugin paths to the volumes directory is not involved. |
+| Active claim | Owner decision of 2026-11-29: any task group claim blocks the delete and the deregistration of its volume, including a sticky claim that no live allocation holds, such as the claim of a stopped job. The refusal is 409 `volume has a task group claim; delete the claim first`, the class of the in-use refusal, and force does not lift it. It is checked before the first write and again inside the Raft apply of the mark and of the removal, so a claim written after the first check is still refused. The operator deletes the claim with `HostVolume.DeleteClaim`, and the delete then succeeds. A deleting volume cannot gain a claim: the plan applier refuses a placement on a volume that is not ready, and a plan applied after the mark has its claim skipped. |
+| Concurrent deletes | One leader keeps a set of volumes with an operation running. Of several deletes of one volume at once, exactly one makes the lifecycle transition and the one client call. The others get 409 `operation in progress` while it runs, or 404 `volume not found` once it has finished. The 409 is kept because it tells a caller to retry; a repeat after the removal is 404 and stays 404. |
+| Leader loss | Marking a volume deleting is a Raft write, so a leader lost during a client call leaves the volume deleting. The reconciler of the next leader, which starts with an empty in-flight set, drives every deleting volume to removal. On one leader the reconciler skips a volume whose delete is in flight, so the client is called once. The record ends removed; a repeat is 404 and calls no client. |
+| Client repeat | The client holds a lock per volume ID and writes a tombstone before it runs the plugin. A delete of a volume the client no longer holds answers success, writes the tombstone and runs nothing. Deletes that reach the client together run the plugin once and all succeed. |
+| Exactly once | The plugin delete cannot be exactly once across a client crash: if the client stops after the plugin succeeds and before it drops its record, the retry runs the plugin again. That rerun is required, because the record is the only proof the delete finished, so the plugin delete must be idempotent. A failed plugin run keeps the record and the retry runs it again. |
+| Idempotent retries | A create or register that carries the ID of a stored volume is an update. A retry that repeats the stored fields changes nothing, writes nothing and calls no client. A create without an ID cannot be idempotent, because the server makes the ID, and no request-ID deduplication is offered. Several creates of one new name at once give one volume and one client call; the others get 400 `name_conflict`. Identical retries that carry the stored ID and arrive together may each be answered 409 `operation in progress` or, when another retry has changed the record first, 409 `volume changed` (the modify-index check); neither writes anything. |
+| Serialization | Mutating operations on one volume ID are serialized by the in-flight set on a leader, and by the compare-and-set of the modify index in the state store across leaders. A request that finds the volume in flight gets 409 `operation in progress`. |
+| Snapshot restore | A snapshot saved while volumes are requested, pending and deleting restores to those states. The next reconcile pass assigns and creates the requested volume, makes the pending one ready and removes the deleting one. |
+| Sticky claims | Two plans of one sticky group that place on one volume at once, through the plan queue, commit both allocations and one claim. The claim is made once when the plan result is built and is skipped again at apply if the group already holds it. |
+| Two de-duplications | Concurrent sticky plans are de-duplicated twice: once in the plan snapshot (`stickyClaimsForPlan`) and once at apply (`planResultsClaimSkipped`). `TestPlanApply_ConcurrentStickyPlansGiveOneClaim` pins the two layers together, and `TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimsSkipped` pins the apply layer alone. |
+| Exclusive writers | Two plans that each place a writer on one single-node-single-writer volume, submitted together, commit one writer. The plan applier evaluates plans one at a time against the state the earlier plan left, so the other is refused with `dynamic host volume writer conflict` and refreshed. |
+| Cost of sticky reads | Reading the sticky state of a group is one prefix read of the claims of the job (indexed by namespace and job), one record lookup for each claim of the group, and one read of the allocations of the job. The cost is linear in the claims and allocations of the job, with no scan of the table. The scheduler repeats it once for each placement, on purpose, because the plan grows between placements. Plan apply builds it once for each job and group in one node evaluation and then removes the allocation being checked from the live set, so the cost no longer grows with the placements of the node plan. The memo belongs to the call, because the snapshot and the plan are shared with the evaluations of other nodes. |
+| Index by group | No index on namespace, job and task group was added. The benchmarks put every claim in the group checked, which is the case an index cannot help; it would help only where a job holds many claims of other groups. |
+
+### Benchmarks
+
+Measured with `go test -bench ... -benchmem` on an Apple M3 Max (arm64). The
+counts of claims and volumes are fixed, so runs compare; the numbers vary with
+the machine. The scheduler benchmark is one placement. The plan apply benchmark
+is one node evaluation with 8 placements of one group; each claim has its own
+volume record.
+
+`BenchmarkHostVolumeChecker_StickyLoad` (scheduler):
+
+| Claims | ns/op | B/op | allocs/op |
+| --- | --- | --- | --- |
+| 1 | 2125 | 4168 | 84 |
+| 100 | 74992 | 127969 | 2082 |
+| 1000 | 749346 | 1316705 | 20096 |
+| 10000 | 9430283 | 12981754 | 200163 |
+
+`BenchmarkPlanApply_StickyClaimView` (plan apply), before and after the change:
+
+| Claims | Before ns/op | Before allocs/op | After ns/op | After allocs/op |
+| --- | --- | --- | --- | --- |
+| 1 | 28462 | 944 | 18334 | 450 |
+| 100 | 457724 | 15320 | 76428 | 2247 |
+| 1000 | 5081480 | 145032 | 591518 | 18461 |
+| 10000 | 72246758 | 1441568 | 11487287 | 180528 |
+
+The cost is about 1 microsecond and 20 allocations per claim, once for each
+group in plan apply. A test (`TestPlanApply_StickyViewBuiltOncePerGroup`) pins
+that the view is built once for 5 placements of one group.
+
+### Scheduling behaviours not covered here
+
+Rows DHV-B-171 to DHV-B-182 other than DHV-B-175 and DHV-B-177 stay unresolved.
+This section cites no test that resolves each of their seven facets, so none is
+marked implemented, and nothing was built for them: node ID, pool and
+constraints (171), plugin health (172), ready advertisement (173), capability
+matching (174), read-only mounts (176), allocation mount (178), restart (179),
+node unavailability (180), terminal allocations (181) and reschedule (182).
+Scheduler tests for some of them exist (`TestHostVolumeChecker_Dynamic`), but a
+row stays unresolved until every facet has its own evidence.
+
+### Inherited code
+
+`nomad/plan_apply.go` changed, in the dynamic host volume functions only:
+`evaluateDynamicHostVolumes` now builds the sticky view through a per-call
+memo (`stickyViewCache`) and `stickyClaimAllowed` takes it. No other inherited
+code changed, and `nomad/structs` is unchanged.
+
+The claim rule of 2026-11-29 changed Wander code only:
+`nomad/host_volume_delete.go`, `nomad/host_volume_reconcile.go`,
+`nomad/host_volume_audit.go`, `nomad/state/state_store_dynamic_host_volume.go`
+(`ErrDynamicHostVolumeStateClaimed`, `StateStore.DynamicHostVolumeClaimed`,
+and the deleting skip in `planResultsClaimSkipped`) and
+`nomad/state/state_store_dynamic_host_volume_transition.go`. Two existing
+tests that expected the claim to be removed with the volume now expect the
+refusal and delete the claim first: `TestFSM_DynamicHostVolume_Lifecycle` and
+`TestStateStore_DynamicHostVolumeRemoveNeedsClaimsDeleted`, formerly
+`TestStateStore_DynamicHostVolumeRemoveDeletesClaims`.
 
 ## Extension workflow {#extension-workflow}
 

@@ -85,6 +85,10 @@ func TestVolumeDelete_Host_ForceIsPassed(t *testing.T) {
 	must.Eq(t, 0, runDelete(t, f, ui, true, "-type", "host", "-force", hostIDRegistered))
 	must.Eq(t, "true", f.mutations()[0].Query.Get("force"))
 	must.StrContains(t, ui.OutputWriter.String(), "force")
+	// Force lifts only the wait for a node that is down; it never lifts an
+	// in-use or claim refusal, so the summary must not suggest it does.
+	must.StrContains(t, ui.OutputWriter.String(), "if the node is down, the server removes the volume without waiting for the client")
+	must.StrNotContains(t, ui.OutputWriter.String(), "despite")
 }
 
 func TestVolumeDelete_Host_InUseRefusalIsPrintedAsReturned(t *testing.T) {

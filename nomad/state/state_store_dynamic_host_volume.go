@@ -21,6 +21,11 @@ var (
 	ErrDynamicHostVolumeStateNamespace = errors.New("dynamic host volume state: namespace missing")
 	ErrDynamicHostVolumeStateInUse     = errors.New("dynamic host volume state: referenced record")
 	ErrDynamicHostVolumeStateStorage   = errors.New("dynamic host volume state: storage failure")
+
+	// ErrDynamicHostVolumeStateClaimed refuses the removal of a volume that a
+	// task group claim names. It wraps ErrDynamicHostVolumeStateInUse, so a
+	// caller that only knows the in-use refusal still treats it as one.
+	ErrDynamicHostVolumeStateClaimed = fmt.Errorf("%w: task group claim", ErrDynamicHostVolumeStateInUse)
 )
 
 // DynamicHostVolumeDelete is a state-only exact-key CAS descriptor.
@@ -240,10 +245,10 @@ func upsertDynamicHostVolumeClaimTxn(tx *txn, index uint64, candidate *structs.D
 // upsertPlanResultsClaims writes the claims a plan creates, inside the
 // transaction that writes its allocations. A claim is skipped, not refused,
 // when the group already holds a claim on the volume (two plans can race to
-// create one) or when the job or the volume record has gone since the plan was
-// made, so the allocations are never lost to a claim. The table index is
-// bumped only when a claim is written, and never moves backwards. The index is
-// not checked against the table: the plan applier applies a plan to its own
+// create one), when the job or the volume record has gone since the plan was
+// made, or when the volume has been marked deleting since, so the allocations
+// are never lost to a claim. The table index is bumped only when a claim is
+// written, and never moves backwards. The index is not checked against the table: the plan applier applies a plan to its own
 // snapshot at the applied Raft index plus one, which can trail the state by an
 // entry, and a refusal would drop the plan's allocations from that snapshot.
 // Raft ordering already applies the committed entries in order.
@@ -301,6 +306,12 @@ func planResultsClaimSkipped(tx *txn, candidate *structs.DynamicHostVolumeClaim)
 		return false, ErrDynamicHostVolumeStateStorage
 	}
 	if volume == nil || volume.(*structs.DynamicHostVolume).Name != candidate.VolumeName {
+		return true, nil
+	}
+	// Raft can commit the mark of a removal between the evaluation of a plan
+	// and its apply. A claim on a deleting volume would hold up the removal,
+	// and the volume is going away, so the claim is not written.
+	if volume.(*structs.DynamicHostVolume).State == structs.DynamicHostVolumeStateDeleting {
 		return true, nil
 	}
 	existing, err := tx.Get(TableDynamicHostVolumeClaims, indexJob+"_prefix", candidate.Namespace, candidate.JobID, "")
@@ -471,6 +482,23 @@ func dynamicHostVolumeClaimInUse(tx *txn, claim *structs.DynamicHostVolumeClaim)
 		}
 	}
 	return false, nil
+}
+
+// DynamicHostVolumeClaimed reports whether a task group claim names the volume,
+// whether or not an allocation holds it. It is the same check the mark and the
+// removal make, for a caller that wants to refuse before it writes anything.
+func (s *StateStore) DynamicHostVolumeClaimed(vol *structs.DynamicHostVolume) (bool, error) {
+	tx := s.db.ReadTxn()
+	defer tx.Abort()
+	return dynamicHostVolumeClaimed(tx, vol)
+}
+
+func dynamicHostVolumeClaimed(tx *txn, vol *structs.DynamicHostVolume) (bool, error) {
+	iter, err := tx.Get(TableDynamicHostVolumeClaims, dynamicHostVolumeClaimVolumeIndex+"_prefix", vol.Namespace, vol.ID, "")
+	if err != nil {
+		return false, ErrDynamicHostVolumeStateStorage
+	}
+	return iter.Next() != nil, nil
 }
 
 // DynamicHostVolumeClaimInUse reports whether an allocation holds the claim, by

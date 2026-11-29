@@ -88,7 +88,7 @@ func TestFSM_DynamicHostVolume_Lifecycle(t *testing.T) {
 		&structs.DynamicHostVolumeUpdateRequest{Volume: next})
 	must.ErrorIs(t, stale.(error), state.ErrDynamicHostVolumeStateCAS)
 
-	// A sticky claim goes with the volume.
+	// A sticky claim keeps the volume until the claim is deleted.
 	must.NoError(t, fsm.State().UpsertDynamicHostVolumeClaims(15, []*structs.DynamicHostVolumeClaim{
 		{ID: "claim-a", Namespace: "default", JobID: "job-a", TaskGroupName: "group-a", VolumeName: "data-volume-a", VolumeID: "volume-a"}}))
 
@@ -98,14 +98,25 @@ func TestFSM_DynamicHostVolume_Lifecycle(t *testing.T) {
 	must.ErrorIs(t, refused.(error), state.ErrDynamicHostVolumeStateTransition)
 	must.StrContains(t, refused.(error).Error(), `current state "ready"`)
 
-	must.Nil(t, applyDynamicHostVolume(t, fsm, 17, structs.DynamicHostVolumeMarkDeletingRequestType,
+	refused = applyDynamicHostVolume(t, fsm, 17, structs.DynamicHostVolumeMarkDeletingRequestType,
+		&structs.DynamicHostVolumeMarkDeletingRequest{Keys: []structs.DynamicHostVolumeKey{dhvFSMKey("volume-a")}, ModifyTime: 300})
+	must.ErrorIs(t, refused.(error), state.ErrDynamicHostVolumeStateClaimed)
+	must.Eq(t, structs.DynamicHostVolumeStateReady, dhvFSMGet(t, fsm, "volume-a").State)
+
+	claim, err := fsm.State().DynamicHostVolumeClaimByID(nil, "default", "claim-a")
+	must.NoError(t, err)
+	must.Nil(t, applyDynamicHostVolume(t, fsm, 18, structs.DynamicHostVolumeClaimDeleteRequestType,
+		&structs.DynamicHostVolumeClaimDeleteRequest{Claims: []structs.DynamicHostVolumeClaimKey{
+			{Namespace: "default", ID: "claim-a", ExpectedModifyIndex: claim.ModifyIndex}}}))
+
+	must.Nil(t, applyDynamicHostVolume(t, fsm, 19, structs.DynamicHostVolumeMarkDeletingRequestType,
 		&structs.DynamicHostVolumeMarkDeletingRequest{Keys: []structs.DynamicHostVolumeKey{dhvFSMKey("volume-a")}, ModifyTime: 300}))
 	must.Eq(t, structs.DynamicHostVolumeStateDeleting, dhvFSMGet(t, fsm, "volume-a").State)
 
-	must.Nil(t, applyDynamicHostVolume(t, fsm, 18, structs.DynamicHostVolumeRemoveRequestType,
+	must.Nil(t, applyDynamicHostVolume(t, fsm, 20, structs.DynamicHostVolumeRemoveRequestType,
 		&structs.DynamicHostVolumeRemoveRequest{Keys: []structs.DynamicHostVolumeKey{dhvFSMKey("volume-a")}}))
 	must.Nil(t, dhvFSMGet(t, fsm, "volume-a"))
-	claim, err := fsm.State().DynamicHostVolumeClaimByID(nil, "default", "claim-a")
+	claim, err = fsm.State().DynamicHostVolumeClaimByID(nil, "default", "claim-a")
 	must.NoError(t, err)
 	must.Nil(t, claim)
 	claimIndex, err := fsm.State().Index(state.TableDynamicHostVolumeClaims)

@@ -119,7 +119,7 @@ func hostVolumeAuditOutcome(err error, vol *structs.DynamicHostVolume) (outcome,
 		return hostVolumeOutcomeNotRecorded, ""
 	case http.StatusConflict:
 		switch {
-		case msg == hostVolumeErrInUse || msg == hostVolumeErrClaimInUse:
+		case msg == hostVolumeErrInUse || msg == hostVolumeErrClaimInUse || msg == hostVolumeErrClaimed:
 			return hostVolumeOutcomeInUse, ""
 		case msg == hostVolumeErrInProgress:
 			return hostVolumeOutcomeInProgress, ""

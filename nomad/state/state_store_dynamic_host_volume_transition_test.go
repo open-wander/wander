@@ -553,10 +553,11 @@ func TestStateStore_DynamicHostVolumeCreateBoundsDiagnostic(t *testing.T) {
 	require.Len(t, transitionGet(t, store, "volume-a").StatusDescription, structs.DynamicHostVolumeMaxDiagnosticBytes)
 }
 
-func TestStateStore_DynamicHostVolumeRemoveDeletesClaims(t *testing.T) {
+// A claim of the volume keeps it until the claim is deleted; the removal never
+// deletes a claim with the volume. A claim of another volume stays throughout.
+func TestStateStore_DynamicHostVolumeRemoveNeedsClaimsDeleted(t *testing.T) {
 	store := TestStateStore(t)
 	index := transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStateReady)
-	// A claim of another volume stays.
 	require.NoError(t, store.CreateDynamicHostVolumes(index+1, []*structs.DynamicHostVolume{transitionVolume("volume-b")}))
 	require.NoError(t, store.UpsertDynamicHostVolumeClaims(index+2, []*structs.DynamicHostVolumeClaim{
 		claimCleanupClaim("claim-a", "default", "job-a", "volume-a"),
@@ -564,17 +565,25 @@ func TestStateStore_DynamicHostVolumeRemoveDeletesClaims(t *testing.T) {
 
 	requireTransitionRefused(t, store.RemoveDynamicHostVolumes(index+3, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}),
 		structs.DynamicHostVolumeStateReady)
+	require.ErrorIs(t, store.MarkDynamicHostVolumesDeleting(index+3, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}, 600),
+		ErrDynamicHostVolumeStateClaimed)
 	require.Equal(t, []string{"claim-a", "claim-b"}, claimIDsOf(t, store))
 
-	require.NoError(t, store.MarkDynamicHostVolumesDeleting(index+4, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}, 600))
-	require.NoError(t, store.RemoveDynamicHostVolumes(index+5, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}))
+	claim, err := store.DynamicHostVolumeClaimByID(nil, "default", "claim-a")
+	require.NoError(t, err)
+	require.NoError(t, store.DeleteDynamicHostVolumeClaims(index+4, []DynamicHostVolumeClaimDelete{
+		{Namespace: "default", ID: "claim-a", ExpectedModifyIndex: claim.ModifyIndex}}))
+	require.NoError(t, store.MarkDynamicHostVolumesDeleting(index+5, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}, 600))
+	require.NoError(t, store.RemoveDynamicHostVolumes(index+6, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}))
 
 	gone, err := store.DynamicHostVolumeByID(nil, "default", "volume-a")
 	require.NoError(t, err)
 	require.Nil(t, gone)
 	require.Equal(t, []string{"claim-b"}, claimIDsOf(t, store))
-	require.Equal(t, index+5, tableIndexOf(t, store, TableDynamicHostVolumeClaims))
-	require.Equal(t, index+5, tableIndexOf(t, store, TableDynamicHostVolumes))
+	// The removal deleted no claim, so the claims index is the one of the
+	// claim delete.
+	require.Equal(t, index+4, tableIndexOf(t, store, TableDynamicHostVolumeClaims))
+	require.Equal(t, index+6, tableIndexOf(t, store, TableDynamicHostVolumes))
 }
 
 func TestStateStore_DynamicHostVolumeRemoveRefusedWhileInUse(t *testing.T) {
@@ -719,4 +728,89 @@ func TestStateStore_DynamicHostVolumeOutcomeDeleting(t *testing.T) {
 			require.True(t, before.Equal(transitionGet(t, store, "volume-a")))
 		})
 	}
+}
+
+// Owner decision: a sticky claim blocks the removal of its volume even when no
+// allocation holds it. The apply of the mark refuses it, so a claim committed
+// after the server looked is still seen, and nothing is written. A claim of
+// another volume does not block, and once the claim is deleted the mark passes.
+func TestStateStore_DynamicHostVolumeMarkDeletingRefusedWhileClaimed(t *testing.T) {
+	store := TestStateStore(t)
+	index := transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStateReady)
+	require.NoError(t, store.CreateDynamicHostVolumes(index+1, []*structs.DynamicHostVolume{transitionVolume("volume-b")}))
+	require.NoError(t, store.UpsertDynamicHostVolumeClaims(index+2, []*structs.DynamicHostVolumeClaim{
+		claimCleanupClaim("claim-a", "default", "job-a", "volume-a")}))
+	before := tableIndexOf(t, store, TableDynamicHostVolumes)
+
+	err := store.MarkDynamicHostVolumesDeleting(index+3, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}, 600)
+	require.ErrorIs(t, err, ErrDynamicHostVolumeStateClaimed)
+	require.ErrorIs(t, err, ErrDynamicHostVolumeStateInUse)
+	require.Equal(t, structs.DynamicHostVolumeStateReady, transitionGet(t, store, "volume-a").State)
+	require.Equal(t, before, tableIndexOf(t, store, TableDynamicHostVolumes))
+
+	// The whole batch is refused, the unclaimed volume included.
+	err = store.MarkDynamicHostVolumesDeleting(index+3, []structs.DynamicHostVolumeKey{transitionKey("volume-b"), transitionKey("volume-a")}, 600)
+	require.ErrorIs(t, err, ErrDynamicHostVolumeStateClaimed)
+	require.Equal(t, structs.DynamicHostVolumeStateRequested, transitionGet(t, store, "volume-b").State)
+
+	require.NoError(t, store.MarkDynamicHostVolumesDeleting(index+4, []structs.DynamicHostVolumeKey{transitionKey("volume-b")}, 600))
+
+	claim, err := store.DynamicHostVolumeClaimByID(nil, "default", "claim-a")
+	require.NoError(t, err)
+	require.NoError(t, store.DeleteDynamicHostVolumeClaims(index+5, []DynamicHostVolumeClaimDelete{
+		{Namespace: "default", ID: "claim-a", ExpectedModifyIndex: claim.ModifyIndex}}))
+	require.NoError(t, store.MarkDynamicHostVolumesDeleting(index+6, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}, 600))
+	require.Equal(t, structs.DynamicHostVolumeStateDeleting, transitionGet(t, store, "volume-a").State)
+}
+
+// A deleting volume that holds a claim, as a removal started before the owner
+// decision leaves it, is not removed: the removal refuses it the same way and
+// keeps the claim. Once the claim is deleted the removal passes.
+func TestStateStore_DynamicHostVolumeRemoveRefusedWhileClaimed(t *testing.T) {
+	store := TestStateStore(t)
+	index := transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStateDeleting)
+	require.NoError(t, store.UpsertDynamicHostVolumeClaims(index+1, []*structs.DynamicHostVolumeClaim{
+		claimCleanupClaim("claim-a", "default", "job-a", "volume-a")}))
+	before := tableIndexOf(t, store, TableDynamicHostVolumes)
+
+	err := store.RemoveDynamicHostVolumes(index+2, []structs.DynamicHostVolumeKey{transitionKey("volume-a")})
+	require.ErrorIs(t, err, ErrDynamicHostVolumeStateClaimed)
+	require.ErrorIs(t, err, ErrDynamicHostVolumeStateInUse)
+	require.Equal(t, structs.DynamicHostVolumeStateDeleting, transitionGet(t, store, "volume-a").State)
+	require.Equal(t, before, tableIndexOf(t, store, TableDynamicHostVolumes))
+	require.Equal(t, []string{"claim-a"}, claimIDsOf(t, store))
+
+	claim, err := store.DynamicHostVolumeClaimByID(nil, "default", "claim-a")
+	require.NoError(t, err)
+	require.NoError(t, store.DeleteDynamicHostVolumeClaims(index+3, []DynamicHostVolumeClaimDelete{
+		{Namespace: "default", ID: "claim-a", ExpectedModifyIndex: claim.ModifyIndex}}))
+	require.NoError(t, store.RemoveDynamicHostVolumes(index+4, []structs.DynamicHostVolumeKey{transitionKey("volume-a")}))
+	gone, err := store.DynamicHostVolumeByID(nil, "default", "volume-a")
+	require.NoError(t, err)
+	require.Nil(t, gone)
+}
+
+// DynamicHostVolumeClaimed is the read the server makes before it writes
+// anything. Only a claim of the volume itself counts.
+func TestStateStore_DynamicHostVolumeClaimedRead(t *testing.T) {
+	store := TestStateStore(t)
+	index := transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStateReady)
+	require.NoError(t, store.CreateDynamicHostVolumes(index+1, []*structs.DynamicHostVolume{transitionVolume("volume-b")}))
+	vol := transitionGet(t, store, "volume-a")
+
+	claimed, err := store.DynamicHostVolumeClaimed(vol)
+	require.NoError(t, err)
+	require.False(t, claimed)
+
+	require.NoError(t, store.UpsertDynamicHostVolumeClaims(index+2, []*structs.DynamicHostVolumeClaim{
+		claimCleanupClaim("claim-b", "default", "job-a", "volume-b")}))
+	claimed, err = store.DynamicHostVolumeClaimed(vol)
+	require.NoError(t, err)
+	require.False(t, claimed, "a claim of another volume")
+
+	require.NoError(t, store.UpsertDynamicHostVolumeClaims(index+3, []*structs.DynamicHostVolumeClaim{
+		claimCleanupClaim("claim-a", "default", "job-a", "volume-a")}))
+	claimed, err = store.DynamicHostVolumeClaimed(vol)
+	require.NoError(t, err)
+	require.True(t, claimed)
 }

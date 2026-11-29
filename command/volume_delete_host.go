@@ -65,7 +65,7 @@ func hostRemove(ui cli.Ui, client *api.Client, seam func() bool, id string, forc
 		consequence,
 	}
 	if force {
-		summary = append(summary, "The force option is set: the server may act despite claims it would otherwise refuse.")
+		summary = append(summary, "The force option is set: if the node is down, the server removes the volume without waiting for the client. Claims and allocations still block it.")
 	}
 	for _, line := range summary {
 		ui.Output(line)
