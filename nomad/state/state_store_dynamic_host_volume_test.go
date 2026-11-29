@@ -928,6 +928,43 @@ func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimSkippedWhenDeleting(
 	require.Zero(t, tableIndexOf(t, store, TableDynamicHostVolumeClaims), "a skipped claim writes nothing")
 }
 
+// A claim is written once and then only removed. A claim that was deleted is
+// not remembered: the next plan that places the group on the volume writes a
+// new claim, with its own ID, allocation and creation index, and the earlier
+// allocation is untouched.
+func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimRecreatedAfterDelete(t *testing.T) {
+	store, req, first := planResultsClaimFixture(t)
+	require.NoError(t, store.UpsertPlanResults(structs.MsgTypeTestSetup, 20, req))
+	original, err := store.DynamicHostVolumeClaimByID(nil, "default", "claim-a")
+	require.NoError(t, err)
+	require.NotNil(t, original)
+
+	require.NoError(t, store.DeleteDynamicHostVolumeClaims(30, []DynamicHostVolumeClaimDelete{
+		{Namespace: "default", ID: "claim-a", ExpectedModifyIndex: original.ModifyIndex}}))
+	require.Empty(t, claimIDsOf(t, store))
+
+	second := mock.Alloc()
+	second.Resources = &structs.Resources{}
+	second.Job = nil
+	next := dynamicHostVolumeClaimStateFixture()
+	next.ID, next.AllocationID, next.AllocationIndex = "claim-b", second.ID, 2
+	require.NoError(t, store.UpsertPlanResults(structs.MsgTypeTestSetup, 40, &structs.ApplyPlanResultsRequest{
+		AllocUpdateRequest:      structs.AllocUpdateRequest{Job: req.Job, AllocsUpdated: []*structs.Allocation{second}},
+		DynamicHostVolumeClaims: []*structs.DynamicHostVolumeClaim{next},
+	}))
+
+	require.Equal(t, []string{"claim-b"}, claimIDsOf(t, store))
+	created, err := store.DynamicHostVolumeClaimByID(nil, "default", "claim-b")
+	require.NoError(t, err)
+	require.Equal(t, second.ID, created.AllocationID)
+	require.Equal(t, uint64(2), created.AllocationIndex)
+	require.Equal(t, uint64(40), created.CreateIndex)
+	require.Equal(t, uint64(40), created.ModifyIndex)
+	kept, err := store.AllocByID(nil, first.ID)
+	require.NoError(t, err)
+	require.NotNil(t, kept, "deleting a claim does not touch the allocation")
+}
+
 func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimsAtomic(t *testing.T) {
 	t.Run("an invalid claim aborts the allocations too", func(t *testing.T) {
 		store, req, alloc := planResultsClaimFixture(t)
