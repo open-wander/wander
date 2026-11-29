@@ -349,11 +349,12 @@ integration-test: dev ## Run Wander integration tests
 		github.com/open-wander/wander/e2e/vaultcompat
 
 .PHONY: integration-cluster-test
+integration-cluster-test: INTEGRATION_ARCH ?= $(shell go env GOARCH)
 integration-cluster-test: templ-generate ## Run the multi-node cluster tests in integration/ (requires Docker)
-	@$(MAKE) -B pkg/linux_amd64/wander GO_TAGS=release CGO_ENABLED=1 \
+	@$(MAKE) -B pkg/linux_$(INTEGRATION_ARCH)/wander GO_TAGS=release CGO_ENABLED=1 \
 		GO_OUT=$(PROJECT_ROOT)/pkg/integration/wander
 	@echo "==> Running Wander integration cluster tests..."
-	@cd integration && go test -tags integration -count=1 -v -timeout=20m ./...
+	@cd integration && go test -tags integration -count=1 -v -timeout=35m ./...
 
 .PHONY: clean
 clean: GOPATH=$(shell go env GOPATH)

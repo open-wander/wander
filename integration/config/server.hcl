@@ -30,6 +30,11 @@ server {
   bootstrap_expect = 3
 }
 
+# --- TestMain bootstraps the management token after the stack is up ---
+acl {
+  enabled = true
+}
+
 consul {
   address = "127.0.0.1:8500"
 }
