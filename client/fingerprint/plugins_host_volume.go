@@ -117,6 +117,9 @@ func (f *PluginsHostVolumeFingerprint) Fingerprint(req *FingerprintRequest, resp
 		}
 	}
 
+	unhealthy := len(seen)
+	hostvolume.PublishPluginHealth(len(healthy), unhealthy)
+
 	// Removal is driven by a scan of the node's current attributes, so it is
 	// correct after a client restart and needs no state of its own.
 	if req.Node != nil {

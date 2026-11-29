@@ -508,6 +508,7 @@ func (r *dynamicHostVolumeReconciler) audit(cur *structs.DynamicHostVolume, outc
 	case registered:
 		op = hostVolumeAuditRegister
 	}
+	countHostVolumeReconcile(outcome)
 	r.srv.auditHostVolume(hostVolumeActorLeader, &hostVolumeAudit{op: op, ns: cur.Namespace, volumeID: cur.ID}, outcome, "")
 }
 
@@ -567,6 +568,9 @@ func (r *dynamicHostVolumeReconciler) wait(key string, gate bool) *dynamicHostVo
 	e.tries++
 	if gate {
 		e.gateAt = now
+		countHostVolumeReconcile(hostVolumeReconcileVersionGate)
+	} else {
+		countHostVolumeReconcile(hostVolumeReconcileRetry)
 	}
 	e.next = now.Add(r.set.delay(e.tries))
 	return e

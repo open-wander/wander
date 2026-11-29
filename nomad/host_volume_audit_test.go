@@ -86,14 +86,15 @@ func mustAuditLine(t *testing.T, line map[string]any, w auditWant) {
 	must.SliceContains(t, strings.Split(w.outcome, "|"), outcome)
 
 	want := map[string]any{"actor": w.actor, "namespace": w.ns, "operation": w.op, "outcome": outcome}
+	// Every line names the volume. A claim delete names the claim as well, and
+	// the volume the claim is of once the claim has been read.
+	want["volume_id"] = w.volumeID
+	if w.volumeID == "*" {
+		must.NotEq(t, "", got["volume_id"])
+		want["volume_id"] = got["volume_id"]
+	}
 	if w.op == "delete_claim" {
 		want["claim_id"] = w.claimID
-	} else {
-		want["volume_id"] = w.volumeID
-		if w.volumeID == "*" {
-			must.NotEq(t, "", got["volume_id"])
-			want["volume_id"] = got["volume_id"]
-		}
 	}
 	if w.reason != "" {
 		want["reason"] = w.reason
@@ -337,14 +338,15 @@ func TestHostVolumeAudit_ClaimDelete(t *testing.T) {
 	codec := rpcClient(t, s)
 
 	for _, tc := range []struct {
-		id      string
-		wantErr bool
-		outcome string
+		id       string
+		wantErr  bool
+		outcome  string
+		volumeID string
 	}{
-		{"free", false, "ok"},
-		{"held", true, "in_use"},
-		{"missing", true, "not_found"},
-		{"", true, "invalid"},
+		{"free", false, "ok", "vol-data-b"},
+		{"held", true, "in_use", "vol-data-a"},
+		{"missing", true, "not_found", ""},
+		{"", true, "invalid", ""},
 	} {
 		t.Run("claim "+tc.id, func(t *testing.T) {
 			before := len(auditLines(t, logs))
@@ -354,7 +356,7 @@ func TestHostVolumeAudit_ClaimDelete(t *testing.T) {
 			must.Eq(t, before+1, len(lines))
 			// ACLs are off, so the caller is the management identity.
 			mustAuditLine(t, lines[len(lines)-1], auditWant{
-				actor: "management", ns: "default", op: "delete_claim", outcome: tc.outcome, claimID: tc.id})
+				actor: "management", ns: "default", op: "delete_claim", outcome: tc.outcome, claimID: tc.id, volumeID: tc.volumeID})
 		})
 	}
 }
@@ -397,7 +399,7 @@ func TestHostVolumeAudit_ForwardedLogsOnce(t *testing.T) {
 	must.Len(t, 0, auditLines(t, followerLogs), must.Sprint("the follower must not log a forwarded call"))
 	lines := auditLines(t, leaderLogs)
 	must.Len(t, 3, lines)
-	mustAuditLine(t, lines[0], auditWant{actor: "management", ns: "default", op: "delete_claim", outcome: "ok", claimID: "free"})
+	mustAuditLine(t, lines[0], auditWant{actor: "management", ns: "default", op: "delete_claim", outcome: "ok", claimID: "free", volumeID: "vol-data-b"})
 	mustAuditLine(t, lines[1], auditWant{actor: "management", ns: "default", op: "delete_claim", outcome: "not_found", claimID: "missing"})
 	mustAuditLine(t, lines[2], auditWant{actor: "management", ns: "default", op: "delete", outcome: "not_found", volumeID: "missing"})
 }

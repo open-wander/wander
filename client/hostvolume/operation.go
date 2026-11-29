@@ -164,7 +164,9 @@ type Ops struct {
 // result. On every failure the result is the zero value. A failed create
 // is not retried here (DHV-B-101); retrying with the same request calls the
 // plugin again with identical inputs (DHV-B-083).
-func (o *Ops) Create(ctx context.Context, c Candidate, req OpRequest) (CreateResult, error) {
+func (o *Ops) Create(ctx context.Context, c Candidate, req OpRequest) (_ CreateResult, err error) {
+	start := time.Now()
+	defer func() { observePluginOp(c.ID, OperationCreate, outcomeOf(err), start) }()
 	params, err := validateRequest(OperationCreate, c, req, "")
 	if err != nil {
 		return CreateResult{}, err
@@ -185,7 +187,9 @@ func (o *Ops) Create(ctx context.Context, c Candidate, req OpRequest) (CreateRes
 // create call returned. Stdout is discarded; on exit 0 delete succeeds
 // whatever it printed, so deleting an already deleted volume succeeds when
 // the plugin does.
-func (o *Ops) Delete(ctx context.Context, c Candidate, req OpRequest, createdPath string) error {
+func (o *Ops) Delete(ctx context.Context, c Candidate, req OpRequest, createdPath string) (err error) {
+	start := time.Now()
+	defer func() { observePluginOp(c.ID, OperationDelete, outcomeOf(err), start) }()
 	params, err := validateRequest(OperationDelete, c, req, createdPath)
 	if err != nil {
 		return err

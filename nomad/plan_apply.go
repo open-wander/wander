@@ -795,7 +795,11 @@ func evaluateNodePlan(snap *state.StateSnapshot, plan *structs.Plan, nodeID stri
 		return fit, reason, err
 	}
 
-	return evaluateDynamicHostVolumes(snap, plan, node, existingAlloc)
+	fit, reason, err = evaluateDynamicHostVolumes(snap, plan, node, existingAlloc)
+	if !fit && err == nil {
+		countHostVolumePlanRejection(reason)
+	}
+	return fit, reason, err
 }
 
 // Bounded reasons for a node whose dynamic host volumes cannot serve a plan.

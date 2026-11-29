@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 )
 
 // BuiltinMkdirVersion is the fixed version advertised for the built-in
@@ -194,8 +195,10 @@ func (o *Ops) openManagedRoot(op string) (*os.Root, *OpError) {
 // applying ownership or mode fails, a directory this call created is
 // removed; a directory that existed before is left in place. Either way the
 // result is the zero value.
-func (o *Ops) CreateBuiltin(ctx context.Context, req OpRequest) (CreateResult, error) {
+func (o *Ops) CreateBuiltin(ctx context.Context, req OpRequest) (_ CreateResult, err error) {
 	const op = OperationCreate
+	start := time.Now()
+	defer func() { observePluginOp(BuiltinMkdirID, op, outcomeOf(err), start) }()
 	if oerr := o.validateBuiltin(op, req); oerr != nil {
 		return CreateResult{}, oerr
 	}
@@ -276,8 +279,10 @@ func (o *Ops) CreateBuiltin(ctx context.Context, req OpRequest) (CreateResult, e
 // path: the path is derived here, so a registered external directory can
 // never be reached. A missing root or directory is success. Symlinks are
 // never followed; one found at the volume name is itself removed.
-func (o *Ops) DeleteBuiltin(ctx context.Context, req OpRequest) error {
+func (o *Ops) DeleteBuiltin(ctx context.Context, req OpRequest) (err error) {
 	const op = OperationDelete
+	start := time.Now()
+	defer func() { observePluginOp(BuiltinMkdirID, op, outcomeOf(err), start) }()
 	if oerr := o.validateBuiltin(op, req); oerr != nil {
 		return oerr
 	}

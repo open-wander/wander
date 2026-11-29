@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/armon/go-metrics"
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-version"
 	"github.com/open-wander/wander/helper/constraints/semver"
@@ -290,30 +291,52 @@ func stickyRequested(requests []*structs.VolumeRequest) bool {
 }
 
 func (h *HostVolumeChecker) Feasible(candidate *structs.Node) bool {
-	feasible, reason := h.isFeasible(candidate)
+	feasible, reason, code := h.isFeasible(candidate)
 	if feasible {
 		return true
 	}
 
 	h.ctx.Metrics().FilterNode(candidate, reason)
+	// The check runs for every node and every placement, so the counter counts
+	// the checks that filtered a node, not the nodes.
+	metrics.IncrCounterWithLabels(hostVolumeFilteredMetric, 1,
+		[]metrics.Label{{Name: "reason", Value: code}})
 	return false
 }
 
+// hostVolumeFilteredMetric counts the host volume checks that filtered a node,
+// by fixed reason code. The explanation templates are unchanged; the code is
+// the label because a template names the requested source.
+var hostVolumeFilteredMetric = []string{"nomad", "scheduler", "host_volume_filtered"}
+
+// Reason codes of a host volume filter. The set is closed.
+const (
+	hostVolumeFilterNoVolume   = "no_volume"
+	hostVolumeFilterStatic     = "static_mismatch"
+	hostVolumeFilterMissing    = "volume_missing"
+	hostVolumeFilterNotReady   = "volume_not_ready"
+	hostVolumeFilterCapability = "no_capability"
+	hostVolumeFilterSticky     = "sticky"
+	hostVolumeFilterWriter     = "writer_conflict"
+	hostVolumeFilterState      = "state_error"
+)
+
 // isFeasible returns whether the node can serve every requested host volume,
-// and the bounded reason when it cannot. A reason may name a requested source
-// but never a host path, a volume ID or error text.
-func (h *HostVolumeChecker) isFeasible(n *structs.Node) (bool, string) {
+// the bounded reason when it cannot, and the fixed code of that reason. A
+// reason may name a requested source but never a host path, a volume ID or
+// error text.
+func (h *HostVolumeChecker) isFeasible(n *structs.Node) (bool, string, string) {
 	rLen := len(h.volumes)
 	hLen := len(n.HostVolumes)
 
 	// Fast path: Requested no volumes. No need to check further.
 	if rLen == 0 {
-		return true, ""
+		return true, "", ""
 	}
 
 	// Fast path: Requesting more volumes than the node has, can't meet the criteria.
 	if rLen > hLen {
-		return false, FilterConstraintHostVolumes
+		return false, FilterConstraintHostVolumes, hostVolumeFilterNoVolume
 	}
 
 	// The proposed allocations of the node are read at most once, and only
@@ -324,25 +347,25 @@ func (h *HostVolumeChecker) isFeasible(n *structs.Node) (bool, string) {
 	for source, requests := range h.volumes {
 		nodeVolume, ok := n.HostVolumes[source]
 		if !ok {
-			return false, FilterConstraintHostVolumes
+			return false, FilterConstraintHostVolumes, hostVolumeFilterNoVolume
 		}
 
 		if nodeVolume.ID == "" {
 			if !staticHostVolumeFeasible(nodeVolume, requests) {
-				return false, FilterConstraintHostVolumes
+				return false, FilterConstraintHostVolumes, hostVolumeFilterStatic
 			}
 			continue
 		}
 
-		vol, reason := h.dynamicHostVolumeReason(n, source, nodeVolume.ID, requests)
+		vol, reason, code := h.dynamicHostVolumeReason(n, source, nodeVolume.ID, requests)
 		if reason != "" {
-			return false, reason
+			return false, reason, code
 		}
 
 		// The sticky rule reuses the ordinary reason, so a node it filters is
 		// indistinguishable from one with no compatible volume.
 		if !h.stickyAllowed(source, requests, nodeVolume.ID) {
-			return false, FilterConstraintHostVolumes
+			return false, FilterConstraintHostVolumes, hostVolumeFilterSticky
 		}
 
 		if !vol.HasSingleWriterCapability() {
@@ -355,7 +378,7 @@ func (h *HostVolumeChecker) isFeasible(n *structs.Node) (bool, string) {
 			if err != nil {
 				// Fail closed: without the allocations the volume cannot be
 				// shown to be free.
-				return false, fmt.Sprintf(FilterConstraintDynamicHostVolumeWriterTemplate, source)
+				return false, fmt.Sprintf(FilterConstraintDynamicHostVolumeWriterTemplate, source), hostVolumeFilterState
 			}
 			proposed = structs.DynamicHostVolumeWriterHolders(stored, h.ctx.Plan(), n.ID)
 			proposedLoaded = true
@@ -364,12 +387,12 @@ func (h *HostVolumeChecker) isFeasible(n *structs.Node) (bool, string) {
 		// carry no job, so the job being placed stands in for them.
 		for _, req := range requests {
 			if structs.DynamicHostVolumeWriterConflict(vol, req, "", proposed, h.ctx.Plan().Job) {
-				return false, fmt.Sprintf(FilterConstraintDynamicHostVolumeWriterTemplate, source)
+				return false, fmt.Sprintf(FilterConstraintDynamicHostVolumeWriterTemplate, source), hostVolumeFilterWriter
 			}
 		}
 	}
 
-	return true, ""
+	return true, "", ""
 }
 
 // staticHostVolumeFeasible applies the rules for a host volume from the agent
@@ -387,10 +410,10 @@ func staticHostVolumeFeasible(volume *structs.ClientHostVolumeConfig, requests [
 	return true
 }
 
-// dynamicHostVolumeReason returns the record and the filter reason when the
-// dynamic volume advertised by the node cannot serve the requests, or "" when
-// it can.
-func (h *HostVolumeChecker) dynamicHostVolumeReason(n *structs.Node, source, id string, requests []*structs.VolumeRequest) (*structs.DynamicHostVolume, string) {
+// dynamicHostVolumeReason returns the record and the filter reason, with its
+// code, when the dynamic volume advertised by the node cannot serve the
+// requests, or "" when it can.
+func (h *HostVolumeChecker) dynamicHostVolumeReason(n *structs.Node, source, id string, requests []*structs.VolumeRequest) (*structs.DynamicHostVolume, string, string) {
 	// The record is read from the namespace of the job, so a record of another
 	// namespace is indistinguishable from an absent one.
 	vol, err := h.ctx.State().DynamicHostVolumeByID(memdb.NewWatchSet(), h.namespace, id)
@@ -400,13 +423,13 @@ func (h *HostVolumeChecker) dynamicHostVolumeReason(n *structs.Node, source, id 
 
 	switch structs.DynamicHostVolumeUsableBy(vol, n.ID, source, requests) {
 	case structs.DynamicHostVolumeUseMissing:
-		return nil, fmt.Sprintf(FilterConstraintDynamicHostVolumeMissingTemplate, source)
+		return nil, fmt.Sprintf(FilterConstraintDynamicHostVolumeMissingTemplate, source), hostVolumeFilterMissing
 	case structs.DynamicHostVolumeUseNotReady:
-		return nil, fmt.Sprintf(FilterConstraintDynamicHostVolumeNotReadyTemplate, source)
+		return nil, fmt.Sprintf(FilterConstraintDynamicHostVolumeNotReadyTemplate, source), hostVolumeFilterNotReady
 	case structs.DynamicHostVolumeUseNoCapability:
-		return nil, fmt.Sprintf(FilterConstraintDynamicHostVolumeCapabilityTemplate, source)
+		return nil, fmt.Sprintf(FilterConstraintDynamicHostVolumeCapabilityTemplate, source), hostVolumeFilterCapability
 	}
-	return vol, ""
+	return vol, "", ""
 }
 
 type CSIVolumeChecker struct {

@@ -1725,7 +1725,35 @@ node update on every server.
 - PATTERN: review - a mutation that survives is a finding about what a
   test pins; name the mechanism in the test comment.
 
+## 2026-11-29 — Task 6.2 complete
+
+- #117 (6.1) merged. First 6.2 run stopped BLOCKED: the worker read the
+  latest chat message (about the 1.0 PRD) as its task. Rerun with an
+  explicit owner instruction in the scope.
+- Metrics (all labels from closed sets; never volume name, ID, path,
+  parameters, job, node or error text, pinned by in-memory sink tests):
+  nomad.host_volume.operation{operation,outcome} counted in the audit
+  hook, so metric and audit line share one outcome; leader-only gauges
+  nomad.host_volume.volumes{namespace,state} and .claims{namespace};
+  nomad.host_volume.reconcile{outcome}; nomad.host_volume.plan_rejected
+  {reason: unusable|writer|sticky}; nomad.scheduler.host_volume_filtered
+  {reason} with explanation templates unchanged; client plugin duration
+  and counter {plugin_id,operation,outcome}, plugin health and tombstone
+  gauges.
+- Diagnostics: sanitize() adds a fixed truncation marker within the
+  256-byte cap; the FSM 1024-byte bound is unchanged (raft determinism).
+- Audit: claim delete now records volume_id beside claim_id.
+- Review MINOR. Process deviation: tests were written with the code,
+  not red-first; 27 overlay mutations plus 6 by the reviewer were all
+  caught. Fixed: stale gauges on a former leader documented; two sink
+  tests now compare only their own metric names.
+- Inherited code: one line in leader.go, the rejection count in
+  plan_apply.go, codes beside the reason text in scheduler/feasible.go,
+  one gauge call in client/fingerprint/plugins_host_volume.go.
+- PATTERN: workflow - put an explicit owner instruction in the scope;
+  agents may read the latest chat message as their task.
+
 ## Resume point
 
 - Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phases 4 and 5 are done; 6.1 is done. Next: 6.2, then 6.3, 6.4 and the 0.1.2 release.
+- Phases 4 and 5 are done; 6.1 and 6.2 are done. Next: 6.3, 6.4 and the 0.1.2 release.

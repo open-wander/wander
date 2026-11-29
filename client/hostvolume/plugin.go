@@ -349,6 +349,17 @@ type Runner struct {
 // PATH, and a healthy plugin exits 0 with a JSON object such as
 // {"version": "0.0.1"} on stdout (see ParseVersion).
 func (r Runner) Fingerprint(ctx context.Context, c Candidate) Result {
+	start := time.Now()
+	res := r.fingerprint(ctx, c)
+	outcome := OutcomeOK
+	if res.Diag != nil {
+		outcome = outcomeLabel(res.Diag.Reason)
+	}
+	observePluginOp(c.ID, OperationFingerprint, outcome, start)
+	return res
+}
+
+func (r Runner) fingerprint(ctx context.Context, c Candidate) Result {
 	timeout := r.Timeout
 	if timeout <= 0 {
 		timeout = DefaultFingerprintTimeout
@@ -396,20 +407,43 @@ func (r Runner) Fingerprint(ctx context.Context, c Candidate) Result {
 	return Result{ID: c.ID, Version: v, Healthy: true}
 }
 
+// truncationMarker ends a diagnostic that was cut, so a reader knows output
+// was dropped. It counts toward MaxDiagDetail.
+const truncationMarker = " [truncated]"
+
 // sanitize returns at most MaxDiagDetail bytes of b with control characters
-// and invalid UTF-8 replaced by spaces.
+// and invalid UTF-8 replaced by spaces. When printable output was dropped, the
+// result ends with truncationMarker and is still within MaxDiagDetail.
 func sanitize(b []byte) string {
+	s, cut := sanitizeTo(b, MaxDiagDetail)
+	if !cut {
+		return s
+	}
+	s, _ = sanitizeTo(b, MaxDiagDetail-len(truncationMarker))
+	return s + truncationMarker
+}
+
+// sanitizeTo cleans at most limit bytes of b. It reports whether anything
+// other than whitespace was left out, by the limit or at a rune boundary.
+func sanitizeTo(b []byte, limit int) (string, bool) {
 	var sb strings.Builder
-	for len(b) > 0 && sb.Len() < MaxDiagDetail {
+	for len(b) > 0 {
 		r, n := utf8.DecodeRune(b)
-		b = b[n:]
+		clean := r
 		if r == utf8.RuneError || !unicode.IsPrint(r) {
-			r = ' '
+			clean = ' '
 		}
-		if sb.Len()+utf8.RuneLen(r) > MaxDiagDetail {
+		if sb.Len()+utf8.RuneLen(clean) > limit {
 			break
 		}
-		sb.WriteRune(r)
+		b = b[n:]
+		sb.WriteRune(clean)
 	}
-	return strings.TrimSpace(sb.String())
+	cut := false
+	for len(b) > 0 && !cut {
+		r, n := utf8.DecodeRune(b)
+		b = b[n:]
+		cut = r != utf8.RuneError && unicode.IsPrint(r) && !unicode.IsSpace(r)
+	}
+	return strings.TrimSpace(sb.String()), cut
 }
