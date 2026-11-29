@@ -66,3 +66,34 @@ jobs:
           path: integration/results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The rolling upgrade from the published Wander 0.1.1 to this build. It
+  # downloads the release over https and checks it against the sums pinned in
+  # integration/upgrade; the download needs no token.
+  upgrade:
+    name: upgrade (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Install templ
+        run: make templ-deps
+      - name: Run the rolling upgrade test
+        run: make integration-upgrade-test
+      - name: Upload container logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: integration-upgrade-results-${{ matrix.os }}
+          path: integration/results/
+          if-no-files-found: ignore
+          retention-days: 7

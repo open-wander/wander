@@ -1,0 +1,24 @@
+# -------------------------------------------------------------------------------
+# wander-it-node:upgrade -- the integration node with both Wander binaries
+#
+# Project: Wander
+#
+# Built on wander-it-node:local, whose /usr/local/bin/wander is the checkout's
+# binary. This image keeps the checkout's binary at /opt/wander/checkout/wander,
+# adds the published 0.1.1 binary at /opt/wander/0.1.1/wander and points
+# /usr/local/bin/wander at 0.1.1, so every node starts as 0.1.1. The upgrade
+# test upgrades a node in place by pointing the symlink at the checkout's binary
+# and restarting the agent, which keeps the container, its data directory, its
+# Consul agent and dockerd. The build context holds this file and the 0.1.1
+# binary as wander-0.1.1.
+# -------------------------------------------------------------------------------
+
+FROM wander-it-node:local
+
+RUN mkdir -p /opt/wander/0.1.1 /opt/wander/checkout && \
+    mv /usr/local/bin/wander /opt/wander/checkout/wander
+
+# --- the test writes this with mode 0755; COPY keeps it ---
+COPY wander-0.1.1 /opt/wander/0.1.1/wander
+
+RUN ln -s /opt/wander/0.1.1/wander /usr/local/bin/wander

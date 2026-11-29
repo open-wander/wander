@@ -1608,6 +1608,7 @@ fails. All names and IDs in the tests are synthetic.
 | `TestHostVolumes_LeaderFailoverDuringDelete` | DHV-T-603 | The leader is stopped while a delete is in flight; record and directory are gone and the client ran exactly one plugin delete |
 | `TestHostVolumes_NodeDownForceDelete` | DHV-T-604 | Force is refused while the node is ready, a delete is refused while it is down, force removes the record only, and the directory is reported as an orphan and removed |
 | `TestHostVolumes_DeleteVersusDeregister` | DHV-T-605 | Each call is refused for the other kind; delete removes the directory, deregister keeps it |
+| `TestUpgrade_Rolling` (build tag `upgrade`, `make integration-upgrade-test`) | DHV-T-700 to DHV-T-704 | A cluster on the published 0.1.1 release with jobs running is upgraded one server and then one client at a time to this build: the cluster stays whole and no task restarts, create and register are refused with 503 while a server is on 0.1.1, a create with 0.1.1 clients is recorded as failed with `no_eligible_node: plugin_unhealthy=3`, the clients keep their node IDs and allocs, and the upgraded cluster creates, writes and reads a volume. The release binary is checked against sums pinned in `integration/upgrade/wander_0.1.1_SHA256SUMS` |
 
 ### Timing
 

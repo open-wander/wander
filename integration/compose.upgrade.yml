@@ -1,0 +1,27 @@
+# -------------------------------------------------------------------------------
+# compose.upgrade.yml -- overlay for the rolling upgrade test
+#
+# Project: Wander
+#
+# Used with compose.yml and NODE_IMAGE=wander-it-node:upgrade. Clients start on
+# Wander 0.1.1, which rejects the two host volume directory keys of
+# client.hcl, so they mount a config without them and carry the keys in a
+# second file the test copies into /etc/wander when it upgrades the client.
+# -------------------------------------------------------------------------------
+
+services:
+  wander-client-1:
+    volumes:
+      - ./config/client-0.1.1.hcl:/etc/wander/agent.hcl:ro
+      - ./config/client-host-volumes.hcl:/opt/wander/host-volumes.hcl:ro
+      - client-1-docker:/var/lib/docker
+  wander-client-2:
+    volumes:
+      - ./config/client-0.1.1.hcl:/etc/wander/agent.hcl:ro
+      - ./config/client-host-volumes.hcl:/opt/wander/host-volumes.hcl:ro
+      - client-2-docker:/var/lib/docker
+  wander-client-3:
+    volumes:
+      - ./config/client-0.1.1.hcl:/etc/wander/agent.hcl:ro
+      - ./config/client-host-volumes.hcl:/opt/wander/host-volumes.hcl:ro
+      - client-3-docker:/var/lib/docker
