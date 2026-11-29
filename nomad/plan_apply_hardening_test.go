@@ -119,14 +119,14 @@ func submitPlansTogether(t *testing.T, s *Server, plans ...*structs.Plan) []*str
 	var wg sync.WaitGroup
 	for i, plan := range plans {
 		wg.Add(1)
-		go func() {
+		go func(i int, plan *structs.Plan) {
 			defer wg.Done()
 			<-start
 			resp := &structs.PlanResponse{}
 			errs[i] = s.RPC("Plan.Submit", &structs.PlanRequest{
 				Plan: plan, WriteRequest: structs.WriteRequest{Region: "global"}}, resp)
 			resps[i] = resp
-		}()
+		}(i, plan)
 	}
 	close(start)
 	done := make(chan struct{})
