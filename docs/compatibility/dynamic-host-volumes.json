@@ -24,29 +24,56 @@
     {"id":"SRC-requirements","category":"wander_requirement","locator":"docs/compatibility/dynamic-host-volumes-provenance.md#requirements","date":"2026-11-08","scope":"Authorized PRD inventory; US-001..018, FR-1..36, section 6.5","summary":"Wander intended acceptance criteria; not upstream behavior.","limitations":"Does not resolve missing public contract evidence."}
   ],
   "test_cases": [
-    {"id":"DHV-T-001","scenario":"Synthetic http_api list using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for list.","status":"planned","synthetic":true},
-    {"id":"DHV-T-002","scenario":"Synthetic http_api read using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for read.","status":"planned","synthetic":true},
+    {"id":"DHV-T-001","scenario":"Synthetic volumes in two namespaces listed through the real mux with the management token, a reader of one namespace, a token with no capability and no token, with and without filters and bad query values.","expected_outcome":"A bare array of stubs without the host path, query headers set, an empty result as [], fixed 400 texts for bad queries, 405 for DELETE, 403 `Permission denied` for a caller without read, and no record or table index changed by a list.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeList","synthetic":true},
+    {"id":"DHV-T-002","scenario":"Synthetic volumes read through the real mux by ID, in the wrong namespace, with a wildcard namespace, with other methods and with several tokens.","expected_outcome":"The volume with its host path and the query headers; 404 `volume not found` with the index still set; 400 for a wildcard namespace; 405 for other methods; 403 before the lookup for a caller without read; force is not read; a read changes nothing.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeGet","synthetic":true},
     {"id":"DHV-T-003","scenario":"Synthetic http_api create using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for create.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeCreate_Response","synthetic":true},
     {"id":"DHV-T-004","scenario":"Synthetic http_api register using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for register.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeRegister_Ready","synthetic":true},
     {"id":"DHV-T-005","scenario":"Synthetic http_api update using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected update outcome.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_Update","synthetic":true},
     {"id":"DHV-T-006","scenario":"Synthetic http_api deregister using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected deregister outcome.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeRemove","synthetic":true},
-    {"id":"DHV-T-007","scenario":"Synthetic http_api claim-read using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected claim-read outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-007","scenario":"Synthetic claims read with every method on the claim path and through the claim list narrowed by claim_id.","expected_outcome":"Every method on the claim path is 405 `Invalid method`, an empty or extra segment and the singular path are 404, the claim list with claim_id is the only read of one claim, and no claim is changed.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeClaimRead","synthetic":true},
     {"id":"DHV-T-008","scenario":"Synthetic http_api delete-path-conflict using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected delete-path-conflict outcome.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeRemove","synthetic":true},
     {"id":"DHV-T-009","scenario":"Synthetic http_api claim-delete-path-conflict using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected claim-delete-path-conflict outcome.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimDelete","synthetic":true},
     {"id":"DHV-T-010","scenario":"Synthetic http_api force using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected force outcome.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeRemove","synthetic":true},
-    {"id":"DHV-T-011","scenario":"Synthetic http_api PolicyOverride using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected PolicyOverride outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-012","scenario":"Synthetic http_api namespace using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected namespace outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-013","scenario":"Synthetic http_api region using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected region outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-014","scenario":"Synthetic http_api prefix using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected prefix outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-015","scenario":"Synthetic http_api blocking-index using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected blocking-index outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-016","scenario":"Synthetic http_api pagination using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected pagination outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-017","scenario":"Synthetic http_api malformed-ID using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected malformed-ID outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-018","scenario":"Synthetic http_api missing-node using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected missing-node outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-019","scenario":"Synthetic http_api invalid-state-transition using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected invalid-state-transition outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-020","scenario":"Synthetic http_api permission-denied using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected permission-denied outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-021","scenario":"Synthetic http_api unavailable-plugin using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected unavailable-plugin outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-011","scenario":"Synthetic create, register and update bodies with PolicyOverride true, false, absent and of the wrong type, sent by tokens that hold only the capability of the call or only sentinel-override.","expected_outcome":"PolicyOverride true adds the fixed warning and needs no capability beyond the call, false and absent add none, the stored result equals the result without it, sentinel-override alone is 403, and a value of the wrong type is 400.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumePolicyOverride","synthetic":true},
+    {"id":"DHV-T-012","scenario":"Synthetic volumes in two namespaces read, created and deleted with the default namespace, a named one, a wildcard, a namespace that is not stored and a token scoped to one namespace.","expected_outcome":"The default namespace applies when none is named, a wildcard is a fixed 400 for every call that names one volume, a create in an unknown namespace is 400 `namespace not found`, a volume in another namespace is 404 and a token is scoped to its own namespace.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeNamespace","synthetic":true},
+    {"id":"DHV-T-013","scenario":"Synthetic calls on every volume and claim route with a region that has no server, with and without a token, and with a region named in the body.","expected_outcome":"A region with no server is a 500 `No path to region` before the token is checked and changes nothing, the own region is accepted, and a Region key in the body is not read and is named in Warnings.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeRegion","synthetic":true},
+    {"id":"DHV-T-014","scenario":"Synthetic volumes listed by ID prefix in one namespace and in all, by a token that reads one namespace, and read or removed by a prefix of an ID.","expected_outcome":"A prefix narrows a list and never widens what a token may read, is case-sensitive, a NUL byte is a fixed 400, and a read or removal by a prefix of an ID is 404 `volume not found`.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumePrefix","synthetic":true},
+    {"id":"DHV-T-015","scenario":"Synthetic claims and volumes with a blocking list and a blocking read, woken by a claim delete and by a volume update.","expected_outcome":"A claim delete neither wakes the query nor moves the volume table index, the query ends at its wait with the unchanged index, and a volume update wakes it with a higher index and the query headers.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeBlocking","synthetic":true},
+    {"id":"DHV-T-016","scenario":"Synthetic volumes in two namespaces paged with per_page and next_token, with filters, with unreadable paging input and by a token that reads one namespace.","expected_outcome":"Pages walk the result once in namespace and ID order with the token only while more remain, the token keeps its filters, unreadable paging input gives the documented results, a token pages only what it may read and paging changes nothing.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumePagination","synthetic":true},
+    {"id":"DHV-T-017","scenario":"Synthetic volume paths with a NUL byte, an encoded slash, a doubled slash, a dot segment, a prefix, a different case, a non-ASCII or over-long ID and a stored ID that is not a UUID.","expected_outcome":"Each path gets the status and fixed text the real mux and handler produce, the mux redirects a doubled slash and a dot segment, a stored non-UUID ID is read, and no refusal writes or removes anything.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeMalformedID","synthetic":true},
+    {"id":"DHV-T-018","scenario":"Synthetic create and register naming a node that is not stored, and delete and deregister of volumes whose node is gone, with and without force.","expected_outcome":"A create or register on a missing node is 400 `node_not_found` and writes nothing, a removal without force is 400 naming the node and changes nothing, and with force the volume is removed with no client.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeMissingNode","synthetic":true},
+    {"id":"DHV-T-019","scenario":"Synthetic volumes in every state updated through create and register and removed through delete and deregister, including a volume with no state and a State in the body.","expected_outcome":"An update is accepted only from ready and the others are 409 naming the state with the record and the index unchanged, a removal is accepted from every named state, a volume with no state is 409 `volume changed concurrently, retry`, and a State in the body is not applied.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeInvalidTransition","synthetic":true},
+    {"id":"DHV-T-020","scenario":"Synthetic volumes and claims called on every route by no token, an unknown token, a token with another capability, a token for another namespace and a token with only sentinel-override.","expected_outcome":"Every route answers 403 with the body `Permission denied` and no X-Nomad-Index header, and no volume or claim is changed.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumePermissionDenied","synthetic":true},
+    {"id":"DHV-T-021","scenario":"Synthetic create of a plugin that no eligible node runs, naming a ready node and naming a pool, followed by a read and an update of the stored result.","expected_outcome":"HTTP 200 with a stored volume in state failed and a StatusDescription `no_eligible_node: <reason>=<count>`, listed and readable, and a later update is 409 `volume state is \"failed\"`.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeUnavailablePlugin","synthetic":true},
     {"id":"DHV-T-022","scenario":"Synthetic volumes on unknown, down and disconnected nodes and a deleting volume, each with a live allocation that mounts it, deleted and deregistered with and without force.","expected_outcome":"Every call is 409 `volume in use`, the table is unchanged and no client is called.","status":"implemented","path":"nomad/host_volume_delete_test.go","name":"TestHostVolumeRemove_InUseRefused","synthetic":true},
-    {"id":"DHV-T-023","scenario":"Synthetic http_api model.ID using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected model.ID outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-023","scenario":"Synthetic creates, a create naming an ID that is not stored, and updates naming stored IDs in the exact and a different case.","expected_outcome":"The server assigns a UUID to each create, a chosen ID that is not stored is 404 `volume not found` with nothing written, an ID is matched exactly, an update keeps its ID, and a write reply carries no query headers.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeID","synthetic":true},
+    {"id":"DHV-T-900","scenario":"Synthetic volumes in the states requested, pending, ready, unavailable, deleting and failed, listed and read through the real mux.","expected_outcome":"Each state is listed and read with its State, and the reads change neither a record nor the table index.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeLifecycleReads","synthetic":true},
+    {"id":"DHV-T-901","scenario":"Twelve synthetic updates of one ready volume, each with a different parameter, sent together through the real mux.","expected_outcome":"Each reply is 200 or a 409 with one of two fixed texts, at least one update is applied, the stored ModifyIndex is the highest index of a 200 reply and the stored parameters are those of an applied update.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeUpdateRace","synthetic":true},
+    {"id":"DHV-T-902","scenario":"Ten synthetic deletes of one volume and ten deletes of one claim, each sent together through the real mux.","expected_outcome":"Each reply is 200 with an empty body, 404 for the missing record or 409 with a fixed text, at least one delete is applied and the record is gone.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumeDeleteRace","synthetic":true},
+    {"id":"DHV-T-903","scenario":"Two synthetic servers in two regions, with calls to the first that name the second, and a call that names a region with no server.","expected_outcome":"List, read, create and delete are run by the region they name and change no other, and a region with no server is a plain `No path to region` error with no code.","status":"implemented","path":"nomad/host_volume_region_test.go","name":"TestHostVolume_ForwardedToRegion","synthetic":true},
+    {"id":"DHV-T-904","scenario":"Synthetic volumes called through the real mux with GET, other methods, extra segments and a wildcard namespace.","expected_outcome":"The documented read routes answer 200, 404 or 400 as listed, and the write and removal routes answer 405 to GET.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolume_Routes","synthetic":true},
+    {"id":"DHV-T-905","scenario":"Synthetic volumes listed with prefix, filter, per_page and next_token.","expected_outcome":"Prefix and filter narrow the list and a page and its token continue it.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeList_Query","synthetic":true},
+    {"id":"DHV-T-906","scenario":"Synthetic create and register bodies that are empty, malformed, repeated, of the wrong type or without a volume.","expected_outcome":"Each is 400 `invalid request body` or `missing volume` and no record or table index changes.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_InvalidInput","synthetic":true},
+    {"id":"DHV-T-907","scenario":"Synthetic create, register and update calls by tokens holding one capability each.","expected_outcome":"Create needs create or write, register needs register or write, an update needs the capability of its call, and a refusal is 403 `Permission denied`.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_ACL","synthetic":true},
+    {"id":"DHV-T-908","scenario":"Synthetic bodies that carry a token or a namespace at the top level.","expected_outcome":"Neither sets a field of the request: the management secret in the body is not a credential and the namespace is that of the query.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_BodyCannotSetRequestFields","synthetic":true},
+    {"id":"DHV-T-909","scenario":"Synthetic creates with a namespace in the volume, in the query, and in both.","expected_outcome":"The volume namespace is the request namespace when the query has none, and two different namespaces are 400 with nothing written.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_Namespace","synthetic":true},
+    {"id":"DHV-T-910","scenario":"Synthetic bodies one byte over and exactly at the body limit.","expected_outcome":"A body over 1 MiB is 400 before any RPC call and one at the limit is read in full.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_BodyLimit","synthetic":true},
+    {"id":"DHV-T-911","scenario":"Synthetic volumes and claims with blocking list and get RPCs woken by volume writes and a claim write.","expected_outcome":"A volume write wakes a blocking list and get, and a claim write neither wakes it nor moves its index.","status":"implemented","path":"nomad/host_volume_endpoint_test.go","name":"TestHostVolumeEndpoint_Blocking","synthetic":true},
+    {"id":"DHV-T-912","scenario":"Synthetic list RPCs with a NUL byte in the namespace or the prefix.","expected_outcome":"Each is the coded 400 `invalid namespace or prefix`.","status":"implemented","path":"nomad/host_volume_endpoint_test.go","name":"TestHostVolumeEndpoint_List_NULInKey","synthetic":true},
+    {"id":"DHV-T-913","scenario":"Every pair of volume states checked against the table of allowed transitions.","expected_outcome":"Only the listed transitions are allowed.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_transition_test.go","name":"TestStateStore_DynamicHostVolumeTransitionTable","synthetic":true},
+    {"id":"DHV-T-914","scenario":"Every state command applied to a volume in every state.","expected_outcome":"A command is accepted only from its listed states, a refusal names the current state and changes nothing.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_transition_test.go","name":"TestStateStore_DynamicHostVolumeCommandsPerState","synthetic":true},
+    {"id":"DHV-T-915","scenario":"A synthetic update whose volume is changed by another writer between the read and the apply.","expected_outcome":"The update is 409 `volume changed concurrently, retry` and the other writer's record is kept.","status":"implemented","path":"nomad/host_volume_create_test.go","name":"TestHostVolume_UpdateConflict","synthetic":true},
+    {"id":"DHV-T-916","scenario":"Synthetic requested and failed volumes with no node removed without force.","expected_outcome":"Both are removed with no client call.","status":"implemented","path":"nomad/host_volume_delete_test.go","name":"TestHostVolumeRemove_NoNode","synthetic":true},
+    {"id":"DHV-T-917","scenario":"Synthetic coded RPC errors, direct and forwarded as text, passed through the handler wrapper.","expected_outcome":"Each of 400, 403, 404, 409, 500, 502 and 503 keeps its status and fixed text.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_CodedErrors","synthetic":true},
+    {"id":"DHV-T-918","scenario":"Synthetic list and get RPCs by tokens with each host volume capability, a shorthand policy, a deny and no token.","expected_outcome":"Read, create, register and write allow both calls, delete alone does not, and every refusal is `Permission denied`.","status":"implemented","path":"nomad/host_volume_endpoint_test.go","name":"TestHostVolumeEndpoint_ACL","synthetic":true},
+    {"id":"DHV-T-919","scenario":"Synthetic delete and deregister RPCs by tokens with each host volume capability.","expected_outcome":"Delete and write allow a removal, the other capabilities do not.","status":"implemented","path":"nomad/host_volume_delete_test.go","name":"TestHostVolumeRemove_ACL","synthetic":true},
+    {"id":"DHV-T-920","scenario":"Synthetic create and register routes called with every method, extra segments and an empty body.","expected_outcome":"Only PUT and POST reach the handler, other methods are 405 and an extra segment is 404.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeWrite_Routes","synthetic":true},
+    {"id":"DHV-T-921","scenario":"Synthetic removals of an unknown volume, with no ID, with a wildcard namespace, in another namespace and while another operation holds the volume.","expected_outcome":"404, 400, 400, 404 and 409 `operation in progress` with the volume kept.","status":"implemented","path":"nomad/host_volume_delete_test.go","name":"TestHostVolumeRemove_Errors","synthetic":true},
+    {"id":"DHV-T-922","scenario":"Synthetic list and get RPCs against a table that was never written.","expected_outcome":"Both report index 1.","status":"implemented","path":"nomad/host_volume_endpoint_test.go","name":"TestHostVolumeEndpoint_IndexNeverBelowOne","synthetic":true},
+    {"id":"DHV-T-923","scenario":"Synthetic updates of volumes in every state but ready, through create and register.","expected_outcome":"Each is 409 naming the state, and the record and the table index are unchanged.","status":"implemented","path":"nomad/host_volume_create_test.go","name":"TestHostVolume_UpdateRefusedByState","synthetic":true},
+    {"id":"DHV-T-924","scenario":"A synthetic removal repeated on a volume that is already deleting.","expected_outcome":"The repeat is accepted and the record is removed.","status":"implemented","path":"nomad/host_volume_delete_test.go","name":"TestHostVolumeRemove_RepeatOfDeletingVolume","synthetic":true},
+    {"id":"DHV-T-925","scenario":"Synthetic removals of volumes on a node that is gone, with and without force, and with force on a node that is not gone.","expected_outcome":"Force removes the volume with no client call, without it the call is refused before any write, and force on a live node is refused naming the status.","status":"implemented","path":"nomad/host_volume_delete_test.go","name":"TestHostVolumeRemove_Force","synthetic":true},
+    {"id":"DHV-T-926","scenario":"A synthetic volume written between two pages of a listing.","expected_outcome":"The next page continues from the key in its token and neither repeats nor skips a volume.","status":"implemented","path":"command/agent/host_volume_http_contract_test.go","name":"TestHTTPContract_HostVolumePageStability","synthetic":true},
     {"id":"DHV-T-024","scenario":"Synthetic http_api model.Name using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected model.Name outcome.","status":"planned","synthetic":true},
     {"id":"DHV-T-025","scenario":"Synthetic http_api model.Namespace using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected model.Namespace outcome.","status":"planned","synthetic":true},
     {"id":"DHV-T-026","scenario":"Synthetic http_api model.NodeID using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected model.NodeID outcome.","status":"planned","synthetic":true},
@@ -405,16 +432,16 @@
       "surface": "http_api",
       "operation_field": "list",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for list that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"GET /v1/volumes?type=host","evidence_refs":["SRC-api"],"test_ids":["DHV-T-001"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001"]},
-        "auth": {"status":"documented","value":"namespace:host-volume-read","evidence_refs":["SRC-api"],"test_ids":["DHV-T-001"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001"]}
+        "contract": {"status":"documented","value":"GET /v1/volumes?type=host","evidence_refs":["SRC-api"],"test_ids":["DHV-T-001","DHV-T-904"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the query parameters are namespace (default `default`; `*` lists every namespace the token may read), prefix, node_id, node_pool, filter, per_page and next_token, and the blocking parameters index and wait; node_id and node_pool narrow the list and an unknown value gives an empty list; no body is read; an index or wait that is not valid is 400 `Invalid index` or `Invalid wait time`; other values of type keep the existing volume behaviour.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001","DHV-T-905","DHV-T-016","DHV-T-014"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: HTTP 200 with a bare JSON array of volume stubs (ID, Name, Namespace, NodeID, NodePool, PluginID, State, CapacityBytes, CreateIndex, ModifyIndex, CreateTime, ModifyTime; no host path) ordered by namespace and ID; an empty result is `[]`, never null; X-Nomad-Index, X-Nomad-KnownLeader and X-Nomad-LastContact are set, and X-Nomad-NextToken while a page has more; the table index is never below 1.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001","DHV-T-015","DHV-T-016","DHV-T-922"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 400 `invalid namespace or prefix` for a NUL byte in either, 400 `Invalid index` or `Invalid wait time`, 400 with the parser text after `failed to create result paginator` for a filter that does not parse, 403 `Permission denied`, 405 for DELETE and 500 `No path to region` for a region with no server.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001","DHV-T-912","DHV-T-013"],"implementation":"implemented"},
+        "auth": {"status":"documented","value":"namespace:host-volume-read","evidence_refs":["SRC-api"],"test_ids":["DHV-T-001","DHV-T-918","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: a list takes no lock and reads one snapshot of the volume table. A blocking query returns when the volume table index passes the index asked for; a claim write does not wake it and does not move the index, and a query that is not woken ends at its wait with the unchanged index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015","DHV-T-911"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a list is a read and changes no record and no index. It lists a volume in every state (requested, pending, ready, unavailable, deleting, failed) with its State; the transitions between states are enforced by the state store apply, not by the read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-900","DHV-T-001","DHV-T-913"],"implementation":"implemented"}
       }
     },
     {
@@ -422,16 +449,16 @@
       "surface": "http_api",
       "operation_field": "read",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for read that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"GET /v1/volume/host/:volume_id","evidence_refs":["SRC-api"],"test_ids":["DHV-T-002"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002"]},
-        "auth": {"status":"documented","value":"namespace:host-volume-read","evidence_refs":["SRC-api"],"test_ids":["DHV-T-002"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002"]}
+        "contract": {"status":"documented","value":"GET /v1/volume/host/:volume_id","evidence_refs":["SRC-api"],"test_ids":["DHV-T-002","DHV-T-904"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the volume ID is the one path segment after `/v1/volume/host/` and is looked up as a literal key in the request namespace (default `default`; `*` is 400); no body is read; the blocking parameters index and wait apply; an empty or extra segment is 404 `resource not found`; force and every other parameter are not read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002","DHV-T-904","DHV-T-017"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: HTTP 200 with the volume as one JSON object with the field names of the create reply, including HostPath and State; X-Nomad-Index, X-Nomad-KnownLeader and X-Nomad-LastContact are set; a volume that is not stored is 404 `volume not found` with X-Nomad-Index still set, so a caller can block on its creation.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002","DHV-T-911","DHV-T-922"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 404 `volume not found` for an unknown ID, a prefix of an ID or an ID in another namespace; 400 `a volume read needs a single namespace` for `namespace=*`; 400 `invalid volume ID` for a NUL byte; 400 `Invalid index`; 403 `Permission denied`; 405 `Invalid method` for every method but GET; 500 `No path to region` for a region with no server.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002","DHV-T-017","DHV-T-013","DHV-T-904"],"implementation":"implemented"},
+        "auth": {"status":"documented","value":"namespace:host-volume-read","evidence_refs":["SRC-api"],"test_ids":["DHV-T-002","DHV-T-918"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: a read takes no lock. A blocking read returns when the volume table index passes the index asked for; a claim write neither wakes it nor moves the index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015","DHV-T-911"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a read changes no record and no index and returns the volume in whichever state it is in, with State and StatusDescription; the transitions are enforced by the state store apply.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-900","DHV-T-002","DHV-T-913"],"implementation":"implemented"}
       }
     },
     {
@@ -439,16 +466,16 @@
       "surface": "http_api",
       "operation_field": "create",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["How does a create over HTTP behave under concurrent requests for the same name or volume beyond the RPC rules (409 operation in progress, 400 name_conflict), and is that tested through HTTP?"],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"PUT /v1/volume/host/create","evidence_refs":["SRC-api"],"test_ids":["DHV-T-003"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-bodies): a JSON body with top-level Volume (required) and PolicyOverride (boolean, default false, optional); the ID field of the volume is included to update an existing volume. Wander policy: PUT and POST are both accepted; the body is decoded into its own type, so no top-level key sets the token, region or request namespace; key matching is case-insensitive; the body is read up to 1 MiB; a body with data after the JSON object or with a repeated top-level key (compared case-insensitively) is refused; with no ?namespace, Volume.Namespace is the request namespace and a different ?namespace is refused by the RPC; unknown top-level and Volume keys are ignored and named in Warnings (nested objects are not checked); PolicyOverride is passed on and has no effect.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-003"]},
-        "outputs": {"status":"requirement","value":"Documented (SRC-api-bodies): the body is {Volume, Warnings}, with Warnings null in the samples. Wander policy: Volume has the field names of the read API; Warnings is a string or null; the X-Nomad-Index header is the write index; the reply is not a blocking query and sends no known-leader or last-contact headers.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-003"],"implementation":"implemented"},
-        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes or error bodies): 400 `invalid request body` for an empty body, a body over 1 MiB, malformed JSON, data after the object, a repeated top-level key or a field of the wrong type, and 400 `missing volume` for no volume, both before any RPC call and with no state change; 405 for methods other than PUT and POST; 403 permission denied; a coded RPC error (400, 403, 404, 409, 500, 502, 503) keeps its status and fixed text through the HTTP layer, also when the call was forwarded.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-003","DHV-T-701"]},
-        "auth": {"status":"requirement","value":"Documented (SRC-api): namespace:host-volume-create or host-volume-write, and namespace:sentinel-override when PolicyOverride is set. Wander policy: host-volume-create or host-volume-write (host-volume-register implies create); sentinel-override is not required, because PolicyOverride has no effect and there is no policy engine to override, so requiring a capability for a no-op would only refuse valid requests. Divergence from the documentation.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-003"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-003"]},
-        "lifecycle": {"status":"requirement","value":"Wander policy: the create RPC replies after the client outcome, so a successful create returns State ready and a refusal by the client or no eligible node returns State failed with its StatusDescription, both as HTTP 200 with the volume. The documented sample shows pending; Wander never returns pending on success. A client transport error is a coded 502 or 500 and leaves a pending record.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-003","DHV-T-700","DHV-T-702","DHV-T-703","DHV-T-704"]}
+        "contract": {"status":"documented","value":"PUT /v1/volume/host/create","evidence_refs":["SRC-api"],"test_ids":["DHV-T-003","DHV-T-920"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-bodies): a JSON body with top-level Volume (required) and PolicyOverride (boolean, default false, optional); the ID field of the volume is included to update an existing volume. Wander policy: PUT and POST are both accepted; the body is decoded into its own type, so no top-level key sets the token, region or request namespace; key matching is case-insensitive; the body is read up to 1 MiB; a body with data after the JSON object or with a repeated top-level key (compared case-insensitively) is refused; with no ?namespace, Volume.Namespace is the request namespace and a different ?namespace is refused by the RPC; unknown top-level and Volume keys are ignored and named in Warnings (nested objects are not checked); PolicyOverride is passed on and has no effect.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-003","DHV-T-042","DHV-T-906","DHV-T-908","DHV-T-909","DHV-T-910"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Documented (SRC-api-bodies): the body is {Volume, Warnings}, with Warnings null in the samples. Wander policy: Volume has the field names of the read API; Warnings is a string or null; the X-Nomad-Index header is the write index; the reply is not a blocking query and sends no known-leader or last-contact headers.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-003","DHV-T-042","DHV-T-023"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes or error bodies): 400 `invalid request body` for an empty body, a body over 1 MiB, malformed JSON, data after the object, a repeated top-level key or a field of the wrong type, and 400 `missing volume` for no volume, both before any RPC call and with no state change; 405 for methods other than PUT and POST; 403 permission denied; a coded RPC error (400, 403, 404, 409, 500, 502, 503) keeps its status and fixed text through the HTTP layer, also when the call was forwarded.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-906","DHV-T-920","DHV-T-917","DHV-T-020","DHV-T-701"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Documented (SRC-api): namespace:host-volume-create or host-volume-write, and namespace:sentinel-override when PolicyOverride is set. Wander policy: host-volume-create or host-volume-write (host-volume-register implies create); sentinel-override is not required, because PolicyOverride has no effect and there is no policy engine to override, so requiring a capability for a no-op would only refuse valid requests. Divergence from the documentation.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-907","DHV-T-807","DHV-T-011","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: concurrent creates are serialised by the server, not by the HTTP layer. The node check and the pending record of a new volume are written under one lock, so two creates for one name on one node cannot both pass the name check and the second is 400 `name_conflict`; a request for a volume that another request is working on is 409 `operation in progress`; an update is applied only if the stored volume is unchanged since it was read, else 409 `volume changed concurrently, retry`. The HTTP layer adds no state: updates sent together through the mux each get 200 or one of those two 409 texts.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-901","DHV-T-405","DHV-T-186","DHV-T-808","DHV-T-915"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the create RPC replies after the client outcome, so a successful create returns State ready and a refusal by the client or no eligible node returns State failed with its StatusDescription, both as HTTP 200 with the volume. The documented sample shows pending; Wander never returns pending on success. A client transport error is a coded 502 or 500 and leaves a pending record.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-003","DHV-T-805","DHV-T-021","DHV-T-700","DHV-T-702","DHV-T-703","DHV-T-704"],"implementation":"implemented"}
       }
     },
     {
@@ -456,16 +483,16 @@
       "surface": "http_api",
       "operation_field": "register",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["How does a register over HTTP behave under concurrent requests for the same name, node or volume beyond the RPC rules, and is that tested through HTTP?"],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"PUT /v1/volume/host/register","evidence_refs":["SRC-api"],"test_ids":["DHV-T-004"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-bodies): a JSON body with top-level Volume (required) and PolicyOverride (boolean, default false, optional); the ID field of the volume is included to update an existing volume. Wander policy: PUT and POST are both accepted; the body is decoded into its own type, so no top-level key sets the token, region or request namespace; key matching is case-insensitive; the body is read up to 1 MiB; a body with data after the JSON object or with a repeated top-level key (compared case-insensitively) is refused; with no ?namespace, Volume.Namespace is the request namespace and a different ?namespace is refused by the RPC; unknown top-level and Volume keys are ignored and named in Warnings (nested objects are not checked); PolicyOverride is passed on and has no effect.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-004"]},
-        "outputs": {"status":"requirement","value":"Documented (SRC-api-bodies): the body is {Volume, Warnings}, with Warnings null in the samples. Wander policy: Volume has the field names of the read API; Warnings is a string or null; the X-Nomad-Index header is the write index; the reply is not a blocking query and sends no known-leader or last-contact headers.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-004"],"implementation":"implemented"},
-        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes or error bodies): 400 `invalid request body` for an empty body, a body over 1 MiB, malformed JSON, data after the object, a repeated top-level key or a field of the wrong type, and 400 `missing volume` for no volume, both before any RPC call and with no state change; 405 for methods other than PUT and POST; 403 permission denied; a coded RPC error (400, 403, 404, 409, 500, 502, 503) keeps its status and fixed text through the HTTP layer, also when the call was forwarded.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-004","DHV-T-701"]},
-        "auth": {"status":"requirement","value":"Documented (SRC-api): namespace:host-volume-register or host-volume-write, and namespace:sentinel-override when PolicyOverride is set. Wander policy: host-volume-register or host-volume-write; the create capability alone is refused; sentinel-override is not required (same divergence as create).","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-004"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-004"]},
-        "lifecycle": {"status":"requirement","value":"Wander policy: a register returns State ready once the node has accepted the directory, or State failed with its StatusDescription, both as HTTP 200. The documented register sample is ready.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-004"],"implementation":"implemented"}
+        "contract": {"status":"documented","value":"PUT /v1/volume/host/register","evidence_refs":["SRC-api"],"test_ids":["DHV-T-004","DHV-T-920"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-bodies): a JSON body with top-level Volume (required) and PolicyOverride (boolean, default false, optional); the ID field of the volume is included to update an existing volume. Wander policy: PUT and POST are both accepted; the body is decoded into its own type, so no top-level key sets the token, region or request namespace; key matching is case-insensitive; the body is read up to 1 MiB; a body with data after the JSON object or with a repeated top-level key (compared case-insensitively) is refused; with no ?namespace, Volume.Namespace is the request namespace and a different ?namespace is refused by the RPC; unknown top-level and Volume keys are ignored and named in Warnings (nested objects are not checked); PolicyOverride is passed on and has no effect.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-004","DHV-T-906","DHV-T-908","DHV-T-909","DHV-T-910"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Documented (SRC-api-bodies): the body is {Volume, Warnings}, with Warnings null in the samples. Wander policy: Volume has the field names of the read API; Warnings is a string or null; the X-Nomad-Index header is the write index; the reply is not a blocking query and sends no known-leader or last-contact headers.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-004","DHV-T-023"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes or error bodies): 400 `invalid request body` for an empty body, a body over 1 MiB, malformed JSON, data after the object, a repeated top-level key or a field of the wrong type, and 400 `missing volume` for no volume, both before any RPC call and with no state change; 405 for methods other than PUT and POST; 403 permission denied; a coded RPC error (400, 403, 404, 409, 500, 502, 503) keeps its status and fixed text through the HTTP layer, also when the call was forwarded.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-906","DHV-T-920","DHV-T-917","DHV-T-020","DHV-T-018","DHV-T-701"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Documented (SRC-api): namespace:host-volume-register or host-volume-write, and namespace:sentinel-override when PolicyOverride is set. Wander policy: host-volume-register or host-volume-write; the create capability alone is refused; sentinel-override is not required (same divergence as create).","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-907","DHV-T-011","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the same as create: a register passes the placement lock and the in-flight mark, a name held on the node by another volume, by a static host volume or by a record in another namespace is 400 `name_conflict`, and an update of a registered volume is applied only if it is unchanged since it was read (409 `volume changed concurrently, retry`). Registers sent together for one name leave one record. The HTTP layer adds no state.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-901","DHV-T-405","DHV-T-186","DHV-T-808"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a register returns State ready once the node has accepted the directory, or State failed with its StatusDescription, both as HTTP 200. The documented register sample is ready.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-004","DHV-T-018"],"implementation":"implemented"}
       }
     },
     {
@@ -473,16 +500,16 @@
       "surface": "http_api",
       "operation_field": "update",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["Is the HTTP-level behaviour of two concurrent updates of one volume (409 volume changed concurrently or operation in progress, from the RPC) tested through HTTP?"],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
         "contract": {"status":"requirement","value":"create or register with Volume.ID","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-005"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-bodies): the ID field of the volume is included when updating an existing volume; there is no separate update path. Wander policy: the same body and endpoints as a new volume; only capacity bounds, requested capabilities, constraints and parameters change; name, type, node ID, node pool, plugin ID and, for register, host path are immutable and an omitted type, node ID, host path or node pool means unchanged; the update is recorded in Raft only and the plugin is not called.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-005"],"implementation":"implemented"},
-        "outputs": {"status":"requirement","value":"The same {Volume, Warnings} reply with the stored volume and the new ModifyIndex; X-Nomad-Index is the index of the update, or the stored ModifyIndex for an identical update.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005"],"implementation":"implemented"},
-        "errors": {"status":"requirement","value":"Wander policy: 404 `volume not found` for an unknown ID; 409 `volume state is \"<state>\"` for a volume that is not ready; 400 `immutable field <Name>`; 400 `volume origin mismatch` for create on a registered volume or register on a plugin-created one; nothing is written in any of these cases.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005"],"implementation":"implemented"},
-        "auth": {"status":"requirement","value":"Wander policy: an update through create needs host-volume-create, through register host-volume-register; host-volume-write implies both. There is no separate update capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005"]},
-        "lifecycle": {"status":"requirement","value":"Wander policy: only a ready volume is updated, and the update is recorded only, with no call to the plugin or the client; the volume stays ready.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005"],"implementation":"implemented"}
+        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-bodies): the ID field of the volume is included when updating an existing volume; there is no separate update path. Wander policy: the same body and endpoints as a new volume; only capacity bounds, requested capabilities, constraints and parameters change; name, type, node ID, node pool, plugin ID and, for register, host path are immutable and an omitted type, node ID, host path or node pool means unchanged; the update is recorded in Raft only and the plugin is not called.","evidence_refs":["SRC-api-bodies","SRC-requirements"],"test_ids":["DHV-T-005","DHV-T-023"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"The same {Volume, Warnings} reply with the stored volume and the new ModifyIndex; X-Nomad-Index is the index of the update, or the stored ModifyIndex for an identical update.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005","DHV-T-023"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 404 `volume not found` for an unknown ID; 409 `volume state is \"<state>\"` for a volume that is not ready; 400 `immutable field <Name>`; 400 `volume origin mismatch` for create on a registered volume or register on a plugin-created one; nothing is written in any of these cases.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005","DHV-T-019","DHV-T-923"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: an update through create needs host-volume-create, through register host-volume-register; host-volume-write implies both. There is no separate update capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-907","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: an update is applied only if the stored volume is unchanged since the server read it (a compare-and-set on the modify index in the Raft apply), else 409 `volume changed concurrently, retry`; an update of a volume another request is working on is 409 `operation in progress`. Updates sent together through the mux for one ready volume each get 200 or one of those texts, at least one is applied, and the stored ModifyIndex is the index of a 200 reply.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-901","DHV-T-915","DHV-T-186"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: only a ready volume is updated, and the update is recorded only, with no call to the plugin or the client; the volume stays ready.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-005","DHV-T-019","DHV-T-914"],"implementation":"implemented"}
       }
     },
     {
@@ -490,16 +517,16 @@
       "surface": "http_api",
       "operation_field": "deregister",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for deregister that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"requirement","value":"Wander policy: DELETE /v1/volume/host/:volume_id/deregister calls HostVolume.Deregister; the public documentation has no deregister call. Only DELETE is accepted, other methods are 405; the ID must be the full ID, a prefix is 404 `volume not found`.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006"],"implementation":"implemented"},
+        "contract": {"status":"requirement","value":"Wander policy: DELETE /v1/volume/host/:volume_id/deregister calls HostVolume.Deregister; the public documentation has no deregister call. Only DELETE is accepted, other methods are 405; the ID must be the full ID, a prefix is 404 `volume not found`.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006","DHV-T-017"],"implementation":"implemented"},
         "inputs_defaults": {"status":"requirement","value":"Wander policy: the optional force query parameter, absent means false, exactly one value of true or false; no body is read.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006"],"implementation":"implemented"},
         "outputs": {"status":"requirement","value":"Wander policy: HTTP 200 with an empty body and X-Nomad-Index set to the index of the removal.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006"],"implementation":"implemented"},
-        "errors": {"status":"requirement","value":"Wander policy: every coded RPC error keeps its status and fixed text (400, 403, 404, 409, 500, 502, 503); no text carries a host path, the request body or a request value.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006"],"implementation":"implemented"},
-        "auth": {"status":"requirement","value":"Wander policy: host-volume-delete, which host-volume-write implies; the public documentation has no deregister capability.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006"],"implementation":"implemented"},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-006"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-006"]}
+        "errors": {"status":"requirement","value":"Wander policy: every coded RPC error keeps its status and fixed text (400, 403, 404, 409, 500, 502, 503); no text carries a host path, the request body or a request value.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006","DHV-T-921"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: host-volume-delete, which host-volume-write implies; the public documentation has no deregister capability.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-006","DHV-T-919","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: a removal holds the volume in flight for the whole call, the client call included, so a second request for it is 409 `operation in progress`, and the mark and the removal are applied by Raft with the in-use and claim checks repeated, so callers that arrive together produce one transition. Deletes sent together through the mux each get 200, 404 `volume not found` or a 409.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-902","DHV-T-401","DHV-T-921"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a deregister marks a registered volume deleting from any named state, asks the node to drop its record and removes the record; the directory is never touched. A repeat on a volume that is already deleting is accepted and drives the removal again; a volume with no state is refused 409 `volume changed concurrently, retry`. The transitions are enforced by the state store apply.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019","DHV-T-184","DHV-T-913","DHV-T-914","DHV-T-924"],"implementation":"implemented"}
       }
     },
     {
@@ -507,16 +534,16 @@
       "surface": "http_api",
       "operation_field": "claim-read",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for claim-read that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007"]}
+        "contract": {"status":"requirement","value":"Wander policy: there is no read of one claim: the claim path serves DELETE only and answers 405 `Invalid method` to GET, PUT, POST, PATCH and HEAD, and the singular path `/v1/volume/claim/:id` is not routed. The only read is the claim list, `GET /v1/volumes/claims`, narrowed with claim_id. The public documentation names no claim read and none is added.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007","DHV-T-009"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the claim list takes claim_id (an ID prefix), prefix (which must equal claim_id when both are given), job_id, task_group, volume_name, namespace, per_page and next_token; a filter expression is refused; the claim path reads no parameter for a GET.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-202","DHV-T-007"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the claim list is a bare JSON array of claims with the keys AllocID, CreateIndex, ID, JobID, ModifyIndex, Namespace, TaskGroupName, VolumeID and VolumeName, `[]` when none match, with X-Nomad-Index and X-Nomad-KnownLeader set; claim_id with a full ID returns that one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-202","DHV-T-007"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 405 `Invalid method` for a GET on the claim path, 404 `resource not found` for an empty or extra segment, 400 `claim_id and prefix differ` and 400 `filter is not supported for claims` for the list.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007","DHV-T-202"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the claim list needs host-volume-read in the namespace, and the delete capability alone neither lists nor deletes; no claim has a read capability of its own.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020","DHV-T-611"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the claim list is a blocking query on the claims table: a claim delete wakes it with a higher index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-205"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim read changes nothing. Claims are created when an allocation is placed on a volume and removed by a claim delete or by job garbage collection; a claim has no state of its own.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-007","DHV-T-202"],"implementation":"implemented"}
       }
     },
     {
@@ -524,16 +551,16 @@
       "surface": "http_api",
       "operation_field": "delete-path-conflict",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for delete-path-conflict that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"requirement","value":"Conflict in SRC-api: the operation table names DELETE /v1/volume/host/:volume_id/delete while the sample omits /delete. Wander policy: only the path with /delete is served; DELETE /v1/volume/host/:id stays 405 and any other second segment is 404.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-008"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008"]},
-        "errors": {"status":"requirement","value":"Wander policy: 405 for DELETE on the bare ID and for other methods on /delete and /deregister, 404 for an unknown second segment or a prefix ID.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-008"],"implementation":"implemented"},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008"]}
+        "contract": {"status":"requirement","value":"Conflict in SRC-api: the operation table names DELETE /v1/volume/host/:volume_id/delete while the sample omits /delete. Wander policy: only the path with /delete is served; DELETE /v1/volume/host/:id stays 405 and any other second segment is 404.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-008","DHV-T-017"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the ID is the full ID in the segment before `/delete`, looked up as a literal key in the request namespace; the optional force and namespace query parameters are read and no body is.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008","DHV-T-017"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: HTTP 200 with an empty body and X-Nomad-Index set to the index of the removal; a refused call replies with no index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008","DHV-T-020"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 405 for DELETE on the bare ID and for other methods on /delete and /deregister, 404 for an unknown second segment or a prefix ID.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-008","DHV-T-017","DHV-T-014"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: host-volume-delete, which host-volume-write implies; a token with read or create alone is 403 `Permission denied` and the volume is kept.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-008","DHV-T-919","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the same rule as deregister: the volume is held in flight for the call, the in-use and claim checks are repeated in the Raft apply, and callers that arrive together produce one transition.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-902","DHV-T-401","DHV-T-921"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a delete marks a plugin-created volume deleting from any named state, asks the node to run the plugin delete and removes the record; a volume with no node needs no client call; a repeat on a deleting volume is accepted. The transitions are enforced by the state store apply.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019","DHV-T-183","DHV-T-913","DHV-T-916"],"implementation":"implemented"}
       }
     },
     {
@@ -541,16 +568,16 @@
       "surface": "http_api",
       "operation_field": "claim-delete-path-conflict",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for claim-delete-path-conflict that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
         "contract": {"status":"observed","value":"Conflict in SRC-api-claims: the operation table names DELETE /v1/volumes/claim/:claim_id while the sample shows /v1/volume/claim/:id. Only the plural path is served, which matches SRC-observe-sticky (the official binary answered 404 for the singular path and 200 with an empty body for the plural one); the singular path is 404 here.","evidence_refs":["SRC-api-claims","SRC-observe-sticky","SRC-requirements"],"test_ids":["DHV-T-009"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-009"]},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the claim ID is the one path segment and the namespace query parameter selects the namespace (default `default`; `*` is 400); no body and no force are read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-009"],"implementation":"implemented"},
         "outputs": {"status":"documented","value":"Documented (SRC-api-claims): an empty response body. HTTP 200 with X-Nomad-Index set to the index of the delete.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-009"],"implementation":"implemented"},
-        "errors": {"status":"requirement","value":"Wander policy: 400 for a wildcard namespace, 403 without host-volume-write, 404 for an unknown claim or a claim in another namespace, 409 for a claim an allocation holds, 405 for other methods, 503 under the version gate; fixed texts from the RPC.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-009"],"implementation":"implemented"},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-009"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-009"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-009"]}
+        "errors": {"status":"requirement","value":"Wander policy: 400 for a wildcard namespace, 403 without host-volume-write, 404 for an unknown claim or a claim in another namespace, 409 for a claim an allocation holds, 405 for other methods, 503 under the version gate; fixed texts from the RPC.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-009","DHV-T-902"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: host-volume-write in the namespace of the claim; host-volume-read alone is 403 `Permission denied`, checked before the lookup.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-009","DHV-T-020","DHV-T-611"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: a claim delete is one Raft apply: deletes sent together for one claim apply once and the others get 404 `claim not found` or a 409, and a claim that a live allocation holds is 409 `claim in use`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-902","DHV-T-009","DHV-T-148"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim is removed only when no live allocation holds it; the claim of a live allocation stays (409 `claim in use`), and the volume record is not changed by a claim delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-009","DHV-T-148"],"implementation":"implemented"}
       }
     },
     {
@@ -558,16 +585,16 @@
       "surface": "http_api",
       "operation_field": "force",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for force that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-010"]},
+        "contract": {"status":"requirement","value":"Wander policy: force is a query parameter of the delete and deregister routes only; a read ignores it. It lets a removal go ahead for a volume whose node is down, disconnected or unknown, without a client call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-010","DHV-T-002","DHV-T-925"],"implementation":"implemented"},
         "inputs_defaults": {"status":"requirement","value":"Wander policy: the public documentation has no force parameter for host volumes. force is read for delete and deregister; absent means false, and exactly one value of true or false is accepted. An empty value, 1, t, TRUE, yes or a repeated parameter is 400 `invalid force value`, which never echoes the value.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-010"],"implementation":"implemented"},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-010"]},
-        "errors": {"status":"requirement","value":"Wander policy: force on a node that is ready or in another live status is 400 from the RPC; force never skips the in-use check, which is 409.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-010"],"implementation":"implemented"},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-010"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-010"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-010"]}
+        "outputs": {"status":"requirement","value":"Wander policy: force changes no reply shape: the reply is HTTP 200 with an empty body and X-Nomad-Index set to the index of the removal, as for a removal without it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-010"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: force on a node that is ready or in another live status is 400 from the RPC; force never skips the in-use check, which is 409.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-010","DHV-T-018","DHV-T-925"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: force needs no capability of its own: a caller with host-volume-delete may pass it and a caller without it is 403 with or without it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-400"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: force does not skip the in-flight mark, the in-use check or the claim check, and the apply repeats the last two, so an allocation or claim committed after the server read the volume still refuses the removal.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-022","DHV-T-415","DHV-T-401"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: with force the record of a volume whose node is gone is marked deleting and removed with no client call, and the data on that node is left alone; without force the call is 400 `node is <status>, force is needed to remove the volume` and nothing is written; force on a node that is not gone is 400 naming the status.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018","DHV-T-925","DHV-T-010"],"implementation":"implemented"}
       }
     },
     {
@@ -575,16 +602,16 @@
       "surface": "http_api",
       "operation_field": "PolicyOverride",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for PolicyOverride that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"]}
+        "contract": {"status":"requirement","value":"Wander policy: PolicyOverride is a top-level boolean of the create and register body, as in the documented body. It is accepted and has no effect, because Wander has no policy engine to override. This diverges from the documentation, where it overrides soft-mandatory policies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011","DHV-T-042"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: a boolean, default false; a value of another type is 400 `invalid request body` and a repeated key is refused; it is read from the body only.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011","DHV-T-906"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: true adds the warning `PolicyOverride has no effect: Wander has no policy engine` to Warnings, joined by a newline with the unknown-field warning when both apply; false or absent adds none; the Volume of the reply is what a call without it returns.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011","DHV-T-042"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a true value is never refused for lacking a capability; only a value of the wrong type is 400 `invalid request body`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011","DHV-T-906"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Documented (SRC-api): namespace:sentinel-override when PolicyOverride is set. Wander policy: not required, because the flag has no effect; the capability of the call is enough, and a token that holds only sentinel-override cannot create or register.","evidence_refs":["SRC-api","SRC-requirements"],"test_ids":["DHV-T-011","DHV-T-907"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: not applicable: the flag is not stored and not passed to the plugin or the client, so it takes no part in the placement lock, the in-flight mark or the compare-and-set; a call with it and a call without it store the same result.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the flag moves no volume between states: a create with it returns the same State and StatusDescription as one without, and an update with it leaves the volume ready.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-011"],"implementation":"implemented"}
       }
     },
     {
@@ -592,16 +619,16 @@
       "surface": "http_api",
       "operation_field": "namespace",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for namespace that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"]}
+        "contract": {"status":"requirement","value":"Wander policy: the request namespace is the namespace query parameter, default `default`; for a create or register with no query parameter it is Volume.Namespace; a volume belongs to the namespace of its request and is looked up only there.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012","DHV-T-909"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: `namespace=*` lists every namespace the token may read and is 400 for a read of one volume, a create, a register, a delete, a deregister and a claim delete; a Namespace key outside Volume in a body is ignored and does not name the request namespace.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012","DHV-T-909","DHV-T-908"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the reply volume carries the namespace it was stored in; a list is limited to namespaces the token may read; a list of a namespace that is not stored is `[]`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012","DHV-T-001"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 400 `a volume write needs a single namespace`, `a volume read needs a single namespace` or `a claim delete needs a single namespace` for a wildcard, 400 `namespace not found` for a create in a namespace that is not stored, 400 `volume namespace does not match the request namespace` for two different namespaces, 404 `volume not found` for a volume in another namespace and 403.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012","DHV-T-909"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: capabilities are checked in the request namespace: a token for one namespace cannot read or write another (403), and a wildcard list is reduced to the namespaces it may read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012","DHV-T-001","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the namespace and the ID together are the key of a volume, so writes are serialised per key by the in-flight mark and the compare-and-set; a namespace holds no state of its own to serialise.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-901","DHV-T-186"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the namespace selects which record an operation reads or changes: a delete in one namespace removes the volume of that namespace only and leaves a volume of another untouched.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-012"],"implementation":"implemented"}
       }
     },
     {
@@ -609,16 +636,16 @@
       "surface": "http_api",
       "operation_field": "region",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for region that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"]}
+        "contract": {"status":"requirement","value":"Wander policy: the region query parameter selects the region that serves the call and defaults to the region of the agent; a call that names another region is forwarded to a server of that region and run there, so volumes and claims belong to a region.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013","DHV-T-903"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the region is read from the query string only; a Region key in a body, at the top level or in Volume, is not read, and the top-level key is named in Warnings.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a forwarded call returns the reply of the region that ran it; a create forwarded to a region is stored there and not in the region that received it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-903"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a region with no server is a plain 500 `No path to region` on every volume and claim route, refused before the token is checked and with nothing changed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013","DHV-T-903"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: there is no region capability: the call is checked with the namespace capabilities by the server that runs it, and a region with no server is refused before any token check, so every caller gets the same reply.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-013"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the HTTP layer keeps no state: a forwarded call is serialised by the leader of the region that runs it exactly as a local one.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-903"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a call for another region changes no record in the receiving region: the remote create is stored in the remote region only and the remote delete removes the remote volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-903","DHV-T-013"],"implementation":"implemented"}
       }
     },
     {
@@ -626,16 +653,16 @@
       "surface": "http_api",
       "operation_field": "prefix",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for prefix that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"]}
+        "contract": {"status":"requirement","value":"Wander policy: prefix is a query parameter of the list only: an ID prefix match inside the request namespace, or inside every readable namespace with `*`. A read, a delete and a deregister take the full ID and answer 404 for a prefix.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014","DHV-T-017"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the match is on the start of the ID and is case-sensitive; an empty prefix lists every volume; a NUL byte is refused.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014","DHV-T-905"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the same array and order as an unfiltered list; a prefix that matches nothing gives `[]`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014","DHV-T-905"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 400 `invalid namespace or prefix` for a NUL byte; 404 `volume not found` for a read, delete or deregister by a prefix of an ID.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014","DHV-T-912"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a prefix list needs host-volume-read like any list and narrows what the token may read without widening it: a token for one namespace gets that namespace only, and 403 for another.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: not applicable: a prefix list takes no lock and reads one snapshot; the blocking rules of the list apply to it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a prefix list is a read and changes no record and no index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-014"],"implementation":"implemented"}
       }
     },
     {
@@ -643,16 +670,16 @@
       "surface": "http_api",
       "operation_field": "blocking-index",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for blocking-index that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"]}
+        "contract": {"status":"requirement","value":"Wander policy: the list, the read of one volume and the claim list are blocking queries: the index and wait query parameters hold the call until the table index passes index or the wait ends. A write is not a blocking call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015","DHV-T-911","DHV-T-205"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: index is the last X-Nomad-Index seen and wait a duration; an index or wait that is not valid is 400 `Invalid index` or `Invalid wait time`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001","DHV-T-002","DHV-T-015"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: X-Nomad-Index is the volume table index, never below 1, with X-Nomad-KnownLeader and X-Nomad-LastContact; a query that ends at its wait returns the unchanged index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015","DHV-T-911","DHV-T-922"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 400 `Invalid index` or `Invalid wait time` before the query blocks.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-001","DHV-T-002"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: not applicable: a blocking query needs the same host-volume-read as a plain read and no capability of its own.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-918","DHV-T-002"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: a volume write wakes a blocking list and a blocking read with a higher index; a claim write wakes neither and does not move the volume table index, because the claims table is not part of it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015","DHV-T-911"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: not applicable: a blocking query holds no lock and no record; it ends when it is woken or its wait ends.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-015"],"implementation":"implemented"}
       }
     },
     {
@@ -660,16 +687,16 @@
       "surface": "http_api",
       "operation_field": "pagination",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for pagination that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"]}
+        "contract": {"status":"requirement","value":"Wander policy: per_page and next_token page the list and the claim list in namespace and ID order; X-Nomad-NextToken carries the token of the next page.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016","DHV-T-905","DHV-T-202"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: per_page is a number of rows and a value that is not a number is ignored, so every row is returned; next_token is the X-Nomad-NextToken of the page before and is opaque to the caller.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a page is a bare array; X-Nomad-NextToken is set only while more rows remain; the pages together hold the whole result once, in order, and the token keeps the filters of its page.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016","DHV-T-905"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a next_token that names no stored volume gives HTTP 200 and `[]`, and no paging input gives an error; a filter that does not parse is 400.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016","DHV-T-001"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a token pages only the volumes it may read: the pages of a reader of one namespace hold that namespace only.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: no cursor is held on the server: the next page is found from the key in the token, so a volume written between two pages is neither repeated nor skipped.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-926"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: not applicable: paging is a read and changes no record and no index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-016"],"implementation":"implemented"}
       }
     },
     {
@@ -677,16 +704,16 @@
       "surface": "http_api",
       "operation_field": "malformed-ID",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for malformed-ID that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"]}
+        "contract": {"status":"requirement","value":"Wander policy: a volume ID is a literal key and not a UUID: the server assigns UUIDs to the volumes it creates, and any other ID the path can carry is looked up as it is, so a stored ID that is not a UUID is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017","DHV-T-023"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the ID is the one path segment, decoded once; an encoded slash makes a further segment and a doubled slash or dot segment is redirected by the mux with 307 before the handler runs; an ID is never matched by prefix or without regard to case.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: an ID that is well formed and not stored is 404 `volume not found`, with X-Nomad-Index for a read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017","DHV-T-002"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 400 `invalid volume ID` for a NUL byte, 404 `resource not found` for an encoded slash, 404 `volume not found` for a prefix, a different case, a non-ASCII ID or an ID of 5000 characters, and 307 for a doubled slash or dot segment.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability check runs before the lookup, so a caller without it gets 403 for any ID, well formed or not.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: not applicable: a malformed ID is refused before any lock or write.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: not applicable: a refused ID changes no record and no index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-017"],"implementation":"implemented"}
       }
     },
     {
@@ -694,16 +721,16 @@
       "surface": "http_api",
       "operation_field": "missing-node",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for missing-node that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"]}
+        "contract": {"status":"requirement","value":"Wander policy: a create or register that names a node that is not stored is 400 `node_not_found`; a delete or deregister of a volume whose node is not stored needs force and is otherwise 400 `node is unknown, force is needed to remove the volume`; a read of such a volume works.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018","DHV-T-806"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: Volume.NodeID names the node; a create with no node chooses one from the pool and the plugin (see unavailable-plugin); a register names its node.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018","DHV-T-021"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a removal with force of a volume whose node is gone is HTTP 200 with an empty body; a read of the volume still returns it with its NodeID.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 400 `node_not_found` for a create or register, 400 `node is unknown, force is needed to remove the volume` for a removal, with the record and the table index unchanged.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018","DHV-T-806","DHV-T-925"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability check runs before the node check, so a caller without it gets 403 and learns nothing about the node.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020","DHV-T-807"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the node is read once from one snapshot and the refusal is made before any write, so a refused create leaves no pending record.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018","DHV-T-806"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a volume keeps its record and state when its node is gone, and is removed only with force.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-018","DHV-T-925"],"implementation":"implemented"}
       }
     },
     {
@@ -711,16 +738,16 @@
       "surface": "http_api",
       "operation_field": "invalid-state-transition",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for invalid-state-transition that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"]}
+        "contract": {"status":"requirement","value":"Wander policy: the allowed transitions are enforced by the state store apply from one table: an update is accepted only from ready, answering 409 `volume state is \"<state>\"` otherwise, and a removal is accepted from requested, pending, ready, unavailable, failed and deleting but not from a volume with no state.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019","DHV-T-913","DHV-T-914"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the state comes from the stored record, never from the request: a State in an update body is not applied.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a refused transition replies with a plain text body and no volume, and the record and the table index are unchanged.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019","DHV-T-923"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 409 `volume state is \"<state>\"` for an update of a volume in requested, pending, unavailable, deleting or failed, naming `none` for a volume with no state; 409 `volume changed concurrently, retry` for a removal of a volume with no state.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019","DHV-T-923","DHV-T-914"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability check runs before the state check, so a caller without it gets 403 and not the state.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-907","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the state is checked again in the Raft apply together with the modify index, so a volume that changed between the read and the apply is 409 `volume changed concurrently, retry`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-915","DHV-T-901","DHV-T-914"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a refused transition changes nothing; a repeat of a removal on a deleting volume is accepted and drives the removal again.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-019","DHV-T-913","DHV-T-924"],"implementation":"implemented"}
       }
     },
     {
@@ -728,16 +755,16 @@
       "surface": "http_api",
       "operation_field": "permission-denied",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for permission-denied that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"]}
+        "contract": {"status":"requirement","value":"Wander policy: a call without the capability of its route is HTTP 403 with the body `Permission denied` and no X-Nomad-Index, on every volume and claim route: list and read need host-volume-read, create host-volume-create, register host-volume-register, delete and deregister host-volume-delete, the claim list host-volume-read and the claim delete host-volume-write; host-volume-write implies create, register and delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020","DHV-T-907","DHV-T-918","DHV-T-919","DHV-T-009"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the token is read from the X-Nomad-Token header; no token, a token that does not exist, a token with another capability, a token for another namespace and a token with only sentinel-override are refused alike.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the body is the fixed text `Permission denied` and nothing about the volume, the request or the token.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 403 is the only status of a refused capability and the text is fixed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020","DHV-T-907"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the check is made before the lookup of the volume, so a missing and a stored volume give the same 403.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-002","DHV-T-020"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: not applicable: a refused call is made before any lock or write.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a refused call changes no volume, no claim and no index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-020"],"implementation":"implemented"}
       }
     },
     {
@@ -745,16 +772,16 @@
       "surface": "http_api",
       "operation_field": "unavailable-plugin",
       "prd_refs": ["US-011","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for unavailable-plugin that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021"]}
+        "contract": {"status":"requirement","value":"Wander policy: a create whose plugin no eligible node runs, because it is not fingerprinted or not healthy there, is HTTP 200 with the stored volume in State failed and a StatusDescription; it is not an HTTP error.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021","DHV-T-805"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: PluginID is required and node_id or node_pool narrows the nodes; a node is eligible for a plugin only when it reports the plugin healthy.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021","DHV-T-172"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: StatusDescription is `no_eligible_node` followed by the reason and count, for example `no_eligible_node: plugin_unhealthy=1` for a named node and `no_eligible_node: node_pool=<n>` for a pool; the failed record is stored, listed and readable.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021","DHV-T-805"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no HTTP error is returned for it; a failed volume is not updated afterwards (409 `volume state is \"failed\"`), and it is removed by a delete with no client call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021","DHV-T-019"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a create needs host-volume-create or host-volume-write, whether or not a node is eligible.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-807","DHV-T-021"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the node choice and the record are written under the placement lock, and creates of one name sent together leave one record.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-405","DHV-T-808"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a create with no eligible node goes from requested to failed and the record stays failed until it is removed; the only operation a failed volume accepts is a removal.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-021","DHV-T-019","DHV-T-914"],"implementation":"implemented"}
       }
     },
     {
@@ -779,16 +806,16 @@
       "surface": "http_api",
       "operation_field": "model.ID",
       "prd_refs": ["US-001","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for model.ID that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"]}
+        "contract": {"status":"requirement","value":"Wander policy: a volume ID is a UUID assigned by the server when it creates or registers the volume. A caller cannot choose it: an ID in a body names an existing volume to update.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: ID is optional in a body; an ID that is not stored is 404 `volume not found` for create and register and nothing is written; an ID is matched exactly, so the same ID in another case is 404 `volume not found`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the create reply, the read and the list show the ID; each create assigns a different UUID and an update keeps its ID.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023","DHV-T-002"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: 404 `volume not found` for an ID that is not stored, with nothing written.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: naming an ID needs no capability beyond that of the call: an update through create needs host-volume-create and through register host-volume-register.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-907","DHV-T-023"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: not applicable: the server generates the ID for each new record, so callers cannot contend for one; writes to one ID are serialised as described for create.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023","DHV-T-405"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: an ID is assigned when the record is first written and does not change through update, ready, failed or deleting until the record is removed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-023","DHV-T-900"],"implementation":"implemented"}
       }
     },
     {

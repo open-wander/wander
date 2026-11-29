@@ -887,7 +887,10 @@ implemented in `client/host_volume_endpoint.go`,
 Listing is `GET /v1/volumes?type=host` (DHV-B-001) and reading is
 `GET /v1/volume/host/:volume_id` (DHV-B-002). Both need the namespace
 capability `host-volume-read` (DHV-B-139). The create, register and write
-capabilities imply it (DHV-B-137, DHV-B-138, DHV-B-140). The namespace
+capabilities imply it (DHV-B-137, DHV-B-138, DHV-B-140) and
+`host-volume-delete` does not. A wildcard list returns only the volumes of
+namespaces where the token holds it, and a read checks it before the lookup,
+so a caller without it gets 403 for a stored and a missing volume alike. The namespace
 `read` shorthand includes it (DHV-B-144). The evidence does not give the list
 fields, the filters or the server calls. The rules below are Wander policy,
 implemented in `nomad/host_volume_endpoint.go` and
@@ -904,7 +907,7 @@ implemented in `nomad/host_volume_endpoint.go` and
 | Read | Returns the full record, host path included, since `host-volume-read` is the inspect capability. An unknown ID returns HTTP 404. A missing ID, a NUL byte in the ID, and namespace `*` are rejected with HTTP 400 and a fixed message. |
 | Filters | `prefix` matches the volume ID. `node_id` and `node_pool` are exact matches. The filter expression, `per_page` and `next_token` follow the other list calls. A NUL byte in the prefix or namespace is rejected with HTTP 400. The list is in namespace and ID order. |
 | Index | Taken from the dynamic host volume table only, so a claim write does not wake a blocked list or read. A table that has never been written reports index 1. |
-| HTTP | The list returns an empty array, not null. `/v1/volume/host/` with no ID or an extra path segment returns 404. Methods other than GET return 405 until the write operations exist. `type=csi`, no type and an unknown type behave as before. |
+| HTTP | The list returns an empty array, not null. `/v1/volume/host/` with no ID or an extra path segment returns 404. Methods other than GET return 405 on the volume path; the write routes are described under the write operations. `type=csi`, no type and an unknown type behave as before. |
 
 ## Raft commands and mixed versions (server) {#raft-commands}
 
@@ -1204,6 +1207,75 @@ policy.
 | Redirect | `/v1/volumes/claim` without a trailing slash is redirected by the inherited mux to the subtree path; it is not special-cased. | Wander policy. |
 | CSI routes | `/v1/volumes`, `/v1/volume/csi/` and the other CSI routes are unchanged; `/v1/volumes/claims` was a 404 before. | Wander policy. |
 | Inherited code | Changed: two lines are added to `command/agent/http.go`, which register `/v1/volumes/claims` and `/v1/volumes/claim/` beside the existing `/v1/volumes` routes. No CSI handler changes. Tests changed: `TestHTTP_HostVolume_Routes` gains cases for the new second segment (404 for an unknown one, 405 for GET on `/delete` and `/deregister`). |  |
+
+### HTTP behaviours, resolved
+
+Rows DHV-B-001 to DHV-B-021 and DHV-B-023 were checked against tests that go
+through the real mux, so that the status, the body and the headers are the
+ones a caller sees. Most older list and read tests call the handler directly
+and cannot show those; they are cited only for what they assert. A row is
+marked implemented only when each of its seven facets cites an implemented
+test. A facet that no lock, capability or state change applies to is recorded
+as a requirement with a reason and the test of the rule it follows. Every
+status and text below was observed from the running handler and then pinned by
+a test, not assumed.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| DHV-B-001 list | Implemented | `TestHTTPContract_HostVolumeList` (array of stubs without the host path, `[]` for none, query headers, fixed 400 texts, 405 for DELETE, 403 by capability), `TestHTTPContract_HostVolumePagination`, `TestHTTPContract_HostVolumeBlocking`, `TestHTTP_HostVolumeList_Query` |
+| DHV-B-002 read | Implemented | `TestHTTPContract_HostVolumeGet` (host path, headers, 404 with the index set, wildcard namespace 400, 403 before the lookup, force not read), `TestHostVolumeEndpoint_ACL` |
+| DHV-B-003 create | Implemented | `TestHTTP_HostVolumeCreate_Response`, `TestHTTP_HostVolumeWrite_InvalidInput`, `TestHTTP_HostVolumeWrite_ACL`, `TestHTTPContract_HostVolumeUpdateRace` and the RPC concurrency tests (`TestHostVolumeWrite_ConcurrentRequestsAreIdempotent`, `TestHostVolume_OperationInProgress`) |
+| DHV-B-004 register | Implemented | `TestHTTP_HostVolumeRegister_Ready`, `TestHTTPContract_HostVolumeMissingNode`, the shared body, ACL and concurrency tests of create |
+| DHV-B-005 update | Implemented | `TestHTTP_HostVolumeWrite_Update`, `TestHTTPContract_HostVolumeInvalidTransition`, `TestHTTPContract_HostVolumeUpdateRace` (every reply is 200 or a fixed 409 and the stored `ModifyIndex` is the index of a 200 reply), `TestHostVolume_UpdateConflict` |
+| DHV-B-006 deregister | Implemented | `TestHTTP_HostVolumeRemove`, `TestHTTPContract_HostVolumeDeleteRace`, `TestHostVolumeDelete_ConcurrentCallersOneTransition`, `TestStateStore_DynamicHostVolumeCommandsPerState` |
+| DHV-B-007 claim read | Implemented, as a requirement that no claim read exists | `TestHTTPContract_HostVolumeClaimRead` (405 for every method, the singular path 404, the claim list with `claim_id` as the only read) |
+| DHV-B-008 delete path | Implemented | `TestHTTP_HostVolumeRemove`, `TestHTTPContract_HostVolumeMalformedID`, `TestHostVolumeRemove_ACL` |
+| DHV-B-009 claim delete path | Implemented | `TestHTTP_HostVolumeClaimDelete`, `TestHTTPContract_HostVolumeDeleteRace` (ten deletes of one claim), `TestHostVolumeClaim_Delete` |
+| DHV-B-010 force | Implemented | `TestHTTP_HostVolumeRemove`, `TestHostVolumeRemove_Force`, `TestHostVolumeRemove_ForceKeepsACL`, `TestHTTPContract_HostVolumeMissingNode` |
+| DHV-B-011 PolicyOverride | Implemented | `TestHTTPContract_HostVolumePolicyOverride` (no capability beyond the call, the fixed warning, the same stored result, sentinel-override alone refused), `TestHTTP_HostVolumeWrite_UnknownFieldsAndOverride` |
+| DHV-B-012 namespace | Implemented | `TestHTTPContract_HostVolumeNamespace`, `TestHTTP_HostVolumeWrite_Namespace`, `TestHTTP_HostVolumeWrite_BodyCannotSetRequestFields` |
+| DHV-B-013 region | Implemented | `TestHTTPContract_HostVolumeRegion` (an unknown region is 500 `No path to region` on every route, before the token check), `TestHostVolume_ForwardedToRegion` (two regions: list, read, create and delete are run where they are sent) |
+| DHV-B-014 prefix | Implemented | `TestHTTPContract_HostVolumePrefix`, `TestHostVolumeEndpoint_List_NULInKey` |
+| DHV-B-015 blocking index | Implemented | `TestHTTPContract_HostVolumeBlocking` (a claim delete neither wakes the query nor moves the volume index; a volume update wakes it), `TestHostVolumeEndpoint_Blocking`, `TestHostVolumeEndpoint_IndexNeverBelowOne` |
+| DHV-B-016 pagination | Implemented | `TestHTTPContract_HostVolumePagination`, `TestHTTPContract_HostVolumePageStability` |
+| DHV-B-017 malformed ID | Implemented | `TestHTTPContract_HostVolumeMalformedID` |
+| DHV-B-018 missing node | Implemented | `TestHTTPContract_HostVolumeMissingNode`, `TestHostVolumeCreate_NodeRejections`, `TestHostVolumeRemove_NoNode` |
+| DHV-B-019 invalid state transition | Implemented | `TestHTTPContract_HostVolumeInvalidTransition`, `TestStateStore_DynamicHostVolumeTransitionTable`, `TestStateStore_DynamicHostVolumeCommandsPerState`, `TestHostVolume_UpdateRefusedByState` |
+| DHV-B-020 permission denied | Implemented | `TestHTTPContract_HostVolumePermissionDenied` (every route, five kinds of caller) |
+| DHV-B-021 unavailable plugin | Implemented | `TestHTTPContract_HostVolumeUnavailablePlugin`, `TestHostVolumeCreate_NoEligibleNode`, `TestHostVolumeCreate_PluginHealth` |
+| DHV-B-023 model ID | Implemented | `TestHTTPContract_HostVolumeID` |
+
+Observed behaviour worth recording, each pinned by a test above:
+
+- An unknown region on any volume or claim route is HTTP 500 with the plain
+  text `No path to region`, produced by the inherited forwarding code, not a
+  coded error. It is returned before the token is looked at.
+- A NUL byte in a volume ID is 400 `invalid volume ID`; an encoded slash splits
+  the path and is 404 `resource not found`; a doubled slash and a dot segment
+  are redirected by the mux with 307 before the handler runs; a prefix, another
+  case, a non-ASCII ID and an ID of 5000 characters are 404 `volume not found`.
+- A `per_page` that is not a number is ignored, and a `next_token` that names no
+  stored volume gives `[]` with HTTP 200.
+- An update is accepted only from `ready`. Any other state is 409
+  `volume state is "<state>"`, and a volume with no state is `"none"`. A
+  removal is accepted from every named state; a volume with no state is 409
+  `volume changed concurrently, retry`.
+- A create that no eligible node can run is HTTP 200 with the stored volume in
+  state `failed`; the description is `no_eligible_node: plugin_unhealthy=1` for
+  a named node that does not run the plugin.
+
+Divergences from the public documentation, and additions to it:
+
+| Row | Divergence |
+| --- | --- |
+| DHV-B-011 | `namespace:sentinel-override` is not required and `PolicyOverride` has no effect; the reply carries a warning instead. |
+| DHV-B-003 | A create returns `ready` (or `failed`), never the `pending` of the documented sample, because the RPC replies after the client outcome. |
+| DHV-B-008 | The bare ID path of the documented sample is 405; only the path with `/delete` is served. |
+| DHV-B-006, DHV-B-010 | Deregister and force are Wander additions with no public documentation. |
+| DHV-B-007 | There is no read of one claim; the claim list with `claim_id` is the only read. |
+| DHV-B-017, DHV-B-023 | An ID is a literal key and is not checked as a UUID; the server assigns UUIDs to the volumes it creates and a caller cannot choose one. |
+| DHV-B-002, DHV-B-012 | `namespace=*` is 400 for a read of one volume and for every write; only the lists accept it. |
+| DHV-B-013 | A region with no server is a plain 500, not a coded error. |
 
 ## Audit log of volume operations (server) {#audit-log}
 
