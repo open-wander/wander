@@ -1753,7 +1753,32 @@ node update on every server.
 - PATTERN: workflow - put an explicit owner instruction in the scope;
   agents may read the latest chat message as their task.
 
+## 2026-11-29 — Task 6.3a complete
+
+- #118 (6.2) merged. Owner chose CI on ubuntu amd64 and arm64 for the
+  end-to-end suite and the 0.1.1 upgrade path only.
+- integration/ suite: ACLs on (TestMain bootstraps, existing tests use
+  the management token; client healthcheck moved to /v1/status/leader),
+  clients get host_volumes_dir, host_volume_plugin_dir and Prometheus
+  metrics. Nine scenarios: plugin create/delete, register, a job writing
+  then reading (exec driver; raw_exec cannot mount), sticky claim on
+  three clients over five replacements with the claim blocking delete,
+  namespace and ACL isolation, client restart, leader failover during a
+  delete with one plugin delete (client Prometheus counter), node down
+  with force delete and orphan removal, delete versus deregister.
+- Stickiness proven: a binary built with -overlay making
+  DynamicHostVolumeStickyAllowed return true fails the test (a second
+  claim); the correct binary passes. Full suite 17/17 on arm64 locally.
+- .github/workflows/integration.yml: ubuntu-24.04 and ubuntu-24.04-arm,
+  path-filtered PRs, nightly, dispatch, SHA-pinned actions. The
+  Makefile target builds for the host architecture.
+- Owner decision: block-device stays rejected at job validation
+  (DHV-B-174); block-device support is follow-up B.1.
+- Release gaps recorded on the 6.3 row for the 6.4 gate.
+- PATTERN: tests - break the shared rule both callers use when proving
+  an end-to-end test; breaking one caller only tests the backstop.
+
 ## Resume point
 
 - Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phases 4 and 5 are done; 6.1 and 6.2 are done. Next: 6.3, 6.4 and the 0.1.2 release.
+- Phases 4 and 5 are done; 6.1, 6.2 and 6.3a are done. Next: 6.3b (upgrade), 6.4 and the 0.1.2 release.

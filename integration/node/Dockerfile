@@ -5,8 +5,9 @@
 #
 # One image for every Wander node in the test cluster; ROLE picks server or
 # client at runtime. TestMain builds it from a context holding this file, the
-# scripts beside it and the checkout's linux/amd64 wander binary, and passes
-# CONSUL_IMAGE. Clients run their own dockerd and CNI plugins.
+# scripts beside it and the checkout's linux wander binary, built for the
+# host's architecture, and passes CONSUL_IMAGE. Clients run their own dockerd
+# and CNI plugins.
 # -------------------------------------------------------------------------------
 
 ARG CONSUL_IMAGE

@@ -8,9 +8,11 @@
 //
 // TestMain owns the cluster every test runs against. It clears the operator's
 // NOMAD_*, WANDER_*, CONSUL_* and VAULT_* variables, builds the node image from
-// the checkout's linux/amd64 binary, starts compose.yml through Testcontainers,
-// and removes the stack when the run ends. A failed run saves each container's
-// log, and the Consul and dockerd logs from inside the nodes, under results/.
+// the checkout's linux binary for the host's architecture, starts compose.yml
+// through Testcontainers, bootstraps ACLs on the servers and gives every client
+// in servers the management token, and removes the stack when the run ends. A
+// failed run saves each container's log, and the Consul and dockerd logs from
+// inside the nodes, under results/.
 // -------------------------------------------------------------------------------
 
 //go:build integration
@@ -58,9 +60,16 @@ var clusterEnvPrefixes = []string{"NOMAD_", "WANDER_", "CONSUL_", "VAULT_"}
 // serverNames lists the Wander server services in compose.yml.
 var serverNames = []string{"wander-server-1", "wander-server-2", "wander-server-3"}
 
-// servers holds an API client for each Wander server, keyed by service name.
-// TestMain fills it before any test runs.
+// servers holds an API client for each Wander server, keyed by service name,
+// each carrying the management token. TestMain fills it before any test runs.
 var servers map[string]*api.Client
+
+// serverAddrs holds the published http address of each Wander server, keyed by
+// service name, for tests that build a client with another token.
+var serverAddrs map[string]string
+
+// cluster is the running stack, for tests that run a command in a node.
+var cluster *compose.DockerCompose
 
 // consulClient and vaultClient reach the Consul servers and the dev Vault,
 // which tests read to see what Wander registered and derived.
@@ -101,6 +110,7 @@ func run(m *testing.M) int {
 		"NODE_IMAGE":   nodeImage,
 	})
 
+	cluster = stack
 	defer func() {
 		err := stack.Down(context.Background(), compose.RemoveOrphans(true), compose.RemoveVolumes(true))
 		if err != nil {
@@ -225,14 +235,19 @@ func copyExecutable(src, dst string) error {
 // the host port Docker published for the service.
 func connectClients(ctx context.Context, stack *compose.DockerCompose) error {
 	servers = make(map[string]*api.Client, len(serverNames))
+	serverAddrs = make(map[string]string, len(serverNames))
 	for _, name := range serverNames {
 		addr, err := publishedAddr(ctx, stack, name, "4646/tcp")
 		if err != nil {
 			return err
 		}
-		if servers[name], err = newClient(addr); err != nil {
+		serverAddrs[name] = addr
+		if servers[name], err = newClient(addr, ""); err != nil {
 			return fmt.Errorf("client for %s: %w", name, err)
 		}
+	}
+	if err := bootstrapACL(ctx); err != nil {
+		return err
 	}
 
 	addr, err := publishedAddr(ctx, stack, "consul-server-1", "8500/tcp")
@@ -267,9 +282,42 @@ func publishedAddr(ctx context.Context, stack *compose.DockerCompose, svc, port 
 	return addr, nil
 }
 
-// newClient returns an API client for addr; run scrubClusterEnv first.
-func newClient(addr string) (*api.Client, error) {
-	return api.NewClient(&api.Config{Address: addr})
+// newClient returns an API client for addr that sends token, if any; run
+// scrubClusterEnv first.
+func newClient(addr, token string) (*api.Client, error) {
+	return api.NewClient(&api.Config{Address: addr, SecretID: token})
+}
+
+// aclBootstrapTimeout bounds how long the servers may take to accept the ACL
+// bootstrap after the leader is elected.
+const aclBootstrapTimeout = time.Minute
+
+// aclBootstrapDone starts the error a server returns to a bootstrap once ACLs
+// have been bootstrapped, from nomad/acl_endpoint.go.
+const aclBootstrapDone = "ACL bootstrap already done"
+
+// bootstrapACL bootstraps ACLs once, through the first server, and gives every
+// client in servers the management token it returns. The tests that do not
+// care about ACLs run as management, so they need no change. The bootstrap is
+// sent until a server accepts it, because it can answer "not ready" for a
+// moment after the leader is elected. The error it returns once a bootstrap has
+// run stops the loop at once: the token of that bootstrap cannot be read back,
+// so sending it again until the deadline cannot succeed.
+func bootstrapACL(ctx context.Context) error {
+	deadline := time.Now().Add(aclBootstrapTimeout)
+	for {
+		token, _, err := servers[serverNames[0]].ACLTokens().Bootstrap(nil)
+		if err == nil {
+			for _, c := range servers {
+				c.SetSecretID(token.SecretID)
+			}
+			return nil
+		}
+		if strings.Contains(err.Error(), aclBootstrapDone) || time.Now().After(deadline) || ctx.Err() != nil {
+			return fmt.Errorf("bootstrap ACLs: %w", err)
+		}
+		time.Sleep(pollGap)
+	}
 }
 
 // -------------------------------------------------------------------------

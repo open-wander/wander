@@ -440,7 +440,7 @@ release binary, and Wander policy means a choice made here.
 | Single-writer and multi-writer direction | Documented and observed | Both accept read/write and read-only requests. |
 | Writer direction | Observed | A `read_only` request is not placed on a `single-node-writer` capability, even when the request names `single-node-writer`. Job submission accepts it; scheduling never places it. |
 | Static volume | Observed | A volume from the agent configuration declares no capabilities. `attachment_mode` and `access_mode` on the request are ignored, and only the name and read-only rules apply. |
-| Rejected modes | Wander policy | `block-device` and the `multi-node-*` modes, and unknown strings, are rejected at job validation. The observed binary accepts `block-device` at submission and never places it. |
+| Rejected modes | Wander policy, confirmed by the project owner on 2026-11-29 | `block-device` and the `multi-node-*` modes, and unknown strings, are rejected at job validation. The observed binary accepts `block-device` at submission and never places it; Wander differs on purpose. Block-device support is a later roadmap item with its own PRD. |
 | Mount options | Wander policy | Mount options on a host volume request stay rejected. |
 | Dynamic volume | Wander policy | A node advertising a volume entry with an ID is feasible only if the record with that ID exists in the job's namespace, belongs to the candidate node, has the requested source as its name, is `ready`, and lists a capability that equals the effective modes of every request for it. The direction rule above then applies to the matched access mode, not to the access mode as written on the request. |
 | Lookup error | Wander policy | A state error makes the node infeasible. |
@@ -1529,16 +1529,30 @@ The cost is about 1 microsecond and 20 allocations per claim, once for each
 group in plan apply. A test (`TestPlanApply_StickyViewBuiltOncePerGroup`) pins
 that the view is built once for 5 placements of one group.
 
-### Scheduling behaviours not covered here
+### Scheduling behaviours, resolved and release gaps
 
-Rows DHV-B-171 to DHV-B-182 other than DHV-B-175 and DHV-B-177 stay unresolved.
-This section cites no test that resolves each of their seven facets, so none is
-marked implemented, and nothing was built for them: node ID, pool and
-constraints (171), plugin health (172), ready advertisement (173), capability
-matching (174), read-only mounts (176), allocation mount (178), restart (179),
-node unavailability (180), terminal allocations (181) and reschedule (182).
-Scheduler tests for some of them exist (`TestHostVolumeChecker_Dynamic`), but a
-row stays unresolved until every facet has its own evidence.
+Rows DHV-B-171 to DHV-B-182 other than DHV-B-175 and DHV-B-177 were checked
+against the scheduler tests and the end-to-end suite below. A row is marked
+implemented only when each of its seven facets cites an implemented test.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| DHV-B-173 ready advertisement | Implemented | `TestHostVolumeChecker_Dynamic`, `TestHostVolumeChecker_NotClassCached`, and the integration tests for create, register, restart and namespaces (DHV-T-173, 179, 600, 601, 602, 606) |
+| DHV-B-174 capability matching | Resolved by owner decision of 2026-11-29; the row stays unresolved in the ledger | The errors facet records the decision: Wander keeps rejecting `block-device`, the `multi-node-*` modes and unknown strings at job validation, which differs on purpose from the observed binary (see the "Rejected modes" rule above). The contract facet cites `TestHostVolumeChecker_Dynamic` (DHV-T-174) and the errors facet cites `TestVolumeRequest_Validate_HostModes` and `TestHostVolumeChecker_Dynamic` (DHV-T-607, 174). Inputs and defaults, outputs, auth, concurrency and lifecycle have no row value yet, so the row is not marked implemented |
+| DHV-B-176 read-only | Implemented | `TestHostVolumeChecker_Dynamic`, `TestVolumeRequest_Validate_HostModes`, `TestVolumeRequest_HostVolumeModes` and the read-only mount in `TestHostVolumes_JobWritesThenReads` (DHV-T-176, 178, 607, 608) |
+| DHV-B-182 reschedule | Implemented | `TestHostVolumes_StickyClaim`, `TestHostVolumeChecker_Sticky`, `TestServiceSched_DynamicHostVolume_StickyRerunAfterStop`, the plan applier tests and `TestHostVolumeClaim_ACL` (DHV-T-182, 609, 610, 611, 177, 409, 411 to 414) |
+
+Release gaps. These rows stay unresolved, and the listed facets have no
+evidence of their own:
+
+| Row | What exists | What is missing |
+| --- | --- | --- |
+| DHV-B-171 node ID, pool and constraints | Node selection for creation is covered in [Node selection for creation](#node-selection); the end-to-end suite pins every volume to a node and never exercises pool or constraints | Every facet: no test cites the placement of a create by node ID, pool or constraint against a real cluster, and the row has no requirement text |
+| DHV-B-172 plugin health | Plugin fingerprinting and its gauges are covered by the client tests | Every facet as a scheduling rule: no test shows an unhealthy plugin changing placement or advertisement, and the end-to-end suite runs only the built-in plugin |
+| DHV-B-178 allocation mount | `TestHostVolumes_JobWritesThenReads` gives the contract facet (partial) | Inputs, outputs, errors, auth, concurrency and lifecycle have no row of their own. The raw_exec driver refuses `volume_mount`, which is policy in code and has no test in this suite |
+| DHV-B-179 restart | `TestHostVolumes_ClientRestart` gives the contract facet (partial) | Inputs, outputs, errors, auth, concurrency and lifecycle. The cluster's clients run with ACLs off, so a restart under client ACLs is not shown |
+| DHV-B-180 node unavailability | `TestHostVolumes_NodeDownForceDelete` covers the record of a down node and its orphan | The observed contract facet says a replacement is not placed on another node while the node is down. The suite does not stop the node under a running sticky job, so that outcome has no Wander test |
+| DHV-B-181 terminal allocation | The writer accounting tests (DHV-T-175, 410) | The observed lifecycle facet says a waiting job is placed when the writer's job stops. No end-to-end or scheduler test shows the waiting job placed, and the other facets are empty |
 
 ### Inherited code
 
@@ -1557,6 +1571,83 @@ tests that expected the claim to be removed with the volume now expect the
 refusal and delete the claim first: `TestFSM_DynamicHostVolume_Lifecycle` and
 `TestStateStore_DynamicHostVolumeRemoveNeedsClaimsDeleted`, formerly
 `TestStateStore_DynamicHostVolumeRemoveDeletesClaims`.
+
+## End-to-end verification (integration cluster) {#end-to-end}
+
+The `integration/` module runs dynamic host volumes on a real cluster: three
+servers, three clients, three Consul servers and a dev Vault, all in Docker
+(`integration/README.md`). The suite is `integration/host_volumes_test.go` and
+runs in `.github/workflows/integration.yml` on `ubuntu-24.04` and
+`ubuntu-24.04-arm`, for pull requests that touch the suite, the dynamic host
+volume code or the Makefile, nightly from the default branch, and on dispatch.
+Each job builds the Wander binary for its own architecture with
+`make integration-cluster-test` and uploads `integration/results/` when it
+fails. All names and IDs in the tests are synthetic.
+
+### Decisions
+
+| Topic | Decision |
+| --- | --- |
+| ACLs | Enabled for the whole stack, on the servers only. `TestMain` bootstraps once after the stack is up and gives every client in `servers` the management token, so the existing Consul, Vault and variable tests run unchanged as management. A second 3+3 stack with Consul and Vault would double memory and boot time. The tests that need ACLs create namespaces, policies and tokens with synthetic names. Clients keep ACLs off so the container's own `curl` can read their health and metrics endpoints. |
+| Client health check | `/v1/status/leader` on the client, which needs no token and answers only once the client knows a server, replaces `/v1/agent/self`. |
+| Driver | Jobs that mount a dynamic volume use `exec`. `raw_exec` declares no mount support and the volume hook refuses its mounts. `exec` pulls no image. |
+| Plugin delete count | The client's cumulative Prometheus counter `client_host_volume_plugin_operation` with `operation="delete"`, read inside the client container before and after, with no restart of that client during the test. The in-memory sink resets every interval and cannot be summed. |
+| Image architectures | The Consul, Vault and Debian digests are multi-architecture indexes that include `linux/arm64`, checked with `docker buildx imagetools inspect`. |
+| Test order | Every failure test restores the cluster in `t.Cleanup` (`agentctl start`, then three voters, a healthy autopilot and three ready clients), so `TestCluster_Formed` and `TestCluster_ClientsReady` pass in any order. |
+
+### Scenarios
+
+| Test | Test ID | What it shows |
+| --- | --- | --- |
+| `TestHostVolumes_PluginCreateDelete` | DHV-T-600 | The mkdir plugin creates the directory on the chosen client, the node advertises the ID and path, and delete removes directory, record and advertisement |
+| `TestHostVolumes_Register` | DHV-T-601 | A hand-made directory with a marker is registered, becomes ready and is not touched |
+| `TestHostVolumes_JobWritesThenReads` | DHV-T-178 | An exec task writes through the mount, the data outlives the task, a later read-only job reads it and cannot write |
+| `TestHostVolumes_StickyClaim` | DHV-T-182 | With a volume of one name on each of the three clients, five replacements keep node, volume and the single claim, so a scheduler that ignored the claim would pass by chance at most (1/3)^5 of the time; delete is 409 `volume in use` while running and 409 `volume has a task group claim; delete the claim first` after the job stops; after `DeleteClaim` the delete succeeds |
+| `TestHostVolumes_NamespaceACL` | DHV-T-602 | Read, write, other-namespace and no token; another namespace cannot read the volume by ID; a job in another namespace is not placed while the same job in the volume's namespace runs |
+| `TestHostVolumes_ClientRestart` | DHV-T-179 | The restarted client advertises the volume again, the record stays ready, the data is intact and the allocation is the same one |
+| `TestHostVolumes_LeaderFailoverDuringDelete` | DHV-T-603 | The leader is stopped while a delete is in flight; record and directory are gone and the client ran exactly one plugin delete |
+| `TestHostVolumes_NodeDownForceDelete` | DHV-T-604 | Force is refused while the node is ready, a delete is refused while it is down, force removes the record only, and the directory is reported as an orphan and removed |
+| `TestHostVolumes_DeleteVersusDeregister` | DHV-T-605 | Each call is refused for the other kind; delete removes the directory, deregister keeps it |
+
+### Timing
+
+The failover test makes the delete last: the volume holds 200000 empty files,
+and the leader is stopped only after the volume reads `deleting` with its
+directory still on the node. Without the files the whole delete finishes before
+a container command can stop the leader. With them the first call returned
+`502 client call failed, volume state is "deleting"` and the client still ran
+exactly one plugin delete. The test accepts either outcome of the first call and
+sends the delete again only if the record is still `ready` after the election.
+The moment of the stop is still not under the test's control, so a different
+outcome (the first call succeeding) is possible on a fast machine and is also
+accepted. The node-down test waits for the heartbeat to lapse, up to three
+minutes.
+
+### Negative tests
+
+The refusals were proven by breaking the server once: with the force check, the
+claim check (in the plan check and in the state store) and the delete ACL check
+disabled, `TestHostVolumes_StickyClaim`, `TestHostVolumes_NamespaceACL` and
+`TestHostVolumes_NodeDownForceDelete` all failed. The changes were reverted
+before the final run.
+
+### Local run
+
+Run on arm64 (Docker Desktop for macOS, cgroup v2): the binary was built for
+`linux/arm64` with cgo in a `golang:1.27.4` container and the suite ran from the
+host. amd64 was not run locally; the workflow runs both. Every test compiles
+with `-tags integration`. No production defect was found, and no production code
+was changed.
+
+### Inherited code
+
+`GNUmakefile` (the `integration-cluster-test` target builds for the host
+architecture and allows 35 minutes) is the only inherited file changed outside
+`integration/`. Inside `integration/`, the files a maintainer contributed
+changed: `compose.yml` (client health check), `config/client.hcl` and
+`config/server.hcl` (volume directories, telemetry, ACLs), `main_test.go` (ACL
+bootstrap, `newClient` takes a token), `helpers_test.go` (exec, polling and a
+job runner with variables), `node/Dockerfile` (a comment) and `README.md`.
 
 ## Extension workflow {#extension-workflow}
 

@@ -46,7 +46,8 @@ x-wander-server: &wander-server
 x-wander-client: &wander-client
   <<: *wander
   healthcheck:
-    test: ["CMD-SHELL", "curl -sf http://127.0.0.1:4646/v1/agent/self | jq -e '.stats.client.known_servers != \"\"' >/dev/null"]
+    # --- needs no token and answers only once the client knows a server ---
+    test: ["CMD-SHELL", "curl -sf http://127.0.0.1:4646/v1/status/leader | grep -q 4647"]
     interval: 2s
     timeout: 2s
     retries: 120

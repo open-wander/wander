@@ -2,8 +2,8 @@
 
 Go tests that run against a real multi-node Wander cluster in Docker, for what
 a single `agent -dev` cannot reach: clustering, discovery through Consul,
-replication across servers, and the Consul and Vault integrations on real
-clients.
+replication across servers, the Consul and Vault integrations on real clients,
+and dynamic host volumes end to end.
 
 ```
 consul-server-1..3   10.77.0.11-13   Consul servers
@@ -26,15 +26,22 @@ make integration-cluster-test
 ```
 
 Run it from the repository root. The target generates the templ templates,
-builds `pkg/integration/wander` from this checkout with cgo (the exec driver
-needs it), and runs `go test -tags integration` in this directory. `TestMain`
+builds `pkg/integration/wander` from this checkout for the host's architecture
+with cgo (the exec driver needs it; `INTEGRATION_ARCH` overrides the
+architecture), and runs `go test -tags integration` in this directory. `TestMain`
 then builds the `wander-it-node:local` image around that binary, starts
 `compose.yml` through Testcontainers, runs the tests and removes the stack,
 including its volumes.
 
 Requirements: a Linux host with Docker and cgroups v2 (the nodes run
 privileged), Go, a C compiler, and `templ` (`make templ-deps`). Allow about
-3 GB of RAM.
+3 GB of RAM. The target needs about 15 minutes at most, and `go test` is given
+35.
+
+CI runs the suite in `.github/workflows/integration.yml` on `ubuntu-24.04`
+(amd64) and `ubuntu-24.04-arm` (arm64), for pull requests that touch this
+directory or the dynamic host volume code, nightly, and on dispatch. A failed
+run uploads `integration/results/`.
 
 After the binary is built, `go test -tags integration -count=1 -v ./...` in
 this directory runs the tests alone.
@@ -59,10 +66,23 @@ each client, which the entrypoint writes inside the container.
 | `TestConsul_Template` | a template renders a Consul KV key and the `consul` service exactly as Consul's API reports them, and renders again when the key changes |
 | `TestVault_ClientsFingerprint` | every client reports `vault.accessible = true` |
 | `TestVault_TaskToken` | a task renders a KV v2 secret with its derived token; the token has the job's policy, the `wander-cluster` role and a TTL, and is revoked when the alloc stops |
+| `TestHostVolumes_PluginCreateDelete` | the mkdir plugin creates the directory on the chosen client, the node advertises it, and delete removes directory, record and advertisement |
+| `TestHostVolumes_Register` | a hand-made directory is registered, becomes ready and keeps its marker |
+| `TestHostVolumes_JobWritesThenReads` | an exec task writes through the mount, the data outlives it, and a later read-only job reads it and cannot write |
+| `TestHostVolumes_StickyClaim` | with a volume of the same name on every client, five replacements of a sticky group keep node, volume and its one claim; the claim blocks the delete until `DeleteClaim` |
+| `TestHostVolumes_NamespaceACL` | read, write, other-namespace and no token; a job in another namespace is not placed on the volume |
+| `TestHostVolumes_ClientRestart` | a restarted client advertises its volume again with the data and the allocation intact |
+| `TestHostVolumes_LeaderFailoverDuringDelete` | the leader stops during a delete; record and directory go and the plugin delete runs once |
+| `TestHostVolumes_NodeDownForceDelete` | force is refused for a ready node and accepted for a down one; the left-over directory is an orphan and is removed |
+| `TestHostVolumes_DeleteVersusDeregister` | each call is refused for the other kind; delete removes the directory and deregister keeps it |
 
 `nomad` and `nomad-client` are Wander's default Consul service names, kept so
-1.6.5 clients still find upgraded servers. Connect, docker jobs on bridge
-networking and failure recovery come in later changes.
+1.6.5 clients still find upgraded servers. Connect and docker jobs on bridge
+networking come in later changes.
+
+The host volume tests are the end-to-end evidence for the scheduling rows of the
+dynamic host volume contract; see "End-to-end verification" in
+`docs/compatibility/dynamic-host-volumes-provenance.md`.
 
 ## Design notes
 
@@ -74,9 +94,27 @@ networking and failure recovery come in later changes.
   and a server token with a fixed ID, so `config/server.hcl` stays static.
 - **The test jobs use raw_exec** with a script check, so they pull no images.
   Templates render into `local/`, since the fs API refuses to read `secrets/`.
+  Jobs that mount a dynamic host volume use **exec** instead: raw_exec cannot
+  mount volumes, and exec mounts with its chroot and pulls no image.
+- **ACLs are on for the whole stack**, on the servers. `TestMain` bootstraps
+  once after the stack is up and gives every client in `servers` the management
+  token, so the other tests run as management unchanged; the ACL tests build
+  clients for their own tokens with `newClient(serverAddrs[...], token)`. A
+  second stack would double the memory and the boot time. Clients keep ACLs off
+  so their health and metrics endpoints answer a plain `curl` inside the
+  container, and their health check is `/v1/status/leader`, which needs no
+  token.
+- **The plugin delete count is read from the client's Prometheus counter**
+  (`client_host_volume_plugin_operation`, `operation="delete"`) inside the
+  container, before and after, because the in-memory sink resets every
+  interval. Do not restart that client during such a test.
+- **Failure tests restore the cluster in `t.Cleanup`** (`agentctl start`, then
+  three voters, a healthy autopilot and three ready clients), so the formation
+  tests pass in any order.
 - **The node image is built from the checkout's binary.** The Dockerfile copies
-  `wander` from the build context, and the Consul and Debian images are pinned
-  by digest.
+  `wander` from the build context, and the Consul, Vault and Debian images are
+  pinned by digest. All three digests are multi-architecture indexes, so the
+  same suite runs on amd64 and arm64.
 - **The agent is supervised, not PID 1**, so later failure tests can
   `agentctl stop|kill|start|restart` it without taking the container (and its
   Consul agent and dockerd) with it.
