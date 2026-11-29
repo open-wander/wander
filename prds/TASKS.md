@@ -59,7 +59,13 @@ must follow the clean-room and private-data rules in the linked PRD and
 | 6.1 | Harden concurrency, failover, idempotency, and destructive operations | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Needs: 3.7, 4.7. Includes a benchmark of sticky state reads for large groups and a bound on their cost |
 | 6.2 | Add bounded metrics, diagnostics, and audit logging | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Needs: 4.7, 6.1 |
 | 6.3 | Run synthetic end-to-end, namespace, ACL, restart, failover, upgrade, amd64, and arm64 verification | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Needs: all implementation tasks |
-| 6.4 | Complete provenance review, migration runbook, compatibility documentation, and release gate | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Needs: 6.3 |
+| 6.4 | Complete provenance review, migration runbook, compatibility documentation, and release gate | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Needs: 6.3  Release 0.1.2 reminders (2026-11-29): (1) release notes say that #92 changes cron day-of-week parsing, so a job moved from Nomad 1.6.5 with `6-7`, `sat-sun`, `0-0`, `7-7` or a leading zero such as `05` launches on different days (a `6-7` job that ran on Saturdays only now also runs on Sundays); (2) publish the draft repository security advisory for the ACL fix (2768122d01) with 0.1.2 as the patched version, after the release is out, and link it from the release notes; (3) release notes mention that external users of the `api` package keep cronexpr v1.1.2 because a replace directive does not reach them |
+
+## Follow-up: UI write protection
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| U.1 | Protect the existing UI write forms against cross-site requests | — | TODO | Found in the 5.4 review (2026-11-28). The UI has no CSRF token. The variables, jobs and ACL forms rely on the SameSite=Strict token cookie, which protects nothing when ACLs are disabled and no token is needed. Apply the host volume rule (refuse Sec-Fetch-Site cross-site; accept htmx, same-origin or an Origin naming this host) to every POST, PUT and DELETE route, with tests through the router |
 
 ## Follow-up: gosec cleanup (after dynamic host volumes)
 
