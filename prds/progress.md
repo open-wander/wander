@@ -1688,7 +1688,44 @@ node update on every server.
 - PATTERN: ui - htmx does not swap 4xx bodies; opt in per element
   rather than globally.
 
+## 2026-11-29 — Task 6.1 complete
+
+- #115 (5.4), #92 (cron day-of-week, afreidah) and #116 (afreidah as
+  code owner) merged.
+- Audit first: in-use refusal (pre-check and raft apply), force limited
+  to the down-node client check, concurrent deletes, leader loss
+  (durable deleting state, reconciler on the new leader, client per-ID
+  lock and tombstone), retries with the same ID, snapshot restore of
+  requested/pending/deleting volumes, sticky claim de-duplication and
+  exclusive writers were already built. Evidence recorded, and tests
+  with real goroutines under -race added for each.
+- Fix: plan apply rebuilt the sticky view once per placement,
+  O(placements x claims). Now once per job and group per call; 10000
+  claims went from 72 ms to 11 ms and 1.44M to 181k allocs. Pinned by
+  TestPlanApply_StickyViewBuiltOncePerGroup.
+- Owner decision 2026-11-29: a task group claim blocks delete and
+  deregister even with no live allocation, force included; the text is
+  "volume has a task group claim; delete the claim first" (409).
+  Enforced in the pre-check and in the raft apply; a removal no longer
+  deletes claims. A volume already deleting with a claim waits as
+  volume_claimed without a client call. Plan apply also skips a claim
+  on a volume marked deleting between evaluation and apply. The CLI
+  -force help and summary now say what force does.
+- Review MINOR, fix round as above. TestHostVolumeWrite_Concurrent...
+  pins placeMu and the name check, not the CAS: an identical retry
+  returns before the update apply.
+- Known flakes, not fixed: TestHostVolumeRemoveOrphan_Audit and
+  _Refusals fail when run with the other TestHostVolumeRemove* tests
+  under -race with CI unset, and pass alone (also on main).
+  TestCoreScheduler_JobGC_StoppedRemovesDynamicHostVolumeClaims races
+  under -race: it writes fsm.timetable.table directly, copying the
+  inherited core_sched_test pattern. TestHostVolumeReconcile_Leadership
+  races with the drainer through establishLeadership (3 in 30 on
+  main). CI does not run -race.
+- PATTERN: review - a mutation that survives is a finding about what a
+  test pins; name the mechanism in the test comment.
+
 ## Resume point
 
 - Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phases 4 and 5 are done. Next: phase 6 (6.1 to 6.4), then the 0.1.2 release.
+- Phases 4 and 5 are done; 6.1 is done. Next: 6.2, then 6.3, 6.4 and the 0.1.2 release.

@@ -819,6 +819,53 @@ const (
 // locally.
 func evaluateDynamicHostVolumes(snap *state.StateSnapshot, plan *structs.Plan, node *structs.Node,
 	existing []*structs.Allocation) (bool, string, error) {
+	return evaluateDynamicHostVolumesWith(snap, plan, node, existing, &stickyViewCache{})
+}
+
+// stickyViewCache holds, for one evaluation of one node, what the sticky rule
+// reads from the snapshot for each job and group. The cost of the rule is then
+// one read of the claims and of the job's allocations per group, however many
+// placements the node plan carries, and not one per placement. It belongs to
+// the evaluation that made it: the snapshot and the plan are shared with the
+// evaluations of other nodes, so the cache must never outlive the call or be
+// shared between calls.
+type stickyViewCache struct {
+	views  map[stickyViewKey]*stickyView
+	builds int
+}
+
+type stickyViewKey struct{ namespace, jobID, group string }
+
+type stickyView struct {
+	claims      []*structs.DynamicHostVolumeClaim
+	recordNodes map[string]string
+	stored      []*structs.Allocation
+}
+
+func (c *stickyViewCache) get(snap *state.StateSnapshot, job *structs.Job, group string) (*stickyView, error) {
+	key := stickyViewKey{job.Namespace, job.ID, group}
+	if v, ok := c.views[key]; ok {
+		return v, nil
+	}
+	claims, recordNodes, err := stickyClaimView(snap, job, group)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := snap.AllocsByJob(nil, job.Namespace, job.ID, false)
+	if err != nil {
+		return nil, err
+	}
+	if c.views == nil {
+		c.views = make(map[stickyViewKey]*stickyView)
+	}
+	v := &stickyView{claims: claims, recordNodes: recordNodes, stored: stored}
+	c.views[key] = v
+	c.builds++
+	return v, nil
+}
+
+func evaluateDynamicHostVolumesWith(snap *state.StateSnapshot, plan *structs.Plan, node *structs.Node,
+	existing []*structs.Allocation, cache *stickyViewCache) (bool, string, error) {
 
 	if plan.Job == nil {
 		return true, "", nil
@@ -876,7 +923,7 @@ func evaluateDynamicHostVolumes(snap *state.StateSnapshot, plan *structs.Plan, n
 				return false, planRejectDynamicHostVolumeUnusable, nil
 			}
 
-			allowed, err := stickyClaimAllowed(snap, plan, alloc, job, tg.Name, source, requests, nodeVolume.ID)
+			allowed, err := stickyClaimAllowed(snap, cache, plan, alloc, job, tg.Name, source, requests, nodeVolume.ID)
 			if err != nil {
 				return false, "", fmt.Errorf("failed to check sticky claims for '%s': %v", node.ID, err)
 			}
@@ -918,7 +965,7 @@ func isValidForDisconnectedNode(plan *structs.Plan, nodeID string) bool {
 // overlaid and the placement itself left out. It only reads the snapshot and
 // the plan, which other node evaluations share. Nothing is read for a request
 // that is not sticky.
-func stickyClaimAllowed(snap *state.StateSnapshot, plan *structs.Plan, alloc *structs.Allocation, job *structs.Job,
+func stickyClaimAllowed(snap *state.StateSnapshot, cache *stickyViewCache, plan *structs.Plan, alloc *structs.Allocation, job *structs.Job,
 	group, source string, requests []*structs.VolumeRequest, volumeID string) (bool, error) {
 
 	sticky := false
@@ -929,17 +976,13 @@ func stickyClaimAllowed(snap *state.StateSnapshot, plan *structs.Plan, alloc *st
 		return true, nil
 	}
 
-	claims, recordNodes, err := stickyClaimView(snap, job, group)
+	view, err := cache.get(snap, job, group)
 	if err != nil {
 		return false, err
 	}
-	stored, err := snap.AllocsByJob(nil, job.Namespace, job.ID, false)
-	if err != nil {
-		return false, err
-	}
-	live := structs.DynamicHostVolumeStickyLiveAllocs(stored, plan, group, alloc.ID)
+	live := structs.DynamicHostVolumeStickyLiveAllocs(view.stored, plan, group, alloc.ID)
 	liveNodes := structs.DynamicHostVolumeStickyLiveNodes(live, source, plan.Job)
-	return structs.DynamicHostVolumeStickyAllowed(requests, group, source, claims, recordNodes, liveNodes, volumeID), nil
+	return structs.DynamicHostVolumeStickyAllowed(requests, group, source, view.claims, view.recordNodes, liveNodes, volumeID), nil
 }
 
 // stickyClaimView returns the claims of the group and the node of each claimed

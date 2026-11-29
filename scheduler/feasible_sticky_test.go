@@ -5,6 +5,7 @@ package scheduler
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/hashicorp/go-memdb"
@@ -322,6 +323,57 @@ func TestHostVolumeChecker_StickyFailsClosed(t *testing.T) {
 			must.MapNotEmpty(t, ctx.Metrics().ConstraintFiltered)
 			for reason := range ctx.Metrics().ConstraintFiltered {
 				must.Eq(t, FilterConstraintHostVolumes, reason)
+			}
+		})
+	}
+}
+
+// BenchmarkHostVolumeChecker_StickyLoad measures the read of the sticky claim
+// state that every placement makes, against a job holding 1 to 10000 claims of
+// the group. The claim and volume counts are fixed, so runs compare.
+func BenchmarkHostVolumeChecker_StickyLoad(b *testing.B) {
+	for _, claims := range []int{1, 100, 1000, 10000} {
+		b.Run(fmt.Sprintf("claims=%d", claims), func(b *testing.B) {
+			store, ctx := testContext(b)
+			job := mock.Job()
+			job.TaskGroups[0].Volumes = map[string]*structs.VolumeRequest{"data": {
+				Name: "data", Type: structs.VolumeTypeHost, Source: "data-a", Sticky: true,
+			}}
+			group := job.TaskGroups[0]
+			if err := store.UpsertJob(structs.MsgTypeTestSetup, 1000, nil, job); err != nil {
+				b.Fatal(err)
+			}
+
+			vols := make([]*structs.DynamicHostVolume, 0, claims)
+			cls := make([]*structs.DynamicHostVolumeClaim, 0, claims)
+			for i := range claims {
+				id := uuid.Generate()
+				name := fmt.Sprintf("data-%d", i)
+				node := dynamicHostVolumeNode(id, name, "/synthetic/"+name)
+				vols = append(vols, dynamicHostVolumeRecord(node, id, job.Namespace, name))
+				cls = append(cls, &structs.DynamicHostVolumeClaim{
+					ID: uuid.Generate(), Namespace: job.Namespace, JobID: job.ID, TaskGroupName: group.Name,
+					VolumeName: name, VolumeID: id,
+				})
+			}
+			if err := store.UpsertDynamicHostVolumes(1001, vols); err != nil {
+				b.Fatal(err)
+			}
+			if err := store.UpsertDynamicHostVolumeClaims(1002, cls); err != nil {
+				b.Fatal(err)
+			}
+			ctx.Plan().Job = job
+
+			c := NewHostVolumeChecker(ctx)
+			c.SetNamespace(job.Namespace)
+			c.SetJobID(job.ID)
+			c.SetTaskGroup(group.Name)
+			name := structs.AllocName(job.ID, group.Name, 0)
+
+			b.ReportAllocs()
+			b.ResetTimer()
+			for range b.N {
+				c.SetVolumes(name, group.Volumes)
 			}
 		})
 	}

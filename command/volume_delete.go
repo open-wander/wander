@@ -55,8 +55,9 @@ Delete Options:
     The type of volume: "csi" (the default) or "host".
 
   -force
-    Host volumes only. Ask the server to delete or deregister the volume
-    where the server allows it despite its claims.
+    Host volumes only. When the node of the volume is down, disconnected or
+    unknown, remove the volume without waiting for the client. Allocations
+    and task group claims still block the delete.
 
   -y
     Host volumes only. Do not ask for confirmation.

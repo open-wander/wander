@@ -909,6 +909,25 @@ func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimsSkipped(t *testing.
 	})
 }
 
+// A plan evaluated while the volume was ready can be applied after the volume
+// was marked deleting, because Raft may commit the mark between the two. Its
+// claim is skipped and its allocations are kept, so a deleting volume never
+// gains a claim that would hold up its removal.
+func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimSkippedWhenDeleting(t *testing.T) {
+	store, req, alloc := planResultsClaimFixture(t)
+	deleting, err := store.DynamicHostVolumeByID(nil, "default", "volume-a")
+	require.NoError(t, err)
+	deleting = deleting.Copy()
+	deleting.State = structs.DynamicHostVolumeStateDeleting
+	require.NoError(t, store.UpsertDynamicHostVolumes(15, []*structs.DynamicHostVolume{deleting}))
+	require.NoError(t, store.UpsertPlanResults(structs.MsgTypeTestSetup, 20, req))
+	placed, err := store.AllocByID(nil, alloc.ID)
+	require.NoError(t, err)
+	require.NotNil(t, placed)
+	require.Empty(t, claimIDsOf(t, store))
+	require.Zero(t, tableIndexOf(t, store, TableDynamicHostVolumeClaims), "a skipped claim writes nothing")
+}
+
 func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimsAtomic(t *testing.T) {
 	t.Run("an invalid claim aborts the allocations too", func(t *testing.T) {
 		store, req, alloc := planResultsClaimFixture(t)

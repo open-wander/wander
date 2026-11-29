@@ -23,6 +23,7 @@ import (
 const (
 	hostVolumeErrMissingID   = "missing volume ID"
 	hostVolumeErrInUse       = "volume in use"
+	hostVolumeErrClaimed     = "volume has a task group claim; delete the claim first"
 	hostVolumeErrUseDelete   = "volume was created by a plugin, use delete"
 	hostVolumeErrUseDereg    = "volume was registered, use deregister"
 	hostVolumeErrOriginKnown = "volume origin is unknown"
@@ -139,14 +140,17 @@ func (v *HostVolume) remove(deregister bool, ns, id string, force bool) (uint64,
 	}
 	coord.at("delete-checked")
 
-	// The apply checks again that no live allocation uses the volume, which
-	// closes the window between the check above and this write.
+	// The apply checks again that no live allocation uses the volume and no
+	// claim names it, which closes the window between the check above and
+	// this write.
 	vol := structs.DynamicHostVolumeKey{Namespace: ns, ID: id}
 	_, err = v.apply(structs.DynamicHostVolumeMarkDeletingRequestType, &structs.DynamicHostVolumeMarkDeletingRequest{
 		Keys: []structs.DynamicHostVolumeKey{vol}, ModifyTime: time.Now().UnixNano(), WriteRequest: v.writeRequest(),
 	})
 	switch {
 	case err == nil:
+	case errors.Is(err, state.ErrDynamicHostVolumeStateClaimed):
+		return 0, hostVolumeCoded(http.StatusConflict, hostVolumeErrClaimed)
 	case errors.Is(err, state.ErrDynamicHostVolumeStateInUse):
 		return 0, hostVolumeCoded(http.StatusConflict, hostVolumeErrInUse)
 	case errors.Is(err, state.ErrDynamicHostVolumeStateTransition):
@@ -170,6 +174,8 @@ func (v *HostVolume) remove(deregister bool, ns, id string, force bool) (uint64,
 		return index, nil
 	case errors.Is(err, ErrDynamicHostVolumeVersion):
 		return 0, hostVolumeStateError(http.StatusServiceUnavailable, hostVolumeErrVersionGate, structs.DynamicHostVolumeStateDeleting)
+	case errors.Is(err, state.ErrDynamicHostVolumeStateClaimed):
+		return 0, hostVolumeCoded(http.StatusConflict, hostVolumeErrClaimed)
 	case errors.Is(err, state.ErrDynamicHostVolumeStateInUse):
 		return 0, hostVolumeCoded(http.StatusConflict, hostVolumeErrInUse)
 	}
@@ -177,7 +183,8 @@ func (v *HostVolume) remove(deregister bool, ns, id string, force bool) (uint64,
 }
 
 // checkRemoval reads the stored volume once and makes every refusal that needs
-// no write. It returns the volume the node must be called for, or nil when the
+// no write. A repeat of a volume that is already deleting is checked the same
+// way, so a claim left on it blocks the repeat too. It returns the volume the node must be called for, or nil when the
 // record is removed without a call: a volume that never reached a node, or one
 // whose node is gone and force was given.
 func (v *HostVolume) checkRemoval(deregister bool, ns, id string, force bool) (*structs.DynamicHostVolume, error) {
@@ -210,6 +217,16 @@ func (v *HostVolume) checkRemoval(deregister bool, ns, id string, force bool) (*
 	}
 	if inUse {
 		return nil, hostVolumeCoded(http.StatusConflict, hostVolumeErrInUse)
+	}
+	// A sticky claim keeps its volume even when no allocation holds it, and
+	// force does not lift that: the operator deletes the claim first. The
+	// text is fixed, so no job name, path or parameter reaches the caller.
+	claimed, err := snap.DynamicHostVolumeClaimed(vol)
+	if err != nil {
+		return nil, err
+	}
+	if claimed {
+		return nil, hostVolumeCoded(http.StatusConflict, hostVolumeErrClaimed)
 	}
 
 	// A volume with no node was never created or adopted on one, so nothing is
