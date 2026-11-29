@@ -84,6 +84,61 @@ The host volume tests are the end-to-end evidence for the scheduling rows of the
 dynamic host volume contract; see "End-to-end verification" in
 `docs/compatibility/dynamic-host-volumes-provenance.md`.
 
+## Rolling upgrade
+
+```
+make integration-upgrade-test
+```
+
+Starts the same 3-server, 3-client cluster, with ACLs on, on the published
+Wander 0.1.1 release, runs jobs, and upgrades the servers one at a time and then
+the clients one at a time to this checkout's build. It is a separate target and
+build tag (`go test -tags 'integration upgrade' -run '^TestUpgrade'`), with its
+own Compose project (`wander-integration-upgrade`) and image tag, so the
+cluster suite never runs against a 0.1.1 stack and the two never collide. It
+needs network access to github.com for the release, and about 15 minutes at most;
+`go test` is given 40.
+
+- **The 0.1.1 binary** is the release's `wander_0.1.1_linux_<arch>.zip`,
+  downloaded over https by `upgrade/fetch-release.sh` into
+  `pkg/integration/wander-0.1.1/`. It is checked against
+  `upgrade/wander_0.1.1_SHA256SUMS`, which holds the amd64 and arm64 sums
+  pinned in this repository. The sums file the release publishes is never
+  trusted, and a mismatch fails the target; the binary is not built from
+  source instead. The script also checks that the binary is a cgo build, which
+  the exec driver needs.
+- **The image overlay** `node/Dockerfile.upgrade` is built on
+  `wander-it-node:local`. It keeps the checkout's binary at
+  `/opt/wander/checkout/wander`, adds 0.1.1 at `/opt/wander/0.1.1/wander` and
+  points `/usr/local/bin/wander` at 0.1.1. A node is upgraded in place, in
+  `upgradeNode`: the symlink is pointed at the checkout's binary and the agent
+  restarted with `agentctl restart`. No container is recreated, so
+  `/var/lib/wander` (Raft data, node ID, client state and alloc directories),
+  the Consul agent, dockerd and the published port all survive. The agent is
+  stopped with SIGINT, and `leave_on_interrupt` is off, so a server keeps its
+  Raft peer entry and a client leaves its tasks running.
+- **`compose.upgrade.yml`** gives the clients a config without
+  `host_volumes_dir` and `host_volume_plugin_dir`, which 0.1.1 rejects as
+  unexpected keys. The test copies `config/client-host-volumes.hcl` into
+  `/etc/wander` when it upgrades a client.
+- **The order** is followers, then the leader. While one server is still on
+  0.1.1 the test stops it until an upgraded server leads, and starts it again
+  before it checks the version gate, because a 0.1.1 server has no host volume
+  RPC and a request that reaches one, or its leadership, fails with an
+  unknown-RPC error that only looks like a refusal. The gate counts a failed
+  server too, so it is checked with the old server alive. A 0.1.2 leader's
+  background host volume loops are refused by the gate as well while a 0.1.1
+  server remains, which the server logs show and is expected.
+- **Version detection.** The serf `build` tag and the node `nomad.version`
+  attribute read `1.6.5` on both versions. The test reads the version from
+  `agent/self` (through the API on servers, through `curl` in the container on
+  clients, which have ACLs off) and, for servers, the `wander_version` serf tag
+  that only 0.1.2 builds gossip.
+
+| test | what it shows |
+|---|---|
+| `TestUpgrade_Rolling` | the cluster starts on 0.1.1 with ACLs and running jobs; after each server step there is a leader, a healthy autopilot, the same voters, a raft index that has not gone back and the same running allocs with no task restarted; host volume create and register are refused with 503 while a server is on 0.1.1 and leave no record; with all servers on 0.1.2 and clients on 0.1.1 the jobs keep running, a new job is placed and a create is recorded as failed with `no_eligible_node: plugin_unhealthy=3`; each client keeps its node ID and allocs while it upgrades; at the end a plugin-created volume is written and read back by exec jobs and the bootstrap token still works |
+
 ## Design notes
 
 - **The tests reach Wander, Consul and Vault on published ports**, not on the

@@ -48,7 +48,6 @@ const (
 	nodeRepo       = "wander-it-node"
 	nodeTag        = "local"
 	nodeImage      = nodeRepo + ":" + nodeTag
-	stackName      = "wander-integration"
 	wanderBinary   = "../pkg/integration/wander"
 	upTimeout      = 5 * time.Minute
 )
@@ -93,12 +92,12 @@ func run(m *testing.M) int {
 	scrubClusterEnv()
 	ctx := context.Background()
 
-	if err := buildNodeImage(ctx); err != nil {
+	if err := buildStackImages(ctx); err != nil {
 		return fail(err)
 	}
 
 	stack, err := compose.NewDockerComposeWith(
-		compose.WithStackFiles("compose.yml"),
+		compose.WithStackFiles(stackFiles...),
 		compose.StackIdentifier(stackName),
 	)
 	if err != nil {
@@ -107,7 +106,7 @@ func run(m *testing.M) int {
 	stack.WithEnv(map[string]string{
 		"CONSUL_IMAGE": consulImage,
 		"VAULT_IMAGE":  vaultImage,
-		"NODE_IMAGE":   nodeImage,
+		"NODE_IMAGE":   stackNodeImage,
 	})
 
 	cluster = stack

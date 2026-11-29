@@ -1778,7 +1778,31 @@ node update on every server.
 - PATTERN: tests - break the shared rule both callers use when proving
   an end-to-end test; breaking one caller only tests the backstop.
 
+## 2026-11-29 — Task 6.3b complete
+
+- #119 (6.3a) merged.
+- TestUpgrade_Rolling (build tags integration and upgrade, own Compose
+  project and image) starts the stack on the published 0.1.1 linux zip,
+  checked against sums pinned in integration/upgrade, and upgrades each
+  node in place (symlink to the checkout binary, agentctl restart), so
+  data dirs, node IDs, Raft peers and published ports survive.
+- Gate: create and register through an upgraded server with an upgraded
+  leader and a live 0.1.1 server return 503 with no record left. A 0.1.1
+  leader has no HostVolume RPC, so the test moves leadership first.
+- Mixed state (0.1.2 servers, 0.1.1 clients): create is accepted and the
+  volume is failed with no_eligible_node: plugin_unhealthy, no node.
+- Client upgrades keep node IDs and allocs (raw_exec and exec) with no
+  task restarts; then a mkdir volume is written and read back.
+- 0.1.1 rejects client host_volumes_dir and host_volume_plugin_dir, so an
+  operator must upgrade the binary before adding them (release note).
+- Review MINOR fixed: DHV-T-703 moved from DHV-B-179 to DHV-B-003
+  lifecycle (no volume crosses a client upgrade); alloc checks must hold
+  for five consecutive polls; a comment narrowed to what is asserted.
+- PATTERN: integration - an in-place binary swap (symlink plus agent
+  restart) is the only upgrade that keeps a container's data dir and
+  published port; recreating the container is not an upgrade.
+
 ## Resume point
 
 - Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phases 4 and 5 are done; 6.1, 6.2 and 6.3a are done. Next: 6.3b (upgrade), 6.4 and the 0.1.2 release.
+- Phases 4 and 5 are done; 6.1, 6.2 and 6.3 are done. Next: 6.4 and the 0.1.2 release.

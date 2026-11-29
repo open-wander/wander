@@ -356,6 +356,18 @@ integration-cluster-test: templ-generate ## Run the multi-node cluster tests in 
 	@echo "==> Running Wander integration cluster tests..."
 	@cd integration && go test -tags integration -count=1 -v -timeout=35m ./...
 
+# Starts the cluster on the published 0.1.1 binary, checked against the sums
+# pinned in integration/upgrade, and upgrades it to this checkout's build.
+.PHONY: integration-upgrade-test
+integration-upgrade-test: INTEGRATION_ARCH ?= $(shell go env GOARCH)
+integration-upgrade-test: templ-generate ## Run the rolling upgrade test from Wander 0.1.1 in integration/ (requires Docker, network)
+	@$(MAKE) -B pkg/linux_$(INTEGRATION_ARCH)/wander GO_TAGS=release CGO_ENABLED=1 \
+		GO_OUT=$(PROJECT_ROOT)/pkg/integration/wander
+	@echo "==> Fetching Wander 0.1.1 (linux/$(INTEGRATION_ARCH))..."
+	@bash integration/upgrade/fetch-release.sh $(INTEGRATION_ARCH) $(PROJECT_ROOT)/pkg/integration/wander-0.1.1
+	@echo "==> Running Wander rolling upgrade test..."
+	@cd integration && go test -tags 'integration upgrade' -run '^TestUpgrade' -count=1 -v -timeout=40m ./...
+
 .PHONY: clean
 clean: GOPATH=$(shell go env GOPATH)
 clean: ## Remove build artifacts
