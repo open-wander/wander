@@ -345,7 +345,8 @@ func TestOps_NonZeroExitMessage(t *testing.T) {
 		{"trailing data", `echo '{"error":"x"} y'; exit 2`, "exit 2"},
 		{"empty error", `echo '{"error":""}'; exit 2`, "exit 2"},
 		{"stderr ignored", `echo detail >&2; exit 2`, "exit 2"},
-		{"bounded", `echo '{"error":"` + long + `"}'; exit 1`, strings.Repeat("e", MaxErrorMessage)},
+		{"bounded", `echo '{"error":"` + long + `"}'; exit 1`,
+			strings.Repeat("e", MaxErrorMessage-len(truncationMarker)) + truncationMarker},
 	}
 	for _, op := range []string{OperationCreate, OperationDelete} {
 		for _, tc := range cases {

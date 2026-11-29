@@ -1219,7 +1219,7 @@ provided; the trail is an ordinary server log line. It is implemented in
 
 | Question | Wander policy |
 | --- | --- |
-| Line | One Info line, message `volume operation`, under the logger `dynamic_host_volume.audit`. Under the agent's server logger, which is named `nomad`, the full name is `nomad.dynamic_host_volume.audit`, as for the other server subsystems. Keys: `actor`, `namespace`, `volume_id` (`claim_id` for a claim delete), `operation`, `outcome`, `reason` only for a client rejection, and `force=true` only when force was used. |
+| Line | One Info line, message `volume operation`, under the logger `dynamic_host_volume.audit`. Under the agent's server logger, which is named `nomad`, the full name is `nomad.dynamic_host_volume.audit`, as for the other server subsystems. Keys: `actor`, `namespace`, `volume_id` (for a claim delete also `claim_id`, with the `volume_id` of the claim once it has been read), `operation`, `outcome`, `reason` only for a client rejection, and `force=true` only when force was used. |
 | Operations | `create`, `register`, `update` (a create or register that carries a volume ID), `delete`, `deregister`, `delete_claim`, and `orphan_delete` and `orphan_forget` for the removal of an orphaned volume, by its mode. Force is reported for delete and deregister, including a forced call that is refused. |
 | Outcomes | A closed set chosen from the kind of the result, never from an error text: `ok`, `ready` and `failed` (the state of the volume a create, register or update returns, also used by the reconciler), `removed` (reconciler), `denied`, `invalid` (400), `not_found` (404), `in_use`, `in_progress` and `conflict` (409), `version_gate` (503), `client_rejected` with a `reason` from the fixed list of the delete RPC (`client_rejected` otherwise), `client_unreachable` (any other 502), `outcome_not_recorded` (500) and `error`. A create the client rejected is `failed`, not `ok`. |
 | Actor | The token accessor ID, `anonymous` for the anonymous token, `management` when ACLs are disabled, `workload:<allocation ID>` for a workload identity, `client:<node ID>` for a node secret, `unauthenticated` when authentication failed, and `leader` for the leader's own settlements (the accessor ID of the leader's internal token). The token secret is never read. |
@@ -1229,6 +1229,52 @@ provided; the trail is an ordinary server log line. It is implemented in
 | Reconciler | The leader logs once when it settles a volume: ready or failed for a requested or pending volume (`create` or `register` by origin) and removed for a deleting one (`delete` or `deregister` by origin), after the write succeeded. An attempt that settles nothing, a code written for a waiting removal and a wait for the version gate log nothing. A create left pending by the RPC and settled later by the reconciler gives two lines with different actors, because they are two events. |
 | Unauthenticated callers | A call that fails authentication and reaches the server that runs it writes a `denied` line, so an unauthenticated caller can cause log lines. The rate metric for the RPC applies as before. |
 | Inherited code | none changed. |
+
+## Metrics and diagnostics (server, client and scheduler) {#metrics}
+
+### Wander policy
+
+Requirements FR-32 and FR-33 are Wander policy and have no public-interface row.
+Every metric below is written by Wander code in `nomad/host_volume_metrics.go`,
+`client/hostvolume/metrics.go` and `scheduler/feasible.go`. Metric names are
+shown as the telemetry layer reports them. Rules for all of them:
+
+- No label is a volume name or ID, a host path, a plugin parameter, a job ID, a
+  node ID or error text. Each label value is a fixed code from a closed set, or
+  the namespace of a stored record, or (client only) a plugin ID.
+- `plugin_id` is bounded only by the plugin ID rule (at most `MaxIDLen`
+  characters from a fixed alphabet), by the cap on discovered plugins
+  (`too_many_plugins`) and by the plugin directory itself. An ID that is not
+  valid is reported as `invalid`. This is an assumption of the operator's
+  plugin directory, not something the metrics layer enforces.
+- A counter or gauge is never labelled with an outcome copied from an error: a
+  reason that is not in the closed set is reported as `other`.
+- The tests assert the label set of each metric against an in-memory sink
+  (`nomad/host_volume_metrics_test.go`, `client/hostvolume/metrics_test.go`,
+  `client/fingerprint/plugins_host_volume_test.go`,
+  `scheduler/feasible_metrics_test.go`).
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `nomad.host_volume.operation` | counter | `operation`, `outcome` | One per audit line, written by the same helper from the same outcome: operations `create`, `register`, `update`, `delete`, `deregister`, `delete_claim`, `orphan_delete`, `orphan_forget`; outcomes are the closed audit set. A forwarded call counts once, on the server that applies it; a denied call counts once. The leader's settlements count too. |
+| `nomad.host_volume.volumes` | gauge | `namespace`, `state` | Volumes by namespace and state, leader only. `state` is `requested`, `pending`, `ready`, `unavailable`, `deleting`, `failed` or `other`; every state is published with 0 when empty. A namespace that has held a volume or a claim since this server became leader keeps reporting 0 after it empties, because a gauge that is no longer written keeps its last value in the sink. A new leader starts with no memory of an emptied namespace. |
+| `nomad.host_volume.claims` | gauge | `namespace` | Sticky claims by namespace, leader only, with the same rule for an emptied namespace. |
+| `nomad.host_volume.reconcile` | counter | `outcome` | What the leader's reconciler did: `ready`, `failed` or `removed` when it settled a volume (the outcome of the audit line), `retry` for an attempt that settled nothing and will be tried again after a back-off, `version_gate` for a write refused by the version gate, `other` for anything else. |
+| `nomad.host_volume.plan_rejected` | counter | `reason` | Node plans the plan applier refused because of a dynamic host volume: `unusable`, `writer` or `sticky`. The refusal reasons the plan applier returns are unchanged prose and are not the label. The inherited `node_rejected` counter is unchanged. |
+| `nomad.scheduler.host_volume_filtered` | counter | `reason` | Checks of the host volume feasibility check that filtered a node, by code: `no_volume`, `static_mismatch`, `volume_missing`, `volume_not_ready`, `no_capability`, `sticky`, `writer_conflict`, `state_error`. The check runs for every node and every placement, so this counts filtering checks, not nodes. The explanation templates in the evaluation are unchanged and never contain a host path. |
+| `nomad.host_volume.<rpc>` | timer | none | The existing duration of each host volume RPC (`create`, `register`, `delete`, `deregister`, `delete_claim`, `remove_orphan`, `list`, `get`, `list_claims`, `list_orphans`); this is the lifecycle duration on the server. |
+| `client.host_volume.plugin.duration` | sample (ms) | `plugin_id`, `operation` | Duration of a plugin operation (`fingerprint`, `create`, `delete`), including the built-in plugin as `mkdir`. |
+| `client.host_volume.plugin.operation` | counter | `plugin_id`, `operation`, `outcome` | Count of the same operations. `outcome` is `ok` or the reason code of the failure (for example `timeout`, `nonzero_exit`, `output_too_large`), or `other`. |
+| `client.host_volume.plugins` | gauge | `state` | Plugins found in the plugin directory: `healthy` (the built-in plugin included) and `unhealthy` (an entry that was excluded or whose fingerprint failed), set at each plugin fingerprint pass. |
+| `client.host_volume.tombstones` | gauge | `kind` | Marks of deleted volumes: `active` and `unreadable` (a mark that cannot be read still refuses its volume ID). |
+
+| Question | Wander policy |
+| --- | --- |
+| Diagnostic detail | The producer caps the detail of a plugin diagnostic or error message at 256 bytes, control characters and invalid UTF-8 removed. When printable output was dropped, by the cap or at a rune boundary, the text ends with ` [truncated]`, which counts toward the 256 bytes. Trailing blanks that are trimmed are not a cut and add no marker. |
+| Stored diagnostic | The bound of the state store (`DynamicHostVolumeMaxDiagnosticBytes`, 1024 bytes) is unchanged and is still applied when the entry is applied. The client detail is at most 256 bytes plus a fixed prefix, so the bound is not reached by it. |
+| Gauges and followers | The loop is started by the leader and stops with the leader's stop channel. Each pass also checks that the server is the leader, so a server that has lost leadership publishes nothing. Its metrics sink still exports the last values it published until they age out of the sink, so a dashboard should read these gauges from the current leader only. The new leader starts with an empty set of namespaces it has seen, so a namespace that emptied before it took over is not published at 0. The inherited job summary gauges behave the same way. |
+| Audit | Every write path writes one audit line: create, register, update, delete, deregister, delete_claim, orphan_delete, orphan_forget (and force on delete and deregister), each with the actor, namespace, volume ID, operation and outcome. A log-scanning test over these paths finds no token secret, host path or parameter value. |
+| Inherited code | `nomad/leader.go` gains one line that starts the gauge loop. `nomad/plan_apply.go`: `evaluateNodePlan` counts a host volume rejection. `scheduler/feasible.go`: `HostVolumeChecker.isFeasible` and `dynamicHostVolumeReason` return a fixed code next to the unchanged reason, and `Feasible` counts the filter. No other inherited code changed. |
 
 ## Orphaned volumes (server, client and HTTP) {#orphans}
 

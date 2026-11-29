@@ -199,6 +199,7 @@ func (v *HostVolume) DeleteClaim(args *structs.HostVolumeClaimDeleteRequest, rep
 	if claim == nil {
 		return hostVolumeCoded(http.StatusNotFound, hostVolumeErrClaimNotFound)
 	}
+	audit.volumeID = claim.VolumeID
 	held, err := store.DynamicHostVolumeClaimInUse(claim)
 	if err != nil {
 		return err

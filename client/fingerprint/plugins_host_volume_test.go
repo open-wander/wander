@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/armon/go-metrics"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client/config"
 	"github.com/open-wander/wander/client/hostvolume"
@@ -218,4 +219,41 @@ func TestPluginsHostVolumeFingerprint_ExternalMkdirExcluded(t *testing.T) {
 	// without a volumes dir the external mkdir must not appear at all
 	resp = runHVDirs(t, newHVFingerprinter(t), dir, "", nil)
 	must.Eq(t, map[string]string{"plugins.host_volume.version.alpha": "1.2.3"}, resp.Attributes)
+}
+
+// The health gauges count the healthy plugins and the excluded ones, and carry
+// only the state label. The test replaces the process-wide metrics sink, so it
+// does not run in parallel.
+func TestPluginsHostVolumeFingerprint_HealthGauges(t *testing.T) {
+	sink := metrics.NewInmemSink(time.Hour, 2*time.Hour)
+	cfg := metrics.DefaultConfig("dhvtest")
+	cfg.EnableHostname = false
+	cfg.EnableRuntimeMetrics = false
+	_, err := metrics.NewGlobal(cfg, sink)
+	must.NoError(t, err)
+	t.Cleanup(func() {
+		restore := metrics.DefaultConfig("")
+		restore.EnableRuntimeMetrics = false
+		_, _ = metrics.NewGlobal(restore, &metrics.BlackholeSink{})
+	})
+
+	dir := t.TempDir()
+	hvPlugin(t, dir, "good", `echo '{"version":"1.0"}'`, 0o755)
+	hvPlugin(t, dir, "bad", `exit 1`, 0o755)
+	runHV(t, newHVFingerprinter(t), dir, nil)
+
+	got := map[string]float32{}
+	for _, iv := range sink.Data() {
+		iv.RLock()
+		for _, g := range iv.Gauges {
+			if g.Name != "dhvtest.client.host_volume.plugins" {
+				continue
+			}
+			must.Len(t, 1, g.Labels)
+			must.Eq(t, "state", g.Labels[0].Name)
+			got[g.Labels[0].Value] = g.Value
+		}
+		iv.RUnlock()
+	}
+	must.Eq(t, map[string]float32{"healthy": 1, "unhealthy": 1}, got)
 }

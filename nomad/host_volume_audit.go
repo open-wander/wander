@@ -147,11 +147,10 @@ func hostVolumeAuditOutcome(err error, vol *structs.DynamicHostVolume) (outcome,
 // outcome do. The IDs come from the caller and are logged as values, which
 // hclog quotes.
 func (s *Server) auditHostVolume(actor string, a *hostVolumeAudit, outcome, reason string) {
-	kv := []any{"actor", actor, "namespace", a.ns}
+	countHostVolumeOperation(a.op, outcome)
+	kv := []any{"actor", actor, "namespace", a.ns, "volume_id", a.volumeID}
 	if a.op == hostVolumeAuditDeleteClaim {
 		kv = append(kv, "claim_id", a.claimID)
-	} else {
-		kv = append(kv, "volume_id", a.volumeID)
 	}
 	kv = append(kv, "operation", a.op, "outcome", outcome)
 	if reason != "" {

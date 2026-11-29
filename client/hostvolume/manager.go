@@ -380,6 +380,13 @@ func (m *Manager) pruneTombstonesLocked() {
 		}
 		delete(m.tombstones, id)
 	}
+	m.publishTombstonesLocked()
+}
+
+// publishTombstonesLocked sets the gauges of the marks kept: the readable
+// ones and the ones that refuse their ID without being readable.
+func (m *Manager) publishTombstonesLocked() {
+	PublishTombstones(len(m.tombstones), len(m.badTombstones))
 }
 
 func (m *Manager) pruneTombstones() {
@@ -411,6 +418,7 @@ func (m *Manager) putTombstone(id string) error {
 	}
 	m.tombstones[id] = t.DeletedAt
 	delete(m.badTombstones, id)
+	m.publishTombstonesLocked()
 	return nil
 }
 
