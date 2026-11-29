@@ -16,6 +16,10 @@ import (
 type VolumeDeleteCommand struct {
 	Meta
 	Secrets string
+
+	// isTerminal reports whether a question can be asked. Nil means the real
+	// standard streams; tests set it.
+	isTerminal func() bool
 }
 
 func (c *VolumeDeleteCommand) Help() string {
@@ -28,15 +32,34 @@ Usage: nomad volume delete [options] <vol id>
   unpublished. If the volume no longer exists, this command will silently
   return without an error.
 
+  With -type host, the argument is the ID or ID prefix of a dynamic host
+  volume. A volume that a plugin created is deleted through the plugin,
+  together with its data. A registered volume is deregistered and its
+  directory on the node is kept. A prefix that matches several volumes lists
+  them and changes nothing. The command shows the volume and what will happen
+  and asks for confirmation on a terminal. Without a terminal it refuses
+  unless -y is given. A volume that is in use is refused by the server.
+
   When ACLs are enabled, this command requires a token with the
   'csi-write-volume' and 'csi-read-volume' capabilities for the volume's
-  namespace.
+  namespace. For a host volume it requires 'host-volume-delete' or
+  'host-volume-write'.
 
 General Options:
 
   ` + generalOptionsUsage(usageOptsDefault) + `
 
 Delete Options:
+
+  -type <type>
+    The type of volume: "csi" (the default) or "host".
+
+  -force
+    Host volumes only. Ask the server to delete or deregister the volume
+    where the server allows it despite its claims.
+
+  -y
+    Host volumes only. Do not ask for confirmation.
 
   -secret
     Secrets to pass to the plugin to delete the snapshot. Accepts multiple
@@ -47,7 +70,11 @@ Delete Options:
 
 func (c *VolumeDeleteCommand) AutocompleteFlags() complete.Flags {
 	return mergeAutocompleteFlags(c.Meta.AutocompleteFlags(FlagSetClient),
-		complete.Flags{})
+		complete.Flags{
+			"-type":  predictVolumeTypes,
+			"-force": complete.PredictNothing,
+			"-y":     complete.PredictNothing,
+		})
 }
 
 func (c *VolumeDeleteCommand) AutocompleteArgs() complete.Predictor {
@@ -80,8 +107,13 @@ func (c *VolumeDeleteCommand) Name() string { return "volume delete" }
 
 func (c *VolumeDeleteCommand) Run(args []string) int {
 	var secretsArgs flaghelper.StringFlag
+	var typeArg string
+	var force, yes bool
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
+	flags.StringVar(&typeArg, "type", "", "")
+	flags.BoolVar(&force, "force", false, "")
+	flags.BoolVar(&yes, "y", false, "")
 	flags.Var(&secretsArgs, "secret", "secrets for snapshot, ex. -secret key=value")
 
 	if err := flags.Parse(args); err != nil {
@@ -98,11 +130,25 @@ func (c *VolumeDeleteCommand) Run(args []string) int {
 	}
 	volID := args[0]
 
+	volType, ok := parseVolumeTypeFlag(typeArg, volumeTypeCSI)
+	if !ok {
+		c.Ui.Error(errVolumeType)
+		return 1
+	}
+	if volType == volumeTypeCSI && force {
+		c.Ui.Error("The -force flag is only valid with -type host")
+		return 1
+	}
+
 	// Get the HTTP client
 	client, err := c.Meta.Client()
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error initializing client: %s", err))
 		return 1
+	}
+
+	if volType == volumeTypeHost {
+		return c.hostDelete(client, volID, force, yes)
 	}
 
 	secrets := api.CSISecrets{}
