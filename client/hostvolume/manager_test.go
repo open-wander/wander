@@ -572,6 +572,39 @@ func TestManager_Recovery(t *testing.T) {
 	})
 }
 
+// TestManager_ReadyVolumeStaysPublishedWhenPluginTurnsUnhealthy pins what a
+// plugin that fails after a volume is ready does: nothing. A ready volume is
+// only checked on its path, so it stays advertised and mountable while the
+// plugin is unhealthy. The plugin is needed again only when the volume has to
+// be made again, which is when the path is lost.
+func TestManager_ReadyVolumeStaysPublishedWhenPluginTurnsUnhealthy(t *testing.T) {
+	e := newMgrEnv(t)
+	e.installPlugin()
+	e.seed(e.pluginRec("vol-a", "data"))
+	m := e.manager()
+	m.Restore(ctx5(t))
+	must.Eq(t, hvstate.StatusReady, mustStatus(t, m, "vol-a").Status)
+	must.Eq(t, 1, e.pubCount())
+	must.Eq(t, 1, e.lines("creates"))
+
+	e.flag("unhealthy", true)
+	m.reconcile(ctx5(t), false)
+	m.reconcile(ctx5(t), false)
+	must.Eq(t, hvstate.StatusReady, mustStatus(t, m, "vol-a").Status)
+	must.Eq(t, "vol-a", e.published()["data"].ID)
+	must.Eq(t, 1, e.pubCount(), must.Sprint("an unhealthy plugin must not republish a ready volume"))
+	must.Eq(t, 1, e.lines("creates"), must.Sprint("a ready volume does not run the plugin"))
+
+	// The path is lost while the plugin is unhealthy: the volume is withdrawn
+	// and the retry reports the plugin as the reason.
+	must.NoError(t, os.RemoveAll(filepath.Join(e.volumes, "vol-a")))
+	m.reconcile(ctx5(t), false)
+	must.Eq(t, hvstate.ReasonMissingPath, mustStatus(t, m, "vol-a").Reason)
+	m.reconcile(ctx5(t), false)
+	must.Eq(t, hvstate.ReasonPluginUnavailable, mustStatus(t, m, "vol-a").Reason)
+	must.MapLen(t, 0, e.published())
+}
+
 func TestManager_PublishedEntries(t *testing.T) {
 	e := newMgrEnv(t)
 	dir := t.TempDir()

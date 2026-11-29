@@ -870,6 +870,48 @@ func TestCoreScheduler_NodeGC(t *testing.T) {
 	}
 }
 
+// TestCoreScheduler_NodeGC_KeepsDynamicHostVolumesAndClaims proves the node
+// garbage collection removes the node and none of its dynamic volumes: the
+// record stays on its node ID, held unavailable until the node advertises it
+// again, and a claim on it stays, so a job that is waiting for that node still
+// finds its volume when the node registers again.
+func TestCoreScheduler_NodeGC_KeepsDynamicHostVolumesAndClaims(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+	s1.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
+
+	store := s1.fsm.State()
+	node := mock.Node()
+	node.Status = structs.NodeStatusDown
+	require.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1000, node))
+	volume := &structs.DynamicHostVolume{ID: "volume-a", Name: "data-a", Namespace: structs.DefaultNamespace,
+		Type: structs.VolumeTypeHost, NodeID: node.ID, PluginID: "plugin-a", State: structs.DynamicHostVolumeStateReady}
+	require.NoError(t, store.UpsertDynamicHostVolumes(1001, []*structs.DynamicHostVolume{volume}))
+	require.NoError(t, store.UpsertDynamicHostVolumeClaims(1002, []*structs.DynamicHostVolumeClaim{{
+		ID: "claim-a", Namespace: structs.DefaultNamespace, JobID: "job-a", TaskGroupName: "group-a",
+		VolumeName: "data-a", VolumeID: "volume-a", AllocationIndex: 1}}))
+
+	s1.fsm.TimeTable().Witness(2000, time.Now().UTC().Add(-1*s1.config.NodeGCThreshold))
+	snap, err := store.Snapshot()
+	require.NoError(t, err)
+	core := NewCoreScheduler(s1, snap)
+	require.NoError(t, core.Process(s1.coreJobEval(structs.CoreJobNodeGC, 2000)))
+
+	gone, err := store.NodeByID(nil, node.ID)
+	require.NoError(t, err)
+	require.Nil(t, gone, "the down node is collected")
+	kept, err := store.DynamicHostVolumeByID(nil, structs.DefaultNamespace, "volume-a")
+	require.NoError(t, err)
+	require.NotNil(t, kept, "the volume record outlives its node")
+	require.Equal(t, node.ID, kept.NodeID)
+	require.Equal(t, structs.DynamicHostVolumeStateUnavailable, kept.State,
+		"a volume of a node that is gone is held back from placement, not removed")
+	require.Equal(t, []string{"claim-a"}, claimCleanupClaimIDs(t, store))
+}
+
 func TestCoreScheduler_NodeGC_TerminalAllocs(t *testing.T) {
 	ci.Parallel(t)
 

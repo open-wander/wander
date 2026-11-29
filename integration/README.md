@@ -75,6 +75,10 @@ each client, which the entrypoint writes inside the container.
 | `TestHostVolumes_LeaderFailoverDuringDelete` | the leader stops during a delete; record and directory go and the plugin delete runs once |
 | `TestHostVolumes_NodeDownForceDelete` | force is refused for a ready node and accepted for a down one; the left-over directory is an orphan and is removed |
 | `TestHostVolumes_DeleteVersusDeregister` | each call is refused for the other kind; delete removes the directory and deregister keeps it |
+| `TestHostVolumes_CreatePlacement` | a create with no node ID is placed by a `${node.unique.id}` constraint and a named pool; an empty pool and an impossible constraint give `no_eligible_node: node_pool=3` and `constraint=3`; a named node of another pool is 400 |
+| `TestHostVolumes_ClientRestartWithACL` | a client restarted with client ACLs on (a drop-in file, removed in cleanup) advertises its volume again, the record is ready and the allocation is the same |
+| `TestHostVolumes_NodeDownHoldsReplacement` | a sticky job's node goes down: the allocation is lost, the replacement is held with `missing compatible host volumes` and not placed on another node, and it runs on the same volume when the node returns |
+| `TestHostVolumes_WaitingWriterPlaced` | a job waits for the single writer of a volume and is placed when the holder's job is stopped |
 
 `nomad` and `nomad-client` are Wander's default Consul service names, kept so
 1.6.5 clients still find upgraded servers. Connect and docker jobs on bridge
@@ -159,6 +163,9 @@ needs network access to github.com for the release, and about 15 minutes at most
   so their health and metrics endpoints answer a plain `curl` inside the
   container, and their health check is `/v1/status/leader`, which needs no
   token.
+  `TestHostVolumes_ClientRestartWithACL` is the one exception: it writes
+  `/etc/wander/acl.hcl` on one client, which the agent reads along with
+  `client.hcl`, and removes it and restarts the agent in `t.Cleanup`.
 - **The plugin delete count is read from the client's Prometheus counter**
   (`client_host_volume_plugin_operation`, `operation="delete"`) inside the
   container, before and after, because the in-memory sink resets every

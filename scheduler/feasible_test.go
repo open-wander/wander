@@ -3194,6 +3194,26 @@ func TestHostVolumeChecker_Dynamic(t *testing.T) {
 			feasible:  true,
 		},
 		{
+			// Job placement never reads plugin health: a ready volume stays
+			// usable whether or not the node advertises its plugin.
+			name:      "plugin advertised",
+			namespace: "ns-a",
+			request:   &structs.VolumeRequest{Type: "host", Source: "data-a"},
+			mutate: func(node *structs.Node, vol *structs.DynamicHostVolume) {
+				node.Attributes["plugins.host_volume.version.mkdir"] = "0.1.2"
+			},
+			feasible: true,
+		},
+		{
+			name:      "plugin no longer advertised",
+			namespace: "ns-a",
+			request:   &structs.VolumeRequest{Type: "host", Source: "data-a"},
+			mutate: func(node *structs.Node, vol *structs.DynamicHostVolume) {
+				delete(node.Attributes, "plugins.host_volume.version.mkdir")
+			},
+			feasible: true,
+		},
+		{
 			name:      "name not advertised",
 			namespace: "ns-a",
 			request:   &structs.VolumeRequest{Type: "host", Source: "data-a"},
@@ -3461,6 +3481,164 @@ func TestHostVolumeChecker_Dynamic(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHostVolumeChecker_DynamicModePairMatching(t *testing.T) {
+	ci.Parallel(t)
+
+	blockDevice := structs.DynamicHostVolumeAttachmentMode("block-device")
+	fs := structs.DynamicHostVolumeAttachmentModeFilesystem
+	writer := structs.DynamicHostVolumeAccessModeSingleNodeWriter
+	reader := structs.DynamicHostVolumeAccessModeSingleNodeReader
+
+	cases := []struct {
+		name         string
+		capabilities []*structs.DynamicHostVolumeCapability
+		requests     map[string]*structs.VolumeRequest
+		feasible     bool
+	}{
+		{
+			// The access mode matches but the attachment mode does not, so
+			// the pair is not matched.
+			name: "attachment mode differs only",
+			capabilities: []*structs.DynamicHostVolumeCapability{
+				{AttachmentMode: blockDevice, AccessMode: writer},
+			},
+			requests: map[string]*structs.VolumeRequest{
+				"data": {Type: "host", Source: "data-a"},
+			},
+		},
+		{
+			// The pair is compared as a pair: file-system with reader-only
+			// and block-device with writer do not make file-system with
+			// writer.
+			name: "modes match different capabilities",
+			capabilities: []*structs.DynamicHostVolumeCapability{
+				{AttachmentMode: fs, AccessMode: reader},
+				{AttachmentMode: blockDevice, AccessMode: writer},
+			},
+			requests: map[string]*structs.VolumeRequest{
+				"data": {Type: "host", Source: "data-a"},
+			},
+		},
+		{
+			name: "explicit block-device request on a file-system capability",
+			capabilities: []*structs.DynamicHostVolumeCapability{
+				{AttachmentMode: fs, AccessMode: writer},
+			},
+			requests: map[string]*structs.VolumeRequest{
+				"data": {Type: "host", Source: "data-a", AttachmentMode: structs.CSIVolumeAttachmentModeBlockDevice},
+			},
+		},
+		{
+			name: "pair matches one of several capabilities",
+			capabilities: []*structs.DynamicHostVolumeCapability{
+				{AttachmentMode: blockDevice, AccessMode: writer},
+				{AttachmentMode: fs, AccessMode: writer},
+			},
+			requests: map[string]*structs.VolumeRequest{
+				"data": {Type: "host", Source: "data-a"},
+			},
+			feasible: true,
+		},
+		{
+			// Every request that names the volume must be served.
+			name: "one of two requests matches no capability",
+			capabilities: []*structs.DynamicHostVolumeCapability{
+				{AttachmentMode: fs, AccessMode: writer},
+			},
+			requests: map[string]*structs.VolumeRequest{
+				"rw": {Type: "host", Source: "data-a"},
+				"ro": {Type: "host", Source: "data-a", ReadOnly: true},
+			},
+		},
+		{
+			name: "both requests match a capability",
+			capabilities: []*structs.DynamicHostVolumeCapability{
+				{AttachmentMode: fs, AccessMode: writer},
+				{AttachmentMode: fs, AccessMode: reader},
+			},
+			requests: map[string]*structs.VolumeRequest{
+				"rw": {Type: "host", Source: "data-a"},
+				"ro": {Type: "host", Source: "data-a", ReadOnly: true},
+			},
+			feasible: true,
+		},
+		{
+			name:         "record lists no capability",
+			capabilities: nil,
+			requests: map[string]*structs.VolumeRequest{
+				"data": {Type: "host", Source: "data-a"},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, ctx := testContext(t)
+			upsertTestNamespaces(t, store, "ns-a")
+			id := uuid.Generate()
+			node := dynamicHostVolumeNode(id, "data-a", "/synthetic/host-path-marker")
+			vol := dynamicHostVolumeRecord(node, id, "ns-a", "data-a")
+			vol.RequestedCapabilities = tc.capabilities
+			must.NoError(t, store.UpsertDynamicHostVolumes(1000, []*structs.DynamicHostVolume{vol}))
+
+			checker := NewHostVolumeChecker(ctx)
+			checker.SetNamespace("ns-a")
+			checker.SetVolumes("example.group[0]", tc.requests)
+
+			must.Eq(t, tc.feasible, checker.Feasible(node))
+			filtered := ctx.Metrics().ConstraintFiltered
+			if tc.feasible {
+				must.MapLen(t, 0, filtered)
+				return
+			}
+			must.MapLen(t, 1, filtered)
+			must.MapContainsKey(t, filtered,
+				fmt.Sprintf(FilterConstraintDynamicHostVolumeCapabilityTemplate, "data-a"))
+		})
+	}
+}
+
+// The verdict is read from the record at each check and kept nowhere, so the
+// same checker follows a change of the volume's capabilities in both directions.
+func TestHostVolumeChecker_DynamicCapabilityChangeFollowed(t *testing.T) {
+	ci.Parallel(t)
+
+	store, ctx := testContext(t)
+	upsertTestNamespaces(t, store, "ns-a")
+	id := uuid.Generate()
+	node := dynamicHostVolumeNode(id, "data-a", "/synthetic/host-path-marker")
+	vol := dynamicHostVolumeRecord(node, id, "ns-a", "data-a")
+	must.NoError(t, store.UpsertDynamicHostVolumes(1000, []*structs.DynamicHostVolume{vol}))
+
+	checker := NewHostVolumeChecker(ctx)
+	checker.SetNamespace("ns-a")
+	checker.SetVolumes("example.group[0]", map[string]*structs.VolumeRequest{
+		"data": {Type: "host", Source: "data-a"},
+	})
+	must.True(t, checker.Feasible(node))
+
+	// An update names the modify index it replaces.
+	setCapability := func(index uint64, access structs.DynamicHostVolumeAccessMode) {
+		current, err := store.DynamicHostVolumeByID(nil, "ns-a", id)
+		must.NoError(t, err)
+		must.NotNil(t, current)
+		changed := current.Copy()
+		changed.RequestedCapabilities = []*structs.DynamicHostVolumeCapability{{
+			AttachmentMode: structs.DynamicHostVolumeAttachmentModeFilesystem,
+			AccessMode:     access,
+		}}
+		must.NoError(t, store.UpsertDynamicHostVolumes(index, []*structs.DynamicHostVolume{changed}))
+	}
+
+	setCapability(1001, structs.DynamicHostVolumeAccessModeSingleNodeReader)
+	must.False(t, checker.Feasible(node))
+	must.MapContainsKey(t, ctx.Metrics().ConstraintFiltered,
+		fmt.Sprintf(FilterConstraintDynamicHostVolumeCapabilityTemplate, "data-a"))
+
+	setCapability(1002, structs.DynamicHostVolumeAccessModeSingleNodeWriter)
+	must.True(t, checker.Feasible(node))
 }
 
 func TestHostVolumeChecker_DynamicPerAlloc(t *testing.T) {

@@ -1802,7 +1802,27 @@ node update on every server.
   restart) is the only upgrade that keeps a container's data dir and
   published port; recreating the container is not an upgrade.
 
+## 2026-11-29 — Task 6.4a complete
+
+- #120 (6.3b) merged. Owner chose to close all six release gaps rather
+  than accept any as known gaps.
+- New integration tests: CreatePlacement (constraint and pool placement,
+  node_pool=3, constraint=3, 400 node_pool_mismatch), ClientRestartWithACL
+  (acl.hcl dropped into /etc/wander on one client), NodeDownHoldsReplacement
+  (sticky replacement waits on its node, placed back when it returns),
+  WaitingWriterPlaced (single-node-single-writer). Unit tests for plugin
+  health in create selection, a ready volume staying published when its
+  plugin turns unhealthy, raw_exec refusing volume_mount, node GC keeping
+  records and claims, capability pair matching and change following.
+- Facts recorded: job placement never reads plugin health; a down node's
+  volumes read unavailable (Wander's availability rule), where the
+  observed reference kept them ready; the DHV-B-180 lifecycle facet now
+  states that difference.
+- Every new test was shown failing against a production mutation.
+- PATTERN: contract - a planned test row cannot back an implemented
+  facet; turn it into an implemented row pointing at one real test.
+
 ## Resume point
 
 - Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phases 4 and 5 are done; 6.1, 6.2 and 6.3 are done. Next: 6.4 and the 0.1.2 release.
+- Phases 4 and 5 are done; 6.1 to 6.3 and 6.4a are done. Next: 6.4b (docs and release gate) and the 0.1.2 release.

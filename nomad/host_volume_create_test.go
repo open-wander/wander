@@ -369,6 +369,52 @@ func TestHostVolumeCreate_NoEligibleNode(t *testing.T) {
 	})
 }
 
+// TestHostVolumeCreate_PluginHealth links the two halves of plugin health: a
+// node whose record lost the plugin attribute (what the client's fingerprint
+// does when the plugin turns unhealthy) is left out of placement and counted
+// under plugin_unhealthy, and it is placed on again once the attribute returns.
+func TestHostVolumeCreate_PluginHealth(t *testing.T) {
+	ci.Parallel(t)
+	e := newDHVEnv(t, false)
+	setAttribute := func(on bool) {
+		t.Helper()
+		n, err := e.s.State().NodeByID(nil, e.nodeID)
+		must.NoError(t, err)
+		n = n.Copy()
+		if on {
+			n.Attributes[dynamicHostVolumePluginAttributePrefix+dhvTestPlugin] = "1"
+		} else {
+			delete(n.Attributes, dynamicHostVolumePluginAttributePrefix+dhvTestPlugin)
+		}
+		must.NoError(t, e.s.State().UpsertNode(structs.MsgTypeTestSetup, e.s.raft.LastIndex()+1, n))
+	}
+
+	setAttribute(false)
+	vol, _, err := e.create(dhvReqVolume("data"))
+	must.NoError(t, err)
+	must.Eq(t, structs.DynamicHostVolumeStateFailed, vol.State)
+	must.Eq(t, "no_eligible_node: plugin_unhealthy=1", vol.StatusDescription)
+	must.Eq(t, "", vol.NodeID)
+	nc, _ := e.mock.counts()
+	must.Eq(t, 0, nc, must.Sprint("the client was called for a node without a healthy plugin"))
+
+	// --- naming the node does not bypass the check ---
+	req := dhvReqVolume("other")
+	req.NodeID = e.nodeID
+	vol, _, err = e.create(req)
+	must.NoError(t, err)
+	must.Eq(t, structs.DynamicHostVolumeStateFailed, vol.State)
+	must.Eq(t, "no_eligible_node: plugin_unhealthy=1", vol.StatusDescription)
+
+	setAttribute(true)
+	vol, _, err = e.create(dhvReqVolume("again"))
+	must.NoError(t, err)
+	must.True(t, usable(vol.State))
+	must.Eq(t, e.nodeID, vol.NodeID)
+	nc, _ = e.mock.counts()
+	must.Eq(t, 1, nc)
+}
+
 func TestHostVolumeCreate_NodeRejections(t *testing.T) {
 	ci.Parallel(t)
 	e := newDHVEnv(t, false)

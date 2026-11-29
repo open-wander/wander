@@ -123,13 +123,28 @@ func newVolume(ns, name, nodeID string) *api.HostVolume {
 // it to be ready, and removes it in t.Cleanup.
 func createVolume(t *testing.T, client *api.Client, ns, name, nodeID string) *api.HostVolume {
 	t.Helper()
-	vol := newVolume(ns, name, nodeID)
+	return createVolumeFrom(t, client, newVolume(ns, name, nodeID))
+}
+
+// createVolumeFrom is createVolume for a request body the test built, for
+// example with other capabilities.
+func createVolumeFrom(t *testing.T, client *api.Client, vol *api.HostVolume) *api.HostVolume {
+	t.Helper()
+	resp := createRaw(t, client, vol)
+	return waitVolumeReady(t, client, vol.Namespace, resp.ID)
+}
+
+// createRaw sends the create request with the mkdir plugin and returns the
+// reply without waiting for the volume to be ready, so a test can read the
+// outcome of a create that fails. The record is removed in t.Cleanup.
+func createRaw(t *testing.T, client *api.Client, vol *api.HostVolume) *api.HostVolume {
+	t.Helper()
 	vol.PluginID = mkdirPlugin
 	resp, _, err := client.HostVolumes().Create(&api.HostVolumeCreateRequest{Volume: vol},
-		&api.WriteOptions{Namespace: ns})
+		&api.WriteOptions{Namespace: vol.Namespace})
 	must.NoError(t, err)
-	t.Cleanup(func() { removeVolume(t, ns, resp.Volume.ID, false) })
-	return waitVolumeReady(t, client, ns, resp.Volume.ID)
+	t.Cleanup(func() { removeVolume(t, vol.Namespace, resp.Volume.ID, false) })
+	return resp.Volume
 }
 
 // registerVolume registers the existing directory path on a node and removes
