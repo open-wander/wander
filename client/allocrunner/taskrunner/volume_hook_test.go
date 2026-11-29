@@ -16,6 +16,7 @@ import (
 	"github.com/open-wander/wander/client/pluginmanager/csimanager"
 	cstructs "github.com/open-wander/wander/client/structs"
 	"github.com/open-wander/wander/client/taskenv"
+	"github.com/open-wander/wander/drivers/rawexec"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -477,6 +478,22 @@ func TestVolumeHook_prepareHostVolumes_UnsupportedDriver(t *testing.T) {
 	}
 	_, err := hook.prepareHostVolumes(context.Background(), req, hostVolumeRequests(false))
 	require.EqualError(t, err, "task driver \"mock\" for \"test\" does not support host volumes")
+}
+
+// TestVolumeHook_prepareHostVolumes_RawExec runs the hook against the
+// capabilities the real raw_exec driver reports, not a mock: raw_exec has no
+// mount support, so a task that mounts a host volume is refused before it
+// starts.
+func TestVolumeHook_prepareHostVolumes_RawExec(t *testing.T) {
+	ci.Parallel(t)
+
+	hook, req := hostVolumeHookEnv(t, nil, func(string) map[string]*structs.ClientHostVolumeConfig {
+		return map[string]*structs.ClientHostVolumeConfig{"data-a": {Name: "data-a", Path: "/synthetic/dyn", ID: "11111111-2222-3333-4444-555555555555"}}
+	}, nil)
+	hook.runner.task.Driver = "raw_exec"
+	hook.runner.driver = rawexec.NewRawExecDriver(context.Background(), testlog.HCLogger(t))
+	_, err := hook.prepareHostVolumes(context.Background(), req, hostVolumeRequests(false))
+	require.EqualError(t, err, "task driver \"raw_exec\" for \"test\" does not support host volumes")
 }
 
 func TestVolumeHook_missingHostVolumes(t *testing.T) {

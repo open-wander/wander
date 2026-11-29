@@ -717,8 +717,8 @@ statement about Nomad behaviour, and is implemented in `client/hostvolume`
   is returned.
 - Delete entry point. It applies only to plugin-created records. For a
   registered record it returns an error and changes nothing on disk or in the
-  store; removing a registered record is not implemented, and DHV-B-179,
-  DHV-B-180 and DHV-B-187 stay unresolved. A failed plugin delete keeps the
+  store; removing a registered record is not implemented, and DHV-B-187 stays
+  unresolved. A failed plugin delete keeps the
   record and its status.
 - Registration. The in-process `AddRegistered` entry point requires that the
   path exists and records it. The client RPC that calls it is described under
@@ -1529,30 +1529,27 @@ The cost is about 1 microsecond and 20 allocations per claim, once for each
 group in plan apply. A test (`TestPlanApply_StickyViewBuiltOncePerGroup`) pins
 that the view is built once for 5 placements of one group.
 
-### Scheduling behaviours, resolved and release gaps
+### Scheduling behaviours, resolved
 
 Rows DHV-B-171 to DHV-B-182 other than DHV-B-175 and DHV-B-177 were checked
 against the scheduler tests and the end-to-end suite below. A row is marked
-implemented only when each of its seven facets cites an implemented test.
+implemented only when each of its seven facets cites an implemented test. The
+six rows that were release gaps (DHV-B-171, 172, 178, 179, 180 and 181) are
+closed by the tests listed here. A facet that no ACL, error or lock applies to
+is recorded as a requirement with a reason and the test of the rule it follows.
 
 | Row | Result | Evidence |
 | --- | --- | --- |
 | DHV-B-173 ready advertisement | Implemented | `TestHostVolumeChecker_Dynamic`, `TestHostVolumeChecker_NotClassCached`, and the integration tests for create, register, restart and namespaces (DHV-T-173, 179, 600, 601, 602, 606) |
-| DHV-B-174 capability matching | Resolved by owner decision of 2026-11-29; the row stays unresolved in the ledger | The errors facet records the decision: Wander keeps rejecting `block-device`, the `multi-node-*` modes and unknown strings at job validation, which differs on purpose from the observed binary (see the "Rejected modes" rule above). The contract facet cites `TestHostVolumeChecker_Dynamic` (DHV-T-174) and the errors facet cites `TestVolumeRequest_Validate_HostModes` and `TestHostVolumeChecker_Dynamic` (DHV-T-607, 174). Inputs and defaults, outputs, auth, concurrency and lifecycle have no row value yet, so the row is not marked implemented |
+| DHV-B-174 capability matching | Implemented | `TestHostVolumeChecker_Dynamic`, `TestHostVolumeChecker_DynamicModePairMatching` (the pair of modes must equal one capability block, an attachment-only difference and modes split over two blocks are refused, every request on the volume must match), `TestHostVolumeChecker_DynamicCapabilityChangeFollowed` (the verdict follows the record), `TestVolumeRequest_HostVolumeModes` (defaults) and `TestVolumeRequest_Validate_HostModes` (block-device, multi-node and unknown modes rejected at job validation with fixed texts, which differs on purpose from the observed binary) (DHV-T-174, 820, 821, 607, 608). A request that matches no capability passes validation and every node is filtered with `dynamic host volume <name> has no matching capability` |
 | DHV-B-176 read-only | Implemented | `TestHostVolumeChecker_Dynamic`, `TestVolumeRequest_Validate_HostModes`, `TestVolumeRequest_HostVolumeModes` and the read-only mount in `TestHostVolumes_JobWritesThenReads` (DHV-T-176, 178, 607, 608) |
 | DHV-B-182 reschedule | Implemented | `TestHostVolumes_StickyClaim`, `TestHostVolumeChecker_Sticky`, `TestServiceSched_DynamicHostVolume_StickyRerunAfterStop`, the plan applier tests and `TestHostVolumeClaim_ACL` (DHV-T-182, 609, 610, 611, 177, 409, 411 to 414) |
-
-Release gaps. These rows stay unresolved, and the listed facets have no
-evidence of their own:
-
-| Row | What exists | What is missing |
-| --- | --- | --- |
-| DHV-B-171 node ID, pool and constraints | Node selection for creation is covered in [Node selection for creation](#node-selection); the end-to-end suite pins every volume to a node and never exercises pool or constraints | Every facet: no test cites the placement of a create by node ID, pool or constraint against a real cluster, and the row has no requirement text |
-| DHV-B-172 plugin health | Plugin fingerprinting and its gauges are covered by the client tests | Every facet as a scheduling rule: no test shows an unhealthy plugin changing placement or advertisement, and the end-to-end suite runs only the built-in plugin |
-| DHV-B-178 allocation mount | `TestHostVolumes_JobWritesThenReads` gives the contract facet (partial) | Inputs, outputs, errors, auth, concurrency and lifecycle have no row of their own. The raw_exec driver refuses `volume_mount`, which is policy in code and has no test in this suite |
-| DHV-B-179 restart | `TestHostVolumes_ClientRestart` gives the contract facet (partial) | Inputs, outputs, errors, auth, concurrency and lifecycle. The cluster's clients run with ACLs off, so a restart under client ACLs is not shown |
-| DHV-B-180 node unavailability | `TestHostVolumes_NodeDownForceDelete` covers the record of a down node and its orphan | The observed contract facet says a replacement is not placed on another node while the node is down. The suite does not stop the node under a running sticky job, so that outcome has no Wander test |
-| DHV-B-181 terminal allocation | The writer accounting tests (DHV-T-175, 410) | The observed lifecycle facet says a waiting job is placed when the writer's job stops. No end-to-end or scheduler test shows the waiting job placed, and the other facets are empty |
+| DHV-B-171 node ID, pool and constraints | Implemented | `TestHostVolumes_CreatePlacement` (a constraint on `${node.unique.id}`, a named pool, an empty pool giving `no_eligible_node: node_pool=3`, an impossible constraint giving `constraint=3`, a node of another pool giving 400 `node_pool_mismatch`), `TestSelectDynamicHostVolumeNode`, `TestHostVolumeCreate_NoEligibleNode`, `TestHostVolumeCreate_NodeRejections`, `TestHostVolumeCreate_ACL`, `TestHostVolumeCreate_NameConflict` and `TestUpgrade_Rolling` (DHV-T-171, 804 to 808, 702) |
+| DHV-B-172 plugin health | Implemented | `TestHostVolumeCreate_PluginHealth` (a node whose plugin attribute is gone is excluded, also when named, and is used again when the attribute returns), `TestPluginsHostVolumeFingerprint_HealthChange` and `TestManager_ReadyVolumeStaysPublishedWhenPluginTurnsUnhealthy` (DHV-T-172, 809, 800). Job placement never reads the plugin attribute (no scheduler code names it), and a ready volume stays advertised when its plugin turns unhealthy later: the client checks only its path |
+| DHV-B-178 allocation mount | Implemented | `TestHostVolumes_JobWritesThenReads`, `TestVolumeHook_prepareHostVolumes_RawExec` (the real raw_exec driver declares no mount support), `TestVolumeHook_prepareHostVolumes_UnsupportedDriver` and `TestVolumeHook_prepareHostVolumes_ReadOnly` (DHV-T-178, 801, 813, 814) |
+| DHV-B-179 restart | Implemented | `TestHostVolumes_ClientRestart`, `TestHostVolumes_ClientRestartWithACL` (the client restarts with ACLs on, refuses an unauthenticated call, and the volume is advertised again) and `TestManager_UnavailableCases` (DHV-T-179, 802, 815) |
+| DHV-B-180 node unavailability | Implemented | `TestHostVolumes_NodeDownHoldsReplacement` (allocation lost, replacement held with the missing compatible host volumes reason although every client has a volume of the name, then placed on the same node), `TestServiceSched_DynamicHostVolume_StickyClaimedNodeDownOrMissing`, `TestServiceSched_DynamicHostVolume_NonStickyNameOnlyOnDownNode`, `TestCoreScheduler_NodeGC_KeepsDynamicHostVolumesAndClaims` and `TestHostVolumeChecker_NotClassCached` (DHV-T-180, 810, 811, 803, 606). The observed binary kept the record state `ready` while its node was down; Wander derives `unavailable` for it (see the node availability rule above) and the lifecycle facet says so |
+| DHV-B-181 terminal allocation | Implemented | `TestHostVolumes_WaitingWriterPlaced` (the waiting job has no allocation and the writer reason while the holder runs, and is placed when the holder's job is stopped), `TestServiceSched_DynamicHostVolume_SingleWriterReleasedWhenHolderTerminal` and the plan applier tests (DHV-T-181, 812, 175, 410) |
 
 ### Inherited code
 
@@ -1608,6 +1605,10 @@ fails. All names and IDs in the tests are synthetic.
 | `TestHostVolumes_LeaderFailoverDuringDelete` | DHV-T-603 | The leader is stopped while a delete is in flight; record and directory are gone and the client ran exactly one plugin delete |
 | `TestHostVolumes_NodeDownForceDelete` | DHV-T-604 | Force is refused while the node is ready, a delete is refused while it is down, force removes the record only, and the directory is reported as an orphan and removed |
 | `TestHostVolumes_DeleteVersusDeregister` | DHV-T-605 | Each call is refused for the other kind; delete removes the directory, deregister keeps it |
+| `TestHostVolumes_CreatePlacement` | DHV-T-171 | Without a node ID a create lands on the node a `${node.unique.id}` constraint names, a named pool filters, an empty pool gives `no_eligible_node: node_pool=3`, an impossible constraint gives `constraint=3` with no node ID in the text, and a named node of another pool is 400 `node_pool_mismatch` |
+| `TestHostVolumes_ClientRestartWithACL` | DHV-T-802 | The client restarts with `acl { enabled = true }` from a file in `/etc/wander`, refuses an unauthenticated call, advertises the volume again with the same ID and path, the record is ready, the data is intact and the allocation is the same one; the file is removed and the agent restarted in `t.Cleanup` |
+| `TestHostVolumes_NodeDownHoldsReplacement` | DHV-T-180 | With a volume of one name on each client, the sticky job's node is stopped: the node goes down, the allocation is lost, the evaluation reports `missing compatible host volumes`, nothing is placed on another node, the record reads unavailable and the claim stays; when the agent returns the replacement runs on the same node and volume |
+| `TestHostVolumes_WaitingWriterPlaced` | DHV-T-181 | On a `single-node-single-writer` volume a second job has no allocation and the reason `has no free writer claim` while the first runs, and is placed on the same node after the first job is stopped |
 | `TestUpgrade_Rolling` (build tag `upgrade`, `make integration-upgrade-test`) | DHV-T-700 to DHV-T-704 | A cluster on the published 0.1.1 release with jobs running is upgraded one server and then one client at a time to this build: the cluster stays whole and no task restarts, create and register are refused with 503 while a server is on 0.1.1, a create with 0.1.1 clients is recorded as failed with `no_eligible_node: plugin_unhealthy=3`, the clients keep their node IDs and allocs, and the upgraded cluster creates, writes and reads a volume. The release binary is checked against sums pinned in `integration/upgrade/wander_0.1.1_SHA256SUMS` |
 
 ### Timing
@@ -1631,6 +1632,20 @@ claim check (in the plan check and in the state store) and the delete ACL check
 disabled, `TestHostVolumes_StickyClaim`, `TestHostVolumes_NamespaceACL` and
 `TestHostVolumes_NodeDownForceDelete` all failed. The changes were reverted
 before the final run.
+
+The tests that close the release gaps were each shown to fail by breaking the
+production rule they name, then reverting it:
+
+| Test | Broken rule | Result |
+| --- | --- | --- |
+| `TestHostVolumes_CreatePlacement` | node selection ignores the constraints | the constrained create is placed and not failed |
+| `TestHostVolumes_NodeDownHoldsReplacement` | `DynamicHostVolumeStickyAllowed` always allows | the replacement is placed away from the claimed node |
+| `TestHostVolumes_WaitingWriterPlaced` | terminal allocations still hold the writer slot | the waiting job is never placed (timeout) |
+| `TestHostVolumes_ClientRestartWithACL` | the client never publishes its volumes | the job that mounts the volume does not start; with the ACL file left out, the test fails on the 403 check |
+| `TestHostVolumeCreate_PluginHealth` | selection skips the plugin check | the create is placed instead of failed |
+| `TestManager_ReadyVolumeStaysPublishedWhenPluginTurnsUnhealthy` | a ready volume runs the plugin on each pass | the volume turns unavailable |
+| `TestVolumeHook_prepareHostVolumes_RawExec` | raw_exec declares full mount support | the hook accepts the mount |
+| `TestCoreScheduler_NodeGC_KeepsDynamicHostVolumesAndClaims` | node deletion deletes its volume records | the record is gone |
 
 ### Local run
 
