@@ -175,8 +175,8 @@
         "plugin_result": "not-run"
       },
       "expected": {
-        "status": "unresolved",
-        "value": null
+        "status": "requirement",
+        "value": "Wander policy: a value that is not a size is `capacity_min is not a valid size`; a second key is `volume specification gives a key twice`; a minimum above the maximum, or with no maximum, is 400 `invalid volume: RequestedCapacityMinBytes: invalid` from the server."
       }
     },
     {
