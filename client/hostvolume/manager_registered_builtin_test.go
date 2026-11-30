@@ -98,7 +98,7 @@ func TestManager_RegisteredVolumeUsesVolumeLock(t *testing.T) {
 
 			must.NoError(t, m.locks.acquire(ctx5(t), "vol-r"))
 			done := make(chan error, 1)
-			go func() { done <- run(m, e, dir) }()
+			go func(run func(*Manager, *mgrEnv, string) error) { done <- run(m, e, dir) }(run)
 			eventually(t, func() bool { return m.locks.refs("vol-r") == 2 }, 5*time.Second)
 			select {
 			case err := <-done:

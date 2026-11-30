@@ -200,8 +200,8 @@
         "plugin_result": "synthetic-failure"
       },
       "expected": {
-        "status": "unresolved",
-        "value": null
+        "status": "requirement",
+        "value": "Wander policy: a non-zero exit with a usable error object gives nonzero_exit with that message; an error-only object with exit 0 is invalid_output on create and ignored on delete."
       }
     },
     {

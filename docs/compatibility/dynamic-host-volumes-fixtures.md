@@ -27,7 +27,7 @@ does not establish an error message, HTTP status, or lifecycle outcome.
 | DHV-F-003 | Request data across synthetic namespaces | DHV-B-012 / DHV-T-012 | outputs, unresolved |
 | DHV-F-004 | Missing node input | DHV-B-018 / DHV-T-018 | errors, unresolved |
 | DHV-F-005 | Inverted requested capacity range | DHV-B-112 / DHV-T-112 | errors, unresolved |
-| DHV-F-006 | Synthetic plugin failure | DHV-B-096 / DHV-T-096 | errors, unresolved |
+| DHV-F-006 | Synthetic plugin failure | DHV-B-096 / DHV-T-096 | errors, Wander requirement |
 | DHV-F-007 | In-use deletion restriction | DHV-B-022 / DHV-T-022 | contract |
 | DHV-F-008 | Registered external path restriction | DHV-B-110 / DHV-T-110 | lifecycle, Wander requirement |
 
