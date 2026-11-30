@@ -24,8 +24,8 @@ does not establish an error message, HTTP status, or lifecycle outcome.
 | --- | --- | --- | --- |
 | DHV-F-001 | Create request contract | DHV-B-003 / DHV-T-003 | contract |
 | DHV-F-002 | Register an existing synthetic path | DHV-B-004 / DHV-T-004 | contract |
-| DHV-F-003 | Request data across synthetic namespaces | DHV-B-012 / DHV-T-012 | outputs, unresolved |
-| DHV-F-004 | Missing node input | DHV-B-018 / DHV-T-018 | errors, unresolved |
+| DHV-F-003 | Request data across synthetic namespaces | DHV-B-012 / DHV-T-012 | outputs, Wander requirement |
+| DHV-F-004 | Missing node input | DHV-B-018 / DHV-T-018 | errors, Wander requirement |
 | DHV-F-005 | Inverted requested capacity range | DHV-B-112 / DHV-T-112 | errors, unresolved |
 | DHV-F-006 | Synthetic plugin failure | DHV-B-096 / DHV-T-096 | errors, unresolved |
 | DHV-F-007 | In-use deletion restriction | DHV-B-022 / DHV-T-022 | contract |

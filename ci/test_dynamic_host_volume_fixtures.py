@@ -162,18 +162,30 @@ class FixtureTests(unittest.TestCase):
         behavior = next(b for b in self.matrix["behaviors"] if b["id"] == behavior_id)
         return behavior["assertions"][facet]
 
+    def reopened(self, index):
+        """Return a matrix and catalog copy where one case's facet is unresolved.
+
+        The real matrix resolves every facet in time, so the unresolved half of
+        the ledger check reopens a facet in copies instead of relying on one
+        being open.
+        """
+        matrix, data = copy.deepcopy(self.matrix), copy.deepcopy(self.data)
+        case = data["cases"][index]
+        _, behavior_id, _, facet, _ = self.guard.CASE_SPECS[case["id"]]
+        behavior = next(b for b in matrix["behaviors"] if b["id"] == behavior_id)
+        behavior["assertions"][facet].update(status="unresolved", value=None)
+        case["expected"] = {"status": "unresolved", "value": None}
+        return matrix, data
+
     def test_expected_outcome_must_match_ledger(self):
         resolved = [index for index, case in enumerate(self.data["cases"])
                     if self.ledger_assertion(case)["status"] != "unresolved"]
-        unresolved = [index for index, case in enumerate(self.data["cases"])
-                      if self.ledger_assertion(case)["status"] == "unresolved"]
-        self.assertTrue(resolved and unresolved, "catalog needs resolved and unresolved cases")
+        self.assertTrue(resolved, "catalog needs a resolved case")
+        self.guard.validate(self.data, self.matrix)
         mutations = [
             (("cases", resolved[0], "expected", "value"), "Synthetic invented outcome."),
             (("cases", resolved[0], "expected", "value"), None),
             (("cases", resolved[0], "expected", "status"), "unresolved"),
-            # The value stays null, so only the status disagrees with the ledger.
-            (("cases", unresolved[0], "expected", "status"), "documented"),
         ]
         for path, value in mutations:
             with self.subTest(path=path, value=value):
@@ -181,6 +193,13 @@ class FixtureTests(unittest.TestCase):
                 with self.assertRaises(self.guard.GuardError) as caught:
                     self.guard.validate(changed, self.matrix)
                 self.assertEqual(caught.exception.rule, "DHV-G-OUTCOME")
+        matrix, data = self.reopened(resolved[0])
+        self.guard.validate(data, matrix)
+        # The value stays null, so only the status disagrees with the ledger.
+        changed = mutate_json(data, ("cases", resolved[0], "expected", "status"), "documented")
+        with self.assertRaises(self.guard.GuardError) as caught:
+            self.guard.validate(changed, matrix)
+        self.assertEqual(caught.exception.rule, "DHV-G-OUTCOME")
 
     def test_repeated_json_key_is_rejected(self):
         # Each file is valid apart from one repeated key. A JSON parser keeps the
