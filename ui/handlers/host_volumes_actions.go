@@ -735,8 +735,9 @@ func validateHostVolumeForm(mode string, v hostvolumespartials.FormValues) (host
 	if maxErr != nil {
 		problem("capacity_max", "hv-capacity_max", "Enter a size such as 512 MiB or 2 GiB")
 	}
-	// Zero is compared literally, so a minimum with no maximum is refused.
-	if minErr == nil && maxErr == nil && input.minBytes > input.maxBytes {
+	// An empty or zero maximum means no upper limit, so a minimum is compared
+	// only with a maximum that is set.
+	if minErr == nil && maxErr == nil && input.maxBytes != 0 && input.minBytes > input.maxBytes {
 		problem("capacity_max", "hv-capacity_max", "Minimum capacity must not exceed the maximum")
 	}
 

@@ -67,9 +67,9 @@ func (v *DynamicHostVolume) validateRecord() *multierror.Error {
 			result.Errors = append(result.Errors, fmt.Errorf("%s: %w", capacity.field, ErrDynamicHostVolumeInvalid))
 		}
 	}
-	// Zero is compared literally. This internal rule does not resolve any public
-	// interpretation of an omitted maximum or authorize a capacity change.
-	if v.RequestedCapacityMinBytes > v.RequestedCapacityMaxBytes {
+	// A zero or omitted maximum means no upper bound (Wander policy), so a
+	// minimum is compared only with a maximum that is set.
+	if v.RequestedCapacityMaxBytes != 0 && v.RequestedCapacityMinBytes > v.RequestedCapacityMaxBytes {
 		result.Errors = append(result.Errors, fmt.Errorf(
 			"RequestedCapacityMinBytes: %w (exceeds RequestedCapacityMaxBytes)", ErrDynamicHostVolumeInvalid))
 	}

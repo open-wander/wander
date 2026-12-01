@@ -844,6 +844,118 @@ func TestHTTP_HostVolumeRegister_Ready(t *testing.T) {
 	})
 }
 
+// A node ID that is not a well-formed UUID names no node: the answer is the
+// fixed node_not_found refusal, as for a well-formed ID that is not stored, and
+// nothing is written.
+func TestHTTP_HostVolumeWrite_MalformedNodeID(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		seedHTTPHostVolumes(t, s)
+		beforeN, beforeIdx := hostVolumeCount(t, s)
+
+		for _, nodeID := range []string{
+			"not-a-uuid",
+			"0123456789abcdef0123456789abcdef012",   // 35 characters
+			"0123456789abcdef0123456789abcdef01234", // 37 characters
+			"zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz",  // 36 characters, not hexadecimal
+			"11111111-2222-3333-4444-555555555555",  // well formed, not stored
+		} {
+			register := fmt.Sprintf(`{"Volume":{"Name":"data-a","NodeID":%q,"HostPath":"/synthetic/data-a",%s}}`, nodeID, hostVolumeCaps)
+			create := fmt.Sprintf(`{"Volume":{"Name":"data-a","PluginID":"mkdir","NodeID":%q,%s}}`, nodeID, hostVolumeCaps)
+			createWithPool := fmt.Sprintf(`{"Volume":{"Name":"data-a","PluginID":"mkdir","NodeID":%q,"NodePool":"pool-none",%s}}`, nodeID, hostVolumeCaps)
+			for name, tc := range map[string]struct{ path, body string }{
+				"register":             {"/v1/volume/host/register", register},
+				"create":               {"/v1/volume/host/create", create},
+				"create with the pool": {"/v1/volume/host/create", createWithPool},
+			} {
+				resp := hostVolumeServe(t, s, http.MethodPut, tc.path, tc.body, nil)
+				mustFixedError(t, resp, 400, "node_not_found")
+				n, idx := hostVolumeCount(t, s)
+				must.Eq(t, beforeN, n, must.Sprint(name+" "+nodeID))
+				must.Eq(t, beforeIdx, idx, must.Sprint(name+" "+nodeID))
+			}
+		}
+	})
+}
+
+// An omitted capacity maximum means no upper bound, so a minimum alone is
+// accepted and stored with a zero maximum. A minimum above a non-zero maximum
+// is still refused.
+func TestHTTP_HostVolumeWrite_CapacityWithoutMaximum(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		seedWritableHostVolumes(t, s)
+
+		// Create reaches node selection, which finds no node in the pool and
+		// records the volume as failed; reaching it shows validation passed.
+		body := `{"Volume":{"Name":"data-a","PluginID":"mkdir","NodePool":"pool-none","RequestedCapacityMinBytes":1048576,` + hostVolumeCaps + `}}`
+		resp := hostVolumeServe(t, s, http.MethodPut, "/v1/volume/host/create", body, nil)
+		must.Eq(t, 200, resp.Code, must.Sprint(resp.Body.String()))
+		out := decodeHostVolumeWrite(t, resp)
+		must.Eq(t, any(float64(1048576)), out.Volume["RequestedCapacityMinBytes"])
+		must.Eq(t, any(float64(0)), out.Volume["RequestedCapacityMaxBytes"])
+		stored := volumeStored(t, s, out.Volume["ID"].(string))
+		must.Eq(t, int64(1048576), stored.RequestedCapacityMinBytes)
+		must.Eq(t, int64(0), stored.RequestedCapacityMaxBytes)
+
+		// A minimum above a non-zero maximum is refused and writes nothing.
+		beforeN, beforeIdx := hostVolumeCount(t, s)
+		inverted := `{"Volume":{"Name":"data-b","PluginID":"mkdir","NodePool":"pool-none","RequestedCapacityMinBytes":2097152,"RequestedCapacityMaxBytes":1048576,` + hostVolumeCaps + `}}`
+		resp = hostVolumeServe(t, s, http.MethodPut, "/v1/volume/host/create", inverted, nil)
+		mustFixedError(t, resp, 400, "invalid volume: RequestedCapacityMinBytes: invalid")
+		n, idx := hostVolumeCount(t, s)
+		must.Eq(t, beforeN, n)
+		must.Eq(t, beforeIdx, idx)
+	})
+}
+
+// A negative maximum still reports against the minimum as well as itself,
+// because a non-zero maximum is compared with the minimum. The exact body is
+// pinned so the unbounded-zero rule cannot change what a negative maximum says.
+func TestHTTP_HostVolumeWrite_NegativeMaximum(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		seedWritableHostVolumes(t, s)
+		beforeN, beforeIdx := hostVolumeCount(t, s)
+		body := `{"Volume":{"Name":"data-a","PluginID":"mkdir","NodePool":"pool-none","RequestedCapacityMaxBytes":-1,` + hostVolumeCaps + `}}`
+		resp := hostVolumeServe(t, s, http.MethodPut, "/v1/volume/host/create", body, nil)
+		mustFixedError(t, resp, 400, "invalid volume: RequestedCapacityMaxBytes: invalid, RequestedCapacityMinBytes: invalid")
+		n, idx := hostVolumeCount(t, s)
+		must.Eq(t, beforeN, n)
+		must.Eq(t, beforeIdx, idx)
+	})
+}
+
+func TestHTTP_HostVolumeRegister_CapacityWithoutMaximum(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		nodeID := s.client.NodeID()
+		testutil.WaitForResult(func() (bool, error) {
+			node, err := s.Agent.Server().State().NodeByID(nil, nodeID)
+			if err != nil || node == nil {
+				return false, fmt.Errorf("node not stored: %v", err)
+			}
+			return node.Status == structs.NodeStatusReady, fmt.Errorf("node status %q", node.Status)
+		}, func(err error) { must.NoError(t, err) })
+
+		body := fmt.Sprintf(`{"Volume":{"Name":"data-a","NodeID":%q,"HostPath":%q,"RequestedCapacityMinBytes":1048576,%s}}`, nodeID, t.TempDir(), hostVolumeCaps)
+		resp := hostVolumeServe(t, s, http.MethodPut, "/v1/volume/host/register", body, nil)
+		must.Eq(t, 200, resp.Code, must.Sprint(resp.Body.String()))
+		out := decodeHostVolumeWrite(t, resp)
+		stored := volumeStored(t, s, out.Volume["ID"].(string))
+		must.Eq(t, int64(1048576), stored.RequestedCapacityMinBytes)
+		must.Eq(t, int64(0), stored.RequestedCapacityMaxBytes)
+
+		beforeN, beforeIdx := hostVolumeCount(t, s)
+		inverted := fmt.Sprintf(`{"Volume":{"Name":"data-b","NodeID":%q,"HostPath":%q,"RequestedCapacityMinBytes":2097152,"RequestedCapacityMaxBytes":1048576,%s}}`, nodeID, t.TempDir(), hostVolumeCaps)
+		resp = hostVolumeServe(t, s, http.MethodPut, "/v1/volume/host/register", inverted, nil)
+		mustFixedError(t, resp, 400, "invalid volume: RequestedCapacityMinBytes: invalid")
+		n, idx := hostVolumeCount(t, s)
+		must.Eq(t, beforeN, n)
+		must.Eq(t, beforeIdx, idx)
+	})
+}
+
 // removeFixture is one volume the remove and claim tests seed. Each case that
 // removes a volume has its own, so the cases do not depend on each other.
 type removeFixture struct {

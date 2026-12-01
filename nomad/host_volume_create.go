@@ -478,7 +478,7 @@ func dynamicHostVolumeDiagnosticText(diag *DynamicHostVolumeNodeDiagnostic) stri
 // pool, be ready, eligible and not draining, and must not already use the name
 // in any namespace, either through a record or through a static host volume.
 func registerHostVolumeNode(snap *state.StateSnapshot, vol *structs.DynamicHostVolume) (*structs.Node, error) {
-	node, err := snap.NodeByID(nil, vol.NodeID)
+	node, err := hostVolumeNodeByID(snap, vol.NodeID)
 	if err != nil {
 		return nil, fmt.Errorf("looking up node: %w", err)
 	}

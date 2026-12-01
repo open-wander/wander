@@ -151,7 +151,7 @@
       },
       "expected": {
         "status": "requirement",
-        "value": "Wander policy: 400 `node_not_found` for a create or register, 400 `node is unknown, force is needed to remove the volume` for a removal, with the record and the table index unchanged."
+        "value": "Wander policy: 400 `node_not_found` for a create or register, including a node ID that is not a well-formed UUID (too short, too long or not hexadecimal), 400 `node is unknown, force is needed to remove the volume` for a removal, with the record and the table index unchanged."
       }
     },
     {

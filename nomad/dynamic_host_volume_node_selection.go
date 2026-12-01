@@ -11,6 +11,7 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 
+	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/scheduler"
@@ -56,6 +57,17 @@ type DynamicHostVolumeNodeDiagnostic struct {
 	Filtered []DynamicHostVolumeNodeReasonCount
 }
 
+// hostVolumeNodeByID looks up the node a request names. An ID that is not a
+// well-formed UUID names no node, as one that is well formed but not stored
+// does, so it returns nil rather than the state store's format error, which
+// would surface as an internal failure.
+func hostVolumeNodeByID(snap *state.StateSnapshot, id string) (*structs.Node, error) {
+	if !helper.IsUUID(id) {
+		return nil, nil
+	}
+	return snap.NodeByID(nil, id)
+}
+
 // selectDynamicHostVolumeNode picks the node on which a volume is created. It
 // reads the snapshot only. A request that cannot be honoured returns a
 // sentinel error; when no node passes the rules the diagnostic is returned.
@@ -75,7 +87,7 @@ func selectDynamicHostVolumeNode(snap *state.StateSnapshot, vol *structs.Dynamic
 	anyPool := vol.NodePool == "" || vol.NodePool == structs.NodePoolAll
 
 	if explicit {
-		node, err := snap.NodeByID(nil, vol.NodeID)
+		node, err := hostVolumeNodeByID(snap, vol.NodeID)
 		if err != nil {
 			return nil, nil, fmt.Errorf("looking up node: %w", err)
 		}

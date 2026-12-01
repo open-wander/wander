@@ -117,8 +117,11 @@ func TestDynamicHostVolumeCapacityValidation(t *testing.T) {
 		{"zero", 0, 0, 0, ""},
 		{"minimum-zero", 0, 0, 1048576, ""},
 		{"equal-bounds", 0, 1048576, 1048576, ""},
-		{"positive-minimum-zero-maximum", 0, 1048576, 0, "RequestedCapacityMinBytes"},
+		// A zero or omitted maximum means no upper bound.
+		{"positive-minimum-zero-maximum", 0, 1048576, 0, ""},
+		{"large-minimum-zero-maximum", 0, 1 << 40, 0, ""},
 		{"inverted", 0, 2097152, 1048576, "RequestedCapacityMinBytes"},
+		{"inverted-by-one", 0, 1048577, 1048576, "RequestedCapacityMinBytes"},
 		{"negative-actual", -1, 0, 0, "CapacityBytes"},
 		{"negative-minimum", 0, -1, 0, "RequestedCapacityMinBytes"},
 		{"negative-maximum", 0, 0, -1, "RequestedCapacityMaxBytes"},

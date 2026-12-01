@@ -175,7 +175,7 @@ templ formBody(props FormProps) {
 		<legend class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Capacity</legend>
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 			@textField(props, "capacity_min", "Minimum capacity", props.Values.CapacityMin, "For example 512 MiB. Leave empty for no minimum.", false, "text")
-			@textField(props, "capacity_max", "Maximum capacity", props.Values.CapacityMax, "For example 2 GiB. Required when a minimum is set.", false, "text")
+			@textField(props, "capacity_max", "Maximum capacity", props.Values.CapacityMax, "For example 2 GiB. Leave empty for no upper limit.", false, "text")
 		</div>
 	</fieldset>
 	@capabilityRows(props)
