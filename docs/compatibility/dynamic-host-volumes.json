@@ -298,28 +298,47 @@
     {"id":"DHV-T-122","scenario":"Synthetic specs with a parameters block, in HCL and as a JSON array or object, and a block with a non-string value.","expected_outcome":"Subtest parameters decodes to Parameters in both syntaxes and a number is `parameters must be strings`.","status":"implemented","path":"command/host_volume_spec_fields_test.go","name":"TestHostVolumeSpecFields_Keys","synthetic":true},
     {"id":"DHV-T-123","scenario":"Synthetic specs with plugin_id mkdir, in HCL and JSON.","expected_outcome":"Subtest plugin_id decodes to PluginID in both syntaxes and a number is `plugin_id must be a string`.","status":"implemented","path":"command/host_volume_spec_fields_test.go","name":"TestHostVolumeSpecFields_Keys","synthetic":true},
     {"id":"DHV-T-124","scenario":"Synthetic creates with type host, HOST, Host, no type and an unknown type, against a fake server.","expected_outcome":"Any case of host dispatches and sends no type; a missing type is `Error unknown volume type: ` and an unknown one names it, both exit 1 with nothing sent.","status":"implemented","path":"command/host_volume_spec_fields_test.go","name":"TestHostVolumeSpecFields_WhatIsSent","synthetic":true},
-    {"id":"DHV-T-125","scenario":"Synthetic job_fields type using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for type.","status":"planned","synthetic":true},
-    {"id":"DHV-T-126","scenario":"Synthetic job_fields source using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for source.","status":"planned","synthetic":true},
-    {"id":"DHV-T-127","scenario":"Synthetic job_fields read_only using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for read_only.","status":"planned","synthetic":true},
-    {"id":"DHV-T-128","scenario":"Synthetic job_fields sticky using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for sticky.","status":"planned","synthetic":true},
-    {"id":"DHV-T-129","scenario":"Synthetic job_fields attachment_mode using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for attachment_mode.","status":"planned","synthetic":true},
-    {"id":"DHV-T-130","scenario":"Synthetic job_fields access_mode using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for access_mode.","status":"planned","synthetic":true},
-    {"id":"DHV-T-131","scenario":"Synthetic job_fields per_alloc using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected per_alloc outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-132","scenario":"Synthetic job_fields capability-exact-match using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected capability-exact-match outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-133","scenario":"Synthetic job_fields volume_mount using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected volume_mount outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-134","scenario":"Synthetic job_fields sticky-per_alloc-conflict using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected sticky-per_alloc-conflict outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-135","scenario":"Synthetic acls mount-readonly using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for mount-readonly.","status":"planned","synthetic":true},
-    {"id":"DHV-T-136","scenario":"Synthetic acls mount-readwrite using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for mount-readwrite.","status":"planned","synthetic":true},
-    {"id":"DHV-T-137","scenario":"Synthetic acls host-volume-create using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected host-volume-create outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-138","scenario":"Synthetic acls host-volume-register using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected host-volume-register outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-139","scenario":"Synthetic acls host-volume-read using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected host-volume-read outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-140","scenario":"Synthetic acls host-volume-write using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected host-volume-write outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-141","scenario":"Synthetic acls host-volume-delete using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected host-volume-delete outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-142","scenario":"Synthetic acls namespace-wildcards using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected namespace-wildcards outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-143","scenario":"Synthetic acls deny-precedence using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected deny-precedence outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-144","scenario":"Synthetic acls shorthand-policies using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected shorthand-policies outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-145","scenario":"Synthetic acls RPC-boundary using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected RPC-boundary outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-146","scenario":"Synthetic acls path-disclosure using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected path-disclosure outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-125","scenario":"Synthetic host and csi volume requests, and requests with an empty, an unknown and a wrongly cased type, with an empty source, a source of spaces and a source on an unknown type, validated on their own.","expected_outcome":"Host and csi are valid; an empty type gives `volume has unrecognized type ` and any other gives the type in the text, with no other check run; an empty source is the only error of a host request, and a source of spaces is valid.","status":"implemented","path":"nomad/structs/volume_job_fields_test.go","name":"TestVolumeRequest_Validate_TypeAndSource","synthetic":true},
+    {"id":"DHV-T-1400","scenario":"Synthetic host requests with and without per_alloc, for allocation names with index 0 and 12.","expected_outcome":"A per_alloc request gives the source with the suffix of the index and a plain request the source as written, and the request keeps its source.","status":"implemented","path":"nomad/structs/volume_job_fields_test.go","name":"TestVolumeRequest_VolumeID_PerAllocSuffix","synthetic":true},
+    {"id":"DHV-T-1401","scenario":"Synthetic request validated sixteen times at once for a system job with canaries.","expected_outcome":"Every call gives the same text and the race detector sees no write.","status":"implemented","path":"nomad/structs/volume_job_fields_test.go","name":"TestVolumeRequest_Validate_Concurrent","synthetic":true},
+    {"id":"DHV-T-1402","scenario":"Synthetic propagation mode strings, empty, valid, wrongly cased and unknown.","expected_outcome":"Only empty, private, host-to-task and bidirectional are valid.","status":"implemented","path":"nomad/structs/volume_job_fields_test.go","name":"TestMountPropagationModeIsValid","synthetic":true},
+    {"id":"DHV-T-1403","scenario":"Synthetic static volume checked from sixteen checkers at once.","expected_outcome":"Every checker gives the same verdict and the race detector sees no write.","status":"implemented","path":"scheduler/feasible_job_fields_test.go","name":"TestHostVolumeChecker_StaticConcurrent","synthetic":true},
+    {"id":"DHV-T-1404","scenario":"Synthetic jobs differing in each field of the volume request and of the volume_mount, and in a removed volume.","expected_outcome":"Each difference makes the group modified, which replaces its allocations, and two equal jobs are not modified.","status":"implemented","path":"scheduler/feasible_job_fields_test.go","name":"TestTasksUpdated_VolumeFields","synthetic":true},
+    {"id":"DHV-T-1405","scenario":"Synthetic HCL with a full volume, a per_alloc volume, a bare volume and two mounts, parsed.","expected_outcome":"Every field is read as written, a field left out stays at its zero value, and the parser supplies no type, source or mode.","status":"implemented","path":"jobspec2/parse_volume_fields_test.go","name":"TestParse_VolumeFields","synthetic":true},
+    {"id":"DHV-T-1406","scenario":"Synthetic HCL with an unknown volume key and with an access mode the server does not know.","expected_outcome":"The unknown key is a parse error and the unknown mode is kept as written for validation to refuse.","status":"implemented","path":"jobspec2/parse_volume_fields_test.go","name":"TestParse_VolumeFields_UnknownKeyAndValues","synthetic":true},
+    {"id":"DHV-T-1407","scenario":"Synthetic client volumes data-a, data-a[0] and data-a[12] for per_alloc requests of allocations with index 0, 12 and 1.","expected_outcome":"The volume of the index is mounted from its own path, and index 1 fails with `missing data-a[1]` and no path.","status":"implemented","path":"client/allocrunner/taskrunner/volume_hook_fields_test.go","name":"TestVolumeHook_prepareHostVolumes_PerAllocIndex","synthetic":true},
+    {"id":"DHV-T-1408","scenario":"Synthetic host_volume names with brackets, underscores, spaces, slashes, globs and mixed case, and an unknown capability and policy.","expected_outcome":"Names of letters, digits, hyphen and * are accepted, the others are refused at parse, and an unknown capability or policy is refused; a policy on data-a does not match data-a[0].","status":"implemented","path":"acl/host_volume_mount_test.go","name":"TestHostVolumeMount_NameRules","synthetic":true},
+    {"id":"DHV-T-1409","scenario":"Synthetic compiled ACL checked from sixteen goroutines at once.","expected_outcome":"Every goroutine gets the same answers and the race detector sees no write.","status":"implemented","path":"acl/host_volume_mount_test.go","name":"TestHostVolumeMount_ConcurrentChecks","synthetic":true},
+    {"id":"DHV-T-1410","scenario":"Synthetic host requests with CSI configuration, validated for a system job with canaries, and csi requests with per_alloc and canaries.","expected_outcome":"The host and csi texts are all reported, including both per_alloc reasons.","status":"implemented","path":"nomad/structs/volume_test.go","name":"TestVolumeRequest_Validate","synthetic":true},
+    {"id":"DHV-T-1411","scenario":"Synthetic dynamic volume named data-a[0] and a per_alloc request for data-a from allocations 0 and 1.","expected_outcome":"Allocation 0 finds the node and allocation 1 does not.","status":"implemented","path":"scheduler/feasible_test.go","name":"TestHostVolumeChecker_DynamicPerAlloc","synthetic":true},
+    {"id":"DHV-T-1412","scenario":"Synthetic client volume sets, captured and live, with restore waits, for a mount through the client hook.","expected_outcome":"A live volume is mounted, a missing one waits for the first restore, a complete set does not wait, and a still missing volume fails naming only the source.","status":"implemented","path":"client/allocrunner/taskrunner/volume_hook_test.go","name":"TestVolumeHook_prepareHostVolumes_Live","synthetic":true},
+    {"id":"DHV-T-1413","scenario":"Synthetic dynamic host volume records that fail validation, with hidden path, ID, parameter and constraint values.","expected_outcome":"The errors are an ordered aggregate of fixed texts and none holds a hidden value.","status":"implemented","path":"nomad/structs/dynamic_host_volume_validation_test.go","name":"TestDynamicHostVolumeValidationAggregationAndRedaction","synthetic":true},
+    {"id":"DHV-T-1414","scenario":"Synthetic static read-only and read-write volumes on nodes, requested read-only and read-write.","expected_outcome":"A read-write request is refused on a read-only volume and every other pair is feasible.","status":"implemented","path":"scheduler/feasible_test.go","name":"TestHostVolumeChecker_ReadOnly","synthetic":true},
+    {"id":"DHV-T-1415","scenario":"Synthetic submissions with sticky and per_alloc, block-device and an empty source through Job.Register by a token that may read jobs but not submit.","expected_outcome":"The validation text is returned and not the permission error.","status":"implemented","path":"nomad/job_endpoint_volume_acl_test.go","name":"TestJobEndpoint_Register_HostVolumeValidationBeforeACL","synthetic":true},
+    {"id":"DHV-T-1416","scenario":"Synthetic submissions by a token whose policy changes from mount-readwrite to mount-readonly between them.","expected_outcome":"The next read-write submission is refused, a read-only one is accepted, and the job accepted earlier stays registered.","status":"implemented","path":"nomad/job_endpoint_volume_acl_test.go","name":"TestJobEndpoint_Register_HostVolumeMountACLFollowsPolicy","synthetic":true},
+    {"id":"DHV-T-1417","scenario":"Synthetic token whose policy changes from host-volume-read to delete, to deny and to create between list calls.","expected_outcome":"The list is refused while the policy lacks read and allowed again through the implied read, and the record is unchanged.","status":"implemented","path":"nomad/host_volume_acl_lifecycle_test.go","name":"TestHostVolumeEndpoint_ACLFollowsPolicy","synthetic":true},
+    {"id":"DHV-T-1418","scenario":"Synthetic host requests with an attachment mode that is empty, file-system, block-device, made-up and wrongly cased.","expected_outcome":"Only empty and file-system are valid and each other string is refused with a text that names it.","status":"implemented","path":"nomad/structs/volume_job_fields_test.go","name":"TestVolumeRequest_Validate_AttachmentModeStrings","synthetic":true},
+    {"id":"DHV-T-126","scenario":"Synthetic static volumes named data-a and data-a[1] on nodes, requested by a per_alloc and a plain request for data-a from allocations with index 0 and 1.","expected_outcome":"A per_alloc request is feasible only on a node that offers the name with the index of the allocation and never on the bare name; a plain request wants the bare name; no filter reason names the source.","status":"implemented","path":"scheduler/feasible_job_fields_test.go","name":"TestHostVolumeChecker_StaticPerAllocName","synthetic":true},
+    {"id":"DHV-T-127","scenario":"Synthetic read-only and read-write requests, mounts and volumes through the client host volume hook.","expected_outcome":"The mount is read-only when the request, the mount or the volume is read-only, and the propagation mode is carried through.","status":"implemented","path":"client/allocrunner/taskrunner/volume_hook_test.go","name":"TestVolumeHook_prepareHostVolumes_ReadOnly","synthetic":true},
+    {"id":"DHV-T-128","scenario":"Synthetic HCL with one sticky host volume and one that leaves sticky out, parsed.","expected_outcome":"The first volume has sticky true and the second false.","status":"implemented","path":"jobspec2/parse_test.go","name":"TestParse_VolumeSticky","synthetic":true},
+    {"id":"DHV-T-129","scenario":"Synthetic host volume requests with no mode, file-system, block-device, multi-node and multi-writer modes and sticky, mounted from a static client volume.","expected_outcome":"Every request is mounted from the same host path with the same read-only flag and propagation mode, so the modes and sticky change nothing on the client.","status":"implemented","path":"client/allocrunner/taskrunner/volume_hook_fields_test.go","name":"TestVolumeHook_prepareHostVolumes_IgnoresRequestModes","synthetic":true},
+    {"id":"DHV-T-130","scenario":"Synthetic API jobs with full, per_alloc, empty-type and unknown-type volume requests and mounts with and without propagation and read_only, canonicalised and converted to the server job.","expected_outcome":"Every field of a host request is carried, access and attachment modes stay as written, a request whose type is empty or unknown is dropped, and a mount with no propagation mode becomes private with read_only false.","status":"implemented","path":"command/agent/job_endpoint_volume_fields_test.go","name":"TestJobs_ApiJobToStructsJob_VolumeFields","synthetic":true},
+    {"id":"DHV-T-131","scenario":"Synthetic per_alloc host requests validated for service, batch, system and sysbatch jobs, with and without canaries.","expected_outcome":"Service and batch are valid; system and sysbatch give `volume cannot be per_alloc for system or sysbatch jobs`, canaries give `volume cannot be per_alloc when canaries are in use`, both are reported together, and a request without per_alloc is never refused for these reasons.","status":"implemented","path":"nomad/structs/volume_job_fields_test.go","name":"TestVolumeRequest_Validate_PerAllocLimits","synthetic":true},
+    {"id":"DHV-T-132","scenario":"Synthetic static volumes, writable and read-only, on nodes, requested with block-device, multi-node, reader-only and sticky requests, from a node without the volume and from one that offers another name.","expected_outcome":"A static volume is feasible whatever the modes and sticky, a read-write request is refused on a read-only volume, and every refusal is `missing compatible host volumes` with no source or path in it.","status":"implemented","path":"scheduler/feasible_job_fields_test.go","name":"TestHostVolumeChecker_StaticIgnoresModes","synthetic":true},
+    {"id":"DHV-T-133","scenario":"Synthetic tasks with one volume_mount of each propagation mode, a read-only mount, an unknown and a wrongly cased mode, an empty volume and an undefined volume, validated against a group with one volume.","expected_outcome":"The three modes and the empty mode are valid; the others give the invalid propagation, empty volume and undefined volume texts with the position of the mount.","status":"implemented","path":"nomad/structs/volume_job_fields_test.go","name":"TestTask_Validate_VolumeMounts","synthetic":true},
+    {"id":"DHV-T-134","scenario":"Synthetic host and csi requests with sticky, per_alloc and both, with each access mode, count and canaries, validated.","expected_outcome":"Host sticky requests are valid; sticky with per_alloc gives `volume cannot be per_alloc and sticky at the same time`; a csi request gives `volume cannot be sticky unless its type is host`, both texts when both apply.","status":"implemented","path":"nomad/structs/volume_test.go","name":"TestVolumeRequest_Validate_Sticky","synthetic":true},
+    {"id":"DHV-T-135","scenario":"Synthetic job submissions that mount data-a through Job.Register with management, submit-only, mount-readonly, mount-readwrite, shorthand, glob, deny, other-volume, namespace host-volume-write and no-submit-job tokens, as read-only, read-write, per_alloc and bidirectional requests.","expected_outcome":"A read-only request needs mount-readonly or mount-readwrite and a read-write or bidirectional request needs mount-readwrite on the source without the suffix; no host-volume-* namespace capability is needed or enough; a refusal is `Permission denied` without the volume name and the job is not stored.","status":"implemented","path":"nomad/job_endpoint_volume_acl_test.go","name":"TestJobEndpoint_Register_HostVolumeMountACL","synthetic":true},
+    {"id":"DHV-T-136","scenario":"Synthetic submissions of host and csi volume jobs through Job.Register with tokens that may submit, mount read-only, mount read-write or mount csi volumes.","expected_outcome":"A read-write host volume needs mount-readwrite, a read-only one is allowed with mount-readonly, a csi volume needs csi-mount-volume, and a token that cannot mount is refused.","status":"implemented","path":"nomad/job_endpoint_test.go","name":"TestJobEndpoint_Register_ACL","synthetic":true},
+    {"id":"DHV-T-137","scenario":"Synthetic create and register calls, new and as updates, in two namespaces with tokens holding each host volume capability, deny, no token and an unknown token.","expected_outcome":"Create is allowed with host-volume-create, register, write and the write policy and refused otherwise; a refusal is `Permission denied`, reaches no client and leaves the table unchanged.","status":"implemented","path":"nomad/host_volume_create_test.go","name":"TestHostVolumeCreate_ACL","synthetic":true},
+    {"id":"DHV-T-138","scenario":"Synthetic policies parsed with each namespace shorthand and host volume capability, alone and in pairs, in either order.","expected_outcome":"register brings create and read, create brings read, write brings all five, nothing is listed twice, and deny stays in the set.","status":"implemented","path":"acl/policy_test.go","name":"TestParse_HostVolumeNamespaceCapabilities","synthetic":true},
+    {"id":"DHV-T-139","scenario":"Synthetic claim calls with tokens holding each host volume capability, deny, no token and an unknown token, in two namespaces.","expected_outcome":"Listing claims is allowed with read, create and write and refused with delete alone, deleting a claim needs write, a deny refuses both, and every refusal is `Permission denied` and leaves the claims as they were.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_ACL","synthetic":true},
+    {"id":"DHV-T-140","scenario":"Synthetic compiled ACLs from each shorthand, explicit capability, pair, glob, deny, node policy, management token and nil ACL, checked for the five namespace capabilities.","expected_outcome":"Each way of granting gives exactly the capabilities of its implication table in the named namespace and none in others, the all-namespaces value follows the capabilities held, and a mount capability grants no namespace capability.","status":"implemented","path":"acl/acl_test.go","name":"TestHostVolumeNamespaceCapabilities","synthetic":true},
+    {"id":"DHV-T-141","scenario":"Synthetic delete and deregister calls in two namespaces with tokens holding delete, write, read, create and register, deny, no token and an unknown token, and wildcard namespaces.","expected_outcome":"Only delete and write, in the namespace of the call, remove the volume; every refusal is `Permission denied`, reaches no client and leaves the record unchanged; a wildcard namespace is a 400 or a refusal.","status":"implemented","path":"nomad/host_volume_delete_test.go","name":"TestHostVolumeRemove_ACL","synthetic":true},
+    {"id":"DHV-T-142","scenario":"Synthetic host_volume policies with a glob and a concrete block, with deny and write in both orders and with the closest glob.","expected_outcome":"A glob matches only names it covers, a concrete block beats a glob, and the closest glob wins whatever the order of the policies.","status":"implemented","path":"acl/acl_test.go","name":"TestWildcardHostVolumeMatching","synthetic":true},
+    {"id":"DHV-T-143","scenario":"Synthetic compiled ACLs from host_volume policies with shorthands, explicit capabilities, deny in one or two policies, globs, namespace policies and a management token, checked for the two mount capabilities.","expected_outcome":"read gives mount-readonly, write gives both, mount-readwrite alone gives only itself, deny in any policy removes both mounts for the name, and a namespace policy or host-volume-write gives no mount.","status":"implemented","path":"acl/host_volume_mount_test.go","name":"TestHostVolumeMountCapabilities","synthetic":true},
+    {"id":"DHV-T-144","scenario":"Synthetic list and get calls with tokens holding each host volume capability, the read and write namespace policies, deny, no token and an unknown token.","expected_outcome":"Read, create, register, write and the two shorthands may list and get, delete alone may not, deny may not, and every refusal is `Permission denied`.","status":"implemented","path":"nomad/host_volume_endpoint_test.go","name":"TestHostVolumeEndpoint_ACL","synthetic":true},
+    {"id":"DHV-T-145","scenario":"Synthetic jobs that mount data-a through Job.Plan, Job.Validate and Job.Register with tokens that may submit, that may only read jobs and that may only list jobs.","expected_outcome":"Plan needs submit-job and Validate needs read-job and neither checks the mount; Register refuses the same job and token with `Permission denied` without the volume name.","status":"implemented","path":"nomad/job_endpoint_volume_acl_test.go","name":"TestJobEndpoint_PlanAndValidate_HostVolumeMountNotChecked","synthetic":true},
+    {"id":"DHV-T-146","scenario":"Synthetic volume operations with a host path, a parameter value, plugin output and a client message that must stay out of the log, including forced removals and a claim delete.","expected_outcome":"Every audit line holds only the fixed keys with a fixed reason, and the whole captured log holds none of the secrets.","status":"implemented","path":"nomad/host_volume_audit_test.go","name":"TestHostVolumeAudit_LeaksNothing","synthetic":true},
     {"id":"DHV-T-147","scenario":"Synthetic claims list using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for list.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_List_Filters","synthetic":true},
     {"id":"DHV-T-148","scenario":"Synthetic claims delete using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected delete outcome.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_Delete","synthetic":true},
     {"id":"DHV-T-149","scenario":"Synthetic claims in two namespaces on a test agent, read with GET on the claim delete path, on the plural claims path with an ID and on the singular path, then with the list and claim_id equal to one whole ID.","expected_outcome":"GET /v1/volumes/claim/:id answers 405, GET /v1/volumes/claims/:id and GET /v1/volume/claim/:id answer 404, none of the bodies names the claim, and the list with claim_id equal to the ID returns exactly that claim.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimRead_NotServed","synthetic":true},
@@ -2684,16 +2703,16 @@
       "surface": "job_fields",
       "operation_field": "type",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for type that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"host selects host storage.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-125"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125"]},
-        "outputs": {"status":"observed","value":"A static host volume ignores access_mode and attachment_mode on the request: the job is placed by the name and read-only rules.","evidence_refs":["SRC-observe-scheduling"],"test_ids":["DHV-T-125"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125"]}
+        "contract": {"status":"documented","value":"host selects host storage.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-125","DHV-T-130"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: type is host or csi, compared exactly and with case, and nothing supplies a default: the HCL parser and the API leave a missing type empty. Over HTTP a volume whose type is empty or neither host nor csi is dropped when the job is converted, so it is never stored and a volume_mount that names it fails with `references undefined volume`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125","DHV-T-130","DHV-T-1405"],"implementation":"implemented"},
+        "outputs": {"status":"observed","value":"A static host volume ignores access_mode and attachment_mode on the request: the job is placed by the name and read-only rules.","evidence_refs":["SRC-observe-scheduling"],"test_ids":["DHV-T-125","DHV-T-132","DHV-T-174"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a request that reaches validation with another type, which only the server RPC allows, is refused with `volume has unrecognized type <type>`; an empty type gives the same text with nothing after it. It is the only error returned: the source and mode checks do not run.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: type selects the mount check of Job.Register: a host request is checked against the host_volume block of its source and a csi request needs csi-mount-volume in the namespace; the field itself needs no capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-136","DHV-T-135"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: validation and conversion of the field read the request and change nothing, so concurrent submissions give the same verdict and need no lock.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1401","DHV-T-125"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a change of the field is a change of the volume request, so an update replaces the allocations of the group and is never applied in place.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1404"],"implementation":"implemented"}
       }
     },
     {
@@ -2701,16 +2720,16 @@
       "surface": "job_fields",
       "operation_field": "source",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for source that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Required volume name.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-126"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-126"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-126"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-126"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-126"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-126"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-126"]}
+        "contract": {"status":"documented","value":"Required volume name.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-126","DHV-T-125"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: source is the name of a volume the node offers, a static volume of the agent configuration or a dynamic volume of the namespace of the job. It is matched exactly, with no trimming or globbing, and has no default. A source of spaces is not empty.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125","DHV-T-126"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the scheduler places the allocation only on a node that offers the name, and the client mounts the volume by that name. For a per_alloc request the index suffix of the allocation is added to the name at both steps, and the request itself keeps the source as written (DHV-B-131).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-126","DHV-T-1400","DHV-T-1407"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: an empty source is refused at validation with `volume has an empty source`. A node that lacks the name is filtered with `missing compatible host volumes`, which does not name the source or a path. A client that lacks the volume reports `missing <source>`, naming the source with its suffix and never a path.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-125","DHV-T-126","DHV-T-1407"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: source is the key of the mount check: the host_volume block of that name, or the closest glob, is read in Job.Register. The per_alloc suffix is not added, so a policy on data-a governs a per_alloc request for data-a, and a policy cannot name data-a[0] because brackets are not allowed in a policy name. Mounting needs no host-volume-* namespace capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-1408"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the lookup by name reads the request and the node and holds no state, so checkers running side by side give the same verdict.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1403","DHV-T-126"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a change of the field is a change of the volume request, so an update replaces the allocations of the group and is never applied in place.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1404"],"implementation":"implemented"}
       }
     },
     {
@@ -2718,16 +2737,16 @@
       "surface": "job_fields",
       "operation_field": "read_only",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for read_only that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Defaults false.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-127"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127"]}
+        "contract": {"status":"documented","value":"Defaults false.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-127","DHV-T-1405"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: read_only is a boolean, false when left out in the HCL, the API and the job. It also decides the default access mode, single-node-reader-only when it is true (DHV-B-130).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1405","DHV-T-608","DHV-T-127"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a read_only request is mounted read-only, and the mount is read-only too when the volume on the node is read-only or the volume_mount sets read_only. The scheduler places a read-write request only on a static volume that is writable, and a read_only request on any static volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127","DHV-T-1414"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: single-node-reader-only without read_only is refused at validation with `single-node-reader-only volumes must be read-only`, and a read_only request that no dynamic capability serves is filtered with the no-capability reason and not placed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-607","DHV-T-176"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a read_only request needs mount-readonly or mount-readwrite on the source, and a read-write request needs mount-readwrite. The read_only flag of the volume_mount does not change what is needed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-136"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the flag is read at each evaluation and kept nowhere, so concurrent checks of one node agree.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1403","DHV-T-176"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a change of the field is a change of the volume request, so an update replaces the allocations of the group and is never applied in place.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1404"],"implementation":"implemented"}
       }
     },
     {
@@ -2735,16 +2754,16 @@
       "surface": "job_fields",
       "operation_field": "sticky",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for sticky that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Defaults false; dynamic host only; replacements reuse volume ID when available.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-128"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-128"]},
-        "outputs": {"status":"observed","value":"A sticky request on a static host volume is accepted and placed, and creates no claim.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-128"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-128"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-128"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-128"]},
-        "lifecycle": {"status":"observed","value":"A claim is created when an allocation of the sticky group is placed on a volume the group has no claim on.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-128"]}
+        "contract": {"status":"documented","value":"Defaults false; dynamic host only; replacements reuse volume ID when available.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-128","DHV-T-134","DHV-T-609","DHV-T-166"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: sticky is a boolean, false when left out in the HCL, the API and the job. It is accepted with every access mode, any count and canaries, and read_only; only per_alloc and a type other than host are refused (DHV-B-134).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-128","DHV-T-134","DHV-T-1405"],"implementation":"implemented"},
+        "outputs": {"status":"observed","value":"A sticky request on a static host volume is accepted and placed, and creates no claim.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-128","DHV-T-132","DHV-T-609","DHV-T-163"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: sticky on a csi request is refused at validation with `volume cannot be sticky unless its type is host`, and with per_alloc with `volume cannot be per_alloc and sticky at the same time`; both texts are reported together when both apply. A host request is always accepted, because the server cannot tell a static volume from a dynamic one at submission.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: sticky has no capability of its own; the submission needs the mount check of its source, and the claims it creates are read with host-volume-read in the namespace of the job.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-611"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: two plans that place on one volume give one claim, and the sticky view is judged again for each placement.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-1017"],"implementation":"implemented"},
+        "lifecycle": {"status":"observed","value":"A claim is created when an allocation of the sticky group is placed on a volume the group has no claim on.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-128","DHV-T-163","DHV-T-166"],"implementation":"implemented"}
       }
     },
     {
@@ -2752,16 +2771,16 @@
       "surface": "job_fields",
       "operation_field": "attachment_mode",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for attachment_mode that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Defaults file-system.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-129"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-129"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-129"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-129"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-129"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-129"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-129"]}
+        "contract": {"status":"documented","value":"Defaults file-system.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-129","DHV-T-608"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: attachment_mode is empty or file-system for a host request, and an empty value means file-system when modes are matched. Nothing else is accepted: block-device and any other string are refused at validation.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-607","DHV-T-608","DHV-T-1405"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: against a dynamic volume the effective attachment mode, with the access mode, must equal one capability block of the record. A static volume has no capabilities, so the mode changes neither placement nor the mount.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-174","DHV-T-820","DHV-T-129","DHV-T-132"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: block-device is refused at validation with `host volumes cannot have attachment mode block-device`, and any other unknown string with the same text and that string. This differs on purpose from the observed binary, which accepts block-device at submission and never places it (owner decision of 2026-11-29).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-607","DHV-T-129","DHV-T-1418"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the field is not guarded by a capability of its own. Mounting a host volume needs submit-job in the namespace and a mount capability in the host_volume block of the source (DHV-B-135, DHV-B-136), and no host-volume-* namespace capability. The check runs in Job.Register; Job.Plan needs submit-job and Job.Validate needs read-job, and neither checks the mount capabilities.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-136","DHV-T-145"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: validation and conversion of the field read the request and change nothing, so concurrent submissions give the same verdict and need no lock.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1401","DHV-T-1403"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a change of the field is a change of the volume request, so an update replaces the allocations of the group and is never applied in place. A changed capability of a dynamic volume is followed at the next evaluation (DHV-B-174).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1404","DHV-T-821"],"implementation":"implemented"}
       }
     },
     {
@@ -2769,16 +2788,16 @@
       "surface": "job_fields",
       "operation_field": "access_mode",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for access_mode that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Defaults single-node-writer, or single-node-reader-only when read_only.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-130"]},
-        "inputs_defaults": {"status":"documented","value":"Optional for dynamic host volumes. One of single-node-writer, single-node-reader-only, single-node-single-writer or single-node-multi-writer.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-130"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-130"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-130"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-130"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-130"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-130"]}
+        "contract": {"status":"documented","value":"Defaults single-node-writer, or single-node-reader-only when read_only.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-130","DHV-T-608"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"documented","value":"Optional for dynamic host volumes. One of single-node-writer, single-node-reader-only, single-node-single-writer or single-node-multi-writer.","evidence_refs":["SRC-job"],"test_ids":["DHV-T-130","DHV-T-1405","DHV-T-1406","DHV-T-607"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the effective access mode, after the defaults, is matched with the attachment mode against the capability blocks of a dynamic volume. The HTTP conversion carries the string as written, so a mode the server does not know reaches validation and is refused there. A static volume ignores the mode.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-130","DHV-T-174","DHV-T-132"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: single-node-writer, single-node-reader-only (read_only required), single-node-single-writer and single-node-multi-writer are accepted. Every multi-node-* mode and any unknown string are refused with `host volumes cannot have access mode <mode>`, which differs on purpose from the observed binary (owner decision of 2026-11-29).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-607","DHV-T-130"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the field is not guarded by a capability of its own. Mounting a host volume needs submit-job in the namespace and a mount capability in the host_volume block of the source (DHV-B-135, DHV-B-136), and no host-volume-* namespace capability. The check runs in Job.Register; Job.Plan needs submit-job and Job.Validate needs read-job, and neither checks the mount capabilities.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-136","DHV-T-145"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: validation and conversion of the field read the request and change nothing, so concurrent submissions give the same verdict and need no lock.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1401","DHV-T-1403"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a change of the field is a change of the volume request, so an update replaces the allocations of the group and is never applied in place. A changed capability of a dynamic volume is followed at the next evaluation (DHV-B-174).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1404","DHV-T-821"],"implementation":"implemented"}
       }
     },
     {
@@ -2786,16 +2805,16 @@
       "surface": "job_fields",
       "operation_field": "per_alloc",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for per_alloc that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131"]}
+        "contract": {"status":"requirement","value":"Wander policy: per_alloc makes a request name one volume for each allocation: the index suffix of the allocation name, such as [0], is added to the source when the scheduler looks for a node and when the client mounts, and the volume of that name must exist on the node, as a static or a dynamic volume. It defaults to false.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131","DHV-T-1411","DHV-T-1407"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: per_alloc is a boolean, false when left out. It is refused for system and sysbatch jobs and while the group has canaries, and it cannot be combined with sticky.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131","DHV-T-134","DHV-T-1405"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a node is feasible for allocation [n] only when it offers the source with the suffix [n], and the client mounts that volume; the volume without a suffix is never used. The request in the job keeps the source as written.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1411","DHV-T-126","DHV-T-1407","DHV-T-1400"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: the texts are `volume cannot be per_alloc for system or sysbatch jobs` and `volume cannot be per_alloc when canaries are in use`, reported together when both apply, and `volume cannot be per_alloc and sticky at the same time`. A client that lacks the suffixed volume reports `missing <source>[n]` and no path.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-131","DHV-T-1410","DHV-T-134","DHV-T-1407"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the mount check uses the source without the suffix, so the host_volume block of data-a governs a per_alloc request for data-a, and a block cannot name data-a[0] because brackets are not allowed in a name. Mounting needs no host-volume-* namespace capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-1408"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: validation and conversion of the field read the request and change nothing, so concurrent submissions give the same verdict and need no lock.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1401","DHV-T-131"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a change of the field is a change of the volume request, so an update replaces the allocations of the group and is never applied in place. The suffix comes from the name of the allocation, so each allocation keeps the volume of its index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1404","DHV-T-1407"],"implementation":"implemented"}
       }
     },
     {
@@ -2803,16 +2822,16 @@
       "surface": "job_fields",
       "operation_field": "capability-exact-match",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for capability-exact-match that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132"]}
+        "contract": {"status":"requirement","value":"Wander policy: the pair of effective attachment and access modes of a request must equal both modes of one capability block of a dynamic volume record, not each mode on its own (DHV-B-174). A static volume declares no capabilities and ignores both modes.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-132","DHV-T-174","DHV-T-820"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the modes are those of the request after the defaults: file-system, and single-node-writer or, with read_only, single-node-reader-only. They are read at each check.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-608","DHV-T-174"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a node is feasible when one capability block equals both modes of every request on the volume. Otherwise it is filtered with `dynamic host volume <name> has no matching capability`, which names the source and never a path or an ID. A static volume is feasible whatever the modes.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-174","DHV-T-820","DHV-T-132","DHV-T-508"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a request that matches no capability passes validation and is never placed. Block-device, multi-node-* and unknown modes are refused at validation (DHV-B-129, DHV-B-130).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-174","DHV-T-607"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: no ACL applies to the match; it runs in the scheduler for the job.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-174"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the match reads the request and the record only, holds no state and is not cached by computed node class.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-606","DHV-T-1403"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the capabilities of a record are read at each check, so a changed record changes the verdict at the next evaluation in both directions.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-821"],"implementation":"implemented"}
       }
     },
     {
@@ -2820,16 +2839,16 @@
       "surface": "job_fields",
       "operation_field": "volume_mount",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for volume_mount that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133"]}
+        "contract": {"status":"requirement","value":"Wander policy: a volume_mount of a task names a volume of its group in volume, a destination path in the task, an optional read_only (false by default) and an optional propagation_mode: private (the default), host-to-task or bidirectional.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133","DHV-T-1402"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: a mount that leaves out propagation_mode and read_only gets private and false when the job is canonicalised. An empty mode is valid at validation, and any other string is refused.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133","DHV-T-130","DHV-T-1402"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the client turns each mount into a driver mount with the host path of the volume, the destination, the propagation mode as given, and read-only when the volume, the request or the mount is read-only.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-127","DHV-T-1412","DHV-T-133"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: validation returns `Volume Mount (<n>) has an invalid propagation mode: \"<mode>\"`, `Volume Mount (<n>) references an empty volume` and `Volume Mount (<n>) references undefined volume <name>`, with the position of the mount in the task.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-133","DHV-T-1402"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a bidirectional mount needs mount-readwrite on the source of its volume even when the request is read_only; the read_only flag of the mount changes nothing. No host-volume-* namespace capability is needed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-136"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the client reads the live volume set at each prestart and waits for the first restore without keeping state, so a mount is prepared from the volumes present at that moment.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1412"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a change of the field is a change of the volume request, so an update replaces the allocations of the group and is never applied in place.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1404","DHV-T-1412"],"implementation":"implemented"}
       }
     },
     {
@@ -2837,16 +2856,16 @@
       "surface": "job_fields",
       "operation_field": "sticky-per_alloc-conflict",
       "prd_refs": ["US-009","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for sticky-per_alloc-conflict that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134"]},
-        "errors": {"status":"observed","value":"A request with both sticky and per_alloc is rejected at submission: volume cannot be per_alloc and sticky at the same time.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-134"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134"]}
+        "contract": {"status":"requirement","value":"Wander policy: sticky and per_alloc cannot be set together on one volume request, because a sticky claim ties the group to one volume and per_alloc names a different volume for each allocation.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134","DHV-T-131"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: both fields are booleans that default to false; the conflict arises only when both are true, for host and csi requests alike.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134","DHV-T-1405"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the check returns the error and changes neither the request nor any claim, and a request with only one of the two is valid.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134","DHV-T-1401"],"implementation":"implemented"},
+        "errors": {"status":"observed","value":"A request with both sticky and per_alloc is rejected at submission: volume cannot be per_alloc and sticky at the same time.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-134"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the conflict is found by job validation, which runs before the permission checks of Job.Register, so a token without submit-job is told `volume cannot be per_alloc and sticky at the same time` and not the permission error. The text names no secret.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1415","DHV-T-134"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: validation and conversion of the field read the request and change nothing, so concurrent submissions give the same verdict and need no lock.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1401","DHV-T-134"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a job update that clears one of the two fields is valid, and the conflict never reaches the scheduler because the job is refused at submission.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-134","DHV-T-1415"],"implementation":"implemented"}
       }
     },
     {
@@ -2854,16 +2873,16 @@
       "surface": "acls",
       "operation_field": "mount-readonly",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for mount-readonly that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Permits read-only mounting.","evidence_refs":["SRC-acl"],"test_ids":["DHV-T-135"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"]}
+        "contract": {"status":"documented","value":"Permits read-only mounting.","evidence_refs":["SRC-acl"],"test_ids":["DHV-T-135","DHV-T-136"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: mount-readonly is written in the capabilities of a host_volume block named after a volume or a glob (letters, digits, hyphen and * up to 128 characters), or it comes from policy = \"read\" or \"write\" of that block. An unknown capability or policy makes the policy invalid.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143","DHV-T-1408"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: Job.Register accepts a request with read_only true when the token holds mount-readonly or mount-readwrite on its source. mount-readonly alone refuses a read-write request and a bidirectional mount, and the read_only flag of the volume_mount does not change what is needed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-136"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a refused submission returns the fixed text `Permission denied`, which names neither the volume nor a path, and the job is not stored.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: mounting needs submit-job plus the mount capability, and no host-volume-* namespace capability; a mount capability grants no host-volume-* capability, and host-volume-write in a namespace grants no mount. A management token passes.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-143","DHV-T-140"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built, so concurrent checks of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the check reads the policies of the token at each submission. A later change of the policy applies to the next submission, and a job accepted earlier stays registered.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1416"],"implementation":"implemented"}
       }
     },
     {
@@ -2871,16 +2890,16 @@
       "surface": "acls",
       "operation_field": "mount-readwrite",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for mount-readwrite that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Permits either mount mode when volume configuration allows.","evidence_refs":["SRC-acl"],"test_ids":["DHV-T-136"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-136"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-136"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-136"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-136"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-136"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-136"]}
+        "contract": {"status":"documented","value":"Permits either mount mode when volume configuration allows.","evidence_refs":["SRC-acl"],"test_ids":["DHV-T-136","DHV-T-135"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: mount-readwrite is written in a host_volume block like mount-readonly, or comes from policy = \"write\", which lists both. It is a capability of its own: it does not bring mount-readonly with it, but Job.Register accepts it for a read_only request as well.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143","DHV-T-136"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: Job.Register accepts a read-write request, a read_only request and a bidirectional mount when the token holds mount-readwrite on the source; a per_alloc request is checked on the source without the suffix.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-136"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a refused submission returns the fixed text `Permission denied`, which names neither the volume nor a path, and the job is not stored.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-136"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: mounting needs submit-job plus the capability, and no host-volume-* namespace capability. A deny on the volume overrides it, and a policy for another volume or a namespace host-volume-write does not stand in for it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-143"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built, so concurrent checks of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the check reads the policies of the token at each submission, so replacing mount-readwrite with mount-readonly refuses the next read-write submission and keeps the job accepted earlier.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1416"],"implementation":"implemented"}
       }
     },
     {
@@ -2888,16 +2907,16 @@
       "surface": "acls",
       "operation_field": "host-volume-create",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for host-volume-create that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Namespace capability host-volume-create allows creating dynamic host volumes and implicitly grants host-volume-read.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-137"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"]}
+        "contract": {"status":"documented","value":"Namespace capability host-volume-create allows creating dynamic host volumes and implicitly grants host-volume-read.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-137","DHV-T-138"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: host-volume-create is listed in the capabilities of a namespace block, or arrives through host-volume-write or host-volume-register. The compiled set then holds create and read once each, in whatever order they are listed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138","DHV-T-140"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: it allows HostVolume.Create in the namespace of the call, for a new volume and for an update of a volume a plugin created, and listing and reading there through the implied read. It does not allow register, delete, or any call in another namespace.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-918"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a call without the capability, with no token or with an unknown token returns `Permission denied`, does not reach the client and changes no record.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability is checked in the namespace of the request. A deny in that namespace overrides it, a capability of another namespace does not count, and a management token passes.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-140"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built and each call resolves its token on its own, so concurrent calls of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409","DHV-T-137"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the capability is read from the policies of the token when each call arrives, so a change of policy applies to the next call and moves no record. A denied call leaves the table unchanged.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-1417"],"implementation":"implemented"}
       }
     },
     {
@@ -2905,16 +2924,16 @@
       "surface": "acls",
       "operation_field": "host-volume-register",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for host-volume-register that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Namespace capability host-volume-register allows registering volumes created without a plugin and implicitly grants host-volume-read and host-volume-create.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-138"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138"]}
+        "contract": {"status":"documented","value":"Namespace capability host-volume-register allows registering volumes created without a plugin and implicitly grants host-volume-read and host-volume-create.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-138","DHV-T-137"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: host-volume-register is listed in the capabilities of a namespace block or arrives through host-volume-write. The compiled set then holds register, create and read once each.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138","DHV-T-140"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: it allows HostVolume.Register, for a new volume and for an update of a registered volume, and HostVolume.Create through the implied create, with reading. It does not allow delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-138"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a call without the capability returns `Permission denied`, does not reach the client and changes no record; a token with create only may create but not register.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability is checked in the namespace of the request; a deny overrides it and a management token passes.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-138"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built and each call resolves its token on its own, so concurrent calls of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409","DHV-T-137"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the capability is read from the policies of the token when each call arrives, so a change of policy applies to the next call and moves no record.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-1417"],"implementation":"implemented"}
       }
     },
     {
@@ -2922,16 +2941,16 @@
       "surface": "acls",
       "operation_field": "host-volume-read",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for host-volume-read that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Namespace capability host-volume-read allows inspecting dynamic host volumes.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-139"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-139"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-139"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-139"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-139"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-139"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-139"]}
+        "contract": {"status":"documented","value":"Namespace capability host-volume-read allows inspecting dynamic host volumes.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-139","DHV-T-918"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: host-volume-read is listed in the capabilities of a namespace block, arrives through policy = \"read\" or \"write\", or is implied by create, register and write. host-volume-delete does not imply it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-918"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: it allows HostVolume.List and HostVolume.Get in the namespace, and the claim list there. It allows no write call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-918","DHV-T-139"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a call without it, including one with only host-volume-delete, returns `Permission denied` for both the list and the get.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-918"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability is checked in the namespace of the request, and a deny overrides it. A volume list or claim list needs it in each namespace it reads.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-918","DHV-T-139"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built and each call resolves its token on its own, so concurrent calls of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409","DHV-T-918"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the capability is read from the policies of the token when each call arrives, so removing it refuses the next list and restoring it, also through an implied capability, allows it again. The volume record is not changed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1417","DHV-T-918"],"implementation":"implemented"}
       }
     },
     {
@@ -2939,16 +2958,16 @@
       "surface": "acls",
       "operation_field": "host-volume-write",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for host-volume-write that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Namespace capability host-volume-write allows all write operations and implicitly grants host-volume-read, host-volume-create, host-volume-register and host-volume-delete.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-140"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140"]}
+        "contract": {"status":"documented","value":"Namespace capability host-volume-write allows all write operations and implicitly grants host-volume-read, host-volume-create, host-volume-register and host-volume-delete.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-140","DHV-T-137","DHV-T-141"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: host-volume-write is listed in the capabilities of a namespace block or arrives through policy = \"write\". The compiled set holds all five capabilities, once each.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-138"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: it allows create, register, delete and read in the namespace, which the create and delete tests show for the write capability and the write policy.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-141","DHV-T-140"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a token that lacks it and the capability a call needs returns `Permission denied`; a token with write in another namespace only is refused.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-141"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability is checked in the namespace of the request, a deny overrides it, and a management token passes. It grants no mount capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-137"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built and each call resolves its token on its own, so concurrent calls of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409","DHV-T-141"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a delete allowed by the capability removes the record, and one it refuses leaves the record and its state as they were.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141","DHV-T-137"],"implementation":"implemented"}
       }
     },
     {
@@ -2956,16 +2975,16 @@
       "surface": "acls",
       "operation_field": "host-volume-delete",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for host-volume-delete that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Namespace capability host-volume-delete allows deleting dynamic host volumes.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-141"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141"]}
+        "contract": {"status":"documented","value":"Namespace capability host-volume-delete allows deleting dynamic host volumes.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-141","DHV-T-140"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: host-volume-delete is listed in the capabilities of a namespace block or arrives through host-volume-write. Neither create nor register nor the shorthands read and scale imply it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-138"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: it allows the delete and the deregister of a volume in the namespace, and it allows no reading: a token with delete only cannot list the volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141","DHV-T-918"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a call without it returns `Permission denied`, does not reach the client and leaves the record unchanged and not marked as deleting. force does not lift the check.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141","DHV-T-400"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the capability is checked in the namespace of the request; a deny overrides it, a delete capability of another namespace does not count, and a wildcard namespace is refused with 400 when the token holds the capability somewhere and with the permission error when it holds it nowhere.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141","DHV-T-400"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built and each call resolves its token on its own, so concurrent calls of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409","DHV-T-141"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: an allowed delete removes the record and a refused one leaves the record as it was; the capability is read at each call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-141","DHV-T-1417"],"implementation":"implemented"}
       }
     },
     {
@@ -2973,16 +2992,16 @@
       "surface": "acls",
       "operation_field": "namespace-wildcards",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for namespace-wildcards that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142"]}
+        "contract": {"status":"requirement","value":"Wander policy: a namespace block may name a glob such as team-* or *, and a host_volume block may name a glob such as data-*. The exact name wins over any glob; otherwise the closest glob, the one with the fewest differing characters, applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-142"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: a host_volume name is letters, digits, hyphen and * up to 128 characters, with * anywhere; a name with a bracket, an underscore, a space, a slash or no character is refused when the policy is parsed with `Invalid host volume name`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1408","DHV-T-142"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a glob namespace grants the same host volume capabilities, with the implied ones, in each namespace it matches. The all-namespaces value is allowed for a capability the token holds in some namespace and refused for one it holds nowhere.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a name outside the allowed characters makes the policy invalid; a name that matches nothing grants nothing and gives no error.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1408","DHV-T-142"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a concrete block beats a glob whatever either grants, and among globs the closest wins. A glob of another prefix does not reach the volume.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-142","DHV-T-143"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built, so concurrent checks of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the match is made again from the current policies at each check, so a changed or removed glob applies to the next one.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1416","DHV-T-1417"],"implementation":"implemented"}
       }
     },
     {
@@ -2990,16 +3009,16 @@
       "surface": "acls",
       "operation_field": "deny-precedence",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for deny-precedence that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143"]}
+        "contract": {"status":"requirement","value":"Wander policy: deny always wins within one namespace or one volume name: a deny capability or policy overrides every other capability of that block and of any other policy for the same name, in either order, and implied host volume capabilities do not survive it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-143","DHV-T-140"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: deny is written as policy = \"deny\" or as the capability deny, in a namespace block or in a host_volume block.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-143","DHV-T-138"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a denied namespace refuses all five host-volume capabilities, and a denied volume refuses both mount capabilities, whatever else the token holds.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-143"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a refused submission returns the fixed text `Permission denied`, which names neither the volume nor a path, and the job is not stored.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a deny on the concrete volume overrides a glob that grants write, and a deny in one policy overrides a grant in another","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-135","DHV-T-143"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built, so concurrent checks of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: removing the deny from the policy lets the next check pass again; no state remembers the deny.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1416","DHV-T-1417"],"implementation":"implemented"}
       }
     },
     {
@@ -3007,16 +3026,16 @@
       "surface": "acls",
       "operation_field": "shorthand-policies",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for shorthand-policies that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"documented","value":"Namespace shorthand read includes host-volume-read; write includes host-volume-write; scale includes no host-volume capability.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-144"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-144"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-144"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-144"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-144"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-144"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-144"]}
+        "contract": {"status":"documented","value":"Namespace shorthand read includes host-volume-read; write includes host-volume-write; scale includes no host-volume capability.","evidence_refs":["SRC-acl-spec"],"test_ids":["DHV-T-144","DHV-T-140","DHV-T-138"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the namespace shorthands are deny, read, write and scale, and there is no list shorthand; listing volumes is gated by host-volume-read. A host_volume block takes deny, read and write, and scale there is accepted and grants nothing. Any other value is invalid in a host_volume block.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-138","DHV-T-143","DHV-T-1408"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: read grants host-volume-read; write grants the capabilities of host-volume-write, which are all five because Wander applies the implications to a capability however it was granted, where the specification lists only host-volume-write; scale and deny grant none. In a host_volume block read grants mount-readonly and write grants both mount capabilities.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-138","DHV-T-143"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a policy value outside the allowed set makes the policy invalid at parse time, with `Invalid host volume policy` or `Invalid host volume capability '<name>'` in a host_volume block.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1408","DHV-T-138"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a namespace shorthand grants no mount capability and a host_volume shorthand grants no namespace capability; the RPC checks accept what the shorthand expands to.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-140","DHV-T-918"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built, so concurrent checks of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the shorthand is expanded when the policy is compiled and the capabilities are read from the current policies at each call, so editing the shorthand applies to the next call.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1417","DHV-T-138"],"implementation":"implemented"}
       }
     },
     {
@@ -3024,16 +3043,16 @@
       "surface": "acls",
       "operation_field": "RPC-boundary",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for RPC-boundary that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"]}
+        "contract": {"status":"requirement","value":"Wander policy: the checks live in the server RPC handlers, so the HTTP API, the CLI, the UI and a direct RPC meet the same checks. HostVolume.List and Get need host-volume-read, Create needs host-volume-create, Register needs host-volume-register, delete and deregister need host-volume-delete, and the claim calls follow the claims rows. Job.Register enforces the mount capabilities; Job.Plan needs submit-job and Job.Validate needs read-job, and they do not.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145","DHV-T-137","DHV-T-918","DHV-T-141"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the token is the AuthToken of the request and the namespace is that of the request. No token and an unknown token are refused like a token without the capability.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-918","DHV-T-145"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: an allowed call gives its normal reply. A refused one has no side effect: the client is not called and the volume table and the claims are unchanged.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-141","DHV-T-611"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: every refusal is the fixed text `Permission denied`, for a job RPC and a volume RPC alike.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-145","DHV-T-918"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a token that may submit but not mount can plan and validate the job and is refused when it registers the same job, and a token that may only read jobs cannot plan.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-145"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the compiled ACL is not changed after it is built and each call resolves its token on its own, so concurrent calls of one token give the same answers.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: each call resolves the token again, so a policy change applies to the next call on both the volume and the job RPCs.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1416","DHV-T-1417"],"implementation":"implemented"}
       }
     },
     {
@@ -3041,16 +3060,16 @@
       "surface": "acls",
       "operation_field": "path-disclosure",
       "prd_refs": ["US-014","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for path-disclosure that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146"]}
+        "contract": {"status":"requirement","value":"Wander policy: no ACL decision, validation error, filter reason, audit line or log line names the host path of a volume, a token secret, a parameter value or plugin output. A reason names at most the requested source.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146","DHV-T-1413","DHV-T-173"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the get call returns the host path of a record to a token that holds host-volume-read and refuses a token that does not; nothing a caller sends changes what a refusal or an error discloses.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-918","DHV-T-146"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the audit lines carry only the fixed keys, the whole log holds no path, parameter value, plugin output or client message, and a scheduler reason carries the source and never a path or an ID.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146","DHV-T-173","DHV-T-508"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a refusal is the fixed permission text, a job validation error names the request field and not a path, and the validation of a volume record names the field with fixed text and keeps hidden values out of it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-137","DHV-T-1413","DHV-T-135"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a caller without host-volume-read gets the permission error whichever volume it asks for, and a refused mount names neither the volume nor a path.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-918","DHV-T-135"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: what a call discloses depends on that call alone, and one operation writes one audit line.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146","DHV-T-1409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the same holds through create, register, delete, deregister, forced removal and claim delete, which the audit test runs with synthetic secrets.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-146","DHV-T-201"],"implementation":"implemented"}
       }
     },
     {
