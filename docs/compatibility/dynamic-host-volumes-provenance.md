@@ -110,10 +110,10 @@ absence of NUL. It does not clean, resolve, inspect, create, or test availabilit
 of a path. Node existence, pool membership, and name uniqueness remain deferred.
 
 Internal capacities must be nonnegative and the requested minimum must not
-exceed the maximum even when that maximum is zero. This literal comparison is
-an internal requirement. Its effect on the public interface is resolved under
+exceed the maximum when that maximum is non-zero; a maximum of zero means no
+upper bound. Its effect on the public interface is resolved under
 [Field behaviours, resolved](#field-behaviours-resolved): an omitted maximum is
-0, so a minimum alone is refused.
+0, so a minimum alone is accepted.
 Capabilities and attachments currently support only filesystem attachment and
 single-node access in the four modes reader-only, writer, single-writer and
 multi-writer. Reader-only attachments require read-only
@@ -506,7 +506,7 @@ and the request.
 
 | Question | Wander policy |
 | --- | --- |
-| Explicit node | Only that node is considered. An unknown node ID is rejected with `node_not_found`. A node pool that differs from the node's pool is rejected with `node_pool_mismatch` (DHV-B-121). The node still passes every rule below. |
+| Explicit node | Only that node is considered. An unknown node ID, or one that is not a well-formed UUID, is rejected with `node_not_found`. A node pool that differs from the node's pool is rejected with `node_pool_mismatch` (DHV-B-121). The node still passes every rule below. |
 | Node pool `all` | Treated as every pool, as the scheduler does. With an explicit node, `all` never gives `node_pool_mismatch`. An empty node pool also means every pool. A pool that holds no nodes gives the no-eligible-node diagnostic, not a separate rejection. |
 | Rules | Each node is counted once, under the first rule it fails, in this order: `node_pool` (no explicit node only), `node_not_ready`, `node_ineligible`, `node_draining`, `plugin_unhealthy` (node attribute `plugins.host_volume.version.<plugin id>` absent), `constraint` (existing scheduler constraint semantics; `distinct_hosts` and `distinct_property` are ignored), `name_conflict`. |
 | Name conflict | A static host volume of that name on the node, a ready dynamic volume in the node's host volumes, or any dynamic volume record for that node with that name in any namespace and any state. |
@@ -1084,9 +1084,9 @@ in `nomad/structs/dynamic_host_volume_endpoint.go`.
 | Capability | Create needs `host-volume-create` and register needs `host-volume-register`, in the request namespace. `host-volume-register` implies create, and `host-volume-write` implies both, through the implied capabilities. Read and delete grant neither. A capability held only in another namespace grants nothing, and a deny overrides an allow. A refused call never reaches the client and writes nothing. |
 | Namespace | The body namespace may be empty, which means the request namespace. A different value gives HTTP 400 `volume namespace does not match the request namespace` and writes nothing, so the capability check on the request namespace cannot be bypassed through the body. The wildcard namespace gives 400 `a volume write needs a single namespace`. A namespace that does not exist gives 400 `namespace not found`. |
 | New volume | A volume without an ID is validated, given a generated UUID, the type `host` and the origin (`plugin-created` for create, `registered` for register), and stamped with the server clock. The request cannot set the state, host path of a create, capacity, diagnostic, attachments, indexes or times. Validation errors are 400 and name fields and codes only (`invalid volume: PluginID: required`), never values. |
-| Placement | A create selects the node with the node selection rules. A named node that does not exist gives 400 `node_not_found`, and one outside the requested pool 400 `node_pool_mismatch`; neither writes anything. The record stores the node's own pool. |
+| Placement | A create selects the node with the node selection rules. A named node that does not exist, or whose ID is not a well-formed UUID, gives 400 `node_not_found`, and one outside the requested pool 400 `node_pool_mismatch`; neither writes anything. The record stores the node's own pool. |
 | No eligible node | The volume is written as `requested` and then `failed`, and the reply is a normal one carrying the failed record. The description is `no_eligible_node` followed by `: ` and comma-separated `reason=count` pairs in reason order, for example `no_eligible_node: node_not_ready=2,plugin_unhealthy=1`. It holds codes and counts only, never node IDs, paths, parameters or constraint text. A name that every candidate node already uses is not a placement failure: it gives 400 `name_conflict` and writes nothing. |
-| Register node checks | The node must exist (400 `node_not_found`), be in the requested pool when one other than `all` is given (400 `node_pool_mismatch`), be ready (400 `node_not_ready`), eligible (400 `node_ineligible`) and not draining (400 `node_draining`), and the name must be unused on that node in any namespace and any state, as a record or as a static host volume (400 `name_conflict`). Register names its node, so nothing is selected, and a failed node check never records a failed volume. |
+| Register node checks | The node must exist (400 `node_not_found`, also for an ID that is not a well-formed UUID), be in the requested pool when one other than `all` is given (400 `node_pool_mismatch`), be ready (400 `node_not_ready`), eligible (400 `node_ineligible`) and not draining (400 `node_draining`), and the name must be unused on that node in any namespace and any state, as a record or as a static host volume (400 `name_conflict`). Register names its node, so nothing is selected, and a failed node check never records a failed volume. |
 | Same name | One server mutex covers the node check or selection and the first write, so two requests for one name on one node cannot both pass the check; the state has no unique index on node and name. The loser gets 400 `name_conflict` and writes nothing. The mutex is released before the client call. |
 | Client call | After the pending record is written the server calls `ClientHostVolume.Create` or `ClientHostVolume.Register` with no lock, snapshot or write held. The volume is marked in flight, keyed by namespace and ID, until the request returns on every path. A second request for that volume gets 409 `operation in progress`; it does not wait. |
 | Client outcome | A reply with a status of `ready` or `unavailable` is recorded as `ready` with the reported path and capacity; `unavailable` is a stored state derived from the node, not a rejection. A create records the reported capacity. A register records capacity 0, because the reply carries none, and the host path that was requested. A reply with a reason is recorded as `failed` with the description `<reason>: <message>`, or the reason alone when the message is empty. Nothing else is stored. The directory of a register is never modified by the server. |
@@ -1218,10 +1218,14 @@ Rules shared by the fields, each pinned by the tests above:
   with the fields sorted and joined by `, `. Create needs `PluginID`; register
   needs `NodeID` and an absolute `HostPath` without a NUL; the name, the
   capabilities and the capability modes are always checked; a constraint that
-  does not validate is `Constraints: invalid`. Zero is compared literally, so a
-  minimum with no maximum, or a negative maximum, is
-  `RequestedCapacityMinBytes: invalid`. This closes the open question about an
-  omitted maximum: Wander treats it as 0, not as unlimited.
+  does not validate is `Constraints: invalid`. A maximum of 0, or an omitted
+  one, means no upper bound, so a minimum with no maximum is accepted and stored
+  with a maximum of 0 (DHV-T-1501, DHV-T-1502, DHV-T-1503). A minimum above a
+  non-zero maximum, and a negative minimum, are
+  `RequestedCapacityMinBytes: invalid`; a negative maximum is
+  `RequestedCapacityMaxBytes: invalid, RequestedCapacityMinBytes: invalid`
+  (DHV-T-1507). This closes the open question about an omitted maximum: Wander
+  treats it as unlimited.
 - An update takes only the capacity bounds, the capabilities, the constraints
   and the parameters. `Name`, `Type`, `NodeID`, `NodePool`, `PluginID` and, on
   register, `HostPath` are refused with `immutable field <Name>` when they
@@ -1252,16 +1256,16 @@ Divergences from the documented interface, and observations:
   and `HOST` is refused; the command needs a type to dispatch, and a spec
   without one is `Error unknown volume type: ` with exit 1. The decoder reads
   the type and never sends it.
-- DHV-B-112 and DHV-B-113: `capacity_min` without `capacity_max` is refused, as
-  above.
+- DHV-B-112 and DHV-B-113: `capacity_min` without `capacity_max` is accepted, as
+  above; the stored maximum is 0, meaning no upper bound.
 - A create replies `ready` or `failed`, not the `pending` of the documented
   sample, because the RPC replies after the client has answered (DHV-B-003).
-- Observed, not pinned: a node ID that is not a well-formed UUID, in a register
-  or in a create that names a node, is answered with HTTP 500 and an internal
-  lookup message (`looking up node: ...`), not with 400 `node_not_found`. A
-  well-formed ID that names no node is 400 `node_not_found`, which is tested. The
-  500 is left as it is and is not asserted by any test, because it looks like a
-  defect for the owner to decide, not a rule.
+- DHV-B-026: a node ID that is not a well-formed UUID (text, too short, too long
+  or not hexadecimal), in a register or in a create that names a node, is 400
+  `node_not_found`, the same fixed text as a well-formed ID that names no node.
+  It is never an internal error or a message about the lookup, and the volume
+  count and table index do not change (DHV-T-1500). A genuine failure of the
+  state store is still an error.
 - `host-volume-register` implies `host-volume-create`, so a token with the
   register capability alone can also create and update through the create
   endpoint (`TestHostVolumeCreate_ACL`).
@@ -1810,7 +1814,7 @@ or API change.
 | --- | --- |
 | Routes | `GET` and `POST /ui/host-volumes/create`, `GET` and `POST /ui/host-volumes/register`, `GET` and `POST /ui/host-volumes/{id}/edit`, `POST /ui/host-volumes/{id}/delete` and `POST /ui/host-volumes/{id}/claims/{claimID}/delete`. `create` and `register` are reserved before the ID lookup, as the HTTP API reserves them. The list and detail URLs stay `GET` only, so a `POST` there is still 405. Any other extra segment is 404 for a `GET` and 405 for another method. |
 | Form steps | A post carries `step`: `review` validates and shows a read-only review, `form` returns to the editable form without validating, and only `confirm` calls the API. A missing or unknown step stops at the review. The review carries the values as hidden inputs and the confirm validates them again. |
-| Validation | Mirrors the server before the review: name, namespace, type host, at least one capability with the attachment mode `file-system` and one of the four access modes; create also needs a plugin ID; register needs a node ID and an absolute host path without a NUL; capacities are 0 or more, read with ParseBytes, and a minimum above the maximum is refused, a minimum with no maximum included, because zero is compared literally; parameter keys must be non-empty and unique; the namespace must be one namespace, never the wildcard. The server stays authoritative. |
+| Validation | Mirrors the server before the review: name, namespace, type host, at least one capability with the attachment mode `file-system` and one of the four access modes; create also needs a plugin ID; register needs a node ID and an absolute host path without a NUL; capacities are 0 or more, read with ParseBytes, and a minimum above a maximum that is set is refused, while an empty or zero maximum means no upper limit, so a minimum alone is accepted; parameter keys must be non-empty and unique; the namespace must be one namespace, never the wildcard. The server stays authoritative. |
 | Register review text | The existing path will be added to Wander state. Its contents will not be copied or modified. |
 | Editable fields | Update sends the stored volume with its ID. Only the fields the server update copies are editable: requested capacity minimum and maximum, requested capabilities, constraints and parameters. Name, namespace, type, node ID, node pool, plugin ID and host path are shown read-only and are read from the stored volume on every request, never from the form, because the server treats an empty name or plugin as a change. The form pre-fills and round-trips constraints, parameters and capabilities, since the update replaces them as a whole. A plugin-created volume is updated through create and a registered one through register, because the server refuses an origin mismatch. |
 | Delete or deregister | The confirming request reads the volume and chooses by its origin: `plugin-created` is deleted, `registered` is deregistered, and any other origin gets no destructive action. The choice never comes from a form field or from whether a plugin is named. Force is not offered and never sent; it is a follow-up. A 409 for a volume in use and a 400 that force is needed are shown as returned. |

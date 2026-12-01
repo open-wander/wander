@@ -207,11 +207,6 @@ func TestHostVolumeFormsRejectInvalidInputBeforeReview(t *testing.T) {
 			f.Set("capacity_min", "3 GiB")
 			return f
 		}(), []string{"Minimum capacity must not exceed the maximum"}, []string{"capacity_max"}},
-		{"create min without max", "/create", func() url.Values {
-			f := hvCreateForm("review")
-			f.Set("capacity_max", "")
-			return f
-		}(), []string{"Minimum capacity must not exceed the maximum"}, []string{"capacity_max"}},
 		{"create unreadable capacity", "/create", func() url.Values {
 			f := hvCreateForm("review")
 			f.Set("capacity_min", "lots")
@@ -772,5 +767,52 @@ func TestHostVolumeWritesCarryTheNamespaceAndRegionOfTheTarget(t *testing.T) {
 				t.Errorf("HX-Redirect %q lost the region", response.Header().Get(HXRedirect))
 			}
 		})
+	}
+}
+
+// A minimum with no maximum is valid: an empty maximum means no upper limit.
+func TestHostVolumeCreateFormAcceptsAMinimumWithoutAMaximum(t *testing.T) {
+	backend := hvActionBackend()
+	form := hvCreateForm("review")
+	form.Set("capacity_max", "")
+	response := hvPost(t, hvTestHandler(t, backend), hvBase+"/create?namespace=team", form, "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body)
+	}
+	body := response.Body.String()
+	if strings.Contains(body, "Minimum capacity must not exceed the maximum") {
+		t.Errorf("a minimum without a maximum was refused: %s", body)
+	}
+	assertContainsAll(t, body, "Review", "Confirm and create")
+	if len(backend.writes) != 0 {
+		t.Fatalf("review wrote to the API: %+v", backend.writes)
+	}
+}
+
+func TestHostVolumeCreateConfirmSendsAMinimumWithoutAMaximum(t *testing.T) {
+	backend := hvActionBackend()
+	form := hvCreateForm("confirm")
+	form.Set("capacity_max", "")
+	response := hvPost(t, hvTestHandler(t, backend), hvBase+"/create?namespace=team", form, "")
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", response.Code, response.Body)
+	}
+	var request api.HostVolumeCreateRequest
+	if err := json.Unmarshal([]byte(hvOnlyWrite(t, backend).Body), &request); err != nil || request.Volume == nil {
+		t.Fatalf("body: %v", err)
+	}
+	if request.Volume.RequestedCapacityMinBytes != hvGiB || request.Volume.RequestedCapacityMaxBytes != 0 {
+		t.Errorf("capacity = %d..%d", request.Volume.RequestedCapacityMinBytes, request.Volume.RequestedCapacityMaxBytes)
+	}
+}
+
+func TestHostVolumeFormDoesNotSayAMaximumIsRequired(t *testing.T) {
+	handler := hvTestHandler(t, hvActionBackend())
+	for _, path := range []string{"/create", "/register"} {
+		body := hvServeMethod(t, handler, http.MethodGet, hvBase+path+"?namespace=team", false, "", http.StatusOK)
+		assertContainsAll(t, body, "Maximum capacity")
+		if strings.Contains(body, "Required when a minimum is set") {
+			t.Errorf("%s still says a maximum is required", path)
+		}
 	}
 }

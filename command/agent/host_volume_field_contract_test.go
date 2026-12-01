@@ -414,11 +414,10 @@ func TestHostVolumeFields_Validation(t *testing.T) {
 			{"empty access mode", "create", hvfVolume(map[string]any{"RequestedCapabilities": badCaps("file-system", "")}), "invalid volume: RequestedCapabilities: required"},
 			{"constraint is validated", "create", hvfVolume(map[string]any{"Constraints": []any{map[string]any{"LTarget": "a", "Operand": "bogus-operand", "RTarget": "b"}}}), "invalid volume: Constraints: invalid"},
 			{"minimum above maximum", "create", hvfVolume(map[string]any{"RequestedCapacityMinBytes": 5, "RequestedCapacityMaxBytes": 2}), "invalid volume: RequestedCapacityMinBytes: invalid"},
-			// Zero is compared literally, so a minimum alone exceeds the absent maximum.
-			{"minimum without maximum", "create", hvfVolume(map[string]any{"RequestedCapacityMinBytes": 5}), "invalid volume: RequestedCapacityMinBytes: invalid"},
+			// A zero maximum means no upper bound, so only a non-zero maximum is compared.
 			{"negative minimum", "create", hvfVolume(map[string]any{"RequestedCapacityMinBytes": -1}), "invalid volume: RequestedCapacityMinBytes: invalid"},
 			{"negative maximum", "create", hvfVolume(map[string]any{"RequestedCapacityMaxBytes": -1}), "invalid volume: RequestedCapacityMaxBytes: invalid, RequestedCapacityMinBytes: invalid"},
-			{"register checks the same capacity rule", "register", reg(map[string]any{"RequestedCapacityMinBytes": 5}), "invalid volume: RequestedCapacityMinBytes: invalid"},
+			{"register checks the same capacity rule", "register", reg(map[string]any{"RequestedCapacityMinBytes": 5, "RequestedCapacityMaxBytes": 2}), "invalid volume: RequestedCapacityMinBytes: invalid"},
 			{"several fields are sorted", "create", hvfVolume(map[string]any{"Name": nil, "PluginID": nil, "RequestedCapabilities": nil}), "invalid volume: Name: required, PluginID: required, RequestedCapabilities: required"},
 			{"type csi", "create", hvfVolume(map[string]any{"Type": "csi"}), "invalid volume: Type: unsupported"},
 			// The comparison is exact: only "host" or an empty type is accepted.
@@ -432,6 +431,25 @@ func TestHostVolumeFields_Validation(t *testing.T) {
 				n2, idx2 := hostVolumeCount(t, s)
 				must.Eq(t, n, n2)
 				must.Eq(t, idx, idx2)
+			})
+		}
+
+		// A minimum without a maximum is accepted: an omitted or zero maximum
+		// means no upper bound. The bounds are stored as sent.
+		for _, tc := range []struct {
+			name, path string
+			vol        map[string]any
+		}{
+			{"create minimum without maximum", "create", hvfVolume(map[string]any{"Name": "min-only-create", "RequestedCapacityMinBytes": 5})},
+			{"register minimum without maximum", "register", reg(map[string]any{"Name": "min-only-register", "RequestedCapacityMinBytes": 5})},
+			{"create zero maximum", "create", hvfVolume(map[string]any{"Name": "zero-max-create", "RequestedCapacityMinBytes": 5, "RequestedCapacityMaxBytes": 0})},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				resp := hostVolumeServe(t, s, http.MethodPut, "/v1/volume/host/"+tc.path, hvfBody(t, tc.vol), nil)
+				must.Eq(t, 200, resp.Code, must.Sprint(resp.Body.String()))
+				vol := decodeHostVolumeWrite(t, resp).Volume
+				must.Eq[any](t, float64(5), vol["RequestedCapacityMinBytes"])
+				must.Eq[any](t, float64(0), vol["RequestedCapacityMaxBytes"])
 			})
 		}
 
@@ -513,6 +531,10 @@ func TestHostVolumeFields_NodeAndPool(t *testing.T) {
 			{"register unknown node", "register", reg("data-a", "", missing), 400, "node_not_found"},
 			{"register wrong pool", "register", reg("data-b", "other-pool", nodeID), 400, "node_pool_mismatch"},
 			{"create unknown node", "create", hvfBody(t, hvfVolume(map[string]any{"NodeID": missing})), 400, "node_not_found"},
+			// A node ID that is not a well-formed UUID names no node, as one that is not stored does.
+			{"register malformed node", "register", reg("data-c", "", "not-a-uuid"), 400, "node_not_found"},
+			{"create malformed node", "create", hvfBody(t, hvfVolume(map[string]any{"NodeID": "not-a-uuid"})), 400, "node_not_found"},
+			{"create short node", "create", hvfBody(t, hvfVolume(map[string]any{"NodeID": missing[:35]})), 400, "node_not_found"},
 			{"create wrong pool for the node", "create", hvfBody(t, hvfVolume(map[string]any{"NodeID": nodeID, "NodePool": "other-pool"})), 400, "node_pool_mismatch"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
