@@ -1,5 +1,81 @@
 ## UNRELEASED
 
+FEATURES:
+
+* storage: Add dynamic host volumes. A dynamic host volume is a directory on one client that the servers record, place, mount in tasks and remove. The operator guide is `docs/operations/dynamic-host-volumes.md`. [[GH-59](https://github.com/open-wander/wander/pull/59)]
+
+BREAKING CHANGES:
+
+* periodic: A periodic job whose cron spec has a day-of-week of `6-7` or `sat-sun` launched only on Saturdays and now also launches on Sundays. Check jobs that use `0-0`, `7-7` or a day with a leading zero such as `05` before upgrading. [[GH-92](https://github.com/open-wander/wander/pull/92)]
+
+SECURITY:
+
+* ACL fix (2768122d01)
+
+IMPROVEMENTS:
+
+* acl: Add the namespace capabilities `host-volume-create`, `host-volume-register`, `host-volume-read`, `host-volume-write` and `host-volume-delete`. The `read` and `write` policy shorthands include them. [[GH-59](https://github.com/open-wander/wander/pull/59)]
+* acl: Show a dynamic host volume in a node read only to a token that may read host volumes in the namespaces holding a record with that ID. Static host volumes are shown as before. [[GH-95](https://github.com/open-wander/wander/pull/95)]
+* api: Add `Client.HostVolumes()` to the Go client, with list, read, create, register, delete, deregister, claim and orphan methods. [[GH-111](https://github.com/open-wander/wander/pull/111)]
+* api: Add `DELETE /v1/volume/host/:id/delete`, `DELETE /v1/volume/host/:id/deregister`, `GET /v1/volumes/claims` and `DELETE /v1/volumes/claim/:claim_id`. [[GH-108](https://github.com/open-wander/wander/pull/108)]
+* api: Add `GET /v1/volumes?type=host` and `GET /v1/volume/host/:id` to list and read dynamic host volumes. Both need `host-volume-read`. The list leaves out the host path. [[GH-88](https://github.com/open-wander/wander/pull/88)]
+* api: Add `PUT` and `POST` on `/v1/volume/host/create` and `/v1/volume/host/register`. A body with a volume ID updates that volume. `PolicyOverride` is accepted and has no effect. [[GH-100](https://github.com/open-wander/wander/pull/100)]
+* build: Build with Go 1.27.4. [[GH-52](https://github.com/open-wander/wander/pull/52)]
+* build: Update `hashicorp/go-rootcerts` to v1.1.0. [[GH-53](https://github.com/open-wander/wander/pull/53)]
+* cli: Add host volume support to `volume init`, `volume create` and `volume register` with `-type host`, `-detach` and `-verbose`. [[GH-112](https://github.com/open-wander/wander/pull/112)]
+* cli: Add host volume support to `volume status`, `volume delete` and `volume deregister` with `-type host`, and add `volume claim list`, `volume claim delete`, `volume orphan list` and `volume orphan delete`. [[GH-114](https://github.com/open-wander/wander/pull/114)]
+* client: Add the `host_volumes_dir` and `host_volume_plugin_dir` client configuration keys, the built-in `mkdir` host volume plugin and discovery of external host volume plugins. The keys default to `host_volumes` and `host_volume_plugins` under `data_dir`, and the two directories must differ. [[GH-66](https://github.com/open-wander/wander/pull/66)]
+* client: Add the client RPC that creates a dynamic host volume through its plugin. A repeated create with the same fields answers from the client's record and does not run the plugin again. [[GH-96](https://github.com/open-wander/wander/pull/96)]
+* client: Add the client RPCs that delete a plugin-created host volume and deregister a registered one. Deregister never touches the directory. [[GH-101](https://github.com/open-wander/wander/pull/101)]
+* client: Keep a restored task running when its dynamic host volume is not ready after a client restart. A fresh start or a later restart still fails with the host volume validation error. [[GH-83](https://github.com/open-wander/wander/pull/83)]
+* client: Mount dynamic host volumes in tasks from the volumes the node currently advertises. A task waits for the first restore of the client's volumes when a requested source is missing. [[GH-76](https://github.com/open-wander/wander/pull/76)]
+* deps: Update the OpenTelemetry modules to v1.47.0 and `gorilla/websocket` to a commit that fixes GO-2026-6278. [[GH-87](https://github.com/open-wander/wander/pull/87)]
+* scheduler: Add the `single-node-single-writer` and `single-node-multi-writer` access modes for host volumes. A volume that is single-writer admits several readers or one writer. A read-only request is refused on a `single-node-writer` volume. [[GH-75](https://github.com/open-wander/wander/pull/75)]
+* scheduler: Add the `sticky` option of the task group `volume` block. A sticky group keeps its node and dynamic host volume across reschedules through a claim. [[GH-77](https://github.com/open-wander/wander/pull/77)]
+* scheduler: Count an allocation that is being preempted as the holder of its dynamic host volume until its client stops it. [[GH-81](https://github.com/open-wander/wander/pull/81)]
+* scheduler: Keep the sticky claim of an allocation on a disconnected client, so that the replacement waits for the same volume. [[GH-82](https://github.com/open-wander/wander/pull/82)]
+* scheduler: Place a job that mounts a dynamic host volume only on a node whose volume record is in the job namespace, ready and has a matching capability. [[GH-74](https://github.com/open-wander/wander/pull/74)]
+* scheduler: Refuse a placement on a dynamic host volume that the node stopped advertising between scheduling and plan apply. [[GH-94](https://github.com/open-wander/wander/pull/94)]
+* server: Add the `HostVolume.Create` and `HostVolume.Register` RPCs for dynamic host volumes. [[GH-97](https://github.com/open-wander/wander/pull/97)]
+* server: Add the `HostVolume.Delete` and `HostVolume.Deregister` RPCs. A volume that a live allocation uses is refused with 409. `-force` skips the call to a node that is down, disconnected or unknown. [[GH-103](https://github.com/open-wander/wander/pull/103)]
+* server: Add the `HostVolume.ListClaims` and `HostVolume.DeleteClaim` RPCs for the sticky claims of dynamic host volumes. [[GH-102](https://github.com/open-wander/wander/pull/102)]
+* server: Gossip the Wander version in the `wander_version` serf tag. The `build` tag stays on the Nomad compatibility version. [[GH-90](https://github.com/open-wander/wander/pull/90)]
+* server: Retry dynamic host volumes that are left `requested` or `pending`, on the leader, until they are `ready` or `failed`. [[GH-99](https://github.com/open-wander/wander/pull/99)]
+* server: Retry the delete of a dynamic host volume on the leader until the node answers, and refuse a create that arrives after a delete. [[GH-106](https://github.com/open-wander/wander/pull/106)]
+* server: Write one `volume operation` audit log line for every change to a dynamic host volume or claim. A line holds the actor, namespace, ID, operation and outcome, and no token secret or host path. [[GH-107](https://github.com/open-wander/wander/pull/107)]
+* storage: Choose the node for a dynamic host volume create by node pool, constraints and plugin health. A create that no node fits is recorded as failed with a `no_eligible_node` description. [[GH-72](https://github.com/open-wander/wander/pull/72)]
+* storage: Delete the sticky claims of a job when the job is purged or garbage collected. A job stop keeps them. [[GH-78](https://github.com/open-wander/wander/pull/78)]
+* storage: List and remove orphaned dynamic host volumes with `GET /v1/volumes/host/orphans` and `DELETE /v1/volume/host/orphan/:node_id/:volume_id`. Nothing removes an orphan automatically. [[GH-109](https://github.com/open-wander/wander/pull/109)]
+* storage: Mark a ready dynamic host volume unavailable when its node is down, disconnected or deleted, or no longer advertises the volume. It becomes ready again when the node is up and advertises it. [[GH-93](https://github.com/open-wander/wander/pull/93)]
+* storage: Pass `DHV_PARAMETERS` to a host volume plugin as `null` when the volume has no parameters. [[GH-73](https://github.com/open-wander/wander/pull/73)]
+* storage: Refuse delete and deregister of a dynamic host volume while a task group claim names it, with 409 `volume has a task group claim; delete the claim first`. `-force` does not skip the check, and a removal no longer deletes claims. [[GH-117](https://github.com/open-wander/wander/pull/117)]
+* telemetry: Add bounded metrics for dynamic host volumes, such as `nomad.host_volume.operation`, `nomad.host_volume.volumes` and `client.host_volume.plugin.operation`. No label holds a volume name or ID, a host path or error text. [[GH-118](https://github.com/open-wander/wander/pull/118)]
+* ui: Add System, Light and Dark theme controls to the web UI.
+* ui: Add create, register, edit and delete of dynamic host volumes to the Host Volumes pages. [[GH-115](https://github.com/open-wander/wander/pull/115)]
+* ui: Add the Host Volumes list and detail pages. [[GH-113](https://github.com/open-wander/wander/pull/113)]
+
+BUG FIXES:
+
+* api: Fix list pagination that repeated pages and never reached the end of the list. It affected jobs, variables, CSI volumes and node pool jobs listed with `namespace=*`, and evaluations, allocations, deployments and ACL tokens whose create indexes cross a digit boundary. The `NextToken` format is unchanged. [[GH-56](https://github.com/open-wander/wander/pull/56)]
+* csi: List only the volumes in namespaces the token can read when `namespace=*` is given. [[GH-89](https://github.com/open-wander/wander/pull/89)]
+* periodic: Fix the day-of-week field of a cron spec. A span that ends on Sunday, such as `6-7` or `sat-sun`, now includes Sunday. A span from Sunday to Sunday, such as `0-0` or `7-7`, now means Sunday only instead of every day. A value with a leading zero, such as `05`, now means that day instead of Sunday. [[GH-92](https://github.com/open-wander/wander/pull/92)]
+* storage: Allow a dynamic host volume to set a minimum capacity without a maximum. A zero or omitted maximum means no upper bound. [[GH-130](https://github.com/open-wander/wander/pull/130)]
+* storage: Refuse a dynamic host volume create that names a node, or a register, with a node ID that is not a well-formed UUID. The reply is 400 `node_not_found`. It was 500 with an internal message. [[GH-130](https://github.com/open-wander/wander/pull/130)]
+
+NOTES:
+
+* api: External users of the `api` module keep `hashicorp/cronexpr` v1.1.2, because a `replace` directive in the module does not apply to them. The fixed day-of-week parsing applies to the Wander binary only. [[GH-92](https://github.com/open-wander/wander/pull/92)]
+* build: Building the UI and site stylesheets needs Node 20 or later. Both now use Tailwind CSS 4.3.5. [[GH-54](https://github.com/open-wander/wander/pull/54)]
+* storage: Wander writes new Raft records for dynamic host volumes. It does not import or convert Raft state or snapshots from later Nomad versions. [[GH-59](https://github.com/open-wander/wander/pull/59)]
+* test: Add Go integration tests that run a 3-server, 3-client cluster with Consul and Vault in Docker. They are in the separate `integration` module and run in CI on amd64 and arm64. [[GH-60](https://github.com/open-wander/wander/pull/60)]
+* test: Add `TestUpgrade_Rolling`, which upgrades a 3-server, 3-client cluster from the 0.1.1 release to this build with jobs running. [[GH-120](https://github.com/open-wander/wander/pull/120)]
+* test: Run dynamic host volumes end to end in the integration suite on amd64 and arm64. [[GH-119](https://github.com/open-wander/wander/pull/119)]
+* upgrade: A Wander 0.1.1 agent rejects `host_volumes_dir` and `host_volume_plugin_dir` as unexpected keys. Upgrade the binary of a client before adding the keys to its configuration. [[GH-66](https://github.com/open-wander/wander/pull/66)]
+* upgrade: A Wander server older than 0.1.2 rejects an ACL policy that lists a `host-volume-*` capability. Apply such policies after every server runs 0.1.2. [[GH-59](https://github.com/open-wander/wander/pull/59)]
+* upgrade: Dynamic host volume writes are refused with HTTP 503 and `dynamic host volumes need every server to run Wander 0.1.2 or later` until every server of the region runs 0.1.2. Reads are not refused. [[GH-90](https://github.com/open-wander/wander/pull/90)]
+* upgrade: Once a dynamic host volume or claim exists, every Raft snapshot holds the snapshot types 29 and 30. A binary older than 0.1.2 refuses such a snapshot with `Unrecognized snapshot type`, which blocks all state, not only the volumes. Delete every volume and claim and take a fresh snapshot before a downgrade. [[GH-59](https://github.com/open-wander/wander/pull/59)]
+* upgrade: The dynamic host volume Raft message types are 100 to 105. A server older than 0.1.2 stops with `failed to apply request` when it applies one. [[GH-90](https://github.com/open-wander/wander/pull/90)]
+
 ## 0.1.1 (November 08, 2026)
 
 IMPROVEMENTS:
