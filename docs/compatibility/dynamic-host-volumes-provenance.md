@@ -262,6 +262,57 @@ and `TestHostVolumeNamespaceCapabilities` in `acl/acl_test.go`. Enforcement in
 RPC, HTTP and CLI, wildcard-namespace list filtering and the UI are out of
 scope here.
 
+### Job field and ACL behaviours, resolved
+
+Rows DHV-B-125 to DHV-B-146 are implemented in every facet, and each facet
+cites implemented tests. A facet that the documentation or the observations
+state keeps its status and value. A facet that nothing states, or that no input,
+error, permission or lock applies to, is a requirement with a `Wander policy:`
+reason and the test of the rule it follows. Validation of a volume request and
+of a `volume_mount` is pure: it reads the request and changes nothing. The mount
+check runs in `Job.Register`, after job validation, and reads the host_volume
+block of the request `source`. The RPC boundary named above as out of scope is
+now covered: the volume and claim handlers check their capability in the
+namespace of the call, and `Job.Plan` and `Job.Validate` do not check mounts.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| DHV-B-125 type, DHV-B-126 source | Implemented. `type` is `host` or `csi` with no default, and an empty source is refused. Over HTTP a request whose type is empty or neither value is dropped at conversion, so a mount that names it fails as undefined. A per_alloc source gets the allocation suffix in the scheduler and on the client | `TestVolumeRequest_Validate_TypeAndSource`, `TestJobs_ApiJobToStructsJob_VolumeFields`, `TestHostVolumeChecker_StaticPerAllocName`, `TestVolumeHook_prepareHostVolumes_PerAllocIndex`, `TestVolumeRequest_VolumeID_PerAllocSuffix` (DHV-T-125, 130, 126, 1407, 1400) |
+| DHV-B-127 read_only | Implemented. The mount is read-only when the request, the mount or the volume is; a read_only request needs `mount-readonly` or `mount-readwrite` | `TestVolumeHook_prepareHostVolumes_ReadOnly`, `TestHostVolumeChecker_ReadOnly`, `TestJobEndpoint_Register_HostVolumeMountACL` (DHV-T-127, 1414, 135) |
+| DHV-B-128 sticky, DHV-B-134 conflict | Implemented. Sticky is accepted on every host request at submission, so a static volume is placed and creates no claim, and it is refused with per_alloc and on a csi request. The conflict text is returned before the permission check | `TestParse_VolumeSticky`, `TestVolumeRequest_Validate_Sticky`, `TestHostVolumeChecker_StaticIgnoresModes`, `TestJobEndpoint_Register_HostVolumeValidationBeforeACL` (DHV-T-128, 134, 132, 1415) |
+| DHV-B-129 attachment_mode, DHV-B-130 access_mode, DHV-B-132 capability-exact-match | Implemented. A static volume ignores both modes. A dynamic volume needs one capability block that equals both effective modes. `block-device`, `multi-node-*` and unknown strings are refused at validation | `TestHostVolumeChecker_StaticIgnoresModes`, `TestVolumeHook_prepareHostVolumes_IgnoresRequestModes`, `TestVolumeRequest_Validate_AttachmentModeStrings`, `TestVolumeRequest_Validate_HostModes`, `TestHostVolumeChecker_DynamicModePairMatching`, `TestParse_VolumeFields` (DHV-T-132, 129, 1418, 607, 820, 1405) |
+| DHV-B-131 per_alloc | Implemented. Refused for system and sysbatch jobs, with canaries and with sticky; the volume of the allocation index is the one that is checked and mounted | `TestVolumeRequest_Validate_PerAllocLimits`, `TestHostVolumeChecker_DynamicPerAlloc`, `TestVolumeHook_prepareHostVolumes_PerAllocIndex` (DHV-T-131, 1411, 1407) |
+| DHV-B-133 volume_mount | Implemented. The propagation mode defaults to `private`, a mount names an existing volume of its group, and every field of the mount and of the request replaces the allocations when it changes | `TestTask_Validate_VolumeMounts`, `TestMountPropagationModeIsValid`, `TestTasksUpdated_VolumeFields` (DHV-T-133, 1402, 1404) |
+| DHV-B-135 mount-readonly, DHV-B-136 mount-readwrite | Implemented. A read-only request takes either capability, a read-write request and a bidirectional mount need `mount-readwrite`, and a refusal is the fixed `Permission denied`. No `host-volume-*` namespace capability is needed or enough | `TestJobEndpoint_Register_HostVolumeMountACL`, `TestJobEndpoint_Register_ACL`, `TestJobEndpoint_Register_HostVolumeMountACLFollowsPolicy`, `TestHostVolumeMountCapabilities` (DHV-T-135, 136, 1416, 143) |
+| DHV-B-137 to DHV-B-141 namespace capabilities | Implemented. Each capability and its implications are asserted at the policy, the compiled ACL and the RPC. A refused call reaches no client and leaves the record unchanged | `TestHostVolumeCreate_ACL`, `TestParse_HostVolumeNamespaceCapabilities`, `TestHostVolumeClaim_ACL`, `TestHostVolumeNamespaceCapabilities`, `TestHostVolumeRemove_ACL`, `TestHostVolumeEndpoint_ACLFollowsPolicy` (DHV-T-137 to 141, 1417) |
+| DHV-B-142 namespace-wildcards, DHV-B-143 deny-precedence, DHV-B-144 shorthand-policies | Implemented. The exact name beats a glob and the closest glob wins; a deny beats every other grant for its name; the shorthands expand as listed above, and there is no list shorthand | `TestWildcardHostVolumeMatching`, `TestHostVolumeMountCapabilities`, `TestHostVolumeMount_NameRules`, `TestHostVolumeEndpoint_ACL`, `TestHostVolumeMount_ConcurrentChecks` (DHV-T-142 to 144, 1408, 1409) |
+| DHV-B-145 RPC-boundary | Implemented as a requirement: `Job.Register` enforces the mount capabilities, `Job.Plan` needs `submit-job` and `Job.Validate` needs `read-job`, and the volume and claim RPCs check their capability in the namespace of the call | `TestJobEndpoint_PlanAndValidate_HostVolumeMountNotChecked`, `TestHostVolumeCreate_ACL`, `TestHostVolumeEndpoint_ACL`, `TestHostVolumeRemove_ACL` (DHV-T-145, 137, 144, 141) |
+| DHV-B-146 path-disclosure | Implemented as a requirement: no refusal, validation error, filter reason, audit line or log line holds a host path, a token secret, a parameter value or plugin output | `TestHostVolumeAudit_LeaksNothing`, `TestDynamicHostVolumeValidationAggregationAndRedaction`, `TestHostVolumeChecker_Dynamic`, `TestHostVolumeChecker_FilteredMetricCodes` (DHV-T-146, 1413, 173, 508) |
+
+Differences from the documented or observed interface, each stated in the
+matching facet:
+
+- DHV-B-129 and DHV-B-130: `block-device`, the `multi-node-*` access modes and
+  unknown mode strings are refused at job validation. The observed binary
+  accepts `block-device` at submission and never places it. This is the owner
+  decision of 2026-11-29 recorded above.
+- DHV-B-125: a request with an empty or unknown type never reaches validation
+  over HTTP, because the conversion drops it. Only a direct RPC call gets
+  `volume has unrecognized type`.
+- DHV-B-126, DHV-B-131 and DHV-B-135: the mount check uses the `source` without
+  the per_alloc suffix. A host_volume name allows letters, digits, hyphen and
+  `*`, so a policy cannot name `data-a[0]`, and a source with an underscore can only
+  be matched by a glob.
+- DHV-B-134: job validation runs before the permission checks of `Job.Register`,
+  so a token without `submit-job` is told the validation text of its own job.
+- DHV-B-135 and DHV-B-145: `Job.Plan` and `Job.Validate` do not check the mount
+  capabilities, so a token can plan a job that it cannot register.
+- DHV-B-140 and DHV-B-144: the specification lists only `host-volume-write` in
+  the `write` expansion. Wander applies the implications to a capability however
+  it was granted, so `write` also holds create, register, read and delete.
+- DHV-B-144: namespace policies have no list shorthand. Listing volumes needs
+  `host-volume-read`.
+
 ## Plugin discovery and fingerprinting (client) {#plugin-fingerprint}
 
 Implemented in `client/hostvolume` and `client/fingerprint/plugins_host_volume.go`.
@@ -1625,6 +1676,63 @@ import no server package.
 | Types | `HostVolume`, `HostVolumeStub`, `HostVolumeClaim`, `HostVolumeOrphan`, the request types and `HostVolumeWriteResponse` carry every field the server returns under the same names. A claim names its allocation `AllocID` and an attachment `AllocationID`, as the server sends them. `Warnings` is a string and a null value decodes to `""`. State, origin and the two modes of a volume have typed string constants. |
 | Completeness test | A test in `command/agent` fills every field of every server reply type, encodes it with the agent's codec, decodes it into the api type and compares the re-encoded document with the original both ways. The node entry's `Name`, which is the map key in the api, and a null `Warnings` are the two documented differences. |
 | Inherited code | One inherited file changes. `api/nodes.go` gains `ID` and `Namespace` on `HostVolumeInfo`, empty for a static volume. They are plain strings, so existing callers and tests are unaffected. |
+
+### Client library, CLI and client configuration behaviours, resolved
+
+Rows DHV-B-043 to DHV-B-056, DHV-B-063 and DHV-B-074 to DHV-B-078 were
+checked against tests that call the typed client, the command or the agent
+configuration code. The public contract names no Go client methods, no `volume
+update` command and no reload or collision rules, so every facet of the first
+two groups and every facet but the two contracts of the third is a Wander
+requirement with the test that asserts it. The contracts of DHV-B-074 and
+DHV-B-075 stay as documented. Each facet that no lock, token or state change
+applies to says so in the row and cites the test of the rule it follows.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| DHV-B-043 types | Implemented | `TestHostVolumeAPI_RoundTrip` and `TestHostVolumeAPI_RoundTrip_Detects` (every field of every server type, both directions), `TestHostVolumeAPI_RoundTrip_NoWarnings`, `TestHostVolumeInfo_NodeFields`, `TestHostVolumes_TypeConstants` (wire strings of all enumerations) |
+| DHV-B-044 list | Implemented | `TestHostVolumes_Contract` (query string, stub, metadata), `TestHostVolumeAPI_Integration`, `TestHostVolumes_ConcurrentCalls` (own result and one request per call; no race claim), `TestHostVolumeAPI_ACL` (403 for no token, another namespace and a token without read) |
+| DHV-B-045 read | Implemented | `TestHostVolumes_Contract` (path escaping), `TestHostVolumes_Refusals`, `TestHostVolumeAPI_Integration`, `TestHostVolumes_ServerError` |
+| DHV-B-046 create, DHV-B-047 register | Implemented | `TestHostVolumes_Contract`, `TestHostVolumes_Refusals`, `TestHostVolumeWarningsNull`, `TestHostVolumeAPI_ACL` (create and register refused for read, delete and no token; register refused for the create capability alone, which still reaches the create rules of the server; register allowed with the register capability) |
+| DHV-B-048 update | Implemented, as a requirement that no update method exists | `TestHostVolumes_MethodSet` (exactly ten methods), `TestHostVolumeAPI_Integration` (an update by `Register` with the ID raises `ModifyIndex`) |
+| DHV-B-049 delete, DHV-B-050 deregister | Implemented | `TestHostVolumes_Contract` (`force` only when true), `TestHostVolumes_CallerOptionsUntouched`, `TestHostVolumeAPI_Integration`, `TestHostVolumeAPI_ACL` (deregister refused for read-only and no token and the volume stays; delete refused with 403 for no token and the read, register and create capabilities; a delete token passes the check and reaches the server rules, a 404 for an unknown volume; a delete token deregisters) |
+| DHV-B-051 claim list | Implemented | `TestHostVolumes_Contract`, `TestHostVolumes_Refusals` (filter and prefix refusals), `TestHostVolumes_ClaimPrefixSameValue`, `TestHostVolumes_BlockingQueryOptions` |
+| DHV-B-052 claim read | Implemented, as a requirement that no claim read exists | `TestHostVolumes_MethodSet`, `TestHTTPContract_HostVolumeClaimRead` (405 on the claim path, the list with `claim_id` as the only read) |
+| DHV-B-053 claim delete | Implemented | `TestHostVolumes_Contract`, `TestHostVolumes_Refusals`, `TestHTTP_HostVolumeClaimDelete` (403, 404, 409 and 400 with fixed texts), `TestHostVolumeAPI_ACL` |
+| DHV-B-054 namespace and region | Implemented | `TestHostVolumes_RegionAndNamespaceSelection` (options, configuration, both, neither, on every method), `TestHostVolumes_Contract` (both namespaces on a write) |
+| DHV-B-055 blocking and paging | Implemented | `TestHostVolumes_BlockingQueryOptions` (`index`, `wait` and `stale` on every read method, absent without the options), `TestHostVolumes_Contract` (paging) |
+| DHV-B-056 errors | Implemented | `TestHostVolumes_Refusals` (fixed texts, no request), `TestHostVolumes_ServerError`, `TestHostVolumeAPI_ACL` (status 403 read from the returned error) |
+| DHV-B-063 CLI update | Implemented, as a requirement that no `volume update` command exists | `TestVolumeCommands_NoUpdate`, `TestVolumeCreate_Host_UpdateSendsID`, `TestVolumeRegister_Host_Update`, `TestVolumeRegister_Host_Errors`, `TestVolumeCreate_Host_ServerErrorsPassThrough`, `TestVolumeCreateRegister_Host_RealAgent` |
+| DHV-B-074 plugin directory, DHV-B-075 volume directory | Implemented | `TestAgent_ClientConfig_HostVolumeDirs` (data_dir default, explicit, partial override, nothing set), `TestClientConfig_Merge_HostVolumeDirs`, `TestConfig_ParseMerge` (both HCL keys), `TestClientConfig_validateHostVolumeDirs`, `TestIsValidConfig` (relative path refused at start) |
+| DHV-B-076 reload | Implemented | `TestAgent_ClientReload_KeepsHostVolumeDirs` (a running client keeps its directories after `Reload` with different ones), `TestAgent_ClientConfig_HostVolumeDirs_Reload` |
+| DHV-B-077 validation | Implemented | `TestClientConfig_validateHostVolumeDirs`, `TestAgent_ClientConfig_HostVolumeDirsDiffer` (explicit value equal to the other directory's derived default), `TestIsValidConfig` |
+| DHV-B-078 static name collision | Implemented | `TestManager_UnavailableCases`, `TestManager_DynamicNameConflictLowestIDWins`, `TestManager_StaticVolumesNeverReplaced`, `TestManager_AddRegisteredRejections`, `TestManager_NameConflictIsNotRecreated`, `TestHostVolume_Register`, `TestSelectDynamicHostVolumeNode`, `TestAgent_ClientConfig_StaticVolumeNames` (the conversion returns no error and keeps the static volume under its name) |
+
+#### Divergences
+
+- There is no Go client update method, no method that reads one claim and no
+  `volume update` command. An update is `Create` or `Register`, or `volume
+  create` or `volume register`, with an ID. The tests pin the method set and
+  the command table, so adding one is a visible change.
+- With no `data_dir` and no explicit setting, both directories are empty and
+  dynamic host volumes are unavailable. A dev agent has no `data_dir`, so it
+  is included.
+- The documented contract of DHV-B-074 and DHV-B-075 says the directory is
+  absolute. Wander enforces that only for explicit values; a directory derived
+  from `data_dir` is whatever `data_dir` resolves to.
+- Two checks have different texts. The configuration check compares explicit
+  values only. The resolved-path check at conversion also refuses an explicit
+  value that equals the other directory's derived default. Two different paths
+  that reach one directory through a symbolic link are not detected by either.
+- A reload never applies changed directories to a running client; they take
+  effect after a restart. When the merged directories of a reload resolve to
+  the same path, the conversion fails and the agent logs the error and skips
+  the whole client reload, TLS included. Only the conversion error is asserted
+  (`TestAgent_ClientConfig_HostVolumeDirsDiffer`); neither the log line nor the
+  skipped client reload is.
+- A static volume name that a dynamic volume also uses is a state of the
+  running client, the reason `name_conflict`, not an error of the agent
+  configuration.
 
 ## CLI: init, create and register (client) {#cli-create}
 
