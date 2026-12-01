@@ -46,7 +46,7 @@ releases. Each release below becomes its own PRD or norman phase when it starts.
 | --- | --- | --- |
 | 0.1.2 | Dynamic host volumes; the pending security advisory | (done in the dynamic host volume PRD) |
 | 0.2.0 | Security cleanup: gosec G.1 and G.2, a whole-repository gosec gate, UI write protection (U.1), the known flaky tests and races, and the dynamic host volume release-gate follow-ups (R.1 to R.3 in `prds/TASKS.md`) | US-001 to US-004 |
-| 0.3.0 | Migration features: job `ui` block, unknown-field warnings, token import, API migration tool | US-005 to US-008 |
+| 0.3.0 | Migration features: job `ui` block, unknown-field warnings, token import, API migration tool; Vault and OpenBao integration through workload identity (owner decision 2026-12-01, `prds/backlog/prd-workload-identity-vault.md`, issue #126) | US-005 to US-008 |
 | 0.4.0 | Update check v1 in the agent and the update service | US-009, US-010 |
 | 0.5.0 | Terraform/OpenTofu provider, first release (separate repository) | US-011 |
 | 0.9.0 | Release candidate: compatibility promise, deprecation policy, platform gates, packages, documentation site, governance, support policy | US-012 to US-019 |
@@ -434,8 +434,3 @@ something goes wrong.
    `block-device` attachment mode) be part of 1.0, or a release after it? Today
    Wander rejects `block-device` at job validation. It needs its own PRD either
    way.
-9. Which release carries Vault and OpenBao integration through workload
-   identity (`prds/backlog/prd-workload-identity-vault.md`, issue #126)? The
-   proposal is 0.3.0, beside the migration features, because jobs moved from
-   Nomad releases after 1.6.5 depend on it. It is not one of the 1.0
-   must-haves above unless this question adds it.
