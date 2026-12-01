@@ -21,11 +21,42 @@ class ContractTests(unittest.TestCase):
         )
         self.module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.module)
-        self.data = json.loads(MATRIX.read_text())
+        self.matrix = json.loads(MATRIX.read_text())
+        self.data = self.unresolved_baseline(self.matrix)
+
+    @staticmethod
+    def unresolved_baseline(matrix):
+        """Return a copy whose first behaviour and first test are still open.
+
+        The mutation cases below need an unresolved behaviour and a planned
+        test to work on. The real matrix resolves every row in time, so the
+        baseline reopens the first behaviour and puts a synthetic planned test
+        first, cited by that behaviour, instead of depending on which rows
+        happen to be open.
+        """
+        data = copy.deepcopy(matrix)
+        requirement = next(s["id"] for s in data["sources"] if s["category"] == "wander_requirement")
+        behavior = data["behaviors"][0]
+        behavior["implementation_status"] = "unresolved"
+        behavior["unresolved_questions"] = ["Synthetic open question?"]
+        planned = dict(data["test_cases"][0], id="DHV-T-SYNTHETIC", status="planned",
+                       scenario="Synthetic planned test for the validator's own checks.",
+                       expected_outcome="None; it is never run.")
+        planned.pop("path", None)
+        planned.pop("name", None)
+        data["test_cases"].insert(0, planned)
+        for assertion in behavior["assertions"].values():
+            assertion.update(status="unresolved", value=None, evidence_refs=[requirement])
+            assertion.pop("implementation", None)
+            assertion["test_ids"] = [planned["id"]] + assertion["test_ids"]
+        return data
 
     def test_contract_exists_and_validates(self):
-        self.module.validate(self.data, ROOT)
+        self.module.validate(self.matrix, ROOT)
         self.assertTrue((MATRIX.parent / "dynamic-host-volumes-provenance.md").is_file())
+
+    def test_unresolved_baseline_validates(self):
+        self.module.validate(self.data, ROOT)
 
     def test_implemented_test_location_is_accepted(self):
         changed = copy.deepcopy(self.data)

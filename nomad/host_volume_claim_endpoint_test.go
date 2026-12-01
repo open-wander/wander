@@ -482,3 +482,146 @@ func TestHostVolumeClaim_Forwarded(t *testing.T) {
 	must.NoError(t, err)
 	must.Eq(t, []string{"default/held"}, claimIDs(resp.Claims))
 }
+
+// A page token is a position in the order of namespace and claim ID: the page
+// starts at the first claim at or after it, so a token this list did not issue
+// is not an error.
+// A filter expression that does not parse, and a prefix the state store
+// refuses, are client errors with a code and no claim in the reply.
+func TestHostVolumeClaim_List_PageTokenAndBadInput(t *testing.T) {
+	ci.Parallel(t)
+	s, cleanup := TestServer(t, nil)
+	defer cleanup()
+	codec := rpcClient(t, s)
+	testutil.WaitForLeader(t, s.RPC)
+	seedClaims(t, s,
+		claimSpec{ns: "default", id: "abc-1", job: "job-a", group: "web", volume: "data"},
+		claimSpec{ns: "default", id: "abc-2", job: "job-a", group: "db", volume: "data"})
+
+	t.Run("a token that this list did not issue is a position", func(t *testing.T) {
+		for _, tc := range []struct {
+			token string
+			want  []string
+		}{
+			{"", []string{"default/abc-1", "default/abc-2"}},
+			{"default.abc-2", []string{"default/abc-2"}},
+			{"a-token-before-them", []string{"default/abc-1", "default/abc-2"}},
+			{"default.abc-15", []string{"default/abc-2"}},
+			{"zzz", []string{}},
+		} {
+			req := &structs.HostVolumeClaimListRequest{}
+			req.PerPage, req.NextToken = 5, tc.token
+			resp, err := listClaims(codec, req)
+			must.NoError(t, err, must.Sprint(tc.token))
+			must.Eq(t, tc.want, claimIDs(resp.Claims), must.Sprint(tc.token))
+		}
+	})
+
+	cases := []struct {
+		name   string
+		mutate func(*structs.HostVolumeClaimListRequest)
+		code   int
+		text   string
+	}{
+		{"filter that does not parse", func(r *structs.HostVolumeClaimListRequest) {
+			r.Filter = "JobID =="
+		}, 400, "failed to create result paginator: failed to read filter expression"},
+		{"prefix with a NUL byte", func(r *structs.HostVolumeClaimListRequest) {
+			r.Prefix = "abc\x00hidden"
+		}, 400, hostVolumeErrClaimInvalidQuery},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &structs.HostVolumeClaimListRequest{}
+			tc.mutate(req)
+			resp, err := listClaims(codec, req)
+			must.Error(t, err)
+			code, text, ok := structs.CodeFromRPCCodedErr(err)
+			must.True(t, ok, must.Sprintf("not a coded error: %v", err))
+			must.Eq(t, tc.code, code)
+			must.StrHasPrefix(t, tc.text, text)
+			must.Len(t, 0, resp.Claims)
+			must.Eq(t, []string{"default/abc-1", "default/abc-2"}, storedClaimIDs(t, s))
+		})
+	}
+}
+
+// Every field of a claim is returned as stored: the identity and the keys it
+// was made with, the allocation that created it with that allocation's name
+// index, and the index of the write that created it, which a read does not
+// change. The values are those the seed wrote.
+func TestHostVolumeClaim_List_Fields(t *testing.T) {
+	ci.Parallel(t)
+	s, cleanup := TestServer(t, nil)
+	defer cleanup()
+	codec := rpcClient(t, s)
+	testutil.WaitForLeader(t, s.RPC)
+	seedClaims(t, s, claimSpec{ns: "default", id: "claim-fields", job: "job-a", group: "web", volume: "data"})
+
+	resp, err := listClaims(codec, &structs.HostVolumeClaimListRequest{})
+	must.NoError(t, err)
+	must.Len(t, 1, resp.Claims)
+	got := resp.Claims[0]
+
+	for _, tc := range []struct {
+		field string
+		got   any
+		want  any
+	}{
+		{"ID", got.ID, "claim-fields"},
+		{"Namespace", got.Namespace, "default"},
+		{"JobID", got.JobID, "job-a"},
+		{"TaskGroupName", got.TaskGroupName, "web"},
+		{"VolumeName", got.VolumeName, "data"},
+		{"VolumeID", got.VolumeID, "vol-data"},
+		{"AllocationID", got.AllocationID, "00000000-0000-0000-0000-000000000001"},
+		{"AllocationIndex", got.AllocationIndex, uint64(1)},
+		{"CreateIndex", got.CreateIndex, uint64(1)},
+		{"ModifyIndex", got.ModifyIndex, uint64(1)},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			must.Eq(t, tc.want, tc.got)
+		})
+	}
+
+	// A second read returns the same claim, so listing writes nothing.
+	again, err := listClaims(codec, &structs.HostVolumeClaimListRequest{})
+	must.NoError(t, err)
+	must.Eq(t, resp.Claims, again.Claims)
+}
+
+// A purge removes a job's claims and needs the permission to submit the job
+// that any other job removal needs; host-volume-write on the claim's namespace
+// does not stand in for it. A stop keeps the claims.
+func TestHostVolumeClaim_JobPurgeNeedsSubmitJob(t *testing.T) {
+	ci.Parallel(t)
+	s, _, cleanup := TestACLServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	codec := rpcClient(t, s)
+	testutil.WaitForLeader(t, s.RPC)
+	seedClaims(t, s,
+		claimSpec{ns: "default", id: "claim-purged", job: "job-purged", group: "g", volume: "data-a", live: true},
+		claimSpec{ns: "default", id: "claim-kept", job: "job-kept", group: "g", volume: "data-b", live: true})
+
+	writer := mock.CreatePolicyAndToken(t, s.State(), 200, "claim-writer",
+		mock.NamespacePolicy("default", "", []string{acl.NamespaceCapabilityHostVolumeWrite}))
+	submitter := mock.CreatePolicyAndToken(t, s.State(), 202, "job-submitter",
+		mock.NamespacePolicy("default", "", []string{acl.NamespaceCapabilitySubmitJob}))
+	deregister := func(token string, purge bool) error {
+		req := &structs.JobDeregisterRequest{JobID: "job-purged", Purge: purge}
+		req.Region, req.Namespace, req.AuthToken = "global", "default", token
+		var resp structs.JobDeregisterResponse
+		return msgpackrpc.CallWithCodec(codec, "Job.Deregister", req, &resp)
+	}
+	both := []string{"default/claim-kept", "default/claim-purged"}
+
+	must.EqError(t, deregister(writer.SecretID, true), structs.ErrPermissionDenied.Error())
+	must.EqError(t, deregister("", true), structs.ErrPermissionDenied.Error())
+	must.Eq(t, both, storedClaimIDs(t, s))
+
+	must.NoError(t, deregister(submitter.SecretID, false))
+	must.Eq(t, both, storedClaimIDs(t, s))
+
+	must.NoError(t, deregister(submitter.SecretID, true))
+	must.Eq(t, []string{"default/claim-kept"}, storedClaimIDs(t, s))
+}

@@ -125,8 +125,8 @@
         "plugin_result": "not-run"
       },
       "expected": {
-        "status": "unresolved",
-        "value": null
+        "status": "requirement",
+        "value": "Wander policy: the reply volume carries the namespace it was stored in; a list is limited to namespaces the token may read; a list of a namespace that is not stored is `[]`."
       }
     },
     {
@@ -150,8 +150,8 @@
         "plugin_result": "not-run"
       },
       "expected": {
-        "status": "unresolved",
-        "value": null
+        "status": "requirement",
+        "value": "Wander policy: 400 `node_not_found` for a create or register, 400 `node is unknown, force is needed to remove the volume` for a removal, with the record and the table index unchanged."
       }
     },
     {
@@ -200,8 +200,8 @@
         "plugin_result": "synthetic-failure"
       },
       "expected": {
-        "status": "unresolved",
-        "value": null
+        "status": "requirement",
+        "value": "Wander policy: a non-zero exit with a usable error object gives nonzero_exit with that message; an error-only object with exit 0 is invalid_output on create and ignored on delete."
       }
     },
     {

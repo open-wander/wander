@@ -161,10 +161,13 @@ index, and a failed batch changes neither records nor the table index.
 The storage layer does not select create versus register validation, set wall
 clock values, invoke plugins, remove paths, authorize requests, enforce
 attachment modes, or decide public idempotency. It rejects volume deletion while
-an allocation uses that volume, deletes a volume's claims with the volume and a
-job's claims with the job (see [Sticky claims](#sticky-claims)), and rejects
+an allocation uses that volume, deletes a job's claims with the job (see
+[Sticky claims](#sticky-claims)), and rejects
 namespace deletion while any dynamic volume remains. Snapshot serialization and
 restore are described in [Snapshots and downgrade](#snapshots-and-downgrade).
+The low-level volume delete of the store still drops the claims of a volume it
+removes, but the removal path refuses a volume while any claim of it exists, so
+no claim is removed that way.
 Raft FSM commands, complete blocking-query response behavior, pagination,
 public APIs, and lifecycle transitions remain later work. No matrix runtime
 outcome is changed by these internal tests.
@@ -381,7 +384,7 @@ and the volumes held no real data, and identifiers are not recorded here.
 | Environment | Exactly the documented variables for the operation plus the fixed `PATH` used for fingerprint, in a fixed order. Create has no `DHV_CREATED_PATH`; delete has it and no capacity variables. The agent environment is never inherited. Working directory is the plugin directory, stdin is empty, argv is `[path, operation]`, no shell. |
 | Parameters encoding | Compact JSON, keys sorted, no HTML escaping (`<`, `>` and `&` are written as is), no trailing newline, so equal inputs give byte-identical text. Invalid UTF-8 in a key or value is rejected before encoding because `encoding/json` would replace it silently. At most 64 KiB encoded. |
 | Input validation | Done before the lock or any process: plugin ID valid and not `mkdir`, volume ID non-empty (it is the lock key), no NUL byte in any field, parameter key or value or in the created path, parameters valid UTF-8, capacities not negative, and for delete the created path passes the same path rules as a create result. Reason `invalid_input` (`reserved_id` for `mkdir`). Messages never carry a rejected value. |
-| Output limits | DHV-B-100 is unresolved. Create stdout 16 KiB (more than the 4096 byte path limit plus envelope and escaping); stderr 4 KiB for both operations. Exceeding the create stdout limit or any stderr limit kills the plugin: `output_too_large`. Delete keeps at most 4 KiB of stdout, only to read the error object; more stdout is discarded without killing the plugin. If delete stdout was truncated, the error object is not read and the message is `exit N`. |
+| Output limits | Create stdout 16 KiB (more than the 4096 byte path limit plus envelope and escaping); stderr 4 KiB for both operations. Exceeding the create stdout limit or any stderr limit kills the plugin: `output_too_large`. Delete keeps at most 4 KiB of stdout, only to read the error object; more stdout is discarded without killing the plugin. If delete stdout was truncated, the error object is not read and the message is `exit N`. |
 | Path rules | A create result path must be non-empty, at most 4096 bytes, valid UTF-8, free of NUL, control (below U+0020, U+007F), non-printable characters and U+FFFD, absolute, equal to its cleaned form (so `..`, `.`, `//` and a trailing slash are rejected) and not a filesystem root. It need not lie under `DHV_VOLUMES_DIR` (evidence). Reason `invalid_path`. The returned `bytes` is not compared with the requested capacity; the evidence gives no rule. |
 | JSON details | One object, surrounding whitespace allowed, unknown fields ignored, data after the object rejected, for a duplicate key the last one wins. A malformed envelope, a missing or non-string `path` or an invalid `bytes` is `invalid_output`. |
 | Per-volume lock | One operation at a time per volume ID within one client process; different IDs run concurrently. A channel semaphore with a reference count per ID, so waiting honours the caller context and entries are removed when nobody holds or waits. The lock is released on every path. The 60 second deadline starts after the lock is held; waiting is bounded only by the caller context (`canceled`, no plugin started). No cross-process or cross-restart locking. |
@@ -389,8 +392,53 @@ and the volumes held no real data, and identifiers are not recorded here.
 | Plugin error text | The message is the sanitised `error` string of a complete stdout object after a non-zero exit, at most 256 bytes, with control characters and invalid UTF-8 replaced by spaces; otherwise `exit N`. Stderr is never put in the error. |
 | Redaction | Every non-empty parameter value is replaced by `[redacted]` in plugin error text, longest first, before it is sanitised and cut to its bound, so a cut value cannot leak a prefix. Values never appear in errors. Keys are not secret. The library does not log. A short value such as `1` makes the replacement visible in unrelated text; that is accepted. |
 | Timeout and kill | 60 seconds for both, overridable on `Ops.Timeout` for tests. On expiry or cancellation the process group is killed on Unix, with the one second wait delay used by fingerprint. |
-| Retries | None (DHV-B-101). Retrying create with the same request runs the plugin again with identical inputs. |
+| Retries | A single plugin call is never retried (DHV-B-101); a repeat create of the same request runs the plugin again with identical inputs. Wander retries at the volume level: the leader reconciler resends requested and pending volumes, and the client's periodic pass retries unavailable ones. See the divergence entry for DHV-B-101. |
 | Windows | The code compiles on Windows. External plugins are not discovered there, so the operations are not reachable; the shell based tests are excluded by build tag. |
+
+### Plugin behaviours, resolved
+
+Every facet of DHV-B-079 to DHV-B-110 now has a stated rule and a test. A
+facet that states a Wander rule is a requirement. A documented or observed
+facet keeps its recorded text. Where Wander does what that text says, the
+facet is marked implemented. Where Wander deliberately does something else,
+the facet is not marked implemented, it cites the test that asserts what
+Wander does, and the rule is in the divergence table below. The plugin tests
+run on macOS and Linux. `TestBuiltin_ChownOtherUser` needs root, so it skips
+on an unprivileged run and asserts only in Linux CI under root.
+
+The tests added for these rows are DHV-T-1200 to DHV-T-1290. DHV-T-1268 was
+merged into DHV-T-1224 (both named `TestManager_CreateAndDelete`), so that
+number is unused.
+
+| Row | Facet | Wander rule | Test |
+| --- | --- | --- | --- |
+| DHV-B-079 | discovery | Only a regular executable file with a valid ID is a candidate. A symlink, directory, FIFO or dotfile is skipped without a diagnostic. A file without an execute bit, with an invalid ID or named `mkdir` gives a diagnostic. At most 32 candidates, sorted by ID. The recorded text says only that the plugin is an executable in the directory, so skipping a symlink does not conflict with it. | `TestDiscover_Filtering`, `TestDiscover_EmptyMissing`, `TestDiscover_CandidateCap` |
+| DHV-B-080 | fingerprint | Argument `fingerprint`, environment `DHV_OPERATION` and a fixed `PATH` only, five second timeout, 1 KiB output limits, one JSON object with a valid `version`. Any other outcome is unhealthy with a classified, bounded diagnostic and the attribute is cleared. | `TestRunner_Fingerprint`, `TestPluginsHostVolumeFingerprint_HealthChange` |
+| DHV-B-081, 082 | create, delete | Create needs a valid path and takes an optional non-negative integer `bytes`. Delete discards stdout on success. Both take the per-volume lock and run only for a server call that the server has authorised. | `TestParseCreateOutput`, `TestOps_Delete`, `TestHostVolume_Create`, `TestHostVolume_Delete` |
+| DHV-B-083 | create-idempotency | A repeat for a held volume with the same fields returns the stored volume without running the plugin. Other fields are `create_mismatch`. | `TestOps_Create_Idempotent`, `TestManager_CreateRepeat` |
+| DHV-B-084 to 095 | `DHV_*` variables | Create has eleven protocol variables and delete has ten, plus `PATH`. Unset capacity is `0`, no parameters is `null`, empty strings stay set, `DHV_CREATED_PATH` is set on delete only and delete has no capacity. | `TestOps_Create_ArgvAndEnv`, `TestOps_Delete_ArgvAndEnv`, `TestEncodings` |
+| DHV-B-096, 097 | stdout-error, exit-status | The exit status decides success. The `error` string of a complete stdout object is read only after a non-zero exit, sanitised and cut to 256 bytes, otherwise the message is `exit N`. No parameter value appears in an error. The plugin runs as the agent user. | `TestOps_NonZeroExitMessage`, `TestOps_Create_Classification`, `TestOps_ParameterValuesNeverLeak`, `TestRunPlugin_RunsAsAgentUser` |
+| DHV-B-098 | cleanup | A plugin cleans up its own failed create. The built-in plugin removes a directory it made before a failed step and keeps one that existed. | `TestBuiltin_ChownFailureRemovesNewDirectory`, `TestBuiltin_ModeFailureRemovesNewDirectory` |
+| DHV-B-099 | concurrent-name-node | One operation at a time per volume ID, shared by the built-in and external plugins. Different IDs run in parallel. | `TestOps_Concurrency`, `TestLockTable`, `TestBuiltin_SharesLockWithExternal` |
+| DHV-B-100 | output-limits | Create stdout 16 KiB, stderr 4 KiB, delete stdout captured to 4 KiB and truncated, fingerprint 1 KiB, path 4096 bytes, parameters 64 KiB, error message 256 bytes. Output over a limit kills the plugin and is `output_too_large`. The client applies the limits itself; no request field carries one. | `TestRunPlugin_TruncateStdout`, `TestOps_Create_Classification` |
+| DHV-B-101 | retry-cancellation | A cancelled call returns `canceled` and starts or leaves no plugin and no lock. A caller deadline is `canceled`, the plugin deadline is `timeout`. | `TestOps_Canceled`, `TestOps_CallerDeadlineIsCanceled` |
+| DHV-B-102 | restart-reconciliation | A volume that cannot be restored is stored as unavailable with a reason and a bounded message, is not published, and is checked again on later passes. | `TestManager_UnavailableCases`, `TestManager_Recovery` |
+| DHV-B-103 | mkdir | `VolumesDir/<id>`, mode `0700`, bytes `0`, capacity ignored, a repeat keeps the directory. | `TestBuiltin_CreateBasics` |
+| DHV-B-104 | mkdir.mode | One to four octal digits up to `0777`, applied exactly whatever the umask, with no setuid, setgid or sticky bit on the directory. Special bits and anything else are `invalid_input`. | `TestBuiltin_Mode` |
+| DHV-B-105 to 107 | mkdir.uid, mkdir.gid, ownership-validation | Decimal integers from 0 to 2147483647, applied by number. Anything else is `invalid_input`. A failed chown removes a directory the call created. Validation runs before the per-volume lock, so an invalid value never waits for it. | `TestBuiltin_ChownCurrentIDs`, `TestBuiltin_UIDGIDValidation`, `TestBuiltin_InvalidOwnerDoesNotWaitForVolumeLock`, `TestBuiltin_ChownOtherUser` (root, Linux CI) |
+| DHV-B-108, 109 | path-confinement, symlink-defense | The volume ID is one path element of `[a-z0-9_-]`, at most 64 bytes. The root is opened without following links and nothing outside it is created or removed. | `TestBuiltin_InvalidIDs`, `TestBuiltin_RootIsSymlink`, `TestBuiltin_PlantedSymlinkAtVolumeName`, `TestBuiltin_DeleteNeverFollowsSymlinks`, `TestBuiltin_FifoSwappedInAfterInspection` |
+| DHV-B-110 | registered-path-delete-safety | A registered volume is never removed, even when its path lies under `host_volumes_dir`. Delete is refused, deregister drops the record only, and a built-in create for the same ID is rejected. Operations on a registered ID wait for the per-volume lock. The server's ACL, in-use and claim refusals apply to a deregister before any client call. | `TestManager_RegisteredUnderManagedRootIsNeverRemoved`, `TestManager_Deregister`, `TestManager_RegisteredVolumeUsesVolumeLock`, `TestHostVolumeRemove_ACL`, `TestHostVolumeRemove_InUseRefused`, `TestHostVolumeRemove_UnheldClaimBlocks` |
+
+#### Divergences from the recorded text
+
+| Row | Facet | Recorded text | What Wander does | Test |
+| --- | --- | --- | --- | --- |
+| DHV-B-081 | errors (observed) | A create that prints only an `error` object and exits 0 succeeds with no host path. | It is `invalid_output`. A create result needs a valid path. | `TestParseCreateOutput` (`error only is invalid`) |
+| DHV-B-095 | inputs_defaults (observed) | `DHV_CREATED_PATH` is the empty string when create returned no path. | A create without a valid path fails, so the variable is never empty. | `TestOps_Delete_ArgvAndEnv`, `TestOps_Create_Classification` |
+| DHV-B-098 | contract | Delete is called when the volume cannot be saved after the create. | The client runs the plugin delete when it cannot store its own record. When the server cannot record the outcome, the record stays pending and the leader reconciler retries with a repeat create; there is no plugin delete. | `TestManager_CreateAndDelete`, `TestHostVolumeCreate_ClientOutcomes`, `TestHostVolumeReconcile_LostReply` |
+| DHV-B-101 | contract | No automatic retry; the caller retries. | The leader reconciler retries requested and pending volumes, and the client retries unavailable volumes on its periodic pass. A single plugin call is not retried. | `TestHostVolumeReconcile_Pending`, `TestHostVolumeReconcile_Requested`, `TestHostVolumeReconcile_LostReply`, `TestManager_Recovery` |
+| DHV-B-102 | contract | A failed create at restore is logged. | The failure is stored as the volume reason and message and is not published. No log line is asserted. | `TestManager_UnavailableCases` |
+| DHV-B-105, 106 | contract | The ID must be present on the node. | The ID is applied by number with no lookup. 4294967295 and values above 2147483647 are rejected. | `TestBuiltin_UIDGIDValidation`, `TestBuiltin_ChownOtherUser` |
 
 ## Node selection for creation (server) {#node-selection}
 
@@ -524,10 +572,14 @@ of its own live allocations. When it has none, any compatible volume of the
 name is allowed, and a claim is created if the group has none on that volume.
 This reading fits every case above; it is an inference, not a documented rule.
 
-Known difference, decided by the project owner on 2026-11-21. The observed
-binary deleted a claimed volume of a stopped job and kept the claim. Wander
-allows the delete when no allocation uses the volume and removes the
-volume's claims in the same step, so no stale claim remains.
+Known difference, decided by the project owner on 2026-11-21 and replaced on
+2026-11-29. The observed binary deleted a claimed volume of a stopped job and
+kept the claim, which then named a volume that no longer existed. Wander
+refuses the delete and the deregistration of a volume with 409 while any claim
+of the volume exists, whether or not an allocation holds it, and no removal
+deletes a claim, so no claim is left naming a removed volume. The operator
+deletes the claim first, and the next placement of the group then goes to any
+volume of the name and makes a new claim (see "Removal with the volume" below).
 
 ### Observation of a node going down {#observation-node-down}
 
@@ -889,7 +941,10 @@ implemented in `client/host_volume_endpoint.go`,
 Listing is `GET /v1/volumes?type=host` (DHV-B-001) and reading is
 `GET /v1/volume/host/:volume_id` (DHV-B-002). Both need the namespace
 capability `host-volume-read` (DHV-B-139). The create, register and write
-capabilities imply it (DHV-B-137, DHV-B-138, DHV-B-140). The namespace
+capabilities imply it (DHV-B-137, DHV-B-138, DHV-B-140) and
+`host-volume-delete` does not. A wildcard list returns only the volumes of
+namespaces where the token holds it, and a read checks it before the lookup,
+so a caller without it gets 403 for a stored and a missing volume alike. The namespace
 `read` shorthand includes it (DHV-B-144). The evidence does not give the list
 fields, the filters or the server calls. The rules below are Wander policy,
 implemented in `nomad/host_volume_endpoint.go` and
@@ -906,7 +961,7 @@ implemented in `nomad/host_volume_endpoint.go` and
 | Read | Returns the full record, host path included, since `host-volume-read` is the inspect capability. An unknown ID returns HTTP 404. A missing ID, a NUL byte in the ID, and namespace `*` are rejected with HTTP 400 and a fixed message. |
 | Filters | `prefix` matches the volume ID. `node_id` and `node_pool` are exact matches. The filter expression, `per_page` and `next_token` follow the other list calls. A NUL byte in the prefix or namespace is rejected with HTTP 400. The list is in namespace and ID order. |
 | Index | Taken from the dynamic host volume table only, so a claim write does not wake a blocked list or read. A table that has never been written reports index 1. |
-| HTTP | The list returns an empty array, not null. `/v1/volume/host/` with no ID or an extra path segment returns 404. Methods other than GET return 405 until the write operations exist. `type=csi`, no type and an unknown type behave as before. |
+| HTTP | The list returns an empty array, not null. `/v1/volume/host/` with no ID or an extra path segment returns 404. Methods other than GET return 405 on the volume path; the write routes are described under the write operations. `type=csi`, no type and an unknown type behave as before. |
 
 ## Raft commands and mixed versions (server) {#raft-commands}
 
@@ -1174,9 +1229,10 @@ the reply is an array of objects with `AllocID`, `CreateIndex`, `ID`, `JobID`,
 Delete claim is `DELETE /v1/volumes/claim/:claim_id` (the page's sample shows
 `/v1/volume/claim/:id`), not a blocking query, needing
 `namespace:host-volume-write`, with an empty response body. No claim read
-endpoint and no status code is documented. The matrix entries are DHV-B-147,
-DHV-B-148 and DHV-B-156. The plural and singular path conflict is a matter for
-the HTTP task. Implemented in `nomad/host_volume_claim.go` (`HostVolume.ListClaims`
+endpoint and no status code is documented. The matrix entries are DHV-B-147
+to DHV-B-170. The plural and singular path conflict is settled in the HTTP
+section: only the plural path is served and the singular path answers 404.
+Implemented in `nomad/host_volume_claim.go` (`HostVolume.ListClaims`
 and `HostVolume.DeleteClaim`), `nomad/fsm.go` and
 `nomad/state/state_store_dynamic_host_volume.go`.
 
@@ -1188,10 +1244,10 @@ and `HostVolume.DeleteClaim`), `nomad/fsm.go` and
 | List filters | The claim ID prefix, `job_id`, `task_group` and `volume_name`. The prefix is matched by the ID index in a single namespace and in memory for a wildcard, because the state helpers treat `*` as a literal namespace. The other three are exact matches. |
 | List paging | `per_page` and `next_token` on namespace and claim ID. The ID index is always the one iterated, so the order does not depend on the filters and a token stays valid when a filter changes. |
 | List blocking | The query blocks on the index of the claims table, floored at 1. The volume list reports the volumes table only, and reusing it would leave a claim list asleep through a claim delete. |
-| List fields | The RPC returns the stored claim, including `AllocationIndex`, which the public reply lacks. The stored field keeps the name `AllocationID`; the public name is `AllocID`. No codec tag is added and no rename is made. Whether and how the HTTP reply maps it belongs to the HTTP task. |
+| List fields | The RPC returns the stored claim, including `AllocationIndex`, which the public reply lacks. The stored field keeps the name `AllocationID`; the public name is `AllocID`. No codec tag is added and no rename is made. The HTTP list maps `AllocationID` to `AllocID` and leaves `AllocationIndex` out, so its keys are exactly the nine of the public reply (`TestHTTP_HostVolumeClaimList_FieldValues`). |
 | Delete ACL | `host-volume-write` in the claim's namespace; no other capability implies it, so read alone is denied. The permission check comes before the lookup. |
 | Delete namespace | A wildcard namespace is 400 `a claim delete needs a single namespace`. An empty ID is 400 `missing claim ID`, and an ID with a NUL byte is 400 `invalid claim ID`. |
-| Unknown claim | 404 `claim not found`. The observed binary answered 500 with its own text for a missing claim; Wander uses 404, which the HTTP task can map directly. The permission check comes first, so the answer reveals nothing across namespaces. A repeated delete is therefore 404, not success. |
+| Unknown claim | 404 `claim not found`. The observed binary answered 500 with its own text for a missing claim; Wander uses 404, which the HTTP list passes on. The permission check comes first, so the answer reveals nothing across namespaces. A repeated delete is therefore 404, not success. |
 | Claim in use | 409 `claim in use`, fixed text. A claim is held while any allocation of the claim's namespace, job and task group that is not client-terminal uses the claim's volume on the volume's node, by the rule of `DynamicHostVolumeAllocRequests` and the release point of the volume delete (an allocation counts until the client reports it complete, failed or lost). `AllocationID` records only the allocation that created the claim and is not updated when a replacement or rescheduled allocation reuses the claim, so checking it alone would let a claim in use be deleted. A claim whose volume record is missing, which removing a volume prevents, falls back to the allocation recorded in the claim. |
 | Where the rule runs | In the state store apply, which returns the in-use error and leaves the claim and the table index unchanged, so a replayed or racing entry cannot remove a held claim. The RPC repeats the check before submitting, only to refuse without writing a log entry; both answers are the same 409. |
 | Concurrent change | The entry carries the modify index read with the claim as compare-and-set value, chosen before the command is submitted. A claim rewritten or removed in between is 409 `volume changed concurrently, retry`, never 500. |
@@ -1200,6 +1256,47 @@ and `HostVolume.DeleteClaim`), `nomad/fsm.go` and
 | Snapshot | No change. Snapshot types 29 and 30 already persist and restore the claims table, and a delete only removes rows. No snapshot type is added. |
 | Forwarding | Coded errors keep their code and fixed text when the call is forwarded to the leader or another region. |
 | Inherited code | Two inherited files change by one line each: `helper/raftutil/msgtypes.go` lists type 105 by name, and `nomad/fsm.go` registers it in the apply switch. No other inherited code changes. |
+
+### Claims behaviours, resolved
+
+Rows DHV-B-147 to DHV-B-170 are implemented in every facet, and each facet
+cites implemented tests. A facet that no input, error, permission or lock
+applies to, such as those of a field the server sets, is a requirement with a
+`Wander policy:` reason and the test of the rule it follows. Claims are written
+only by the plan applier, in the transaction that writes the allocations, and
+removed only by a claim delete or with their job. Creation and deletion are
+Raft applies: the plan applier re-checks the sticky rule against the snapshot
+plus the plan, the claim delete is a compare-and-set on the modify index with
+the in-use check inside the apply, and a volume removal re-checks claims in the
+apply of its mark.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| DHV-B-147 list, DHV-B-148 delete | Implemented. The stale statements are corrected: the HTTP list maps `AllocationID` to `AllocID` and leaves `AllocationIndex` out, a volume removal never deletes a claim, and a `next_token` that was never issued is a position and not a 400 | `TestHostVolumeClaim_ACL`, `TestHostVolumeClaim_List_Filters`, `TestHostVolumeClaim_List_PageTokenAndBadInput`, `TestHostVolumeClaim_Delete`, `TestHostVolumeClaim_Blocking`, `TestHostVolumeClaim_Delete_VersionGate`, `TestHostVolumeClaim_Forwarded`, `TestHTTP_HostVolumeClaimList`, `TestHTTP_HostVolumeClaimList_Blocking`, `TestHTTP_HostVolumeClaimList_PageInputs`, `TestHTTP_HostVolumeClaimDelete`, `TestFSM_DynamicHostVolumeClaimDelete`, `TestStateStore_DeleteDynamicHostVolumeClaims_CASMismatch` (DHV-T-147, 148, 009, 202, 205, 611, 1000 to 1004, 1007) |
+| DHV-B-149 read | Implemented as a requirement: no claim read is served, and the documentation lists none. GET on the claim path is 405, GET on `/v1/volumes/claims/:id` and on the singular path is 404, and one claim is read through the list with `claim_id` (the CLI shows a single match in full) | `TestHTTP_HostVolumeClaimRead_NotServed`, `TestHTTP_HostVolumeClaimDelete`, `TestVolumeClaimList_PrefixSendsClaimIDOnly` (DHV-T-149, 009, 255) |
+| DHV-B-150 claim_id | Implemented | `TestHostVolumeClaim_List_Wildcard` (a prefix never reaches a claim of an unreadable namespace, and one ID in two namespaces returns both), `TestHTTP_HostVolumeClaimList`, `TestVolumeClaimList_PrefixSendsClaimIDOnly`, `TestVolumeClaimDelete_AmbiguousAndMissing` (DHV-T-150, 202, 255, 260) |
+| DHV-B-151 namespace | Implemented | `TestStateStore_DynamicHostVolumeClaimsNamespaceScoped` (a string prefix of a namespace matches nothing), `TestHostVolumeClaim_List_Wildcard`, `TestHostVolumeClaim_List_Filters`, `TestHostVolumeClaim_ACL` (DHV-T-151, 150, 147, 611) |
+| DHV-B-152 job_id, DHV-B-153 task_group, DHV-B-154 volume_name | Implemented. Each is an exact match: a prefix of the value matches nothing and an empty value filters nothing | `TestHTTP_HostVolumeClaimList_ExactFilters`, `TestHostVolumeClaim_List_Filters`, `TestVolumeClaimList_Filters`, and for the lifecycle `TestStateStore_DeleteJob_RemovesOnlyItsClaims`, `TestPlanApply_StickyClaimsForPlan`, `TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimsSkipped` (DHV-T-152 to 154, 147, 254, 159, 163, 1010) |
+| DHV-B-155 pagination | Implemented. The order is namespace then ID whatever the filters are. A token is the key of the first claim of the next page, so one that was never issued is a position and not an error; a filter that does not parse and a prefix with a NUL byte are 400, and a non-numeric `per_page` leaves the list unpaged | `TestHostVolumeClaim_List_PageTokenAndBadInput`, `TestHTTP_HostVolumeClaimList_PageInputs`, `TestHTTP_HostVolumeClaimList`, `TestHostVolumeClaim_List_Wildcard` (DHV-T-155, 1000, 202, 150) |
+| DHV-B-156 AllocID to DHV-B-164 VolumeName | Implemented. Inputs, errors and authorisation of a field the server sets are requirements with that reason, citing the list ACL test. Every public key and its value is asserted over HTTP, every stored field over RPC, and `CreateIndex` and `ModifyIndex` equal the plan apply index and do not change when a later plan places on the volume | `TestHTTP_HostVolumeClaimList_FieldValues`, `TestHostVolumeClaim_List_Fields`, `TestPlanApply_applyPlan_StickyClaims`, `TestStateStore_UpsertPlanResults_DynamicHostVolumeClaims`, `TestStateStore_DeleteDynamicHostVolumeClaims_CASMismatch`, `TestStateStore_DeleteJob_RemovesOnlyItsClaims`, `TestStateStore_DynamicHostVolumeClaimsAtomicity`, `TestStateStore_DynamicHostVolumeClaimRequiredFields`, `TestPlanApply_StickyClaimsForPlan`, `TestStateStore_DeleteDynamicHostVolumeClaims_HeldByAllocation`, `TestStateStore_DeleteDynamicHostVolumeClaims_ReplacementHoldsClaim`, `TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimRecreatedAfterDelete` (DHV-T-156 to 164, 1005, 1006, 1008) |
+| DHV-B-165 allocation-index | Implemented. `AllocationIndex` is the name index of the creating allocation (0 for the first, 1 for `[1]`), is part of the claim identity, and is returned by the RPC and left out of the HTTP reply | `TestStateStore_DynamicHostVolumeClaims`, `TestPlanApply_applyPlan_StickyClaims`, `TestPlanApply_StickyClaimsForPlan`, `TestHostVolumeClaim_List_Fields`, `TestHTTP_HostVolumeClaimList_FieldValues` (DHV-T-165, 164, 163, 158, 156) |
+| DHV-B-166 replacement | Implemented. A replacement, a destructive update and a re-run go to the claimed volume. Wander differs from the observed lifecycle: a claimed volume is not deleted while its claim exists, so the claim is deleted first and the next placement makes a new claim | `TestServiceSched_DynamicHostVolume_StickyDestructiveUpdate`, `TestServiceSched_DynamicHostVolume_StickyRerunAfterStop`, `TestServiceSched_DynamicHostVolume_StickyClaimedNodeIneligible`, `TestServiceSched_DynamicHostVolume_StickyReplacementNotOnOtherClaimedVolume`, `TestHostVolumeRemove_UnheldClaimBlocks`, `TestStateStore_DynamicHostVolumeRemoveNeedsClaimsDeleted`, `TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimRecreatedAfterDelete`, `TestHostVolumes_StickyClaim` (DHV-T-166, 610, 1016, 1015, 414, 1014, 1008, 182) |
+| DHV-B-167 scaling | Implemented. The observed binary preferred an unclaimed volume on scale-up; Wander has no preference (see Scale-up above) and does not block a group whose claims are all held | `TestServiceSched_DynamicHostVolume_StickyScaleAndFresh`, `TestPlanApply_applyPlan_StickyClaims`, `TestPlanApply_ConcurrentStickyPlansGiveOneClaim` (DHV-T-167, 164, 409) |
+| DHV-B-168 purge | Implemented, matching the observation. A stop keeps the claims and a purge removes them in the transaction that removes the job. Authorisation is that of the job deregister: a token with `host-volume-write` and no `submit-job` is refused and the claims stay | `TestFSM_DeregisterJob_DynamicHostVolumeClaims`, `TestStateStore_DeleteJob_RemovesOnlyItsClaims`, `TestHostVolumeClaim_JobPurgeNeedsSubmitJob`, `TestStateStore_UpsertPlanResults_ClaimOfDeletedJobSkipped` (a plan racing a purge), `TestStateStore_DeleteJob_WithoutClaimsLeavesClaimsIndex` (DHV-T-168, 159, 1009, 1012, 1019) |
+| DHV-B-169 garbage collection | Implemented, matching the observation. Job collection submits the batch deregister, which removes the claims of each collected job. `TestCoreScheduler_JobGC_StoppedRemovesDynamicHostVolumeClaims` is a known flake, so the deterministic batch and FSM tests are cited with it. Node collection keeps volumes and claims | `TestFSM_BatchDeregisterJob_DynamicHostVolumeClaims`, `TestFSM_DeregisterJob_DynamicHostVolumeClaims`, `TestCoreScheduler_JobGC_StoppedRemovesDynamicHostVolumeClaims`, `TestCoreScheduler_NodeGC_KeepsDynamicHostVolumesAndClaims` (DHV-T-169, 168, 1020, 803) |
+| DHV-B-170 confirmation | Implemented as a requirement: the CLI prompt is the only confirmation and the API has none. The prompt takes no lock, so a claim deleted or taken up since the lookup is answered by the server with 404 or 409 | `TestVolumeClaimDelete_Prompt`, `TestVolumeClaimDelete_Confirmation`, `TestVolumeClaimDelete_AmbiguousAndMissing`, `TestVolumeClaimDelete_NamespaceAndServerError`, `TestVolumeClaimDelete_ChangedAfterLookup`, `TestHTTP_HostVolumeClaimDelete` (DHV-T-067, 259, 260, 261, 170, 009) |
+
+Differences from the documented or observed interface, each stated in the
+matching facet:
+
+- DHV-B-148 errors: a missing claim is 404 in Wander and 500 in the observed
+  binary.
+- DHV-B-149: no claim read endpoint, as documented; the singular delete path
+  answers 404.
+- DHV-B-155: a `next_token` that was never issued is not an error.
+- DHV-B-166 lifecycle: a claimed volume is not deleted while its claim exists.
+- DHV-B-167: no preference for an unclaimed volume on scale-up.
+- DHV-B-170: the confirmation is a CLI prompt only.
 
 ## Delete and deregister (server) {#delete-deregister-api}
 
@@ -1321,6 +1418,75 @@ policy.
 | Redirect | `/v1/volumes/claim` without a trailing slash is redirected by the inherited mux to the subtree path; it is not special-cased. | Wander policy. |
 | CSI routes | `/v1/volumes`, `/v1/volume/csi/` and the other CSI routes are unchanged; `/v1/volumes/claims` was a 404 before. | Wander policy. |
 | Inherited code | Changed: two lines are added to `command/agent/http.go`, which register `/v1/volumes/claims` and `/v1/volumes/claim/` beside the existing `/v1/volumes` routes. No CSI handler changes. Tests changed: `TestHTTP_HostVolume_Routes` gains cases for the new second segment (404 for an unknown one, 405 for GET on `/delete` and `/deregister`). |  |
+
+### HTTP behaviours, resolved
+
+Rows DHV-B-001 to DHV-B-021 and DHV-B-023 were checked against tests that go
+through the real mux, so that the status, the body and the headers are the
+ones a caller sees. Most older list and read tests call the handler directly
+and cannot show those; they are cited only for what they assert. A row is
+marked implemented only when each of its seven facets cites an implemented
+test. A facet that no lock, capability or state change applies to is recorded
+as a requirement with a reason and the test of the rule it follows. Every
+status and text below was observed from the running handler and then pinned by
+a test, not assumed.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| DHV-B-001 list | Implemented | `TestHTTPContract_HostVolumeList` (array of stubs without the host path, `[]` for none, query headers, fixed 400 texts, 405 for DELETE, 403 by capability), `TestHTTPContract_HostVolumePagination`, `TestHTTPContract_HostVolumeBlocking`, `TestHTTP_HostVolumeList_Query` |
+| DHV-B-002 read | Implemented | `TestHTTPContract_HostVolumeGet` (host path, headers, 404 with the index set, wildcard namespace 400, 403 before the lookup, force not read), `TestHostVolumeEndpoint_ACL` |
+| DHV-B-003 create | Implemented | `TestHTTP_HostVolumeCreate_Response`, `TestHTTP_HostVolumeWrite_InvalidInput`, `TestHTTP_HostVolumeWrite_ACL`, `TestHTTPContract_HostVolumeUpdateRace` and the RPC concurrency tests (`TestHostVolumeWrite_ConcurrentRequestsAreIdempotent`, `TestHostVolume_OperationInProgress`) |
+| DHV-B-004 register | Implemented | `TestHTTP_HostVolumeRegister_Ready`, `TestHTTPContract_HostVolumeMissingNode`, the shared body, ACL and concurrency tests of create |
+| DHV-B-005 update | Implemented | `TestHTTP_HostVolumeWrite_Update`, `TestHTTPContract_HostVolumeInvalidTransition`, `TestHTTPContract_HostVolumeUpdateRace` (every reply is 200 or a fixed 409 and the stored `ModifyIndex` is the index of a 200 reply), `TestHostVolume_UpdateConflict` |
+| DHV-B-006 deregister | Implemented | `TestHTTP_HostVolumeRemove`, `TestHTTPContract_HostVolumeDeleteRace`, `TestHostVolumeDelete_ConcurrentCallersOneTransition`, `TestStateStore_DynamicHostVolumeCommandsPerState` |
+| DHV-B-007 claim read | Implemented, as a requirement that no claim read exists | `TestHTTPContract_HostVolumeClaimRead` (405 for every method, the singular path 404, the claim list with `claim_id` as the only read) |
+| DHV-B-008 delete path | Implemented | `TestHTTP_HostVolumeRemove`, `TestHTTPContract_HostVolumeMalformedID`, `TestHostVolumeRemove_ACL` |
+| DHV-B-009 claim delete path | Implemented | `TestHTTP_HostVolumeClaimDelete`, `TestHTTPContract_HostVolumeDeleteRace` (ten deletes of one claim), `TestHostVolumeClaim_Delete` |
+| DHV-B-010 force | Implemented | `TestHTTP_HostVolumeRemove`, `TestHostVolumeRemove_Force`, `TestHostVolumeRemove_ForceKeepsACL`, `TestHTTPContract_HostVolumeMissingNode` |
+| DHV-B-011 PolicyOverride | Implemented | `TestHTTPContract_HostVolumePolicyOverride` (no capability beyond the call, the fixed warning, the same stored result, sentinel-override alone refused), `TestHTTP_HostVolumeWrite_UnknownFieldsAndOverride` |
+| DHV-B-012 namespace | Implemented | `TestHTTPContract_HostVolumeNamespace`, `TestHTTP_HostVolumeWrite_Namespace`, `TestHTTP_HostVolumeWrite_BodyCannotSetRequestFields` |
+| DHV-B-013 region | Implemented | `TestHTTPContract_HostVolumeRegion` (an unknown region is 500 `No path to region` on every route, before the token check), `TestHostVolume_ForwardedToRegion` (two regions: list, read, create and delete are run where they are sent) |
+| DHV-B-014 prefix | Implemented | `TestHTTPContract_HostVolumePrefix`, `TestHostVolumeEndpoint_List_NULInKey` |
+| DHV-B-015 blocking index | Implemented | `TestHTTPContract_HostVolumeBlocking` (a claim delete neither wakes the query nor moves the volume index; a volume update wakes it), `TestHostVolumeEndpoint_Blocking`, `TestHostVolumeEndpoint_IndexNeverBelowOne` |
+| DHV-B-016 pagination | Implemented | `TestHTTPContract_HostVolumePagination`, `TestHTTPContract_HostVolumePageStability` |
+| DHV-B-017 malformed ID | Implemented | `TestHTTPContract_HostVolumeMalformedID` |
+| DHV-B-018 missing node | Implemented | `TestHTTPContract_HostVolumeMissingNode`, `TestHostVolumeCreate_NodeRejections`, `TestHostVolumeRemove_NoNode` |
+| DHV-B-019 invalid state transition | Implemented | `TestHTTPContract_HostVolumeInvalidTransition`, `TestStateStore_DynamicHostVolumeTransitionTable`, `TestStateStore_DynamicHostVolumeCommandsPerState`, `TestHostVolume_UpdateRefusedByState` |
+| DHV-B-020 permission denied | Implemented | `TestHTTPContract_HostVolumePermissionDenied` (every route, five kinds of caller) |
+| DHV-B-021 unavailable plugin | Implemented | `TestHTTPContract_HostVolumeUnavailablePlugin`, `TestHostVolumeCreate_NoEligibleNode`, `TestHostVolumeCreate_PluginHealth` |
+| DHV-B-023 model ID | Implemented | `TestHTTPContract_HostVolumeID` |
+
+Observed behaviour worth recording, each pinned by a test above:
+
+- An unknown region on any volume or claim route is HTTP 500 with the plain
+  text `No path to region`, produced by the inherited forwarding code, not a
+  coded error. It is returned before the token is looked at.
+- A NUL byte in a volume ID is 400 `invalid volume ID`; an encoded slash splits
+  the path and is 404 `resource not found`; a doubled slash and a dot segment
+  are redirected by the mux with 307 before the handler runs; a prefix, another
+  case, a non-ASCII ID and an ID of 5000 characters are 404 `volume not found`.
+- A `per_page` that is not a number is ignored, and a `next_token` that names no
+  stored volume gives `[]` with HTTP 200.
+- An update is accepted only from `ready`. Any other state is 409
+  `volume state is "<state>"`, and a volume with no state is `"none"`. A
+  removal is accepted from every named state; a volume with no state is 409
+  `volume changed concurrently, retry`.
+- A create that no eligible node can run is HTTP 200 with the stored volume in
+  state `failed`; the description is `no_eligible_node: plugin_unhealthy=1` for
+  a named node that does not run the plugin.
+
+Divergences from the public documentation, and additions to it:
+
+| Row | Divergence |
+| --- | --- |
+| DHV-B-011 | `namespace:sentinel-override` is not required and `PolicyOverride` has no effect; the reply carries a warning instead. |
+| DHV-B-003 | A create returns `ready` (or `failed`), never the `pending` of the documented sample, because the RPC replies after the client outcome. |
+| DHV-B-008 | The bare ID path of the documented sample is 405; only the path with `/delete` is served. |
+| DHV-B-006, DHV-B-010 | Deregister and force are Wander additions with no public documentation. |
+| DHV-B-007 | There is no read of one claim; the claim list with `claim_id` is the only read. |
+| DHV-B-017, DHV-B-023 | An ID is a literal key and is not checked as a UUID; the server assigns UUIDs to the volumes it creates and a caller cannot choose one. |
+| DHV-B-002, DHV-B-012 | `namespace=*` is 400 for a read of one volume and for every write; only the lists accept it. |
+| DHV-B-013 | A region with no server is a plain 500, not a coded error. |
 
 ## Audit log of volume operations (server) {#audit-log}
 

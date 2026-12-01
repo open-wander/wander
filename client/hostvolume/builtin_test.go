@@ -124,7 +124,10 @@ func TestBuiltin_Mode(t *testing.T) {
 			e := newOpEnv(t)
 			res, err := e.ops.CreateBuiltin(context.Background(), bReq("v", map[string]string{"mode": tc.mode}))
 			must.NoError(t, err)
-			must.Eq(t, tc.want, modeOf(t, res.Path).Perm())
+			got := modeOf(t, res.Path)
+			must.Eq(t, tc.want, got.Perm())
+			must.Eq(t, os.FileMode(0), got&(os.ModeSetuid|os.ModeSetgid|os.ModeSticky),
+				must.Sprint("the created directory has a special mode bit"))
 			must.NoError(t, os.Chmod(res.Path, 0o700)) // let TempDir clean up
 		})
 	}
@@ -148,6 +151,27 @@ func TestBuiltin_UIDGIDValidation(t *testing.T) {
 				must.SliceEmpty(t, entries(t, e.volumes))
 			})
 		}
+	}
+}
+
+// An invalid uid or gid is rejected before the per-volume lock is taken, so
+// it neither waits for another operation on the volume nor holds the lock
+// itself: the caller whose context would time out in the lock queue still
+// gets invalid_input, and the lock table keeps only the other holder.
+func TestBuiltin_InvalidOwnerDoesNotWaitForVolumeLock(t *testing.T) {
+	for _, key := range []string{"uid", "gid"} {
+		t.Run(key, func(t *testing.T) {
+			e := newOpEnv(t)
+			must.NoError(t, e.ops.locks.acquire(context.Background(), "v"))
+			defer e.ops.locks.release("v")
+
+			ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+			defer cancel()
+			_, err := e.ops.CreateBuiltin(ctx, bReq("v", map[string]string{key: "-1"}))
+			asOpError(t, err, "create", ReasonInvalidInput)
+			must.Eq(t, 1, e.ops.locks.refs("v"))
+			must.SliceEmpty(t, entries(t, e.volumes))
+		})
 	}
 }
 

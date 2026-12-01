@@ -1321,3 +1321,130 @@ func TestHTTP_HostVolumeClaimDelete_VersionGate(t *testing.T) {
 		mustFixedError(t, resp, 503, "dynamic host volumes need every server to run Wander 0.1.2 or later")
 	})
 }
+
+// Each public key of a claim carries the value that was stored, the two
+// indexes are those of the write that made the claim and equal the index of
+// the list, and the stored allocation index is not part of the reply.
+func TestHTTP_HostVolumeClaimList_FieldValues(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		seedHTTPClaims(t, s, standardClaims...)
+		resp := hostVolumeServe(t, s, http.MethodGet, "/v1/volumes/claims?claim_id=c-aab", "", nil)
+		must.Eq(t, 200, resp.Code, must.Sprint(resp.Body.String()))
+		var rows []map[string]any
+		must.NoError(t, json.Unmarshal(resp.Body.Bytes(), &rows))
+		must.Len(t, 1, rows)
+		index, err := strconv.ParseUint(resp.Header().Get("X-Nomad-Index"), 10, 64)
+		must.NoError(t, err)
+		must.Positive(t, index)
+
+		for _, tc := range []struct {
+			key  string
+			want any
+		}{
+			{"ID", "c-aab"},
+			{"Namespace", "default"},
+			{"JobID", "job-a"},
+			{"TaskGroupName", "g2"},
+			{"VolumeName", "data-b"},
+			{"VolumeID", "vol-data-b"},
+			{"AllocID", "00000000-0000-0000-0000-000000000002"},
+			{"CreateIndex", float64(index)},
+			{"ModifyIndex", float64(index)},
+		} {
+			t.Run(tc.key, func(t *testing.T) {
+				must.Eq(t, tc.want, rows[0][tc.key])
+			})
+		}
+		t.Run("AllocationIndex is not returned", func(t *testing.T) {
+			_, ok := rows[0]["AllocationIndex"]
+			must.False(t, ok)
+			_, ok = rows[0]["AllocationID"]
+			must.False(t, ok)
+		})
+	})
+}
+
+// A next_token is a position in the order of namespace and claim ID, so one the
+// list never issued is not an error, and a per_page that is not a number
+// leaves the list unpaged.
+func TestHTTP_HostVolumeClaimList_PageInputs(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		seedHTTPClaims(t, s, standardClaims...)
+		for _, tc := range []struct {
+			query string
+			code  int
+			want  []string
+		}{
+			{"per_page=5&next_token=zzz", 200, []string{}},
+			{"per_page=5&next_token=default.c-aab", 200, []string{"default/c-aab", "default/c-bbb"}},
+			{"per_page=many", 200, []string{"default/c-aaa", "default/c-aab", "default/c-bbb"}},
+		} {
+			resp := hostVolumeServe(t, s, http.MethodGet, "/v1/volumes/claims?"+tc.query, "", nil)
+			must.Eq(t, tc.code, resp.Code, must.Sprint(tc.query+": "+resp.Body.String()))
+			if tc.code == 200 {
+				must.Eq(t, tc.want, claimListIDs(t, resp), must.Sprint(tc.query))
+			}
+		}
+	})
+}
+
+// No claim read is served: a claim is read through the list, whose claim_id
+// key matches a whole ID as well as a prefix of it. The delete path answers a
+// read with 405 and the plural claims path with an ID after it is not routed.
+func TestHTTP_HostVolumeClaimRead_NotServed(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		seedHTTPClaims(t, s, standardClaims...)
+		for _, tc := range []struct {
+			method, path string
+			code         int
+		}{
+			{http.MethodGet, "/v1/volumes/claim/c-aaa", 405},
+			{http.MethodGet, "/v1/volumes/claims/c-aaa", 404},
+			{http.MethodGet, "/v1/volume/claim/c-aaa", 404},
+		} {
+			resp := hostVolumeServe(t, s, tc.method, tc.path, "", nil)
+			must.Eq(t, tc.code, resp.Code, must.Sprint(tc.method+" "+tc.path))
+			must.StrNotContains(t, resp.Body.String(), "c-aaa")
+		}
+
+		resp := hostVolumeServe(t, s, http.MethodGet, "/v1/volumes/claims?claim_id=c-aaa", "", nil)
+		must.Eq(t, []string{"default/c-aaa"}, claimListIDs(t, resp))
+	})
+}
+
+// job_id, task_group and volume_name are exact matches in the request
+// namespace: a prefix of a value matches nothing, an empty value is no filter,
+// and a value held only in another namespace matches only with the wildcard.
+func TestHTTP_HostVolumeClaimList_ExactFilters(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		seedHTTPClaims(t, s, standardClaims...)
+		all := []string{"default/c-aaa", "default/c-aab", "default/c-bbb"}
+		for _, key := range []struct {
+			name, exact, prefix, other string
+			matches                    []string
+		}{
+			{"job_id", "job-a", "job", "job-c", []string{"default/c-aaa", "default/c-aab"}},
+			{"task_group", "g2", "g", "g1", []string{"default/c-aab"}},
+			{"volume_name", "data-b", "data", "data-c", []string{"default/c-aab"}},
+		} {
+			t.Run(key.name, func(t *testing.T) {
+				list := func(query string) []string {
+					return claimListIDs(t, hostVolumeServe(t, s, http.MethodGet, "/v1/volumes/claims?"+query, "", nil))
+				}
+				must.Eq(t, key.matches, list(key.name+"="+key.exact))
+				must.Eq(t, []string{}, list(key.name+"="+key.prefix), must.Sprint("a prefix is not a match"))
+				must.Eq(t, all, list(key.name+"="), must.Sprint("an empty value is no filter"))
+				if key.name == "task_group" {
+					return
+				}
+				// A value held only in another namespace.
+				must.Eq(t, []string{}, list(key.name+"="+key.other))
+				must.Eq(t, []string{"ns-b/n-ccc"}, list("namespace=*&"+key.name+"="+key.other))
+			})
+		}
+	})
+}
