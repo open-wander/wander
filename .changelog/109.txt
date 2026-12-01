@@ -1,0 +1,3 @@
+```release-note:improvement
+storage: List and remove orphaned dynamic host volumes with `GET /v1/volumes/host/orphans` and `DELETE /v1/volume/host/orphan/:node_id/:volume_id`. Nothing removes an orphan automatically.
+```

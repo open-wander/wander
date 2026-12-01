@@ -1822,7 +1822,28 @@ node update on every server.
 - PATTERN: contract - a planned test row cannot back an implemented
   facet; turn it into an implemented row pointing at one real test.
 
+## 2026-12-01 — Tasks 6.4b and 6.4c complete
+
+- Owner decision 2026-11-29: every facet of every contract row resolved
+  before 0.1.2 (153 rows were open). Six batches, run two at a time:
+  #122 claims, #123 HTTP operations, #124 plugins, #125 model and spec
+  fields, #128 Go client, CLI and client config, #129 job fields and
+  ACLs. All 209 rows and every facet resolved on main.
+- The batches found two bugs, fixed in #130 with owner approval: a
+  malformed node ID gave 500 (now 400 node_not_found); a minimum
+  capacity without a maximum was refused (now no upper bound).
+- The validator's own Python tests and the fixture ledger test assumed
+  open rows; they now reopen a synthetic row in copies (#123).
+- 6.4c: operator guide and migration runbook, TestRunbook_Rehearsal
+  runs the runbook's files and commands verbatim, a dated provenance
+  release review, and .changelog entries for every user-visible PR.
+- Follow-ups R.1 to R.3 recorded in TASKS.md.
+- PATTERN: contract - parallel batches on one JSON file conflict only in
+  test rows; resolve by row ID against the merge base.
+- PATTERN: process - merge, confirm the squash commit on origin/main,
+  then delete the branch; never chain cleanup after a merge command.
+
 ## Resume point
 
-- Phases 1 to 3 are merged, swept and archived; 4.1 is merged.
-- Phases 4 and 5 are done; 6.1 to 6.3 and 6.4a are done. Next: 6.4b (docs and release gate) and the 0.1.2 release.
+- Phases 1 to 6 are done. Next: the 0.1.2 release (owner), then the
+  advisory, then the follow-ups and the next PRDs.

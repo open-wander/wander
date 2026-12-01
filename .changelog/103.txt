@@ -1,0 +1,3 @@
+```release-note:improvement
+server: Add the `HostVolume.Delete` and `HostVolume.Deregister` RPCs. A volume that a live allocation uses is refused with 409. `-force` skips the call to a node that is down, disconnected or unknown.
+```

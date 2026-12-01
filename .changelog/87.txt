@@ -1,0 +1,3 @@
+```release-note:improvement
+deps: Update the OpenTelemetry modules to v1.47.0 and `gorilla/websocket` to a commit that fixes GO-2026-6278.
+```

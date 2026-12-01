@@ -1,0 +1,3 @@
+```release-note:improvement
+client: Mount dynamic host volumes in tasks from the volumes the node currently advertises. A task waits for the first restore of the client's volumes when a requested source is missing.
+```

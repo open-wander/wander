@@ -1,0 +1,3 @@
+```release-note:improvement
+server: Retry the delete of a dynamic host volume on the leader until the node answers, and refuse a create that arrives after a delete.
+```

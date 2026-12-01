@@ -1,0 +1,3 @@
+```release-note:improvement
+client: Add the client RPC that creates a dynamic host volume through its plugin. A repeated create with the same fields answers from the client's record and does not run the plugin again.
+```

@@ -1,0 +1,3 @@
+```release-note:bug
+api: Fix list pagination that repeated pages and never reached the end of the list. It affected jobs, variables, CSI volumes and node pool jobs listed with `namespace=*`, and evaluations, allocations, deployments and ACL tokens whose create indexes cross a digit boundary. The `NextToken` format is unchanged.
+```

@@ -1,0 +1,7 @@
+```release-note:improvement
+client: Add the `host_volumes_dir` and `host_volume_plugin_dir` client configuration keys, the built-in `mkdir` host volume plugin and discovery of external host volume plugins. The keys default to `host_volumes` and `host_volume_plugins` under `data_dir`, and the two directories must differ.
+```
+
+```release-note:note
+upgrade: A Wander 0.1.1 agent rejects `host_volumes_dir` and `host_volume_plugin_dir` as unexpected keys. Upgrade the binary of a client before adding the keys to its configuration.
+```

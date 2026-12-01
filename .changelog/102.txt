@@ -1,0 +1,3 @@
+```release-note:improvement
+server: Add the `HostVolume.ListClaims` and `HostVolume.DeleteClaim` RPCs for the sticky claims of dynamic host volumes.
+```

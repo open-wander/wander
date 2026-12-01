@@ -1,0 +1,3 @@
+```release-note:improvement
+server: Write one `volume operation` audit log line for every change to a dynamic host volume or claim. A line holds the actor, namespace, ID, operation and outcome, and no token secret or host path.
+```

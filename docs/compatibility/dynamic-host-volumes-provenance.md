@@ -16,18 +16,19 @@ Do not follow source links or inspect example plugin implementations.
 Prohibited: post-1.6.5 source, tests, patches, commits, repositories, generated
 assets, implementation details, symbols, stack traces, debug artifacts, and
 private infrastructure evidence. No such evidence is required by this ledger.
-No black-box runs have been conducted for this record; there are no observation
-sources. An observation must record the public binary version, synthetic request,
-response, date, and limitations here before being referenced.
+Black-box runs are recorded only in the observation sections of this document
+(`observation-plugin-inputs`, `observation-scheduling`, `observation-sticky` and
+`observation-node-down`). An observation must record the public binary version,
+synthetic request, response, date, and limitations here before being referenced.
 
-Future observation sources must point to their own heading anchor beginning
+Observation sources point to their own heading anchor beginning
 `observation-`. Each such section must contain one fenced JSON record with
 `source_id` matching its source entry, `binary_version`, `synthetic: true`,
 `request`, `response`, `date` matching its source entry, and `limitations`.
 Version, request, response, and limitations must be nonempty strings. Record
 only public requests, responses, and operator-visible behavior. Requirement and
-policy anchors cannot serve as observation records. No observation record is
-present in this document today; synthetic validator fixtures exist only in memory.
+policy anchors cannot serve as observation records. Synthetic validator
+fixtures exist only in memory.
 
 All examples, future requests, fixtures, names, IDs, paths, capacities, topology,
 and parameter values must be independently invented synthetic data. No private
@@ -71,8 +72,9 @@ provide reusable scenario inputs without accessing private artifacts. The guard
 admits only its closed synthetic vocabulary in the registered fixture directory
 and checks references against this public matrix. It does not scan other
 repository files or prove their privacy. Its passing result demonstrates fixture
-admission and redacted diagnostics, not runtime compatibility; matrix runtime
-acceptance tests remain planned. Unresolved fixture outcomes remain null.
+admission and redacted diagnostics, not runtime compatibility; the runtime
+behaviour is shown by the tests of [End-to-end verification](#end-to-end) and
+the rows of this document. Unresolved fixture outcomes remain null.
 
 The Wander-authored internal models in `nomad/structs/dynamic_host_volume.go`
 have requirement-scoped tests in `nomad/structs/dynamic_host_volume_test.go`
@@ -107,7 +109,8 @@ Create and register require name, a caller-resolved nonempty namespace, type
 omitted node ID, and ignores the host path. Register requires node ID and host
 path, permits an omitted plugin ID, and checks only lexical absoluteness and
 absence of NUL. It does not clean, resolve, inspect, create, or test availability
-of a path. Node existence, pool membership, and name uniqueness remain deferred.
+of a path. Node existence, pool membership and name uniqueness are checked by the server;
+see [Create and register](#create-register-api).
 
 Internal capacities must be nonnegative and the requested minimum must not
 exceed the maximum when that maximum is non-zero; a maximum of zero means no
@@ -168,17 +171,19 @@ restore are described in [Snapshots and downgrade](#snapshots-and-downgrade).
 The low-level volume delete of the store still drops the claims of a volume it
 removes, but the removal path refuses a volume while any claim of it exists, so
 no claim is removed that way.
-Raft FSM commands, complete blocking-query response behavior, pagination,
-public APIs, and lifecycle transitions remain later work. No matrix runtime
-outcome is changed by these internal tests.
+The Raft FSM commands, blocking queries, pagination, public APIs and lifecycle
+transitions are implemented and described in the sections below. No matrix
+runtime outcome is changed by these internal tests.
 
 The HTTP delete table includes a delete suffix while its example omits it.
 The claim delete table uses a plural collection while its example uses singular.
-These conflicts must be resolved with permitted independent black-box requests
-before implementation. Claim read, independent update, deregistration, force,
-confirmation, CLI flag details, Go method names, full response schemas,
-pagination, wildcard visibility, ACL shorthand, claim retention, and UI flows
-remain unresolved where explicitly marked. Never infer host semantics from CSI.
+The conflicts were resolved by Wander policy and are recorded in the divergence
+tables below: the bare ID path of a delete is 405 and only the path with
+`/delete` is served (DHV-B-008), and only the plural claim path is served.
+Claim read, independent update, deregistration, force, confirmation, CLI flag
+details, Go method names, response schemas, pagination, wildcard visibility,
+ACL shorthand, claim retention and UI flows each have a stated rule in the
+sections that follow. Never infer host semantics from CSI.
 Documented fields alone do not define validation rules or default behavior.
 
 ## Snapshots and downgrade {#snapshots-and-downgrade}
@@ -361,8 +366,8 @@ does not advertise the attributes, which a server must read as "no plugins".
 ## Plugin create and delete (client) {#plugin-operations}
 
 Implemented in `client/hostvolume/operation.go` as a library (`Ops.Create`,
-`Ops.Delete`). The volume manager is its only caller, and no server RPC
-reaches it yet. The built-in `mkdir` plugin is in [its own section](#builtin-mkdir);
+`Ops.Delete`). The volume manager is its only caller, and the server
+reaches it through the client create and delete handshakes. The built-in `mkdir` plugin is in [its own section](#builtin-mkdir);
 restart reconciliation is in [another](#restart-reconciliation) and registering
 existing paths in [a third](#register-handshake). `Ops.Create` and
 `Ops.Delete` still reject the id `mkdir` (`reserved_id`), because it names no
@@ -713,7 +718,8 @@ Implemented in `client/hostvolume/builtin.go` (`Ops.CreateBuiltin`,
 the client process, with no executable, and returns the same `CreateResult` as
 external plugins. It shares the per-volume lock of `Ops`, so built-in and
 external operations on one volume ID never interleave. The volume manager is
-its only caller, and no server RPC reaches it yet.
+its only caller, and the server reaches it through the client create and delete
+handshakes.
 
 ### Recorded evidence
 
@@ -2084,3 +2090,103 @@ job runner with variables), `node/Dockerfile` (a comment) and `README.md`.
 
 The initial ledger test failed before either this record or the matrix existed:
 `AssertionError: False is not true : public dynamic-host-volume matrix is missing`.
+
+## 0.1.2 release review {#release-review-0-1-2}
+
+Date: 2026-12-01. Reviewed tree: branch `docs/dhv-release-gate`, built on `main` at
+`07b9f0f891`. The review adds the operator guide and migration runbook
+(`docs/operations/dynamic-host-volumes.md`), the rehearsal test
+(`TestRunbook_Rehearsal`) and the release-note entries in `.changelog/`. It
+changes no production Go code.
+
+### Licence boundary, contract and fixtures
+
+| Command | Result |
+| --- | --- |
+| `bash ci/check-license-boundary.sh` | `license boundary checks passed`, exit 0 |
+| `python3 ci/validate_dynamic_host_volume_contract.py` | `dynamic host volume contract valid (offline; no runtime compatibility claim)`, exit 0 |
+| `python3 -m unittest discover -s ci -p 'test_dynamic_host_volume_*.py'` | `Ran 24 tests`, `OK` (this covers `ci/test_dynamic_host_volume_contract.py` and `ci/test_dynamic_host_volume_fixtures.py`) |
+| `python3 ci/check_dynamic_host_volume_fixtures.py` | `DHV-G-OK catalog catalog`, exit 0 |
+
+### Scans
+
+The scans ran over 203 files: every tracked or new file whose path names host
+volumes (`host_volume`, `host-volume`, `hostvolume`, `dynamic-host`), the
+rehearsal files, everything under `integration/` except `go.mod`, `go.sum` and
+`results/`, and the new `.changelog` entries with `.changelog/note.tmpl`. They
+ran before this section was added, so the section does not match its own
+patterns. The file list came from
+`git ls-files -co --exclude-standard | rg -i '<path words>|^integration/'`,
+and each scan was `xargs rg -n --no-heading <pattern> < list`.
+
+| Scan | Pattern | Hits | Outcome |
+| --- | --- | --- | --- |
+| Versions after 1.6.5 | `\bv?1\.(6\.([6-9]\|[1-9][0-9])\|[7-9]\b\|[7-9]\.\|[1-9][0-9]\.)` and `\bv?[2-9]\.[0-9]+\.[0-9]+\b` | 11 | All allowed. Four are `binary_version` fields of the black-box observation records of this document, which name the public release binary that was run (the evidence rules permit observation of a public binary; no source was read). One is the Go toolchain `golang:1.27.4` of the local run. Two are the Consul and Vault images of the integration cluster, pinned by digest. Three are release notes about the Go toolchain, the stylesheet toolchain and a dependency update. One is the synthetic plugin version `9.9.9` in a unit test. |
+| Enterprise | `-i enterprise` | 2 | Both allowed. Each says that the Enterprise-style audit block is not provided, in the audit log section and in the contract row that records it. |
+| URLs outside the approved documentation | `https?://` minus `developer.hashicorp.com` | 24 | All allowed. Two are the project's own `github.com/open-wander/wander` release download and pull request link. Thirteen are the loopback or compose-network addresses of the test cluster. Eight are `example`, `example.invalid` or `evil.example` hosts in tests of URL handling. One is the placeholder `http://host:port` in a code comment. The 28 links that begin with `developer.hashicorp.com` are the approved public documentation, except one lookalike host that a unit test uses to check URL validation. |
+| IP addresses | dotted quads | 53 | All allowed. They are `127.0.0.1`, `0.0.0.0`, the integration compose network `10.77.0.x`, the reserved documentation address `192.0.2.1`, the synthetic `10.0.0.1` of a unit test and the docker bridge address `172.31.250.1` of the node image. |
+| Email addresses | `[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}` | 0 | None. |
+| Personal names | the author names and e-mail local parts of `git log wander-v0.1.1..HEAD`, minus bot accounts, matched as whole words, ignoring case | 0 | None. |
+| Private identifiers | a list of private deployment, host and personal names, matched ignoring case | 0 | None. The list is kept outside the repository, because the names are what the scan must keep out. |
+
+The only hostnames in the scanned files are the approved documentation host,
+`github.com` (Go import paths and the project's own links), the test hosts
+named above and `docker.io`.
+
+### Integration run
+
+The agent was built for `linux/arm64` with cgo in a `golang:1.27.4` container
+(`CGO_ENABLED=1 go build -o pkg/integration/wander .`) and the suite ran from
+the host on Docker Desktop, one stack at a time. amd64 was not run locally.
+
+| Command | Result |
+| --- | --- |
+| `cd integration && go test -tags integration -count=1 -v -timeout=45m ./...` | `ok`, 377.9 s. 22 top-level tests passed and none failed: the 13 `TestHostVolumes_*` tests, `TestRunbook_Rehearsal` (42.5 s), `TestCluster_Formed`, `TestCluster_ClientsReady`, `TestConsul_AgentsRegistered`, `TestConsul_JobService`, `TestConsul_Template`, `TestVariables_Replicated`, `TestVault_ClientsFingerprint` and `TestVault_TaskToken`. |
+| `bash integration/upgrade/fetch-release.sh arm64 pkg/integration/wander-0.1.1`, then `cd integration && go test -tags 'integration upgrade' -run '^TestUpgrade' -count=1 -v -timeout=40m ./...` | The 0.1.1 archive matched the pinned sum. `TestUpgrade_Rolling` passed in 83.2 s, `ok`. |
+| `cd integration && go vet -tags integration ./...` | No output, exit 0. |
+| `cd integration && gosec -tags integration ./...` | No finding in `runbook_rehearsal_test.go`. The CI gate `ci/check_gosec_changed.py` needs a commit and was not run. |
+
+The rehearsal is the evidence for the migration steps of the runbook. It does
+not restore a server snapshot: the snapshot round trip of volumes and claims is
+covered by the state machine tests named in [Snapshots and downgrade](#snapshots-and-downgrade).
+
+### Rehearsal fails when deregister deletes the directory
+
+The rehearsal was checked by breaking the rule it guards. A temporary change
+to `Manager.Deregister` in `client/hostvolume/manager.go` removed the volume
+path before dropping the record, and the agent was rebuilt. With that change
+`TestRunbook_Rehearsal` failed at the check after the deregister with
+`deregister removed the directory`. The change was reverted, the agent was
+rebuilt, and `git diff` shows no change under `client/`, `nomad/`, `command/`
+or `api/`. The rehearsal also fails when a committed specification or job, or a
+command line it runs, is not in the runbook, because each is checked against the
+document text before it is used.
+
+### Existing text found stale and corrected
+
+- The evidence rules said that no black-box runs had been made and that no
+  observation record existed. Four observation records are in this document, and
+  the paragraph now says so.
+- The plugin operation and built-in plugin sections said that no server RPC
+  reached the plugin library. The server reaches it through the client create
+  and delete handshakes.
+- The limitations section said that the Raft commands, blocking queries,
+  pagination, public APIs and lifecycle transitions were later work, that node
+  existence, pool membership and name uniqueness were deferred, that the
+  conflicting delete and claim paths were unresolved and that runtime
+  acceptance tests were planned. Each is implemented, and the text now points
+  to the sections and tests that hold them.
+
+### Outcome
+
+The licence boundary, the contract validator and its tests, and the fixture
+check pass. Every scan hit is explained above, and no hit is post-1.6.5 source
+or private data. The 13 host volume tests, the rehearsal and the rolling upgrade
+pass on arm64, and the rehearsal fails when deregister removes the directory.
+The review found stale text in this document and corrected it. It found no
+defect in production code and changed none. No server snapshot restore was run
+in the rehearsal, and amd64 was not run locally; the workflow runs both. The
+release-note entries use the pull request links of `.changelog/note.tmpl`, and
+the two entries without a pull request (`_dark-mode` and `_2768122d01`) render
+without a link. The dynamic host volume contract has no open row, so nothing
+blocks the 0.1.2 release on this review.

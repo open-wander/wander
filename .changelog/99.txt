@@ -1,0 +1,3 @@
+```release-note:improvement
+server: Retry dynamic host volumes that are left `requested` or `pending`, on the leader, until they are `ready` or `failed`.
+```

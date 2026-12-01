@@ -79,6 +79,7 @@ each client, which the entrypoint writes inside the container.
 | `TestHostVolumes_ClientRestartWithACL` | a client restarted with client ACLs on (a drop-in file, removed in cleanup) advertises its volume again, the record is ready and the allocation is the same |
 | `TestHostVolumes_NodeDownHoldsReplacement` | a sticky job's node goes down: the allocation is lost, the replacement is held with `missing compatible host volumes` and not placed on another node, and it runs on the same volume when the node returns |
 | `TestHostVolumes_WaitingWriterPlaced` | a job waits for the single writer of a volume and is placed when the holder's job is stopped |
+| `TestRunbook_Rehearsal` | the migration rehearsal of `docs/operations/dynamic-host-volumes.md`: a hand-made directory is registered, a job verifies its marker, the client restarts, a new run verifies it again, deregister keeps the directory, and a plugin-created volume is deleted with its directory; the test fails unless the committed specifications (`jobs/rehearsal-volume.hcl`, `jobs/rehearsal-create.hcl`, `jobs/rehearsal.wander.hcl`) and every command it runs appear in the document |
 
 `nomad` and `nomad-client` are Wander's default Consul service names, kept so
 1.6.5 clients still find upgraded servers. Connect and docker jobs on bridge

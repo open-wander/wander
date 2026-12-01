@@ -1,0 +1,7 @@
+```release-note:bug
+storage: Refuse a dynamic host volume create that names a node, or a register, with a node ID that is not a well-formed UUID. The reply is 400 `node_not_found`. It was 500 with an internal message.
+```
+
+```release-note:bug
+storage: Allow a dynamic host volume to set a minimum capacity without a maximum. A zero or omitted maximum means no upper bound.
+```

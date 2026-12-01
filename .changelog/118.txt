@@ -1,0 +1,3 @@
+```release-note:improvement
+telemetry: Add bounded metrics for dynamic host volumes, such as `nomad.host_volume.operation`, `nomad.host_volume.volumes` and `client.host_volume.plugin.operation`. No label holds a volume name or ID, a host path or error text.
+```

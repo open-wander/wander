@@ -1,0 +1,11 @@
+```release-note:improvement
+server: Gossip the Wander version in the `wander_version` serf tag. The `build` tag stays on the Nomad compatibility version.
+```
+
+```release-note:note
+upgrade: Dynamic host volume writes are refused with HTTP 503 and `dynamic host volumes need every server to run Wander 0.1.2 or later` until every server of the region runs 0.1.2. Reads are not refused.
+```
+
+```release-note:note
+upgrade: The dynamic host volume Raft message types are 100 to 105. A server older than 0.1.2 stops with `failed to apply request` when it applies one.
+```

@@ -1,0 +1,3 @@
+```release-note:improvement
+storage: Mark a ready dynamic host volume unavailable when its node is down, disconnected or deleted, or no longer advertises the volume. It becomes ready again when the node is up and advertises it.
+```

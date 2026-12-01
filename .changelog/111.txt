@@ -1,0 +1,3 @@
+```release-note:improvement
+api: Add `Client.HostVolumes()` to the Go client, with list, read, create, register, delete, deregister, claim and orphan methods.
+```

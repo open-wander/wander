@@ -1,0 +1,3 @@
+```release-note:improvement
+api: Add `DELETE /v1/volume/host/:id/delete`, `DELETE /v1/volume/host/:id/deregister`, `GET /v1/volumes/claims` and `DELETE /v1/volumes/claim/:claim_id`.
+```

@@ -1,0 +1,3 @@
+```release-note:note
+test: Add `TestUpgrade_Rolling`, which upgrades a 3-server, 3-client cluster from the 0.1.1 release to this build with jobs running.
+```

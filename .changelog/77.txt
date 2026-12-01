@@ -1,0 +1,3 @@
+```release-note:improvement
+scheduler: Add the `sticky` option of the task group `volume` block. A sticky group keeps its node and dynamic host volume across reschedules through a claim.
+```

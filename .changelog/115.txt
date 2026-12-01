@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: Add create, register, edit and delete of dynamic host volumes to the Host Volumes pages.
+```

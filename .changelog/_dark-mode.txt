@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: Add System, Light and Dark theme controls to the web UI.
+```

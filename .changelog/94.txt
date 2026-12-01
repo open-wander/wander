@@ -1,0 +1,3 @@
+```release-note:improvement
+scheduler: Refuse a placement on a dynamic host volume that the node stopped advertising between scheduling and plan apply.
+```

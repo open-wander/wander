@@ -1,0 +1,3 @@
+```release-note:improvement
+scheduler: Count an allocation that is being preempted as the holder of its dynamic host volume until its client stops it.
+```

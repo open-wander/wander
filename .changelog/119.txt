@@ -1,0 +1,3 @@
+```release-note:note
+test: Run dynamic host volumes end to end in the integration suite on amd64 and arm64.
+```
