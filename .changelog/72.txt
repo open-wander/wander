@@ -1,0 +1,3 @@
+```release-note:improvement
+storage: Choose the node for a dynamic host volume create by node pool, constraints and plugin health. A create that no node fits is recorded as failed with a `no_eligible_node` description.
+```

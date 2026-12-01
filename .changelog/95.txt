@@ -1,0 +1,3 @@
+```release-note:improvement
+acl: Show a dynamic host volume in a node read only to a token that may read host volumes in the namespaces holding a record with that ID. Static host volumes are shown as before.
+```

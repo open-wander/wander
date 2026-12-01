@@ -1,0 +1,19 @@
+```release-note:feature
+storage: Add dynamic host volumes. A dynamic host volume is a directory on one client that the servers record, place, mount in tasks and remove. The operator guide is `docs/operations/dynamic-host-volumes.md`.
+```
+
+```release-note:improvement
+acl: Add the namespace capabilities `host-volume-create`, `host-volume-register`, `host-volume-read`, `host-volume-write` and `host-volume-delete`. The `read` and `write` policy shorthands include them.
+```
+
+```release-note:note
+upgrade: A Wander server older than 0.1.2 rejects an ACL policy that lists a `host-volume-*` capability. Apply such policies after every server runs 0.1.2.
+```
+
+```release-note:note
+upgrade: Once a dynamic host volume or claim exists, every Raft snapshot holds the snapshot types 29 and 30. A binary older than 0.1.2 refuses such a snapshot with `Unrecognized snapshot type`, which blocks all state, not only the volumes. Delete every volume and claim and take a fresh snapshot before a downgrade.
+```
+
+```release-note:note
+storage: Wander writes new Raft records for dynamic host volumes. It does not import or convert Raft state or snapshots from later Nomad versions.
+```

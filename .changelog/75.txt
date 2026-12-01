@@ -1,0 +1,3 @@
+```release-note:improvement
+scheduler: Add the `single-node-single-writer` and `single-node-multi-writer` access modes for host volumes. A volume that is single-writer admits several readers or one writer. A read-only request is refused on a `single-node-writer` volume.
+```

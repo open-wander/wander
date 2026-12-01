@@ -1,0 +1,3 @@
+```release-note:improvement
+storage: Refuse delete and deregister of a dynamic host volume while a task group claim names it, with 409 `volume has a task group claim; delete the claim first`. `-force` does not skip the check, and a removal no longer deletes claims.
+```

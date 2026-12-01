@@ -1,0 +1,3 @@
+```release-note:improvement
+scheduler: Keep the sticky claim of an allocation on a disconnected client, so that the replacement waits for the same volume.
+```

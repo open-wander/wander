@@ -1,0 +1,3 @@
+```release-note:improvement
+server: Add the `HostVolume.Create` and `HostVolume.Register` RPCs for dynamic host volumes.
+```

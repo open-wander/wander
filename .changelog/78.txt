@@ -1,0 +1,3 @@
+```release-note:improvement
+storage: Delete the sticky claims of a job when the job is purged or garbage collected. A job stop keeps them.
+```

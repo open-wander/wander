@@ -1,0 +1,11 @@
+```release-note:bug
+periodic: Fix the day-of-week field of a cron spec. A span that ends on Sunday, such as `6-7` or `sat-sun`, now includes Sunday. A span from Sunday to Sunday, such as `0-0` or `7-7`, now means Sunday only instead of every day. A value with a leading zero, such as `05`, now means that day instead of Sunday.
+```
+
+```release-note:breaking-change
+periodic: A periodic job whose cron spec has a day-of-week of `6-7` or `sat-sun` launched only on Saturdays and now also launches on Sundays. Check jobs that use `0-0`, `7-7` or a day with a leading zero such as `05` before upgrading.
+```
+
+```release-note:note
+api: External users of the `api` module keep `hashicorp/cronexpr` v1.1.2, because a `replace` directive in the module does not apply to them. The fixed day-of-week parsing applies to the Wander binary only.
+```

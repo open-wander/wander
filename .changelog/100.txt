@@ -1,0 +1,3 @@
+```release-note:improvement
+api: Add `PUT` and `POST` on `/v1/volume/host/create` and `/v1/volume/host/register`. A body with a volume ID updates that volume. `PolicyOverride` is accepted and has no effect.
+```

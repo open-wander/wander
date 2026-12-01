@@ -1,0 +1,3 @@
+```release-note:improvement
+storage: Pass `DHV_PARAMETERS` to a host volume plugin as `null` when the volume has no parameters.
+```

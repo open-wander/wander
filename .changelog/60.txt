@@ -1,0 +1,3 @@
+```release-note:note
+test: Add Go integration tests that run a 3-server, 3-client cluster with Consul and Vault in Docker. They are in the separate `integration` module and run in CI on amd64 and arm64.
+```

@@ -1,0 +1,3 @@
+```release-note:improvement
+api: Add `GET /v1/volumes?type=host` and `GET /v1/volume/host/:id` to list and read dynamic host volumes. Both need `host-volume-read`. The list leaves out the host path.
+```

@@ -1,0 +1,3 @@
+```release-note:improvement
+client: Add the client RPCs that delete a plugin-created host volume and deregister a registered one. Deregister never touches the directory.
+```

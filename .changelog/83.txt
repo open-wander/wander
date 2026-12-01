@@ -1,0 +1,3 @@
+```release-note:improvement
+client: Keep a restored task running when its dynamic host volume is not ready after a client restart. A fresh start or a later restart still fails with the host volume validation error.
+```

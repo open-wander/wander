@@ -1,0 +1,3 @@
+```release-note:note
+build: Building the UI and site stylesheets needs Node 20 or later. Both now use Tailwind CSS 4.3.5.
+```

@@ -1,0 +1,3 @@
+```release-note:improvement
+scheduler: Place a job that mounts a dynamic host volume only on a node whose volume record is in the job namespace, ready and has a matching capability.
+```

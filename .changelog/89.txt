@@ -1,0 +1,3 @@
+```release-note:bug
+csi: List only the volumes in namespaces the token can read when `namespace=*` is given.
+```
