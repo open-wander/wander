@@ -1,5 +1,7 @@
 import importlib.util
+import os
 from pathlib import Path
+import tempfile
 import unittest
 
 SPEC = importlib.util.spec_from_file_location("check_gosec_changed", Path(__file__).with_name("check_gosec_changed.py"))
@@ -56,6 +58,34 @@ class NewFindings(unittest.TestCase):
 
     def test_unchanged_file(self):
         self.assertEqual(gate.new_findings([self.issue("12", "/r/c/z.go")], self.changed, "/r"), [])
+
+
+# FAKE_GOSEC behaves like gosec on a package with no findings: with -quiet it
+# writes no report, without it it writes an empty one.
+FAKE_GOSEC = """#!/bin/sh
+out=""
+quiet=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -quiet) quiet=1 ;;
+    -out) shift; out="$1" ;;
+  esac
+  shift
+done
+[ "$quiet" = 1 ] && exit 0
+printf '{"Golang errors": {}, "Issues": []}' > "$out"
+"""
+
+
+class RunGosec(unittest.TestCase):
+    def test_clean_package_yields_an_empty_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = os.path.join(tmp, "gosec")
+            with open(fake, "w") as handle:
+                handle.write(FAKE_GOSEC)
+            os.chmod(fake, 0o755)
+            report = gate.run_gosec(fake, ["./version"], tmp)
+        self.assertEqual(report, {"Golang errors": {}, "Issues": []})
 
 
 if __name__ == "__main__":

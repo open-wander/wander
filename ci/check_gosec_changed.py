@@ -57,6 +57,23 @@ def new_findings(issues, changed, root):
     return sorted(found)
 
 
+def run_gosec(gosec, packages, root):
+    """Run gosec on packages and return its JSON report, or None if none was
+    written. gosec exits non-zero whenever it finds anything, including findings
+    on inherited lines, so its status is not the result; the report is. It runs
+    without -quiet, because with -quiet gosec writes no report for packages that
+    have no findings at all."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.join(tmp, "gosec.json")
+        subprocess.run([gosec, "-fmt", "json", "-out", out] + packages, cwd=root,
+                       stdout=subprocess.DEVNULL)
+        try:
+            with open(out) as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return None
+
+
 def main(argv):
     if len(argv) < 2:
         print("usage: check_gosec_changed.py <base-ref> [gosec-binary]", file=sys.stderr)
@@ -71,17 +88,10 @@ def main(argv):
         print("gosec: no changed Go files")
         return 0
     packages = sorted({"./" + (os.path.dirname(p) or ".") for p in changed})
-    with tempfile.TemporaryDirectory() as tmp:
-        out = os.path.join(tmp, "gosec.json")
-        # gosec exits non-zero whenever it finds anything, including findings on
-        # inherited lines, so its status is not the result; the report is.
-        subprocess.run([gosec, "-quiet", "-fmt", "json", "-out", out] + packages, cwd=root)
-        try:
-            with open(out) as handle:
-                report = json.load(handle)
-        except (OSError, ValueError):
-            print("gosec: no report was written", file=sys.stderr)
-            return 2
+    report = run_gosec(gosec, packages, root)
+    if report is None:
+        print("gosec: no report was written", file=sys.stderr)
+        return 2
     errors = report.get("Golang errors") or {}
     if errors:
         print("gosec: could not load %d file(s); fix the build first" % len(errors), file=sys.stderr)

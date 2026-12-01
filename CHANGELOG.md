@@ -1,5 +1,7 @@
 ## UNRELEASED
 
+## 0.1.2 (December 01, 2026)
+
 FEATURES:
 
 * storage: Add dynamic host volumes. A dynamic host volume is a directory on one client that the servers record, place, mount in tasks and remove. The operator guide is `docs/operations/dynamic-host-volumes.md`. [[GH-59](https://github.com/open-wander/wander/pull/59)]
@@ -10,7 +12,7 @@ BREAKING CHANGES:
 
 SECURITY:
 
-* ACL fix (2768122d01)
+* acl: Refuse a client node secret as an ACL token on server endpoints when ACLs are enabled. Versions up to 0.1.1 accepted it. See [GHSA-5pv7-663p-fvqj](https://github.com/open-wander/wander/security/advisories/GHSA-5pv7-663p-fvqj).
 
 IMPROVEMENTS:
 
