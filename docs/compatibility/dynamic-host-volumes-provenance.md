@@ -111,7 +111,9 @@ of a path. Node existence, pool membership, and name uniqueness remain deferred.
 
 Internal capacities must be nonnegative and the requested minimum must not
 exceed the maximum even when that maximum is zero. This literal comparison is
-an internal requirement; omitted/zero public maximum semantics remain unresolved.
+an internal requirement. Its effect on the public interface is resolved under
+[Field behaviours, resolved](#field-behaviours-resolved): an omitted maximum is
+0, so a minimum alone is refused.
 Capabilities and attachments currently support only filesystem attachment and
 single-node access in the four modes reader-only, writer, single-writer and
 multi-writer. Reader-only attachments require read-only
@@ -1097,6 +1099,121 @@ DHV-B-042. Implemented in `command/agent/host_volume_endpoint.go`.
 | Coded errors | A coded RPC error (400, 403, 404, 409, 500, 502, 503) keeps its status and fixed text, also when forwarded to another server or region, because the code is carried in the error text and `wrap` reads it from the start of the text. A 502 or 500 after the first write leaves a pending record, so those two do not mean no state change; the decode and validation 400s do. |
 | Capability | As the RPC: create needs `host-volume-create`, register `host-volume-register`, `host-volume-write` implies both, and an update needs the capability of the endpoint it goes through. Read or delete alone, or no token, is 403. |
 | Inherited code | none changed. `command/agent/http.go` is untouched: the existing `/v1/volume/host/` prefix route reaches the handler. |
+
+### Field behaviours, resolved {#field-behaviours-resolved}
+
+Rows DHV-B-024 to DHV-B-042 (the fields of the volume) and DHV-B-111 to
+DHV-B-124 (the keys of the specification) were checked field by field. The
+volume fields go through the real mux, so that each subtest shows the value
+sent, the value in the write reply, the read, the stored record and whether
+the list stub carries the key; the list handler tests call the handler
+directly and cannot show that. The specification keys go through the decoder
+in HCL and JSON, and the commands against a recording server. A field with no
+lock, capability or state change of its own is recorded as a requirement with
+a reason and the test of the rule it follows. The documented facets of
+DHV-B-116 to DHV-B-124 keep their status and text; only tests and the
+implementation mark were added. Every status and text below was observed from
+the running code and then pinned by a test.
+
+| Row | Result | Evidence |
+| --- | --- | --- |
+| DHV-B-024 Name | Implemented | `TestHostVolumeFields_RegisterModel` (subtest Name), `TestHostVolumeFields_Validation`, `TestHostVolumeCreate_NameConflict`, `TestHostVolumeRegister_NodeChecks` |
+| DHV-B-025 Namespace | Implemented | `TestHostVolumeFields_Namespace` (query, body, both, neither, unknown, wildcard), `TestHostVolume_UpdateByID` |
+| DHV-B-026 NodeID | Implemented | `TestHostVolumeFields_NodeAndPool`, `TestHostVolumeFields_Validation`, `TestHostVolumeFields_Update` |
+| DHV-B-027 NodePool | Implemented | `TestHostVolumeFields_NodeAndPool` (`node_pool_mismatch`, `all`, the pool of the node), `TestHostVolumeFields_RegisterModel` (subtest NodePool), `TestHostVolumeFields_Update` |
+| DHV-B-028 PluginID | Implemented | `TestHostVolumeFields_CreateModel`, `TestHostVolumeFields_Validation`, `TestHostVolumeFields_Update` |
+| DHV-B-029 HostPath | Implemented | `TestHostVolumeFields_CreateReady` (the plugin's path replaces the one sent), `TestHostVolumeFields_CreateModel`, `TestHostVolumeFields_Validation`, `TestHostVolumeFields_ListStubKeys` |
+| DHV-B-030 CapacityBytes | Implemented | `TestHostVolumeFields_CreateReady`, `TestHostVolumeFields_CreateModel` (a negative value is reset), `TestHostVolumeCreate_New` (the plugin's 4096), `TestHostVolumeRegister_New` (0) |
+| DHV-B-031 RequestedCapacityMinBytes | Implemented | `TestHostVolumeFields_Validation`, `TestHostVolumeFields_Update`, `TestHostVolumeCreate_New` (forwarded to the plugin) |
+| DHV-B-032 RequestedCapacityMaxBytes | Implemented | `TestHostVolumeFields_Validation`, `TestHostVolumeFields_Update`, `TestHostVolumeCreate_New` |
+| DHV-B-033 RequestedCapabilities | Implemented | `TestHostVolumeFields_Validation`, `TestHostVolumeFields_Update`, `TestHostVolumeFields_RegisterModel` |
+| DHV-B-034 Constraints | Implemented | `TestHostVolumeFields_Validation`, `TestHostVolumeFields_RegisterModel`, the placement test of DHV-T-171, `TestHostVolumeFields_Update` |
+| DHV-B-035 Parameters | Implemented | `TestHostVolumeCreate_New` (forwarded to the plugin), `TestHostVolumeRegister_New` (not sent), `TestHostVolumeFields_RegisterModel`, `TestHostVolumeFields_Update` |
+| DHV-B-036 State | Implemented | `TestHostVolumeFields_CreateReady`, `TestHostVolumeFields_CreateModel`, `TestHostVolumeCreate_New` (pending, then ready), `TestHostVolume_UpdateRefusedByState` |
+| DHV-B-037 Allocations | Implemented, as Attachments | `TestHostVolumeFields_Attachments`, `TestHostVolumeFields_RegisterModel` (the Allocations key is warned and absent) |
+| DHV-B-038 CreateIndex | Implemented | `TestHostVolumeFields_CreateModel`, `TestHostVolumeFields_RegisterModel`, `TestHostVolumeCreate_New` |
+| DHV-B-039 ModifyIndex | Implemented | `TestHostVolumeFields_Update`, `TestHostVolumeFields_RegisterModel`, `TestHostVolume_UpdateConflict`, `TestHTTP_HostVolumeWrite_Update` |
+| DHV-B-040 CreateTime | Implemented | `TestHostVolumeFields_CreateModel`, `TestHostVolumeCreate_Timestamps` |
+| DHV-B-041 ModifyTime | Implemented | `TestHostVolumeFields_Update`, `TestHostVolumeCreate_Timestamps` |
+| DHV-B-042 Warnings | Implemented | `TestHTTP_HostVolumeWrite_UnknownFieldsAndOverride`; the auth, concurrency and lifecycle facets are requirements that follow the write they ride on |
+| DHV-B-111 capacity | Implemented | `TestHostVolumeSpecFields_Sizes`, `TestHostVolumeSpecFields_WhatIsSent` |
+| DHV-B-112 capacity_min | Implemented | `TestHostVolumeSpecFields_Sizes`, `TestHostVolumeFields_Validation` |
+| DHV-B-113 capacity_max | Implemented | `TestHostVolumeSpecFields_Sizes`, `TestHostVolumeFields_Validation` |
+| DHV-B-114 capability | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeSpecFields_BlockShapes`, `TestHostVolumeDecode_Refused` |
+| DHV-B-115 constraint | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeSpecFields_BlockShapes`, `TestHostVolumeDecode_Refused` |
+| DHV-B-116 id | Implemented | `TestHostVolumeSpecFields_Keys`, `TestVolumeCreate_Host_UpdateSendsID`, `TestHostVolumeFields_Update` |
+| DHV-B-117 host_path | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeFields_CreateReady`, `TestHostVolumeFields_Validation` |
+| DHV-B-118 name | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeSpecFields_KeyTwice`, `TestHostVolumeCreate_NameConflict` |
+| DHV-B-119 namespace | Implemented, with a divergence | `TestHostVolumeSpecFields_WhatIsSent`, `TestHostVolumeFields_Namespace` |
+| DHV-B-120 node_id | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeFields_NodeAndPool` |
+| DHV-B-121 node_pool | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeFields_NodeAndPool` |
+| DHV-B-122 parameters | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeSpecFields_BlockShapes`, `TestHostVolumeCreate_New` |
+| DHV-B-123 plugin_id | Implemented | `TestHostVolumeSpecFields_Keys`, `TestHostVolumeFields_Validation` |
+| DHV-B-124 type | Implemented, with a divergence | `TestHostVolumeSpecFields_WhatIsSent` (dispatch), `TestHostVolumeFields_Validation` (the HTTP type) |
+
+Rules shared by the fields, each pinned by the tests above:
+
+- The JSON keys of a volume are the Go field names. No key is omitted when
+  empty: slices and maps with no value encode as `null`. Decoding a body is
+  case-insensitive. The reply of a write carries the same keys as the read,
+  including `ID`, `Type`, `Origin` and `StatusDescription`.
+- The server owns `ID`, `State`, `StatusDescription`, `Origin`, `CapacityBytes`,
+  `Attachments`, `CreateIndex`, `ModifyIndex`, `CreateTime` and `ModifyTime`. A
+  value of one of them in a body is ignored, on create, register and update
+  alike, and is not an error. The times are nanoseconds of the server clock.
+  `HostPath` is also dropped on create, before validation, and set from the
+  plugin's reply.
+- Validation texts have the form `invalid volume: <Field>: required|invalid|unsupported`,
+  with the fields sorted and joined by `, `. Create needs `PluginID`; register
+  needs `NodeID` and an absolute `HostPath` without a NUL; the name, the
+  capabilities and the capability modes are always checked; a constraint that
+  does not validate is `Constraints: invalid`. Zero is compared literally, so a
+  minimum with no maximum, or a negative maximum, is
+  `RequestedCapacityMinBytes: invalid`. This closes the open question about an
+  omitted maximum: Wander treats it as 0, not as unlimited.
+- An update takes only the capacity bounds, the capabilities, the constraints
+  and the parameters. `Name`, `Type`, `NodeID`, `NodePool`, `PluginID` and, on
+  register, `HostPath` are refused with `immutable field <Name>` when they
+  differ; an omitted type, node, host path or pool, and the pool `all`, mean
+  unchanged. A modify index, create time or state in the body is not used.
+- A type is empty or exactly `host` over HTTP. `csi`, and `HOST`, are 400
+  `invalid volume: Type: unsupported`; the comparison is case-sensitive. The
+  command dispatches on the type without regard to case.
+- The list stub has `ID`, `Name`, `Namespace`, `PluginID`, `NodeID`, `NodePool`,
+  `CapacityBytes`, `State`, the two indexes and the two times, and no other key.
+
+Divergences from the documented interface, and observations:
+
+- DHV-B-037: the volume has no `Allocations` key. The allocations that use a
+  volume are its `Attachments` (`AllocationID`, `NodeID`, `AttachmentMode`,
+  `AccessMode`, `ReadOnly`). A body `Allocations` key is ignored and named in
+  Warnings as `ignored unknown fields: Volume.Allocations`. Both are tested.
+- DHV-B-119: the documented rule is that the namespace in the specification
+  overrides the namespace of the command. Wander sends the specification
+  namespace in the body and the command namespace in the query and does not
+  override either; the server refuses a pair that differs with 400 `volume
+  namespace does not match the request namespace`. The defaults, and the use of
+  the specification namespace when the command gives none, hold.
+- DHV-B-111: the command sends `capacity`, but the server resets CapacityBytes on
+  create and register and does not take it on update, so the key has no effect.
+  The capacity of a volume is the plugin's report, and 0 for a registered volume.
+- DHV-B-124: the documented type is `host`. Over HTTP an empty type means host
+  and `HOST` is refused; the command needs a type to dispatch, and a spec
+  without one is `Error unknown volume type: ` with exit 1. The decoder reads
+  the type and never sends it.
+- DHV-B-112 and DHV-B-113: `capacity_min` without `capacity_max` is refused, as
+  above.
+- A create replies `ready` or `failed`, not the `pending` of the documented
+  sample, because the RPC replies after the client has answered (DHV-B-003).
+- Observed, not pinned: a node ID that is not a well-formed UUID, in a register
+  or in a create that names a node, is answered with HTTP 500 and an internal
+  lookup message (`looking up node: ...`), not with 400 `node_not_found`. A
+  well-formed ID that names no node is 400 `node_not_found`, which is tested. The
+  500 is left as it is and is not asserted by any test, because it looks like a
+  defect for the owner to decide, not a rule.
+- `host-volume-register` implies `host-volume-create`, so a token with the
+  register capability alone can also create and update through the create
+  endpoint (`TestHostVolumeCreate_ACL`).
 
 ## Claim list and delete (server) {#claim-api}
 
