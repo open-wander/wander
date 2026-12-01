@@ -3,6 +3,9 @@
 Source: issue #126 (proposal by a maintainer). Owner decisions recorded
 2026-12-01 are marked **Decision**.
 
+**Decision:** this ships in Wander 0.3.0, beside the migration features of
+the 1.0 plan (`prds/backlog/prd-wander-1.0.md`).
+
 ## 1. Introduction
 
 Today a Wander task gets a Vault token through the legacy workflow inherited
@@ -286,11 +289,10 @@ documented path.
 
 ## 9. Open questions
 
-1. Which release carries this: 0.2 or 0.3 in the 1.0 plan?
-2. Should `oidc_issuer` default to the server's advertised HTTP address, or
+1. Should `oidc_issuer` default to the server's advertised HTTP address, or
    stay unset?
-3. Is RSA 2048 enough, or should operators be able to choose 3072 or 4096?
-4. Should the legacy path log a deprecation warning at server start when a
+2. Is RSA 2048 enough, or should operators be able to choose 3072 or 4096?
+3. Should the legacy path log a deprecation warning at server start when a
    Vault `token` is configured?
-5. Does the Task API need a way to fetch a named identity on demand, or are
+4. Does the Task API need a way to fetch a named identity on demand, or are
    file and env enough for this release?
