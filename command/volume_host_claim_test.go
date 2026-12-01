@@ -219,6 +219,37 @@ func TestVolumeClaimDelete_NamespaceAndServerError(t *testing.T) {
 	must.StrNotContains(t, ui.OutputWriter.String(), "successfully deleted")
 }
 
+// The prompt takes no lock: a claim that another caller deleted, or that an
+// allocation took up, between the lookup and the delete is answered by the
+// server, and the command reports that answer and not a success.
+func TestVolumeClaimDelete_ChangedAfterLookup(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"claim deleted by another caller", http.StatusNotFound, "claim not found"},
+		{"claim taken up by an allocation", http.StatusConflict, "claim in use"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := withClaims(newFakeHostOps(t))
+			f.mutateStatus, f.mutateBody = tc.status, tc.body
+			ui := hostUI("y")
+			code := runClaimDelete(t, f, ui, true, claimID1)
+			must.Eq(t, 1, code)
+			must.StrContains(t, ui.ErrorWriter.String(), "Error deleting claim:")
+			must.StrContains(t, ui.ErrorWriter.String(), tc.body)
+			must.StrNotContains(t, ui.OutputWriter.String(), "successfully deleted")
+			// The claim was resolved first and the delete was tried once.
+			must.Len(t, 1, f.reads("/v1/volumes/claims"))
+			must.Len(t, 1, f.mutations())
+		})
+	}
+}
+
 // A claim list against a real agent has no claims and says so; a sticky
 // allocation is not available in this test, so claim deletion is covered by
 // the fake server tests above.

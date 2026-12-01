@@ -172,28 +172,28 @@
     {"id":"DHV-T-146","scenario":"Synthetic acls path-disclosure using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected path-disclosure outcome.","status":"planned","synthetic":true},
     {"id":"DHV-T-147","scenario":"Synthetic claims list using invented volume data-a and node-a where applicable.","expected_outcome":"Verify the contract and resolve/test each outstanding facet for list.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_List_Filters","synthetic":true},
     {"id":"DHV-T-148","scenario":"Synthetic claims delete using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected delete outcome.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_Delete","synthetic":true},
-    {"id":"DHV-T-149","scenario":"Synthetic claims read using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected read outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-150","scenario":"Synthetic claims claim_id using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected claim_id outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-151","scenario":"Synthetic claims namespace using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected namespace outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-152","scenario":"Synthetic claims job_id using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected job_id outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-153","scenario":"Synthetic claims task_group using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected task_group outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-154","scenario":"Synthetic claims volume_name using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected volume_name outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-155","scenario":"Synthetic claims pagination using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected pagination outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-156","scenario":"Synthetic claims AllocID using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected AllocID outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-157","scenario":"Synthetic claims CreateIndex using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected CreateIndex outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-158","scenario":"Synthetic claims ID using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected ID outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-159","scenario":"Synthetic claims JobID using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected JobID outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-160","scenario":"Synthetic claims ModifyIndex using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected ModifyIndex outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-161","scenario":"Synthetic claims Namespace using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected Namespace outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-162","scenario":"Synthetic claims TaskGroupName using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected TaskGroupName outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-163","scenario":"Synthetic claims VolumeID using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected VolumeID outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-164","scenario":"Synthetic claims VolumeName using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected VolumeName outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-165","scenario":"Synthetic claims allocation-index using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected allocation-index outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-166","scenario":"Synthetic claims replacement using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected replacement outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-149","scenario":"Synthetic claims in two namespaces on a test agent, read with GET on the claim delete path, on the plural claims path with an ID and on the singular path, then with the list and claim_id equal to one whole ID.","expected_outcome":"GET /v1/volumes/claim/:id answers 405, GET /v1/volumes/claims/:id and GET /v1/volume/claim/:id answer 404, none of the bodies names the claim, and the list with claim_id equal to the ID returns exactly that claim.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimRead_NotServed","synthetic":true},
+    {"id":"DHV-T-150","scenario":"Synthetic claims in two namespaces read through HostVolume.ListClaims with a restricted token: a claim ID prefix in the single namespace, the wildcard namespace, a prefix that matches only a claim in an unreadable namespace, and a prefix shared by claims of the same ID in two namespaces.","expected_outcome":"The prefix is matched against claim IDs of the readable namespaces only, an unreadable namespace never matches, and a prefix shared by one ID in two namespaces returns both in namespace order.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_List_Wildcard","synthetic":true},
+    {"id":"DHV-T-151","scenario":"Synthetic claims of the same ID in the namespaces default and synthetic-b, plus a namespace named defaul, read with every claim lister of the state store.","expected_outcome":"Each lister returns the claims of its own namespace only, a string prefix of a namespace name matches nothing, an unknown namespace is empty, and an empty or NUL namespace is refused as invalid.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DynamicHostVolumeClaimsNamespaceScoped","synthetic":true},
+    {"id":"DHV-T-152","scenario":"Synthetic claims of job-a, job-b and job-c in two namespaces, listed over HTTP with job_id set to a whole ID, to a prefix of it, to nothing, and to a job held only in the other namespace, with and without the wildcard namespace.","expected_outcome":"job_id is an exact match in the request namespace: the whole ID returns its claims, a prefix returns none, an empty value filters nothing, and a job of another namespace appears only with namespace=*.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimList_ExactFilters","synthetic":true},
+    {"id":"DHV-T-153","scenario":"The same synthetic claims listed over HTTP with task_group set to a whole name, to a prefix of it and to nothing.","expected_outcome":"task_group is an exact match: the whole name returns its claims, a prefix returns none, and an empty value filters nothing.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimList_ExactFilters","synthetic":true},
+    {"id":"DHV-T-154","scenario":"The same synthetic claims listed over HTTP with volume_name set to a whole name, to a prefix of it, to nothing, and to a name held only in the other namespace, with and without the wildcard namespace.","expected_outcome":"volume_name is an exact match in the request namespace: a prefix returns none, an empty value filters nothing, and a volume name of another namespace appears only with namespace=*.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimList_ExactFilters","synthetic":true},
+    {"id":"DHV-T-155","scenario":"Synthetic claims listed through HostVolume.ListClaims with next_token values that were never issued (before every claim, between two claims, after every claim), with a filter expression that does not parse and with a claim prefix holding a NUL byte.","expected_outcome":"A token is a position: the page starts at the first claim at or after it and no token is an error. A filter that does not parse and a NUL prefix are 400 with fixed text, and the claims are untouched.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_List_PageTokenAndBadInput","synthetic":true},
+    {"id":"DHV-T-156","scenario":"Synthetic claim whose creating allocation has a known ID, listed over HTTP: every public key is read back and compared with the stored value.","expected_outcome":"AllocID carries the creating allocation ID, the other eight public keys carry their stored values and the two indexes equal the index of the list, and neither AllocationIndex nor AllocationID is returned.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimList_FieldValues","synthetic":true},
+    {"id":"DHV-T-157","scenario":"Synthetic plan result placing an allocation of a sticky group on a volume with a claim, applied at a known Raft index, then snapshotted and restored.","expected_outcome":"The claim has CreateIndex and ModifyIndex equal to the plan index and the allocation CreateIndex, the claims table index equals it, and the restored store holds an identical claim.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_UpsertPlanResults_DynamicHostVolumeClaims","synthetic":true},
+    {"id":"DHV-T-158","scenario":"Synthetic claim listed through HostVolume.ListClaims: every stored field is read back, and a second read is compared with the first.","expected_outcome":"ID, Namespace, JobID, TaskGroupName, VolumeName, VolumeID, AllocationID, AllocationIndex, CreateIndex and ModifyIndex are the values the seed wrote, and a second read returns the same claims.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_List_Fields","synthetic":true},
+    {"id":"DHV-T-159","scenario":"Synthetic claims of jobs whose IDs extend one another, of a dispatch-shaped child ID and of a job of the same ID in another namespace, with a job removed at a time.","expected_outcome":"A job removal deletes the claims whose JobID equals the removed job in its namespace and no other, so a longer ID, a child ID and another namespace keep theirs.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DeleteJob_RemovesOnlyItsClaims","synthetic":true},
+    {"id":"DHV-T-160","scenario":"Synthetic claim deleted with an expected modify index one above the stored one.","expected_outcome":"The delete is refused with the compare-and-set error and the claim stays, so ModifyIndex is the value a delete must present.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DeleteDynamicHostVolumeClaims_CASMismatch","synthetic":true},
+    {"id":"DHV-T-161","scenario":"Synthetic claim batches whose claims differ from their volume in namespace, volume name or volume ID, or hold a NUL byte in a field.","expected_outcome":"A claim whose Namespace, VolumeName or VolumeID does not match its volume, or whose field is invalid, is refused with no claim written and no value echoed in the error.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DynamicHostVolumeClaimsAtomicity","synthetic":true},
+    {"id":"DHV-T-162","scenario":"Synthetic claims upserted with one required field cleared at a time.","expected_outcome":"Each of ID, Namespace, JobID, TaskGroupName, VolumeName and VolumeID that is empty is refused as invalid and nothing is written; the complete claim is accepted.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DynamicHostVolumeClaimRequiredFields","synthetic":true},
+    {"id":"DHV-T-163","scenario":"Synthetic plans placing sticky allocations on dynamic volumes, including two placements on one volume, a claim of another group on the volume, and a source named with an allocation suffix.","expected_outcome":"The claim names the ID of the volume record the allocation is placed on, two placements on one volume give one claim, and a claim of another group does not suppress a new one.","status":"implemented","path":"nomad/plan_apply_sticky_test.go","name":"TestPlanApply_StickyClaimsForPlan","synthetic":true},
+    {"id":"DHV-T-164","scenario":"Synthetic plans applied by a test server: a placement on an unclaimed volume, two placements on one volume, placements on two volumes, and a later placement on a claimed volume.","expected_outcome":"The claim carries the source name of the volume request, the volume ID, job, group, namespace and creating allocation, shares the allocation CreateIndex, and a later placement leaves it equal to before.","status":"implemented","path":"nomad/plan_apply_sticky_test.go","name":"TestPlanApply_applyPlan_StickyClaims","synthetic":true},
+    {"id":"DHV-T-165","scenario":"Synthetic claim upserted again with one identity field changed at a time, among them AllocationIndex.","expected_outcome":"A write that changes JobID, TaskGroupName, VolumeName, VolumeID, AllocationIndex or CreateIndex conflicts and writes nothing, so the index recorded at creation stays with the claim.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DynamicHostVolumeClaims","synthetic":true},
+    {"id":"DHV-T-166","scenario":"Synthetic sticky group with a claim on the volume of the second node and a running allocation, whose job is updated destructively, repeated 25 times.","expected_outcome":"The replacement is placed on the claimed volume of the second node in one plan.","status":"implemented","path":"scheduler/generic_sched_sticky_test.go","name":"TestServiceSched_DynamicHostVolume_StickyDestructiveUpdate","synthetic":true},
     {"id":"DHV-T-167","scenario":"Synthetic claims scaling with two nodes, each with one single-node-writer dynamic volume data-a, and a sticky group on data-a. Case one: one claim on the volume of the first node, held by a running allocation, and the count raised from 1 to 3. Case two: a fresh job with count 2 and no claims. Each case is repeated 25 times.","expected_outcome":"Case one makes one plan with two new placements and no failed task-group allocations. Case two makes two placements and no failures.","status":"implemented","path":"scheduler/generic_sched_sticky_test.go","name":"TestServiceSched_DynamicHostVolume_StickyScaleAndFresh","synthetic":true},
-    {"id":"DHV-T-168","scenario":"Synthetic claims purge using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected purge outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-169","scenario":"Synthetic claims garbage-collection using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected garbage-collection outcome.","status":"planned","synthetic":true},
-    {"id":"DHV-T-170","scenario":"Synthetic claims confirmation using invented volume data-a and node-a where applicable.","expected_outcome":"Resolve permitted interface evidence before defining the expected confirmation outcome.","status":"planned","synthetic":true},
+    {"id":"DHV-T-168","scenario":"Synthetic jobs with one claim each, deregistered through the Raft command with and without purge.","expected_outcome":"A stop keeps the job and both claims; a purge removes the purged job and its claim and keeps the claim of the other job.","status":"implemented","path":"nomad/fsm_test.go","name":"TestFSM_DeregisterJob_DynamicHostVolumeClaims","synthetic":true},
+    {"id":"DHV-T-169","scenario":"Synthetic stopped and purged jobs with one claim each, removed through the batch deregister command that job garbage collection submits.","expected_outcome":"The claim of the purged job is removed and the claim of the job that was only stopped stays.","status":"implemented","path":"nomad/fsm_test.go","name":"TestFSM_BatchDeregisterJob_DynamicHostVolumeClaims","synthetic":true},
+    {"id":"DHV-T-170","scenario":"Synthetic claim resolved by the CLI and confirmed, while the server answers the delete with 404 claim not found or 409 claim in use, as it does for a claim removed or taken up since the lookup.","expected_outcome":"The command exits 1, prints Error deleting claim with the server text and no success line, resolves the claim once and tries the delete once.","status":"implemented","path":"command/volume_host_claim_test.go","name":"TestVolumeClaimDelete_ChangedAfterLookup","synthetic":true},
     {"id":"DHV-T-171","scenario":"Synthetic creates without a node ID on a real three-client cluster: one constrained to a single node by ${node.unique.id}, one with a named pool, one in a pool with no nodes, one with a constraint no node satisfies, and one naming a node of another pool.","expected_outcome":"The constrained creates land on the node the constraint names with its pool; the empty pool gives a failed volume with no_eligible_node: node_pool=<clients>; the impossible constraint gives no_eligible_node: constraint=<clients> with no node ID or constraint text in it; the named node of another pool is refused with 400 node_pool_mismatch and no record.","status":"implemented","path":"integration/host_volumes_release_test.go","name":"TestHostVolumes_CreatePlacement","synthetic":true},
     {"id":"DHV-T-172","scenario":"Synthetic create against a node whose record lost the plugin attribute, with and without the node named, then after the attribute returns.","expected_outcome":"The create is accepted and failed with no_eligible_node: plugin_unhealthy=1 and no node, the client is not called, and once the attribute is back the next create is placed on the node.","status":"implemented","path":"nomad/host_volume_create_test.go","name":"TestHostVolumeCreate_PluginHealth","synthetic":true},
     {"id":"DHV-T-173","scenario":"Synthetic dynamic volumes on nodes where the name is not advertised, the record is pending, in another namespace, on another node or under another name, and one ready volume, with and without the node advertising its plugin.","expected_outcome":"Only the node whose advertisement and ready record match is feasible, whether or not its plugin is advertised; every other node is filtered with its fixed reason, which names the requested source and never a path or ID.","status":"implemented","path":"scheduler/feasible_test.go","name":"TestHostVolumeChecker_Dynamic","synthetic":true},
@@ -397,7 +397,28 @@
     {"id":"DHV-T-814","scenario":"Synthetic host volume mounts that are read-write, read-only by request, by mount and by volume, with each propagation mode.","expected_outcome":"The driver gets the host path, the task path, the propagation mode and read-only when any of the request, the mount or the volume is read-only.","status":"implemented","path":"client/allocrunner/taskrunner/volume_hook_test.go","name":"TestVolumeHook_prepareHostVolumes_ReadOnly","synthetic":true},
     {"id":"DHV-T-815","scenario":"Synthetic stored volume records on a restarting client whose path is missing, plugin is missing or unhealthy, create fails, or name conflicts.","expected_outcome":"Each is unavailable with its reason, is not published, and the diagnostic is stored and survives another restart.","status":"implemented","path":"client/hostvolume/manager_test.go","name":"TestManager_UnavailableCases","synthetic":true},
     {"id":"DHV-T-820","scenario":"Synthetic ready volume records whose capabilities differ from the request only in the attachment mode, hold the two modes in different blocks, list none, or hold one matching block among others, with one request and with a read/write and a read-only request on the same volume.","expected_outcome":"The node is feasible only when one capability block equals both effective modes of every request on the volume; every other case is filtered with `dynamic host volume <name> has no matching capability` and nothing else.","status":"implemented","path":"scheduler/feasible_test.go","name":"TestHostVolumeChecker_DynamicModePairMatching","synthetic":true},
-    {"id":"DHV-T-821","scenario":"Synthetic ready volume checked by one checker, its capability then changed to reader-only and back to writer in the store.","expected_outcome":"The same checker finds the node feasible, then filtered with the capability reason, then feasible again, so the verdict is read from the record at each check and not kept.","status":"implemented","path":"scheduler/feasible_test.go","name":"TestHostVolumeChecker_DynamicCapabilityChangeFollowed","synthetic":true}
+    {"id":"DHV-T-821","scenario":"Synthetic ready volume checked by one checker, its capability then changed to reader-only and back to writer in the store.","expected_outcome":"The same checker finds the node feasible, then filtered with the capability reason, then feasible again, so the verdict is read from the record at each check and not kept.","status":"implemented","path":"scheduler/feasible_test.go","name":"TestHostVolumeChecker_DynamicCapabilityChangeFollowed","synthetic":true},
+    {"id":"DHV-T-1000","scenario":"Synthetic claims listed over HTTP with a next_token that was never issued, with a token that is a real position, and with a per_page that is not a number.","expected_outcome":"An unissued token is a position and not an error, a real position returns the claims from it, and a non-numeric per_page leaves the list unpaged.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimList_PageInputs","synthetic":true},
+    {"id":"DHV-T-1001","scenario":"Synthetic claims listed as a blocking query at index 1 while a second connection deletes one claim 300 ms later.","expected_outcome":"The query returns after the delete with an index above 1 and only the remaining claim, and a claims table written at index 1 reports 1.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_Blocking","synthetic":true},
+    {"id":"DHV-T-1002","scenario":"Synthetic claim delete over HTTP in a region with a server older than 0.1.2.","expected_outcome":"The answer is 503 with the version gate text.","status":"implemented","path":"command/agent/host_volume_endpoint_test.go","name":"TestHTTP_HostVolumeClaimDelete_VersionGate","synthetic":true},
+    {"id":"DHV-T-1003","scenario":"Synthetic claim on a region with one server that runs without the Wander version, then a claim delete.","expected_outcome":"The delete is 503 with the version gate text, the claim stays and no Raft entry is written.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_Delete_VersionGate","synthetic":true},
+    {"id":"DHV-T-1004","scenario":"Synthetic claims on the leader of two servers, listed and deleted through the follower.","expected_outcome":"The codes 409 claim in use and 404 claim not found arrive intact and the list returns the leader claims.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_Forwarded","synthetic":true},
+    {"id":"DHV-T-1005","scenario":"Synthetic claims of a group whose allocation is pending, running, stopped but running, complete, failed, lost, on another node or for another source.","expected_outcome":"The delete is refused while a non-terminal allocation of the group uses the volume on its node, and succeeds otherwise.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DeleteDynamicHostVolumeClaims_HeldByAllocation","synthetic":true},
+    {"id":"DHV-T-1006","scenario":"Synthetic claim created by one allocation, which ends, and a replacement allocation with another ID.","expected_outcome":"The replacement holds the claim although the claim names the original, and the claim can be deleted once the replacement is client-terminal.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DeleteDynamicHostVolumeClaims_ReplacementHoldsClaim","synthetic":true},
+    {"id":"DHV-T-1007","scenario":"Synthetic claim delete log entry applied to two fresh state machines, to a held claim and to a stale modify index.","expected_outcome":"Both machines hold identical claim tables and index, a held claim is refused with the in-use error and a stale index changes nothing.","status":"implemented","path":"nomad/fsm_dynamic_host_volume_test.go","name":"TestFSM_DynamicHostVolumeClaimDelete","synthetic":true},
+    {"id":"DHV-T-1008","scenario":"Synthetic claim created by a plan, deleted, and a later plan that places the group on the same volume.","expected_outcome":"A new claim with its own ID, allocation, allocation index and creation index is written, the deleted one is not remembered and the first allocation is untouched.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimRecreatedAfterDelete","synthetic":true},
+    {"id":"DHV-T-1009","scenario":"Synthetic jobs with live allocations and one claim each on an ACL server: a purge by a token with host-volume-write only, by no token, a stop by a job submitter, and a purge by a job submitter.","expected_outcome":"Permission denied for the first two and both claims stay; the stop keeps both claims; the purge by the submitter removes the claim of the purged job only.","status":"implemented","path":"nomad/host_volume_claim_endpoint_test.go","name":"TestHostVolumeClaim_JobPurgeNeedsSubmitJob","synthetic":true},
+    {"id":"DHV-T-1010","scenario":"Synthetic plan results whose claim duplicates a held claim, differs from it by group, volume or job, repeats within one plan, names another volume name, or targets a removed volume.","expected_outcome":"A duplicate or a vanished volume writes no claim and keeps the allocation; a claim that differs by group, volume ID or job is written; two candidates for one group and volume write one.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimsSkipped","synthetic":true},
+    {"id":"DHV-T-1011","scenario":"Synthetic plan result with a claim, applied through the state machine, snapshotted and restored.","expected_outcome":"The claim shares the allocation CreateIndex, the claims table index equals its ModifyIndex and the restored store holds it.","status":"implemented","path":"nomad/fsm_test.go","name":"TestFSM_ApplyPlanResults_StickyClaim","synthetic":true},
+    {"id":"DHV-T-1012","scenario":"Synthetic plan result whose job was removed before it was applied.","expected_outcome":"The allocation is kept, no claim is written and the claims table index does not move.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_UpsertPlanResults_ClaimOfDeletedJobSkipped","synthetic":true},
+    {"id":"DHV-T-1013","scenario":"Synthetic claims with one required field cleared at a time and a nil claim.","expected_outcome":"Each missing field and a nil claim is a validation error naming the field.","status":"implemented","path":"nomad/structs/dynamic_host_volume_validation_test.go","name":"TestDynamicHostVolumeClaimValidation","synthetic":true},
+    {"id":"DHV-T-1014","scenario":"Synthetic volumes with a claim each: a mark and a removal of the claimed volume, then the claim deleted.","expected_outcome":"The mark and the removal are refused while the claim exists, both succeed after it is deleted, and no removal deletes a claim.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_transition_test.go","name":"TestStateStore_DynamicHostVolumeRemoveNeedsClaimsDeleted","synthetic":true},
+    {"id":"DHV-T-1015","scenario":"Synthetic count 2 on two claimed volumes with one node ineligible and its allocation lost.","expected_outcome":"The replacement is not placed on the other claimed volume.","status":"implemented","path":"scheduler/generic_sched_sticky_test.go","name":"TestServiceSched_DynamicHostVolume_StickyReplacementNotOnOtherClaimedVolume","synthetic":true},
+    {"id":"DHV-T-1016","scenario":"Synthetic sticky group with a claim on a node made ineligible and then eligible again.","expected_outcome":"No placement on the other volume with the missing compatible host volumes reason naming no volume, and a placement on the claimed volume once eligible.","status":"implemented","path":"scheduler/generic_sched_sticky_test.go","name":"TestServiceSched_DynamicHostVolume_StickyClaimedNodeIneligible","synthetic":true},
+    {"id":"DHV-T-1017","scenario":"Synthetic sticky checker for a group with a claim held by a running allocation, evaluated again after the plan stops that allocation.","expected_outcome":"The other volume is feasible while the claim is held and not feasible once the plan stops the holder, while the claimed volume stays feasible.","status":"implemented","path":"scheduler/feasible_sticky_test.go","name":"TestHostVolumeChecker_StickyRecomputedPerPlacement","synthetic":true},
+    {"id":"DHV-T-1018","scenario":"Synthetic plans placing a sticky group, evaluated by the plan applier against no claim, a free claim on the placed volume, a free claim on another volume, and snapshots in which the holder was stopped or became client-terminal after the plan was made.","expected_outcome":"A placement with no claim, or on the free claim, fits; a placement on another volume than a free claim is rejected with the sticky reason, also when the view of the scheduler was stale.","status":"implemented","path":"nomad/plan_apply_sticky_test.go","name":"TestPlanApply_EvalNodePlan_DynamicHostVolumeSticky","synthetic":true},
+    {"id":"DHV-T-1019","scenario":"Synthetic job without claims removed while another job holds one, with a watch on the claims table.","expected_outcome":"The claims table index and its watch are left alone and the other claim stays.","status":"implemented","path":"nomad/state/state_store_dynamic_host_volume_test.go","name":"TestStateStore_DeleteJob_WithoutClaimsLeavesClaimsIndex","synthetic":true},
+    {"id":"DHV-T-1020","scenario":"Synthetic stopped job with a claim and a job with a claim that stays, collected by job garbage collection on a test server.","expected_outcome":"The stopped job and its claim are collected and the other claim stays.","status":"implemented","path":"nomad/core_sched_test.go","name":"TestCoreScheduler_JobGC_StoppedRemovesDynamicHostVolumeClaims","synthetic":true}
   ],
   "behaviors": [
     {
@@ -2887,16 +2908,16 @@
       "surface": "claims",
       "operation_field": "list",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for list that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
         "contract": {"status":"documented","value":"GET /v1/volumes/claims","evidence_refs":["SRC-api"],"test_ids":["DHV-T-147","DHV-T-202","DHV-T-205"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-claims): the query keys claim_id (a prefix of the claim ID), namespace, job_id, task_group, volume_name, next_token and per_page. Wander policy for the server call HostVolume.ListClaims: the request namespace is the one the claim must be in, and a wildcard returns only the namespaces the token may read; the claim ID prefix is matched in the namespace and, for a wildcard, in memory; job_id, task_group and volume_name are exact matches; per_page and next_token paginate on namespace and claim ID, so the order is by namespace then ID whatever the filters are. The HTTP mapping of the keys belongs to the HTTP task.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-147"],"implementation":"implemented"},
-        "outputs": {"status":"observed","value":"Returns 200 and a list, empty when there are no claims. job_id, task_group, volume_name and namespace filter the list; namespace * lists every namespace; an unknown namespace gives an empty list.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-147"]},
-        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes): a token without host-volume-read in the namespace, or in no namespace for a wildcard, gets permission denied; a wildcard token with the capability only in a namespace that does not exist gets an empty list; a bad pagination token or filter is a coded 400.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-147"],"implementation":"implemented"},
-        "auth": {"status":"documented","value":"namespace:host-volume-read","evidence_refs":["SRC-api"],"test_ids":["DHV-T-147"],"implementation":"implemented"},
-        "concurrency": {"status":"requirement","value":"Documented (SRC-api-claims): blocking queries are supported. Wander policy: the query blocks on the index of the claims table, not the volumes table that HostVolume.List reports, so a claim delete wakes it. A table that was never written reports index 1, never 0.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-147"],"implementation":"implemented"},
-        "lifecycle": {"status":"requirement","value":"Wander policy: a claim is listed from its creation until it is deleted, by the claim delete, with its job or with its volume. The list returns the stored claim: its AllocationID is the allocation that created the claim and AllocationIndex is also returned. The public field name is AllocID (SRC-api-claims); the stored field keeps the name AllocationID and the mapping, if any, belongs to the HTTP task.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-147"],"implementation":"implemented"}
+        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-claims): the query keys claim_id (a prefix of the claim ID), namespace, job_id, task_group, volume_name, next_token and per_page. Wander policy for the server call HostVolume.ListClaims: the request namespace is the one the claim must be in, and a wildcard returns only the namespaces the token may read; the claim ID prefix is matched in the namespace and, for a wildcard, in memory; job_id, task_group and volume_name are exact matches; per_page and next_token paginate on namespace and claim ID, so the order is by namespace then ID whatever the filters are. The HTTP list maps claim_id to the prefix, accepts prefix as the same key, and refuses filter.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-147","DHV-T-202","DHV-T-254"],"implementation":"implemented"},
+        "outputs": {"status":"observed","value":"Returns 200 and a list, empty when there are no claims. job_id, task_group, volume_name and namespace filter the list; namespace * lists every namespace; an unknown namespace gives an empty list.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-147","DHV-T-202","DHV-T-158"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes): a token without host-volume-read in the namespace, or in no namespace for a wildcard, gets permission denied; a wildcard token with the capability only in a namespace that does not exist gets an empty list; a filter expression that does not parse, or a claim prefix with a NUL byte, is a coded 400. A next_token that the list never issued is not an error: it is a position in the order of namespace and ID, and the page starts at the first claim at or after it. The HTTP list refuses filter with 400 `filter is not supported for claims` and a claim_id that differs from prefix with 400 `claim_id and prefix differ`.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-155","DHV-T-202","DHV-T-1000"],"implementation":"implemented"},
+        "auth": {"status":"documented","value":"namespace:host-volume-read","evidence_refs":["SRC-api"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Documented (SRC-api-claims): blocking queries are supported. Wander policy: the query blocks on the index of the claims table, not the volumes table that HostVolume.List reports, so a claim delete wakes it. A table that was never written reports index 1, never 0. Each run of the query reads one snapshot.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-1001","DHV-T-205"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim is listed from its creation until it is deleted, by the claim delete or with its job (a purge or job garbage collection). Removing a volume never deletes a claim: a volume delete or deregister is refused with 409 while any claim of the volume exists (owner decision of 2026-11-29). The RPC returns the stored claim, with AllocationID and AllocationIndex; the HTTP reply returns the public fields, with the creating allocation as AllocID and no AllocationIndex (SRC-api-claims).","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-147","DHV-T-156","DHV-T-158","DHV-T-414"],"implementation":"implemented"}
       }
     },
     {
@@ -2904,16 +2925,16 @@
       "surface": "claims",
       "operation_field": "delete",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for delete that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
         "contract": {"status":"observed","value":"DELETE /v1/volumes/claim/:claim_id removes the claim and returns 200 with an empty body. The allocation keeps running and no claim is created until the next placement.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-148","DHV-T-009"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-claims): the claim ID is the last path element and there is no body. Wander policy for the server call HostVolume.DeleteClaim: the claim is looked up by ID in the request namespace; a wildcard namespace is a coded 400 `a claim delete needs a single namespace`, an empty ID is 400 `missing claim ID` and an ID with a NUL byte is 400 `invalid claim ID`. The log entry carries the modify index read with the claim as the compare-and-set value.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-148"],"implementation":"implemented"},
-        "outputs": {"status":"requirement","value":"Documented (SRC-api-claims): an empty response body. Wander policy: the RPC reply carries only the write index of the log entry.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-148"],"implementation":"implemented"},
-        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes). Unknown claim: 404 `claim not found`; the permission check comes first, so the answer never reveals another namespace's claims. This differs from the observed binary, which answered 500 for a missing claim on the plural path (SRC-observe-sticky). A claim an allocation still holds: 409 `claim in use`, defined as any allocation of the claim's namespace, job and task group that is not client-terminal and uses the claim's volume on its node, not only the allocation recorded in the claim; it is checked in the state store apply and again in the RPC before the log entry is written, and the claim stays. A claim rewritten between the read and the apply: 409 `volume changed concurrently, retry`. A region with a server older than 0.1.2: 503 with the version gate text, nothing written. Codes and texts are fixed and carry no identifiers, so they survive forwarding.","evidence_refs":["SRC-observe-sticky","SRC-requirements"],"test_ids":["DHV-T-148"],"implementation":"implemented"},
-        "auth": {"status":"requirement","value":"Documented (SRC-api-claims): namespace:host-volume-write. Wander policy: host-volume-write in the claim's namespace, and no other capability implies it; a wildcard namespace is refused with 400.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-148"],"implementation":"implemented"},
-        "concurrency": {"status":"requirement","value":"Wander policy: the claim delete is a Raft command of type 105 submitted through the version gate. It is a compare-and-set on the claim's modify index and is all-or-nothing; the use rule is checked in the apply, so a replayed or racing entry cannot remove a held claim. Applying the same entry to two fresh state machines gives identical claim tables. No snapshot type is added: types 29 and 30 already persist the claims table and a delete only removes rows.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-148"],"implementation":"implemented"},
-        "lifecycle": {"status":"requirement","value":"Wander policy: deleting a claim does not stop an allocation and creates no claim; the next placement of a sticky group on the volume creates a new one. The claim cannot be deleted while a non-terminal allocation of its group uses the volume, so the delete only frees a claim that nothing holds.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-148"],"implementation":"implemented"}
+        "inputs_defaults": {"status":"requirement","value":"Documented (SRC-api-claims): the claim ID is the last path element and there is no body. Wander policy for the server call HostVolume.DeleteClaim: the claim is looked up by ID in the request namespace; a wildcard namespace is a coded 400 `a claim delete needs a single namespace`, an empty ID is 400 `missing claim ID` and an ID with a NUL byte is 400 `invalid claim ID`. The log entry carries the modify index read with the claim as the compare-and-set value.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-009"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Documented (SRC-api-claims): an empty response body. Wander policy: the RPC reply carries only the write index of the log entry.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-009"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy (the public documentation gives no status codes). Unknown claim: 404 `claim not found`; the permission check comes first, so the answer never reveals another namespace's claims. This differs from the observed binary, which answered 500 for a missing claim on the plural path (SRC-observe-sticky). A claim an allocation still holds: 409 `claim in use`, defined as any allocation of the claim's namespace, job and task group that is not client-terminal and uses the claim's volume on its node, not only the allocation recorded in the claim; it is checked in the state store apply and again in the RPC before the log entry is written, and the claim stays. A claim rewritten or removed between the read and the apply is refused by the compare-and-set in the state store apply and the claim stays as the other writer left it. A region with a server older than 0.1.2: 503 with the version gate text, nothing written. Codes and texts are fixed and carry no identifiers, so they survive forwarding.","evidence_refs":["SRC-observe-sticky","SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-009","DHV-T-1002","DHV-T-1003","DHV-T-1004","DHV-T-1005","DHV-T-1006","DHV-T-160"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Documented (SRC-api-claims): namespace:host-volume-write. Wander policy: host-volume-write in the claim's namespace, and no other capability implies it; a wildcard namespace is refused with 400.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-611","DHV-T-009","DHV-T-514"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the claim delete is a Raft command of type 105 submitted through the version gate. It is a compare-and-set on the claim's modify index and is all-or-nothing; the use rule is checked in the apply, so a replayed or racing entry cannot remove a held claim. Applying the same entry to two fresh state machines gives identical claim tables. No snapshot type is added: types 29 and 30 already persist the claims table and a delete only removes rows.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-1007","DHV-T-160"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: deleting a claim does not stop an allocation and creates no claim; the next placement of a sticky group on the volume creates a new one. The claim cannot be deleted while a non-terminal allocation of its group uses the volume, so the delete only frees a claim that nothing holds.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-1008","DHV-T-1005"],"implementation":"implemented"}
       }
     },
     {
@@ -2921,16 +2942,16 @@
       "surface": "claims",
       "operation_field": "read",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for read that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149"]}
+        "contract": {"status":"requirement","value":"Wander policy: no claim read endpoint is served. The public documentation lists none either (SRC-api-claims limitations). GET /v1/volumes/claim/:id answers 405, GET /v1/volumes/claims/:id and GET /v1/volume/claim/:id answer 404, and one claim is read through the list with claim_id set to its ID, which returns exactly that claim; the CLI `volume claim list <prefix>` shows a single match in full.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-149","DHV-T-009","DHV-T-255"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: a read takes no input of its own. claim_id on the list is the key that selects one claim, by its whole ID or a prefix of it, and an empty claim_id selects every claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149","DHV-T-255"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the claim comes back as one element of the list array, with the public fields, and the 405 and 404 answers carry no claim data.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149","DHV-T-202"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: the claim path answers 405 to a read and the other paths 404; neither names the claim ID. A claim ID that matches nothing gives an empty list, not an error.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-149","DHV-T-009","DHV-T-202"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: nothing is read at the claim path, so no capability is checked there; a read through the list needs host-volume-read in the claim namespace.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-149"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: a read through the list is a blocking query on the claims table index, so a client can wait for a claim to change.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-205","DHV-T-1001"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim can be read through the list from its creation until it is deleted or removed with its job; a deleted claim lists as nothing.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-1008","DHV-T-168"],"implementation":"implemented"}
       }
     },
     {
@@ -2938,16 +2959,16 @@
       "surface": "claims",
       "operation_field": "claim_id",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for claim_id that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"]}
+        "contract": {"status":"documented","value":"Query key claim_id of GET /v1/volumes/claims is a prefix of the claim ID (SRC-api-claims). The HTTP list passes it as the RPC prefix and also accepts prefix.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-150","DHV-T-202"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: an empty value is no filter. In a single namespace the prefix is matched by the ID index, for the wildcard in memory after the namespace filter, so a whole ID is a prefix of itself and matches its claim; claims of one ID in two namespaces both match under the wildcard. The CLI sends the argument as claim_id and never as prefix.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150","DHV-T-255","DHV-T-149"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the claims whose ID starts with the value, in namespace and ID order, with no match giving an empty array (`[]` over HTTP).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150","DHV-T-202"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a claim_id that differs from a prefix given too is 400 `claim_id and prefix differ`; a prefix with a NUL byte is 400 `invalid namespace or prefix`; a prefix that matches nothing is not an error.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-202","DHV-T-155"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the prefix narrows what the token may already read: for a wildcard the namespace filter runs first, so a claim in a namespace without host-volume-read is never matched, whatever the prefix.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150","DHV-T-611"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the prefix is applied inside the blocking query, on the snapshot of each run, so a woken query lists the claims that match at that index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-205","DHV-T-1001"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: nothing is stored about a prefix. The CLI claim delete resolves its argument by this key and deletes by the whole ID it found, so a prefix that matches two claims deletes neither.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-067","DHV-T-260"],"implementation":"implemented"}
       }
     },
     {
@@ -2955,16 +2976,16 @@
       "surface": "claims",
       "operation_field": "namespace",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for namespace that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151"]}
+        "contract": {"status":"documented","value":"Query key namespace of GET /v1/volumes/claims selects the namespace to list; the value * lists every namespace the token may read (SRC-api-claims).","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-151","DHV-T-202"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the request namespace is the one the claim must be in, and the state store treats a namespace as a literal key, so a string prefix of a namespace name matches nothing. A wildcard is resolved in the server to the namespaces the token may read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151","DHV-T-150","DHV-T-202"],"implementation":"implemented"},
+        "outputs": {"status":"observed","value":"namespace * lists every namespace; an unknown namespace gives an empty list.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-147","DHV-T-202"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: an empty namespace or one with a NUL byte is refused by the state store as invalid and written nowhere; a wildcard token with the capability only in a namespace that does not exist gets an empty list; a token without host-volume-read in the namespace gets permission denied.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-151","DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: host-volume-read in the namespace listed; for the wildcard each claim is returned only when the token holds it in the claim namespace, across pages.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150","DHV-T-611"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the namespaces a token may read are resolved inside each run of the blocking query, and a page token holds a namespace and an ID of a readable claim only.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150","DHV-T-1001"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim stays in the namespace of its job for life; a claim delete reaches a claim only in the request namespace, so the same ID in another namespace is untouched and an ID that exists only elsewhere is 404.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-151"],"implementation":"implemented"}
       }
     },
     {
@@ -2972,16 +2993,16 @@
       "surface": "claims",
       "operation_field": "job_id",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for job_id that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152"]}
+        "contract": {"status":"documented","value":"Query key job_id of GET /v1/volumes/claims filters the list to claims whose JobID equals the value (SRC-api-claims).","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-152","DHV-T-202"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: job_id is an exact match, not a prefix, applied in the request namespace and after the namespace filter. An empty value is no filter.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152","DHV-T-147"],"implementation":"implemented"},
+        "outputs": {"status":"observed","value":"job_id filters the list.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-152","DHV-T-147","DHV-T-254"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a value that matches no claim gives an empty list, not an error; the key has no error of its own, and a request is refused only for the reasons of the list itself (permission denied, a bad filter).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152","DHV-T-611"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the key narrows a list the token may already read, so a value held only in a namespace the token cannot read matches nothing: the namespace filter runs before it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-152","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the filter is evaluated inside the blocking query on the snapshot of each run, so a woken query applies it to the claims at the new index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-205","DHV-T-1001"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim lists under the job that created it until the job is purged or garbage collected, which deletes it, and a stop keeps it. A dispatched or periodic child job holds claims under its own ID, so the parent's job_id does not list them.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168","DHV-T-1009","DHV-T-159"],"implementation":"implemented"}
       }
     },
     {
@@ -2989,16 +3010,16 @@
       "surface": "claims",
       "operation_field": "task_group",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for task_group that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153"]}
+        "contract": {"status":"documented","value":"Query key task_group of GET /v1/volumes/claims filters the list to claims whose TaskGroupName equals the value (SRC-api-claims).","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-153","DHV-T-202"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: task_group is an exact match, not a prefix, applied in the request namespace and after the namespace filter. An empty value is no filter.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153","DHV-T-147"],"implementation":"implemented"},
+        "outputs": {"status":"observed","value":"task_group filters the list.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-153","DHV-T-147","DHV-T-254"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a value that matches no claim gives an empty list, not an error; the key has no error of its own, and a request is refused only for the reasons of the list itself (permission denied, a bad filter).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153","DHV-T-611"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the key narrows a list the token may already read, so a value held only in a namespace the token cannot read matches nothing: the namespace filter runs before it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-153","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the filter is evaluated inside the blocking query on the snapshot of each run, so a woken query applies it to the claims at the new index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-205","DHV-T-1001"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim belongs to the one task group that created it; a claim of another group of the same job on the same volume does not suppress a new claim, and the two list under their own group names.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163","DHV-T-164"],"implementation":"implemented"}
       }
     },
     {
@@ -3006,16 +3027,16 @@
       "surface": "claims",
       "operation_field": "volume_name",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for volume_name that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154"]}
+        "contract": {"status":"documented","value":"Query key volume_name of GET /v1/volumes/claims filters the list to claims whose VolumeName equals the value (SRC-api-claims).","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-154","DHV-T-202"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: volume_name is an exact match, not a prefix, applied in the request namespace and after the namespace filter. An empty value is no filter.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154","DHV-T-147"],"implementation":"implemented"},
+        "outputs": {"status":"observed","value":"volume_name filters the list.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-154","DHV-T-147","DHV-T-254"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a value that matches no claim gives an empty list, not an error; the key has no error of its own, and a request is refused only for the reasons of the list itself (permission denied, a bad filter).","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154","DHV-T-611"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the key narrows a list the token may already read, so a value held only in a namespace the token cannot read matches nothing: the namespace filter runs before it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-154","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the filter is evaluated inside the blocking query on the snapshot of each run, so a woken query applies it to the claims at the new index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-205","DHV-T-1001"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: the claim keeps the volume name of the request that created it, and a different volume record of the same name is a different claim, so a claim on one volume does not hide a claim on another of that name.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1010","DHV-T-164"],"implementation":"implemented"}
       }
     },
     {
@@ -3023,16 +3044,16 @@
       "surface": "claims",
       "operation_field": "pagination",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for pagination that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155"]}
+        "contract": {"status":"documented","value":"Query keys per_page and next_token of GET /v1/volumes/claims page the list (SRC-api-claims); the next token is returned in the X-Nomad-NextToken header.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-155","DHV-T-202"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the list always iterates the ID index, so the order is by namespace then claim ID whatever the filters are. The token is the namespace and ID of the first claim of the next page; the page starts at the first claim at or after it. A per_page that is absent or not a number leaves the list unpaged.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155","DHV-T-1000","DHV-T-202"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: each page holds at most per_page claims in order; the token is empty on the last page, and the pages together hold every claim once.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-202","DHV-T-147","DHV-T-150"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a next_token that the list never issued is not an error; a filter expression that does not parse is a coded 400 and the HTTP list refuses filter with 400. A page of an unreadable namespace is never reached.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155","DHV-T-1000","DHV-T-202"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the namespace filter runs before the page token is built, so a token never names a claim of a namespace without host-volume-read, and pages of a wildcard list hold readable claims only.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: a token is a key and not a snapshot, so claims created or deleted between two pages change what follows the key and never invalidate it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155","DHV-T-1000"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: nothing is stored about a page: the server keeps no cursor, and a token needs no clean-up.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-155","DHV-T-150"],"implementation":"implemented"}
       }
     },
     {
@@ -3040,16 +3061,16 @@
       "surface": "claims",
       "operation_field": "AllocID",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for AllocID that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-156"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-156"]},
-        "outputs": {"status":"requirement","value":"Wander policy: the stored claim field is AllocationID, the allocation that created the claim, and it is not updated when a replacement allocation reuses the claim. The public documentation names the field AllocID (SRC-api-claims). The server RPC returns the stored name; renaming it or adding a JSON mapping belongs to the HTTP task.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-156"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-156"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-156"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-156"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-156"]}
+        "contract": {"status":"documented","value":"AllocID is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the allocation that created the claim.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: AllocID is not an input of any claim call. It is set from the first allocation placed on the volume by the plan that creates the claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-156","DHV-T-164"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the stored claim field is AllocationID, the allocation that created the claim, and it is not updated when a replacement allocation reuses the claim. The public documentation names the field AllocID (SRC-api-claims). The server RPC returns the stored name; the HTTP list maps it to AllocID and returns no AllocationID key.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-156","DHV-T-158","DHV-T-164"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to AllocID: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-156"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: AllocID is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so AllocID cannot change under a reader. Two plans placing on one volume at once give one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: AllocID stays the creating allocation for the life of the claim, also when that allocation ends and a replacement holds the claim; a claim deleted and made again names the allocation of the new placement.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-1006","DHV-T-1008"],"implementation":"implemented"}
       }
     },
     {
@@ -3057,16 +3078,16 @@
       "surface": "claims",
       "operation_field": "CreateIndex",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for CreateIndex that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157"]}
+        "contract": {"status":"documented","value":"CreateIndex is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the Raft index at which the claim was created.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-157","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: CreateIndex is not an input of any claim call. It is the index of the plan apply that wrote the claim, set by the state store; a caller-supplied value other than zero is refused.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-157","DHV-T-161"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: CreateIndex equals the index of the plan apply, which is also the CreateIndex of the allocations of that plan, and it does not change afterwards.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-157","DHV-T-164","DHV-T-1011","DHV-T-156"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to CreateIndex: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-157"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: CreateIndex is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so CreateIndex cannot change under a reader. Two plans placing on one volume at once give one claim. A restore from a snapshot keeps it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: CreateIndex is the plan apply index from creation until the claim is deleted; a later placement on the volume leaves it, and a claim made again after a delete has the later plan index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-1008","DHV-T-1011"],"implementation":"implemented"}
       }
     },
     {
@@ -3074,16 +3095,16 @@
       "surface": "claims",
       "operation_field": "ID",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for ID that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158"]}
+        "contract": {"status":"documented","value":"ID is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the identifier of the claim, the last element of the delete path and the key of claim_id.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-158","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: ID is not an input of any claim call. The leader generates a UUID for each claim when it builds the plan result, so that applying the log is deterministic; a claim delete names it in the path.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158","DHV-T-163"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: ID is a non-empty string, unique within the namespace, and the value that claim_id matches by prefix.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-158","DHV-T-163","DHV-T-150"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to ID: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A claim delete with an empty ID is 400 `missing claim ID`, one with a NUL byte is 400 `invalid claim ID` and an unknown one is 404 `claim not found`. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-158","DHV-T-148","DHV-T-009"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: ID is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so ID cannot change under a reader. Two plans placing on one volume at once give one claim. The same log entry gives identical claim tables on two machines.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim keeps its ID from creation until it is deleted; a claim made again after a delete gets a new ID, and the same ID may exist in two namespaces.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1008","DHV-T-150"],"implementation":"implemented"}
       }
     },
     {
@@ -3091,16 +3112,16 @@
       "surface": "claims",
       "operation_field": "JobID",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for JobID that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159"]}
+        "contract": {"status":"documented","value":"JobID is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the ID of the job whose group holds the claim.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-159","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: JobID is not an input of any claim call. It is the ID of the job of the allocation placed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159","DHV-T-164"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: JobID is the ID of the job in the claim namespace, and a dispatched or periodic child job holds claims under its own ID.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-159","DHV-T-152","DHV-T-147"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to JobID: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-159"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: JobID is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so JobID cannot change under a reader. Two plans placing on one volume at once give one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim is removed in the transaction that removes its job, by a purge or by job garbage collection, and only that job's claims go; a stop keeps them. A plan applied after the job is gone writes no claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159","DHV-T-168","DHV-T-1012","DHV-T-1009"],"implementation":"implemented"}
       }
     },
     {
@@ -3108,16 +3129,16 @@
       "surface": "claims",
       "operation_field": "ModifyIndex",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for ModifyIndex that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160"]}
+        "contract": {"status":"documented","value":"ModifyIndex is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the Raft index at which the claim was last written.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-160","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: ModifyIndex is not an input of any claim call. It is set by the state store at the write; a claim delete presents it as the compare-and-set value.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-160","DHV-T-1007"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a claim is written once, so ModifyIndex equals CreateIndex, and it is the index a claim delete must present.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-160","DHV-T-1011","DHV-T-156"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to ModifyIndex: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A delete that presents another ModifyIndex is refused in the apply with the compare-and-set error and the claim stays. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-160"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: ModifyIndex is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so ModifyIndex cannot change under a reader. Two plans placing on one volume at once give one claim. The claim delete compares it with the stored value in the apply, so a claim rewritten since the read is refused.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164","DHV-T-160","DHV-T-1007"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: ModifyIndex is the plan apply index from creation, and a later placement leaves it; the claims table index moves to the index of a delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-160","DHV-T-1007"],"implementation":"implemented"}
       }
     },
     {
@@ -3125,16 +3146,16 @@
       "surface": "claims",
       "operation_field": "Namespace",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for Namespace that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161"]}
+        "contract": {"status":"documented","value":"Namespace is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the namespace of the claim.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-161","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: Namespace is not an input of any claim call. It is the namespace of the job; the request namespace of a list or delete only selects claims.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-161","DHV-T-151"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: Namespace is the namespace of the claim and of the volume record it names, and the claim is listed only for readers of that namespace.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-161","DHV-T-151","DHV-T-156","DHV-T-150"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to Namespace: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A claim whose namespace differs from that of its volume is refused by the state store and nothing is written. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-161"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: Namespace is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so Namespace cannot change under a reader. Two plans placing on one volume at once give one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: Namespace is fixed for the life of the claim; a delete reaches it only through its own namespace.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-148","DHV-T-151"],"implementation":"implemented"}
       }
     },
     {
@@ -3142,16 +3163,16 @@
       "surface": "claims",
       "operation_field": "TaskGroupName",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for TaskGroupName that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162"]}
+        "contract": {"status":"documented","value":"TaskGroupName is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the name of the task group whose placement created the claim.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-162","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: TaskGroupName is not an input of any claim call. It is the group of the allocation placed.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-162","DHV-T-163"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: TaskGroupName is a non-empty string, the group that holds the claim, and a claim is held only by allocations of that group.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-162","DHV-T-152","DHV-T-1013"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to TaskGroupName: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A claim with an empty TaskGroupName is refused as invalid and nothing is written. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-162"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: TaskGroupName is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so TaskGroupName cannot change under a reader. Two plans placing on one volume at once give one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim keeps its group for life; a claim of another group on the same volume is a separate claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163","DHV-T-1005"],"implementation":"implemented"}
       }
     },
     {
@@ -3159,16 +3180,16 @@
       "surface": "claims",
       "operation_field": "VolumeID",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for VolumeID that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"]}
+        "contract": {"status":"documented","value":"VolumeID is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the ID of the volume record the claim is on.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-163","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: VolumeID is not an input of any claim call. It is the ID the node advertises for the volume the allocation is placed on.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-163"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: VolumeID is the ID of the dynamic host volume record, in the claim namespace, and a claim is not made for a volume that is gone or is being deleted.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-163","DHV-T-164","DHV-T-156"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to VolumeID: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A claim for a volume that is missing or deleting is skipped by the plan apply and the allocations are kept. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-163","DHV-T-420","DHV-T-1010"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: VolumeID is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so VolumeID cannot change under a reader. Two plans placing on one volume at once give one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim keeps its volume ID for life and blocks the delete and deregister of that volume with 409 while it exists; the claim is deleted first, and then the volume can go.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-414","DHV-T-1014","DHV-T-420"],"implementation":"implemented"}
       }
     },
     {
@@ -3176,16 +3197,16 @@
       "surface": "claims",
       "operation_field": "VolumeName",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for VolumeName that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"]}
+        "contract": {"status":"documented","value":"VolumeName is a field of each claim object in the reply of GET /v1/volumes/claims (SRC-api-claims). It is the name of the volume as the job requested it.","evidence_refs":["SRC-api-claims"],"test_ids":["DHV-T-164","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: VolumeName is not an input of any claim call. It is the source of the sticky volume request of the group.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: VolumeName is the source named by the volume request, which equals the name of the volume record, and the plan apply skips a claim whose name differs from the record.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-152","DHV-T-158"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to VolumeName: the server sets it when the claim is created and never reads it from a caller, so a request cannot give it a bad value. A claim whose name differs from its volume record is skipped by the plan apply and the allocations are kept. A token without host-volume-read gets permission denied before any claim is read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-164","DHV-T-1010"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: VolumeName is read with the claim under host-volume-read in the claim namespace, which host-volume-create, host-volume-register and host-volume-write imply; no capability is checked per field. Nothing writes it, so no write capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-150"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: claims are written only by the plan applier, in the same transaction as the allocations of the plan, and by the claim delete; a claim is never updated, so VolumeName cannot change under a reader. Two plans placing on one volume at once give one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-164"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: a claim keeps its volume name for life; a volume of the same name on another node is a different claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1010","DHV-T-1015"],"implementation":"implemented"}
       }
     },
     {
@@ -3193,16 +3214,16 @@
       "surface": "claims",
       "operation_field": "allocation-index",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for allocation-index that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165"]}
+        "contract": {"status":"requirement","value":"Wander policy: AllocationIndex is the name index of the allocation that created the claim, as in the allocation name job.group[index]. The public documentation does not list it: the RPC returns it and the HTTP list leaves it out.","evidence_refs":["SRC-api-claims","SRC-requirements"],"test_ids":["DHV-T-165","DHV-T-158","DHV-T-156"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the plan applier sets it from the name of the allocation placed; a caller supplies nothing. It is zero for the first allocation of a group.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-163"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the RPC list returns it as a number and the HTTP list returns no AllocationIndex key.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-158","DHV-T-156"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error belongs to the field. A write that changes it on a stored claim conflicts and writes nothing, because it is part of the claim identity.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-165","DHV-T-611"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the RPC returns it under host-volume-read with the claim; the HTTP reply never carries it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-156"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: it is written with the claim by the plan applier and never updated, so a concurrent reader sees the value of creation.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-409","DHV-T-165"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: it stays with the claim for life; a later placement on the volume leaves the claim, and so the index, as it was.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-165"],"implementation":"implemented"}
       }
     },
     {
@@ -3210,16 +3231,16 @@
       "surface": "claims",
       "operation_field": "replacement",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for replacement that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"observed","value":"A replacement, a destructive job update and a re-run after a job stop are placed on the claimed volume. When the node of a claimed volume that no allocation of the group uses is ineligible, the allocation is not placed on another volume and reports the missing compatible host volumes reason; it is placed on the claimed volume when the node is eligible again.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-166"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-166"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-166"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-166"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-166"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-166"]},
-        "lifecycle": {"status":"observed","value":"After the claim was deleted, or the claimed volume was deleted, the next placement used another volume of the same name and a claim was created for it. The claim on the deleted volume stayed listed.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-166"]}
+        "contract": {"status":"observed","value":"A replacement, a destructive job update and a re-run after a job stop are placed on the claimed volume. When the node of a claimed volume that no allocation of the group uses is ineligible, the allocation is not placed on another volume and reports the missing compatible host volumes reason; it is placed on the claimed volume when the node is eligible again.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-166","DHV-T-610","DHV-T-1016","DHV-T-1015","DHV-T-810"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: a replacement takes no input of its own. It follows the sticky request of its group, and the rule applies while a claim of the group on the source has a volume that exists and no live allocation of the group uses it.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-166","DHV-T-1017"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a replacement that cannot be placed on the claimed volume is not placed anywhere, and the failed group reports the existing missing compatible host volumes reason, which names no volume ID.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1016","DHV-T-810"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: there is no error status. The scheduler reports the filter reason, and the plan applier rejects a plan that places the group on another volume while a claim is free, with the fixed reason `dynamic host volume sticky claim`, naming nothing.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1018","DHV-T-1016"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a replacement is made by the scheduler and the plan applier and takes no caller capability; the only way to let the group leave its volume is a claim delete, which needs host-volume-write.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-611","DHV-T-1018"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the claim view is read again for every placement, with the stops and earlier placements of the plan applied, and the plan applier checks each placement against the snapshot plus the plan. Two plans placing on one volume at once give one claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1017","DHV-T-412","DHV-T-1018","DHV-T-409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Observed (SRC-observe-sticky): after the claim was deleted, or the claimed volume was deleted, the next placement used another volume of the same name and a claim was created for it; the claim on the deleted volume stayed listed. Wander differs on the volume delete: it is refused with 409 while any claim of the volume exists, so a claim is never left naming a removed volume. The claim has to be deleted first, and then the next placement goes to another volume of the name and gets a new claim.","evidence_refs":["SRC-observe-sticky","SRC-requirements"],"test_ids":["DHV-T-414","DHV-T-1014","DHV-T-1008","DHV-T-182"],"implementation":"implemented"}
       }
     },
     {
@@ -3227,16 +3248,16 @@
       "surface": "claims",
       "operation_field": "scaling",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for scaling that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
         "contract": {"status":"requirement","value":"Wander must not block a sticky group's scale-up when every claim of the group is held by its own live allocations: each new allocation may use any ready volume of the name that passes the other checks, claimed or not, with no preference for an unclaimed volume. A group with no claims is placed the same way.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167"],"implementation":"implemented"},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167"]}
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: a scale is a change of the group count on the job; it adds no input to the claims. The observed binary preferred an unclaimed volume for a new allocation; Wander has no such preference, as the provenance records; the scale-up test places both new allocations with no failed group.","evidence_refs":["SRC-observe-sticky","SRC-requirements"],"test_ids":["DHV-T-167"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Observed (SRC-observe-sticky): scaling from 1 to 3 with two volumes placed one allocation on the unclaimed volume with a new claim and one on an already claimed volume with no new claim; scaling down kept the claims. Wander places the new allocations on either volume, and a claim is made only when a placement lands on a volume the group has no claim on.","evidence_refs":["SRC-observe-sticky","SRC-requirements"],"test_ids":["DHV-T-167","DHV-T-164"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a scale-up with free claims is not an error and a group whose claims are all held is not blocked; only a group with a free claim on an unavailable volume waits with the missing compatible host volumes reason.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-167","DHV-T-1016"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a scale is authorised by the job ACLs, and claims are made by the plan applier from the plan and never by the caller, so claims add no permission check to scaling.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-611"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: two placements on one new volume in one plan, or in two plans queued together, give one claim; the plan applier re-checks each placement against the snapshot plus the plan.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-164","DHV-T-409"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: scaling down keeps the claims, and a claim made on scale-up lives until it is deleted or its job is removed.","evidence_refs":["SRC-observe-sticky","SRC-requirements"],"test_ids":["DHV-T-168","DHV-T-164"],"implementation":"implemented"}
       }
     },
     {
@@ -3244,16 +3265,16 @@
       "surface": "claims",
       "operation_field": "purge",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for purge that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168"]},
-        "lifecycle": {"status":"observed","value":"A job stop keeps the claims. A purge removes the claims of the job at once.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-168"]}
+        "contract": {"status":"observed","value":"A job stop keeps the claims. A purge removes the claims of the job at once.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-168","DHV-T-159","DHV-T-1009"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the purge flag of the job deregister is the only input; the claims of the job are named by the job ID and namespace of the request, and no claim ID is given.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168","DHV-T-1009"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the job and its claims are gone from state in one transaction, and the claims table index moves to the index of the purge only when the job held a claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-168","DHV-T-159","DHV-T-1019"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error of its own; a purge that is refused for its own reasons (permission denied) leaves the claims. A plan applied after a purge writes its allocations and no claim, so a plan racing a purge leaves no claim that nothing would remove.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1009","DHV-T-1012"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: a purge needs submit-job in the namespace like any job purge, and host-volume-write does not stand in for it; no claim capability is checked, because the claims go with the job.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1009"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the claims are deleted in the same transaction as the job, so no reader sees the job without its claims; a plan applied after the purge is skipped for its claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-159","DHV-T-1012"],"implementation":"implemented"},
+        "lifecycle": {"status":"observed","value":"A job stop keeps the claims. A purge removes the claims of the job at once.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-168","DHV-T-169","DHV-T-1009"],"implementation":"implemented"}
       }
     },
     {
@@ -3261,16 +3282,16 @@
       "surface": "claims",
       "operation_field": "garbage-collection",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for garbage-collection that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169"]},
-        "lifecycle": {"status":"observed","value":"After a job stop followed by a forced garbage collection, the job and its claims are gone.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-169"]}
+        "contract": {"status":"observed","value":"After a job stop followed by a forced garbage collection, the job and its claims are gone.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-169","DHV-T-1020"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: job garbage collection takes no claim input; it collects a stopped job by the usual age and evaluation rules and submits the batch deregister, which removes the claims of each purged job.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169","DHV-T-1020"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: a collected job leaves no claim, and a job that was only stopped keeps its claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169","DHV-T-168"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: no error of its own; a claim of a job that is not collected is untouched. Node garbage collection removes neither volume records nor claims.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169","DHV-T-803"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: collection is run by the leader through the core scheduler and takes no caller input for claims; the claims go with the job, so no claim capability applies.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-1020","DHV-T-169"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the batch deregister is one Raft entry that deletes each job and its claims in one transaction, and a plan applied after it writes no claim.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-169","DHV-T-1012"],"implementation":"implemented"},
+        "lifecycle": {"status":"observed","value":"After a job stop followed by a forced garbage collection, the job and its claims are gone.","evidence_refs":["SRC-observe-sticky"],"test_ids":["DHV-T-169","DHV-T-1020","DHV-T-159"],"implementation":"implemented"}
       }
     },
     {
@@ -3278,16 +3299,16 @@
       "surface": "claims",
       "operation_field": "confirmation",
       "prd_refs": ["US-010","6.5"],
-      "implementation_status": "unresolved",
-      "unresolved_questions": ["What are the exact inputs/defaults, output, error/status, ACL, concurrency, and lifecycle rules for confirmation that remain null? Consult permitted evidence before implementation."],
+      "implementation_status": "implemented",
+      "unresolved_questions": [],
       "assertions": {
-        "contract": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170"]},
-        "inputs_defaults": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170"]},
-        "outputs": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170"]},
-        "errors": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170"]},
-        "auth": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170"]},
-        "concurrency": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170"]},
-        "lifecycle": {"status":"unresolved","value":null,"evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170"]}
+        "contract": {"status":"requirement","value":"Wander policy: the confirmation is a CLI prompt and nothing else. `volume claim delete` shows the claim, asks `[y/N]` and deletes only on an exact y, unless -y is given; without a terminal and without -y it exits 1 and sends nothing. The HTTP API has no confirmation: a DELETE is unconditional apart from the permission and in-use checks.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-067","DHV-T-259","DHV-T-009"],"implementation":"implemented"},
+        "inputs_defaults": {"status":"requirement","value":"Wander policy: the argument is a claim ID or prefix, resolved first with the list; -y skips the prompt; -namespace selects the namespace and * resolves in every one, deleting in the namespace of the claim found.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-067","DHV-T-261","DHV-T-259"],"implementation":"implemented"},
+        "outputs": {"status":"requirement","value":"Wander policy: the prompt shows the claim, the loss of stickiness, and `[y/N]`; a delete prints `Task group host volume claim <id> successfully deleted` and a refusal prints `Cancelling claim delete` and exits 0.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-067","DHV-T-259"],"implementation":"implemented"},
+        "errors": {"status":"requirement","value":"Wander policy: a prefix that matches several claims, or none, exits 1 with no delete; a server refusal (403, 404, 409) exits 1 with Error deleting claim and the server text, and no success line.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170","DHV-T-260","DHV-T-261"],"implementation":"implemented"},
+        "auth": {"status":"requirement","value":"Wander policy: the prompt checks nothing: the permission is the server host-volume-write check, and the lookup for the prompt needs host-volume-read.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-261","DHV-T-009","DHV-T-611"],"implementation":"implemented"},
+        "concurrency": {"status":"requirement","value":"Wander policy: the prompt takes no lock, so a claim deleted or taken up by an allocation after it was resolved is answered by the server with 404 or 409 and the command reports that answer; the delete itself is a compare-and-set on the modify index.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-170","DHV-T-160","DHV-T-148"],"implementation":"implemented"},
+        "lifecycle": {"status":"requirement","value":"Wander policy: nothing is stored about a confirmation; declining deletes nothing, and the allocation keeps running after a confirmed delete.","evidence_refs":["SRC-requirements"],"test_ids":["DHV-T-259","DHV-T-067"],"implementation":"implemented"}
       }
     },
     {
