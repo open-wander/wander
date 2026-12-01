@@ -21,6 +21,9 @@ package integration
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -36,10 +39,8 @@ import (
 // -------------------------------------------------------------------------
 
 const (
-	// oldVersion and newVersion are the core versions of the release the
-	// cluster starts on and of the checkout.
+	// oldVersion is the release the cluster starts on.
 	oldVersion = "0.1.1"
-	newVersion = "0.1.2"
 
 	// checkoutBinary is where node/Dockerfile.upgrade keeps the checkout's
 	// binary.
@@ -71,6 +72,24 @@ const (
 	// stabilisation, after an upgrade step.
 	upgradeTimeout = 3 * time.Minute
 )
+
+// newVersion is the core version of the checkout, without its prerelease,
+// read from version/version.go so that the test follows the version on the
+// branch. This module does not import the root module.
+var newVersion = checkoutVersion()
+
+// checkoutVersion returns the Version that ../version/version.go sets.
+func checkoutVersion() string {
+	src, err := os.ReadFile(filepath.Join("..", "version", "version.go"))
+	if err != nil {
+		panic(fmt.Sprintf("read checkout version: %v", err))
+	}
+	m := regexp.MustCompile(`(?m)^\s*Version\s*=\s*"([^"]+)"`).FindSubmatch(src)
+	if m == nil {
+		panic("version/version.go sets no Version")
+	}
+	return string(m[1])
+}
 
 // -------------------------------------------------------------------------
 // RUN STATE
@@ -115,7 +134,7 @@ func via(t *testing.T, except ...string) (string, *api.Client) {
 }
 
 // coreOf returns the major.minor.patch of a version, without a "v" or a
-// prerelease: the checkout reports 0.1.2-dev.
+// prerelease: the checkout reports, for example, 0.2.0-dev.
 func coreOf(v string) string {
 	v = strings.TrimPrefix(v, "v")
 	if i := strings.IndexAny(v, "-+"); i >= 0 {
