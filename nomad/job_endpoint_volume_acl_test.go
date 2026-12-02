@@ -4,7 +4,6 @@
 package nomad
 
 import (
-	"strings"
 	"testing"
 
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
@@ -128,62 +127,251 @@ func TestJobEndpoint_Register_HostVolumeMountACL(t *testing.T) {
 	}
 }
 
-// Only Job.Register checks the mount capabilities. Job.Plan needs submit-job
-// alone and Job.Validate needs read-job alone, so a token that cannot mount the
-// volume can still plan and validate the job, and the same job is refused when
-// it is registered.
-func TestJobEndpoint_PlanAndValidate_HostVolumeMountNotChecked(t *testing.T) {
+// Wander policy (owner decision 2026-12-02): Job.Plan and Job.Validate check
+// the mount capabilities as Job.Register does. A token that may submit (plan)
+// or read (validate) but cannot mount the volume is refused with the fixed
+// permission error, which names no volume, and nothing is planned. Every
+// refusal here has a twin that differs only in the mount capability.
+func TestJobEndpoint_PlanAndValidate_VolumeMountACL(t *testing.T) {
 	ci.Parallel(t)
 
-	s1, _, cleanupS1 := TestACLServer(t, func(c *Config) {
+	s1, root, cleanupS1 := TestACLServer(t, func(c *Config) {
 		c.NumSchedulers = 0 // Prevent automatic dequeue
 	})
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	submitPolicy := mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob, acl.NamespaceCapabilitySubmitJob})
-	submit := mock.CreatePolicyAndToken(t, s1.State(), 1001, "submit", submitPolicy).SecretID
-	readOnly := mock.CreatePolicyAndToken(t, s1.State(), 1002, "read-job",
-		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob})).SecretID
-	listOnly := mock.CreatePolicyAndToken(t, s1.State(), 1003, "list-jobs",
-		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityListJobs})).SecretID
+	nsPolicy := func(caps ...string) string {
+		return mock.NamespacePolicy(structs.DefaultNamespace, "", caps)
+	}
+	submit := nsPolicy(acl.NamespaceCapabilityReadJob, acl.NamespaceCapabilitySubmitJob)
+	read := nsPolicy(acl.NamespaceCapabilityReadJob)
+	csiMount := mock.PluginPolicy("read") + nsPolicy(acl.NamespaceCapabilityCSIMountVolume)
+	n := uint64(1000)
+	token := func(name, policy string) string {
+		n++
+		return mock.CreatePolicyAndToken(t, s1.State(), n, name, policy).SecretID
+	}
+	rw := func() string {
+		return mock.HostVolumePolicy("data-a", "", []string{acl.HostVolumeCapabilityMountReadWrite})
+	}
+	ro := func() string {
+		return mock.HostVolumePolicy("data-a", "", []string{acl.HostVolumeCapabilityMountReadOnly})
+	}
+
+	tokens := map[string]string{
+		"management":         root.SecretID,
+		"submit":             token("submit", submit),
+		"submit rw":          token("submit-rw", submit+rw()),
+		"submit ro":          token("submit-ro", submit+ro()),
+		"submit csi":         token("submit-csi", submit+csiMount),
+		"submit csi no plug": token("submit-csi-noplugin", submit+nsPolicy(acl.NamespaceCapabilityCSIMountVolume)),
+		"read":               token("read", read),
+		"read rw":            token("read-rw", read+rw()),
+		"read ro":            token("read-ro", read+ro()),
+		"read csi":           token("read-csi", read+csiMount),
+		"read csi no plug":   token("read-csi-noplugin", read+nsPolicy(acl.NamespaceCapabilityCSIMountVolume)),
+		"list":               token("list", nsPolicy(acl.NamespaceCapabilityListJobs)+rw()),
+	}
+
+	const (
+		private       = structs.VolumeMountPropagationPrivate
+		bidirectional = structs.VolumeMountPropagationBidirectional
+	)
+	hostJob := func(readOnly bool, propagation string) func() *structs.Job {
+		return func() *structs.Job { return hostVolumeMountJob("data-a", readOnly, false, propagation) }
+	}
+	csiJob := func() *structs.Job {
+		job := mock.Job()
+		tg := job.TaskGroups[0]
+		tg.Volumes = map[string]*structs.VolumeRequest{
+			"data": {Type: structs.VolumeTypeCSI, Source: "csi-vol", AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
+				AccessMode: structs.CSIVolumeAccessModeMultiNodeReader, ReadOnly: true},
+		}
+		tg.Tasks[0].VolumeMounts = []*structs.VolumeMount{{Volume: "data", Destination: "/data"}}
+		return job
+	}
+
+	cases := []struct {
+		name  string
+		job   func() *structs.Job
+		plan  string // token for Job.Plan
+		check string // token for Job.Validate
+		allow bool
+	}{
+		{"rw host, no mount capability", hostJob(false, private), "submit", "read", false},
+		{"rw host, mount-readwrite", hostJob(false, private), "submit rw", "read rw", true},
+		{"rw host, mount-readonly only", hostJob(false, private), "submit ro", "read ro", false},
+		{"ro host, mount-readonly", hostJob(true, private), "submit ro", "read ro", true},
+		{"ro host, mount-readwrite", hostJob(true, private), "submit rw", "read rw", true},
+		{"ro host, no mount capability", hostJob(true, private), "submit", "read", false},
+		{"bidirectional host, mount-readonly only", hostJob(true, bidirectional), "submit ro", "read ro", false},
+		{"bidirectional host, mount-readwrite", hostJob(false, bidirectional), "submit rw", "read rw", true},
+		{"management", hostJob(false, bidirectional), "management", "management", true},
+		{"csi, no csi-mount-volume", csiJob, "submit", "read", false},
+		{"csi, csi-mount-volume without plugin read", csiJob, "submit csi no plug", "read csi no plug", false},
+		{"csi, csi-mount-volume and plugin read", csiJob, "submit csi", "read csi", true},
+	}
 
 	codec := rpcClient(t, s1)
 	write := func(job *structs.Job, token string) structs.WriteRequest {
-		return structs.WriteRequest{Region: "global", Namespace: job.Namespace, AuthToken: token}
+		return structs.WriteRequest{Region: "global", Namespace: job.Namespace, AuthToken: tokens[token]}
 	}
 
-	t.Run("plan", func(t *testing.T) {
-		job := hostVolumeMountJob("data-a", false, false, structs.VolumeMountPropagationBidirectional)
-		var resp structs.JobPlanResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Plan",
-			&structs.JobPlanRequest{Job: job, WriteRequest: write(job, submit)}, &resp))
+	for _, tc := range cases {
+		t.Run("plan: "+tc.name, func(t *testing.T) {
+			job := tc.job()
+			var resp structs.JobPlanResponse
+			err := msgpackrpc.CallWithCodec(codec, "Job.Plan",
+				&structs.JobPlanRequest{Job: job, Diff: true, WriteRequest: write(job, tc.plan)}, &resp)
+			if tc.allow {
+				must.NoError(t, err)
+				must.NotNil(t, resp.Annotations)
+				return
+			}
+			must.EqError(t, err, structs.ErrPermissionDenied.Error())
+			must.StrNotContains(t, err.Error(), "data-a")
+			must.Nil(t, resp.Diff)
+			must.Nil(t, resp.Annotations)
+		})
 
+		t.Run("validate: "+tc.name, func(t *testing.T) {
+			job := tc.job()
+			var resp structs.JobValidateResponse
+			err := msgpackrpc.CallWithCodec(codec, "Job.Validate",
+				&structs.JobValidateRequest{Job: job, WriteRequest: write(job, tc.check)}, &resp)
+			if tc.allow {
+				must.NoError(t, err)
+				must.Eq(t, "", resp.Error)
+				return
+			}
+			must.EqError(t, err, structs.ErrPermissionDenied.Error())
+			must.StrNotContains(t, err.Error(), "data-a")
+			must.Eq(t, "", resp.Error)
+			must.SliceEmpty(t, resp.ValidationErrors)
+		})
+	}
+
+	t.Run("namespace check still applies", func(t *testing.T) {
+		job := hostVolumeMountJob("data-a", false, false, bidirectional)
+		var plan structs.JobPlanResponse
 		err := msgpackrpc.CallWithCodec(codec, "Job.Plan",
-			&structs.JobPlanRequest{Job: job, WriteRequest: write(job, readOnly)}, &resp)
+			&structs.JobPlanRequest{Job: job, WriteRequest: write(job, "read rw")}, &plan)
+		must.EqError(t, err, structs.ErrPermissionDenied.Error())
+
+		var val structs.JobValidateResponse
+		err = msgpackrpc.CallWithCodec(codec, "Job.Validate",
+			&structs.JobValidateRequest{Job: job, WriteRequest: write(job, "list")}, &val)
 		must.EqError(t, err, structs.ErrPermissionDenied.Error())
 	})
 
-	t.Run("validate", func(t *testing.T) {
-		job := hostVolumeMountJob("data-a", false, false, structs.VolumeMountPropagationBidirectional)
-		var resp structs.JobValidateResponse
-		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Validate",
-			&structs.JobValidateRequest{Job: job, WriteRequest: write(job, readOnly)}, &resp))
-		must.Eq(t, "", resp.Error)
+	// Validation runs before the mount check, as in Job.Register, so an
+	// invalid job gets its validation text and never reaches the mount check
+	// with a mount that names an undefined volume.
+	t.Run("invalid job is answered with the validation text", func(t *testing.T) {
+		undefined := hostVolumeMountJob("data-a", false, false, bidirectional)
+		undefined.TaskGroups[0].Tasks[0].VolumeMounts[0].Volume = "missing"
+		emptySource := hostVolumeMountJob("", false, false, private)
 
-		err := msgpackrpc.CallWithCodec(codec, "Job.Validate",
-			&structs.JobValidateRequest{Job: job, WriteRequest: write(job, listOnly)}, &resp)
-		must.EqError(t, err, structs.ErrPermissionDenied.Error())
+		for name, job := range map[string]*structs.Job{"undefined volume": undefined, "empty source": emptySource} {
+			var resp structs.JobValidateResponse
+			err := msgpackrpc.CallWithCodec(codec, "Job.Validate",
+				&structs.JobValidateRequest{Job: job, WriteRequest: write(job, "read")}, &resp)
+			must.NoError(t, err, must.Sprint(name))
+			must.NotEq(t, "", resp.Error, must.Sprint(name))
+			must.SliceNotEmpty(t, resp.ValidationErrors, must.Sprint(name))
+		}
 	})
 
 	t.Run("register is refused for the same token and job", func(t *testing.T) {
-		job := hostVolumeMountJob("data-a", false, false, structs.VolumeMountPropagationBidirectional)
+		job := hostVolumeMountJob("data-a", false, false, bidirectional)
 		var resp structs.JobRegisterResponse
 		err := msgpackrpc.CallWithCodec(codec, "Job.Register",
-			&structs.JobRegisterRequest{Job: job, WriteRequest: write(job, submit)}, &resp)
+			&structs.JobRegisterRequest{Job: job, WriteRequest: write(job, "submit")}, &resp)
 		must.EqError(t, err, structs.ErrPermissionDenied.Error())
-		must.False(t, strings.Contains(err.Error(), "data-a"))
+		must.StrNotContains(t, err.Error(), "data-a")
 	})
+}
+
+// With ACLs disabled neither endpoint checks the mounts.
+func TestJobEndpoint_PlanAndValidate_VolumeMountACLDisabled(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+	codec := rpcClient(t, s1)
+
+	job := hostVolumeMountJob("data-a", false, false, structs.VolumeMountPropagationBidirectional)
+	write := structs.WriteRequest{Region: "global", Namespace: job.Namespace}
+
+	var plan structs.JobPlanResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Plan",
+		&structs.JobPlanRequest{Job: job, WriteRequest: write}, &plan))
+
+	var val structs.JobValidateResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Validate",
+		&structs.JobValidateRequest{Job: job, WriteRequest: write}, &val))
+	must.Eq(t, "", val.Error)
+}
+
+func TestJobEndpoint_allowVolumeMounts(t *testing.T) {
+	ci.Parallel(t)
+
+	aclFor := func(rules ...string) *acl.ACL {
+		var policies []*acl.Policy
+		for _, r := range rules {
+			p, err := acl.Parse(r)
+			must.NoError(t, err)
+			policies = append(policies, p)
+		}
+		a, err := acl.NewACL(false, policies)
+		must.NoError(t, err)
+		return a
+	}
+	ns := structs.DefaultNamespace
+	csi := aclFor(mock.NamespacePolicy(ns, "", []string{acl.NamespaceCapabilityCSIMountVolume}), mock.PluginPolicy("read"))
+	rwOnly := aclFor(mock.HostVolumePolicy("data-a", "", []string{acl.HostVolumeCapabilityMountReadWrite}))
+	roOnly := aclFor(mock.HostVolumePolicy("data-a", "", []string{acl.HostVolumeCapabilityMountReadOnly}))
+	none := aclFor(mock.NamespacePolicy(ns, "", []string{acl.NamespaceCapabilitySubmitJob}))
+
+	hostJob := func(readOnly bool, propagation string) *structs.Job {
+		return hostVolumeMountJob("data-a", readOnly, false, propagation)
+	}
+	nilVolume := hostJob(false, structs.VolumeMountPropagationBidirectional)
+	nilVolume.TaskGroups[0].Volumes = nil
+	nilVolume.TaskGroups[0].Tasks[0].VolumeMounts[0].Volume = "missing"
+	unknownType := hostJob(false, structs.VolumeMountPropagationPrivate)
+	unknownType.TaskGroups[0].Volumes["data"].Type = "other"
+	csiJob := hostJob(true, structs.VolumeMountPropagationPrivate)
+	csiJob.TaskGroups[0].Volumes["data"].Type = structs.VolumeTypeCSI
+
+	cases := []struct {
+		name  string
+		acl   *acl.ACL
+		job   *structs.Job
+		allow bool
+	}{
+		{"no volumes", none, mock.Job(), true},
+		{"nil volume is skipped", none, nilVolume, true},
+		{"read-only with mount-readonly", roOnly, hostJob(true, structs.VolumeMountPropagationPrivate), true},
+		{"read-only with mount-readwrite", rwOnly, hostJob(true, structs.VolumeMountPropagationPrivate), true},
+		{"read-only without capability", none, hostJob(true, structs.VolumeMountPropagationPrivate), false},
+		{"read-write with mount-readwrite", rwOnly, hostJob(false, structs.VolumeMountPropagationPrivate), true},
+		{"read-write with mount-readonly", roOnly, hostJob(false, structs.VolumeMountPropagationPrivate), false},
+		{"bidirectional with mount-readwrite", rwOnly, hostJob(false, structs.VolumeMountPropagationBidirectional), true},
+		{"bidirectional read-only request with mount-readonly", roOnly, hostJob(true, structs.VolumeMountPropagationBidirectional), false},
+		{"csi with capabilities", csi, csiJob, true},
+		{"csi without capabilities", none, csiJob, false},
+		{"unknown type", rwOnly, unknownType, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			must.Eq(t, tc.allow, allowVolumeMounts(tc.acl, ns, tc.job))
+		})
+	}
 }
 
 // A request that job validation refuses is answered with the validation text,
