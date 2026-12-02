@@ -198,7 +198,7 @@ func (tc *ClientStateTC) TestClientState_Kill(f *framework.F) {
 		f.Error(err)
 
 		// Restart the agent (have to create a new Cmd)
-		clientAgent.Cmd = exec.Command(clientAgent.BinPath, "agent",
+		clientAgent.Cmd = exec.Command(clientAgent.BinPath, "agent", // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 			"-config", clientAgent.ConfFile,
 			"-data-dir", clientAgent.DataDir,
 			"-servers", fmt.Sprintf("127.0.0.1:%d", serverAgent.Vars.RPC),
@@ -255,8 +255,8 @@ func (tc *ClientStateTC) TestClientState_KillDuringRestart(f *framework.F) {
 	defer func() {
 		//FIXME(schmichael): this cleanup is insufficient, but I can't
 		//                   figure out how to fix it
-		client.Jobs().Deregister(jobID, false, nil)
-		client.System().GarbageCollect()
+		_, _, _ = client.Jobs().Deregister(jobID, false, nil)
+		_ = client.System().GarbageCollect()
 		time.Sleep(time.Second)
 	}()
 
@@ -282,7 +282,7 @@ func (tc *ClientStateTC) TestClientState_KillDuringRestart(f *framework.F) {
 		f.NoError(err)
 	})
 
-	dice := rand.New(rand.NewSource(time.Now().UnixNano()))
+	dice := rand.New(rand.NewSource(time.Now().UnixNano())) // #nosec G404 -- e2e test randomisation, not security sensitive
 
 	// Kill and restart agent a few times
 	i := 0
@@ -318,7 +318,7 @@ func (tc *ClientStateTC) TestClientState_KillDuringRestart(f *framework.F) {
 		f.False(state.Success())
 
 		// Restart the agent (have to create a new Cmd)
-		clientAgent.Cmd = exec.Command(clientAgent.BinPath, "agent",
+		clientAgent.Cmd = exec.Command(clientAgent.BinPath, "agent", // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 			"-config", clientAgent.ConfFile,
 			"-data-dir", clientAgent.DataDir,
 			"-servers", fmt.Sprintf("127.0.0.1:%d", serverAgent.Vars.RPC),
@@ -331,11 +331,11 @@ func (tc *ClientStateTC) TestClientState_KillDuringRestart(f *framework.F) {
 		f.NotEqual(clientAgent.Cmd.Process.Pid, agentPid)
 		clientUrl := fmt.Sprintf("http://127.0.0.1:%d/v1/client/stats", clientAgent.Vars.HTTP)
 		testutil.WaitForResult(func() (bool, error) {
-			resp, err := http.Get(clientUrl)
+			resp, err := http.Get(clientUrl) // #nosec G107 -- URL is built by the test harness from cluster addresses
 			if err != nil {
 				return false, err
 			}
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			return resp.StatusCode == http.StatusOK, fmt.Errorf("%d != 200", resp.StatusCode)
 		}, func(err error) {
 			f.NoError(err)
@@ -376,8 +376,8 @@ func (tc *ClientStateTC) TestClientState_Corrupt(f *framework.F) {
 	defer func() {
 		//FIXME(schmichael): this cleanup is insufficient, but I can't
 		//                   figure out how to fix it
-		client.Jobs().Deregister(jobID, false, nil)
-		client.System().GarbageCollect()
+		_, _, _ = client.Jobs().Deregister(jobID, false, nil)
+		_ = client.System().GarbageCollect()
 		time.Sleep(time.Second)
 	}()
 
@@ -433,7 +433,7 @@ func (tc *ClientStateTC) TestClientState_Corrupt(f *framework.F) {
 	f.NoError(db.Close())
 
 	// Restart the agent (have to create a new Cmd)
-	clientAgent.Cmd = exec.Command(clientAgent.BinPath, "agent",
+	clientAgent.Cmd = exec.Command(clientAgent.BinPath, "agent", // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 		"-config", clientAgent.ConfFile,
 		"-data-dir", clientAgent.DataDir,
 		"-servers", fmt.Sprintf("127.0.0.1:%d", serverAgent.Vars.RPC),

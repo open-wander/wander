@@ -45,7 +45,7 @@ func StreamToExecOptions(
 					return
 				}
 			} else if msg.Stdin != nil && msg.Stdin.Close {
-				inWriter.Close()
+				_ = inWriter.Close()
 			} else if msg.TtySize != nil {
 				select {
 				case resize <- TerminalSize{
@@ -177,7 +177,7 @@ func NewExecStreamingResponseExit(exitCode int) *ExecTaskStreamingResponseMsg {
 	return &ExecTaskStreamingResponseMsg{
 		Exited: true,
 		Result: &proto.ExitResult{
-			ExitCode: int32(exitCode),
+			ExitCode: int32(exitCode), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 		},
 	}
 

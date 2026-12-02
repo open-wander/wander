@@ -135,7 +135,7 @@ func (c *pidCollector) pidStats() (map[string]*drivers.ResourceUsage, error) {
 	}
 	c.pidLock.RUnlock()
 	for pid, np := range pids {
-		p, err := process.NewProcess(int32(pid))
+		p, err := process.NewProcess(int32(pid)) // #nosec G115 -- pids fit in int32 on supported platforms
 		if err != nil {
 			c.logger.Trace("unable to create new process", "pid", pid, "error", err)
 			continue

@@ -142,7 +142,7 @@ func decode(c *jobConfig) error {
 }
 
 func parseFile(path string) (*hcl.File, hcl.Diagnostics) {
-	body, err := os.ReadFile(path)
+	body, err := os.ReadFile(path) // #nosec G304 -- jobspec path given by the caller, for example the CLI user
 	if err != nil {
 		return nil, hcl.Diagnostics{
 			&hcl.Diagnostic{

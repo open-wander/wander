@@ -48,9 +48,9 @@ func (tc *MetricsTest) setUpPrometheus(f *framework.F) error {
 }
 
 func (tc *MetricsTest) tearDownPrometheus(f *framework.F) {
-	tc.Nomad().Jobs().Deregister(tc.prometheusID, true, nil)
-	tc.Nomad().Jobs().Deregister(tc.fabioID, true, nil)
-	tc.Nomad().System().GarbageCollect()
+	_, _, _ = tc.Nomad().Jobs().Deregister(tc.prometheusID, true, nil)
+	_, _, _ = tc.Nomad().Jobs().Deregister(tc.fabioID, true, nil)
+	_ = tc.Nomad().System().GarbageCollect()
 }
 
 // "Wait, why aren't we just using the prometheus golang client?", you ask?
@@ -65,7 +65,7 @@ func (tc *MetricsTest) promQuery(query string) (model.Vector, error) {
 	var err error
 	promUrl := tc.fabioAddress + "/api/v1/query"
 	formValues := url.Values{"query": {query}}
-	resp, err := http.PostForm(promUrl, formValues)
+	resp, err := http.PostForm(promUrl, formValues) // #nosec G107 -- URL is built by the test harness from cluster addresses
 	if err != nil {
 		return nil, err
 	}

@@ -51,7 +51,7 @@ func CreateExecutor(logger hclog.Logger, driverConfig *base.ClientDriverConfig,
 	config := &plugin.ClientConfig{
 		HandshakeConfig:  base.Handshake,
 		Plugins:          map[string]plugin.Plugin{"executor": p},
-		Cmd:              exec.Command(bin, "executor", string(c)),
+		Cmd:              exec.Command(bin, "executor", string(c)), // #nosec G204 -- bin is this agent executable, started as the executor plugin
 		AllowedProtocols: []plugin.Protocol{plugin.ProtocolGRPC},
 		Logger:           logger.Named("executor"),
 	}
@@ -110,9 +110,9 @@ func processStateToProto(ps *ProcessState) (*proto.ProcessState, error) {
 		return nil, err
 	}
 	pb := &proto.ProcessState{
-		Pid:      int32(ps.Pid),
-		ExitCode: int32(ps.ExitCode),
-		Signal:   int32(ps.Signal),
+		Pid:      int32(ps.Pid),      // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
+		ExitCode: int32(ps.ExitCode), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
+		Signal:   int32(ps.Signal),   // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 		Time:     timestamp,
 	}
 

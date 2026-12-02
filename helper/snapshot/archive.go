@@ -213,12 +213,12 @@ func read(in io.Reader, metadata *raft.SnapshotMeta, snap io.Writer) error {
 			}
 
 		case "state.bin":
-			if _, err := io.Copy(io.MultiWriter(snap, snapHash), archive); err != nil {
+			if _, err := io.Copy(io.MultiWriter(snap, snapHash), archive); err != nil { // #nosec G110 -- snapshots are legitimately many GB; restore needs management access and state.bin is checked against SHA256SUMS
 				return fmt.Errorf("failed to read or write snapshot data: %v", err)
 			}
 
 		case "SHA256SUMS":
-			if _, err := io.Copy(&shaBuffer, archive); err != nil {
+			if _, err := io.Copy(&shaBuffer, archive); err != nil { // #nosec G110 -- SHA256SUMS is the small checksum file read into memory and only compared; the restore archive comes from a management-token caller
 				return fmt.Errorf("failed to read snapshot hashes: %v", err)
 			}
 

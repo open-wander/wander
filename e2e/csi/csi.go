@@ -44,7 +44,7 @@ var reapWait = &e2e.WaitConfig{Interval: 5 * time.Second, Retries: 36}        //
 // plugin logs if it fails.
 func assertNoErrorElseDump(f *framework.F, err error, msg string, pluginJobIDs []string) {
 	if err != nil {
-		dumpLogs(pluginJobIDs)
+		_ = dumpLogs(pluginJobIDs)
 		f.Assert().NoError(err, fmt.Sprintf("%v: %v", msg, err))
 	}
 }
@@ -53,7 +53,7 @@ func assertNoErrorElseDump(f *framework.F, err error, msg string, pluginJobIDs [
 // plugin logs if it fails.
 func requireNoErrorElseDump(f *framework.F, err error, msg string, pluginJobIDs []string) {
 	if err != nil {
-		dumpLogs(pluginJobIDs)
+		_ = dumpLogs(pluginJobIDs)
 		f.NoError(err, fmt.Sprintf("%v: %v", msg, err))
 	}
 }
@@ -78,7 +78,7 @@ func dumpLogs(pluginIDs []string) error {
 				fmt.Println(out)
 				continue
 			}
-			f, err := os.Create(allocID + ".log")
+			f, err := os.Create(allocID + ".log") // #nosec G304 -- e2e test fixture path chosen by test code
 			if err != nil {
 				return fmt.Errorf("could not create log file: %v", err)
 			}
@@ -228,13 +228,13 @@ func volumeRegister(volID, volFilePath, createOrRegister string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "nomad", "volume", createOrRegister, "-")
+	cmd := exec.CommandContext(ctx, "nomad", "volume", createOrRegister, "-") // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return fmt.Errorf("could not open stdin?: %w", err)
 	}
 
-	content, err := os.ReadFile(volFilePath)
+	content, err := os.ReadFile(volFilePath) // #nosec G304 -- e2e test fixture path chosen by test code
 	if err != nil {
 		return fmt.Errorf("could not open vol file: %w", err)
 	}
@@ -252,7 +252,7 @@ func volumeRegister(volID, volFilePath, createOrRegister string) error {
 
 	go func() {
 		defer stdin.Close()
-		io.WriteString(stdin, volspec)
+		_, _ = io.WriteString(stdin, volspec)
 	}()
 
 	out, err := cmd.CombinedOutput()

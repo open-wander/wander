@@ -211,10 +211,10 @@ func (c *ExecCommand) Stderr() (io.WriteCloser, error) {
 
 func (c *ExecCommand) Close() {
 	if c.stdout != nil {
-		c.stdout.Close()
+		_ = c.stdout.Close()
 	}
 	if c.stderr != nil {
-		c.stderr.Close()
+		_ = c.stderr.Close()
 	}
 }
 
@@ -360,7 +360,7 @@ func (e *UniversalExecutor) Exec(deadline time.Time, name string, args []string)
 func ExecScript(ctx context.Context, dir string, env []string, attrs *syscall.SysProcAttr,
 	netSpec *drivers.NetworkIsolationSpec, name string, args []string) ([]byte, int, error) {
 
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- command and arguments come from the task driver config, run without a shell
 
 	// Copy runtime environment from the main command
 	cmd.SysProcAttr = attrs
@@ -400,7 +400,7 @@ func (e *UniversalExecutor) ExecStreaming(ctx context.Context, command []string,
 		return fmt.Errorf("command is required")
 	}
 
-	cmd := exec.CommandContext(ctx, command[0], command[1:]...)
+	cmd := exec.CommandContext(ctx, command[0], command[1:]...) // #nosec G204 -- command and arguments come from the task driver config, run without a shell
 
 	cmd.Dir = "/"
 	cmd.Env = e.childCmd.Env
@@ -553,10 +553,10 @@ func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 		select {
 		case <-e.processExited:
 		case <-time.After(grace):
-			proc.Kill()
+			_ = proc.Kill()
 		}
 	} else {
-		proc.Kill()
+		_ = proc.Kill()
 	}
 
 	// Wait for process to exit

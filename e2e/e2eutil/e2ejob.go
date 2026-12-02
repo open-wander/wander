@@ -125,7 +125,7 @@ func (j *e2eServiceJob) Run(f *framework.F) {
 	scriptPath := filepath.Join(filepath.Dir(j.jobfile), j.script)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, scriptPath)
+	cmd := exec.CommandContext(ctx, scriptPath) // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	nmdBin, err := discover.NomadExecutable()
 	assert.NoError(t, err)
 	cmd.Env = append(os.Environ(),

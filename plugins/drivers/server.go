@@ -133,7 +133,7 @@ func (b *driverPluginServer) StartTask(ctx context.Context, req *proto.StartTask
 			if v > math.MaxInt32 {
 				return nil, fmt.Errorf("port map out of bounds")
 			}
-			pbNet.PortMap[k] = int32(v)
+			pbNet.PortMap[k] = int32(v) // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 		}
 	}
 
@@ -172,8 +172,8 @@ func (b *driverPluginServer) WaitTask(ctx context.Context, req *proto.WaitTaskRe
 	resp := &proto.WaitTaskResponse{
 		Err: errStr,
 		Result: &proto.ExitResult{
-			ExitCode:  int32(result.ExitCode),
-			Signal:    int32(result.Signal),
+			ExitCode:  int32(result.ExitCode), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
+			Signal:    int32(result.Signal),   // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 			OomKilled: result.OOMKilled,
 		},
 	}
@@ -221,7 +221,7 @@ func (b *driverPluginServer) InspectTask(ctx context.Context, req *proto.Inspect
 			AutoAdvertise: status.NetworkOverride.AutoAdvertise,
 		}
 		for k, v := range status.NetworkOverride.PortMap {
-			pbNet.PortMap[k] = int32(v)
+			pbNet.PortMap[k] = int32(v) // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 		}
 	}
 
@@ -320,8 +320,8 @@ func (b *driverPluginServer) ExecTaskStreaming(server proto.Driver_ExecTaskStrea
 	result, err := d.ExecTaskStreaming(server.Context(),
 		msg.Setup.TaskId, execOpts)
 
-	execOpts.Stdout.Close()
-	execOpts.Stderr.Close()
+	_ = execOpts.Stdout.Close()
+	_ = execOpts.Stderr.Close()
 
 	if err != nil {
 		return err
@@ -338,7 +338,7 @@ func (b *driverPluginServer) ExecTaskStreaming(server proto.Driver_ExecTaskStrea
 		return err
 	}
 
-	server.Send(&ExecTaskStreamingResponseMsg{
+	_ = server.Send(&ExecTaskStreamingResponseMsg{
 		Exited: true,
 		Result: exitResultToProto(result),
 	})

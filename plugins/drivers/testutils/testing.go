@@ -85,7 +85,7 @@ func (h *DriverHarness) setupCgroupV2(allocID, task string) {
 	if cgutil.UseV2 {
 		h.cgroup = filepath.Join(cgutil.CgroupRoot, "testing.slice", cgutil.CgroupScope(allocID, task))
 		h.logger.Trace("create cgroup for test", "parent", "testing.slice", "id", allocID, "task", task, "path", h.cgroup)
-		if err := os.MkdirAll(h.cgroup, 0755); err != nil {
+		if err := os.MkdirAll(h.cgroup, 0755); err != nil { // #nosec G301 -- directory must be traversable by task users; mode kept for existing behaviour
 			panic(err)
 		}
 	}
@@ -185,15 +185,15 @@ func (h *DriverHarness) MkAllocDir(t *drivers.TaskConfig, enableLogs bool) func(
 		require.NoError(h.t, err)
 
 		return func() {
-			lm.Stop()
-			h.client.Close()
-			allocDir.Destroy()
+			_ = lm.Stop()
+			_ = h.client.Close()
+			_ = allocDir.Destroy()
 		}
 	}
 
 	return func() {
-		h.client.Close()
-		allocDir.Destroy()
+		_ = h.client.Close()
+		_ = allocDir.Destroy()
 		h.cleanupCgroup()
 	}
 }

@@ -1,0 +1,3 @@
+```release-note:improvement
+client: When the workload identity token file cannot be given to the task user, write it with mode 0644 instead of 0666, so only its owner can change it.
+```

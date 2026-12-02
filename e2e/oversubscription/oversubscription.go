@@ -66,9 +66,9 @@ func (tc *OversubscriptionTest) AfterEach(f *framework.F) {
 	j := nomadClient.Jobs()
 
 	for _, id := range tc.jobIDs {
-		j.Deregister(id, true, nil)
+		_, _, _ = j.Deregister(id, true, nil)
 	}
-	tc.Nomad().System().GarbageCollect()
+	_ = tc.Nomad().System().GarbageCollect()
 }
 
 func (tc *OversubscriptionTest) TestDocker(f *framework.F) {
@@ -86,7 +86,7 @@ func (tc *OversubscriptionTest) TestExec(f *framework.F) {
 	// check the the cgroup is configured with the memoryMaxMB
 	var err error
 	expected := fmt.Sprintf("%d\n", 30*1024*1024)
-	e2eutil.WaitForAllocFile(alloc.ID, "/alloc/tmp/memory.limit_in_bytes", func(s string) bool {
+	_ = e2eutil.WaitForAllocFile(alloc.ID, "/alloc/tmp/memory.limit_in_bytes", func(s string) bool {
 		if s != expected {
 			err = fmt.Errorf("expected %v got %v", expected, s)
 			return false

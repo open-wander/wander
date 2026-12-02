@@ -5,7 +5,7 @@ package drivers
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- md5 only detects changes in the network struct, not used for security
 	"fmt"
 	"io"
 	"path/filepath"
@@ -564,12 +564,12 @@ func (d *DriverNetwork) Hash() []byte {
 	if d == nil {
 		return []byte{}
 	}
-	h := md5.New()
-	io.WriteString(h, d.IP)
-	io.WriteString(h, strconv.FormatBool(d.AutoAdvertise))
+	h := md5.New() // #nosec G401 -- md5 only detects changes in the network struct, not used for security
+	_, _ = io.WriteString(h, d.IP)
+	_, _ = io.WriteString(h, strconv.FormatBool(d.AutoAdvertise))
 	for k, v := range d.PortMap {
-		io.WriteString(h, k)
-		io.WriteString(h, strconv.Itoa(v))
+		_, _ = io.WriteString(h, k)
+		_, _ = io.WriteString(h, strconv.Itoa(v))
 	}
 	return h.Sum(nil)
 }

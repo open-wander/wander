@@ -198,8 +198,8 @@ func decodeBlockAttrsSpec(block *hclspec.BlockAttrs, impliedName string) (hcldec
 func decodeBlockListSpec(block *hclspec.BlockList, impliedName string) (hcldec.Spec, hcl.Diagnostics) {
 	spec := &hcldec.BlockListSpec{
 		TypeName: impliedName,
-		MinItems: int(block.GetMinItems()),
-		MaxItems: int(block.GetMaxItems()),
+		MinItems: int(block.GetMinItems()), // #nosec G115 -- int32 widens to int without loss
+		MaxItems: int(block.GetMaxItems()), // #nosec G115 -- int32 widens to int without loss
 	}
 
 	if n := block.GetName(); n != "" {
@@ -224,8 +224,8 @@ func decodeBlockListSpec(block *hclspec.BlockList, impliedName string) (hcldec.S
 func decodeBlockSetSpec(block *hclspec.BlockSet, impliedName string) (hcldec.Spec, hcl.Diagnostics) {
 	spec := &hcldec.BlockSetSpec{
 		TypeName: impliedName,
-		MinItems: int(block.GetMinItems()),
-		MaxItems: int(block.GetMaxItems()),
+		MinItems: int(block.GetMinItems()), // #nosec G115 -- int32 widens to int without loss
+		MaxItems: int(block.GetMaxItems()), // #nosec G115 -- int32 widens to int without loss
 	}
 
 	if n := block.GetName(); n != "" {

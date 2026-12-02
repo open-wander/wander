@@ -367,9 +367,9 @@ func (d *Driver) RecoverTask(handle *drivers.TaskHandle) error {
 		return fmt.Errorf("failed to decode task state from handle: %v", err)
 	}
 
-	taskState.Command.parseDurations()
+	_ = taskState.Command.parseDurations()
 	if taskState.ExecCommand != nil {
-		taskState.ExecCommand.parseDurations()
+		_ = taskState.ExecCommand.parseDurations()
 	}
 
 	// Correct the run_for time based on how long it has already been running
@@ -604,7 +604,7 @@ func (d *Driver) handleStats(ctx context.Context, ch chan<- *drivers.TaskResourc
 			s := &drivers.TaskResourceUsage{
 				ResourceUsage: &drivers.ResourceUsage{
 					MemoryStats: &drivers.MemoryStats{
-						RSS:      rand.Uint64(),
+						RSS:      rand.Uint64(), // #nosec G404 -- mock driver test data
 						Measured: []string{"RSS"},
 					},
 				},

@@ -19,7 +19,7 @@ func RandomStagger(interval time.Duration) time.Duration {
 	if interval <= 0 {
 		return 0
 	}
-	return time.Duration(uint64(rand.Int63()) % uint64(interval))
+	return time.Duration(uint64(rand.Int63()) % uint64(interval)) // #nosec G115 G404 -- jitter for load spreading, not security sensitive; rand.Int63 is non-negative and the modulus is a positive duration
 }
 
 // RateScaledInterval is used to choose an interval to perform an action in

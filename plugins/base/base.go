@@ -76,8 +76,8 @@ func (c *AgentConfig) toProto() *proto.NomadConfig {
 	if c.Driver != nil {
 
 		cfg.Driver = &proto.NomadDriverConfig{
-			ClientMaxPort: uint32(c.Driver.ClientMaxPort),
-			ClientMinPort: uint32(c.Driver.ClientMinPort),
+			ClientMaxPort: uint32(c.Driver.ClientMaxPort), // #nosec G115 -- agent config ports are in the 0-65535 range
+			ClientMinPort: uint32(c.Driver.ClientMinPort), // #nosec G115 -- agent config ports are in the 0-65535 range
 		}
 	}
 

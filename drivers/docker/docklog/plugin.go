@@ -30,7 +30,7 @@ func LaunchDockerLogger(logger hclog.Logger) (DockerLogger, *plugin.Client, erro
 		Plugins: map[string]plugin.Plugin{
 			PluginName: &Plugin{impl: NewDockerLogger(logger)},
 		},
-		Cmd: exec.Command(bin, PluginName),
+		Cmd: exec.Command(bin, PluginName), // #nosec G204 -- bin is this agent executable, started as the docklog plugin
 		AllowedProtocols: []plugin.Protocol{
 			plugin.ProtocolGRPC,
 		},

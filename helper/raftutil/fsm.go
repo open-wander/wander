@@ -52,13 +52,13 @@ func NewFSM(p string) (*FSMHelper, error) {
 
 	snaps, err := raft.NewFileSnapshotStoreWithLogger(p, 1000, logger)
 	if err != nil {
-		store.Close()
+		_ = store.Close()
 		return nil, fmt.Errorf("failed to open snapshot dir: %v", err)
 	}
 
 	fsm, err := dummyFSM(logger)
 	if err != nil {
-		store.Close()
+		_ = store.Close()
 		return nil, err
 	}
 
@@ -96,7 +96,7 @@ func dummyFSM(logger hclog.Logger) (nomadFSM, error) {
 }
 
 func (f *FSMHelper) Close() {
-	f.store.Close()
+	_ = f.store.Close()
 
 }
 
@@ -231,7 +231,7 @@ func (f *FSMHelper) restoreFromSnapshot() (index uint64, term uint64, err error)
 		}
 
 		err = f.fsm.Restore(source)
-		source.Close()
+		_ = source.Close()
 		if err != nil {
 			f.logger.Warn("failed to restore a snapshot", "snapshot_id", snapshot.ID, "error", err)
 			continue

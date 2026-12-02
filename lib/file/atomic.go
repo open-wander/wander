@@ -28,7 +28,7 @@ func WriteAtomicWithPerms(path string, contents []byte, dirPerms, filePerms os.F
 
 	// File opened with write only permissions. Will be created if it does not exist
 	// file is given specific permissions
-	fh, err := os.OpenFile(tempPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, filePerms)
+	fh, err := os.OpenFile(tempPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, filePerms) // #nosec G304 -- temp path is derived from the destination path chosen by the caller
 	if err != nil {
 		return err
 	}
@@ -36,12 +36,12 @@ func WriteAtomicWithPerms(path string, contents []byte, dirPerms, filePerms os.F
 	defer os.RemoveAll(tempPath) // clean up
 
 	if _, err := fh.Write(contents); err != nil {
-		fh.Close()
+		_ = fh.Close()
 		return err
 	}
 	// Commits the current state of the file to disk
 	if err := fh.Sync(); err != nil {
-		fh.Close()
+		_ = fh.Close()
 		return err
 	}
 	if err := fh.Close(); err != nil {

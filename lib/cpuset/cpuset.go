@@ -171,7 +171,7 @@ func Parse(s string) (CPUSet, error) {
 			if v > math.MaxUint16 {
 				return New(), fmt.Errorf("failed to parse element %s, more than max allowed cores", set)
 			}
-			cpuset.cpus[uint16(v)] = struct{}{}
+			cpuset.cpus[uint16(v)] = struct{}{} // #nosec G115 -- value is checked against math.MaxUint16 above and cannot be negative because the input is split on "-"
 			continue
 		}
 		if len(bounds) > 2 {
@@ -191,7 +191,7 @@ func Parse(s string) (CPUSet, error) {
 			if v > math.MaxUint16 {
 				return New(), fmt.Errorf("failed to parse element %s, more than max allowed cores", set)
 			}
-			cpuset.cpus[uint16(v)] = struct{}{}
+			cpuset.cpus[uint16(v)] = struct{}{} // #nosec G115 -- value is checked against math.MaxUint16 above and cannot be negative because the input is split on "-"
 		}
 	}
 

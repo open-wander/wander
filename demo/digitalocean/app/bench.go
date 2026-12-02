@@ -44,12 +44,12 @@ func main() {
 		fmt.Println(err.Error())
 		return
 	}
-	fh.Close()
+	_ = fh.Close()
 
 	isRunning := false
 	allocClient := client.Allocations()
 
-	cmd := exec.Command("nomad", "run", fh.Name())
+	cmd := exec.Command("nomad", "run", fh.Name()) // #nosec G204 -- fixed command "nomad run" with a temp file this program created
 	if err := cmd.Run(); err != nil {
 		fmt.Println("nomad run failed: " + err.Error())
 		return

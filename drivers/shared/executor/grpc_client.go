@@ -169,7 +169,7 @@ func (c *grpcExecutorClient) Signal(s os.Signal) error {
 		return fmt.Errorf("unsupported signal type: %q", s.String())
 	}
 	req := &proto.SignalRequest{
-		Signal: int32(sig),
+		Signal: int32(sig), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 	}
 	if _, err := c.client.Signal(ctx, req); err != nil {
 		return err

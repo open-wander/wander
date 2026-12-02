@@ -54,7 +54,7 @@ func Revert(jobID, jobFilePath string, version int) error {
 	args := []string{"job", "revert", "-detach", jobID, strconv.Itoa(version)}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
 	defer cancel()
-	_, err := execCmd(jobID, jobFilePath, exec.CommandContext(ctx, "nomad", args...))
+	_, err := execCmd(jobID, jobFilePath, exec.CommandContext(ctx, "nomad", args...)) // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	return err
 }
 
@@ -64,7 +64,7 @@ func execCmd(jobID, jobFilePath string, cmd *exec.Cmd) ([]byte, error) {
 		return nil, fmt.Errorf("could not open stdin?: %w", err)
 	}
 
-	content, err := os.ReadFile(jobFilePath)
+	content, err := os.ReadFile(jobFilePath) // #nosec G304 -- e2e test fixture path chosen by test code
 	if err != nil {
 		return nil, fmt.Errorf("could not open job file: %w", err)
 	}
@@ -93,7 +93,7 @@ func PeriodicForce(jobID string) error {
 	// nomad job periodic force
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "nomad", "job", "periodic", "force", jobID)
+	cmd := exec.CommandContext(ctx, "nomad", "job", "periodic", "force", jobID) // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -133,7 +133,7 @@ func Dispatch(jobID string, meta map[string]string, payload string) error {
 func JobInspectTemplate(jobID, template string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "nomad", "job", "inspect", "-t", template, jobID)
+	cmd := exec.CommandContext(ctx, "nomad", "job", "inspect", "-t", template, jobID) // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("could not inspect job: %w\n%v", err, string(out))
@@ -161,7 +161,7 @@ func RegisterFromJobspec(jobID, jobspec string) error {
 
 	go func() {
 		defer stdin.Close()
-		io.WriteString(stdin, jobspec)
+		_, _ = io.WriteString(stdin, jobspec)
 	}()
 
 	out, err := cmd.CombinedOutput()
