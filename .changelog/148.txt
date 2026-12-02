@@ -1,3 +1,3 @@
 ```release-note:security
-Docker driver fix (2d876e1f90)
+drivers/docker: Refuse a `load` archive path or symlink that leads outside the task's `local` directory. Versions up to 0.1.2 opened the file it named on the host. See [GHSA-4qgx-ffcx-fjgr](https://github.com/open-wander/wander/security/advisories/GHSA-4qgx-ffcx-fjgr).
 ```
