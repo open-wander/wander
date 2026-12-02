@@ -13,7 +13,7 @@ import (
 
 	"github.com/open-wander/wander/acl"
 	cstructs "github.com/open-wander/wander/client/structs"
-	"github.com/open-wander/wander/helper/uuid"
+	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
 )
@@ -123,11 +123,11 @@ func (v *HostVolume) ListOrphans(args *structs.HostVolumeOrphanListRequest, repl
 	return v.srv.blockingRPC(&opts)
 }
 
-// orphanNode looks a node up by ID. An ID that is not shaped like a node ID
-// names no node: the node table refuses it with an error, which would be a
-// server error for what is only an unknown node.
+// orphanNode looks a node up by ID. An ID that is not a UUID names no node:
+// the node table refuses it with an error, which would be a server error for
+// what is only an unknown node.
 func orphanNode(ws memdb.WatchSet, snap *state.StateSnapshot, nodeID string) (*structs.Node, error) {
-	if len(nodeID) != len(uuid.Generate()) {
+	if !helper.IsUUID(nodeID) {
 		return nil, nil
 	}
 	return snap.NodeByID(ws, nodeID)

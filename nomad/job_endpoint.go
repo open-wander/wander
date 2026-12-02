@@ -141,41 +141,12 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		}
 
 		// Validate Volume Permissions
+		if !allowVolumeMounts(aclObj, args.RequestNamespace(), args.Job) {
+			return structs.ErrPermissionDenied
+		}
+
 		for _, tg := range args.Job.TaskGroups {
-			for _, vol := range tg.Volumes {
-				switch vol.Type {
-				case structs.VolumeTypeCSI:
-					if !allowCSIMount(aclObj, args.RequestNamespace()) {
-						return structs.ErrPermissionDenied
-					}
-				case structs.VolumeTypeHost:
-					// If a volume is readonly, then we allow access if the user has ReadOnly
-					// or ReadWrite access to the volume. Otherwise we only allow access if
-					// they have ReadWrite access.
-					if vol.ReadOnly {
-						if !aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadOnly) &&
-							!aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadWrite) {
-							return structs.ErrPermissionDenied
-						}
-					} else {
-						if !aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadWrite) {
-							return structs.ErrPermissionDenied
-						}
-					}
-				default:
-					return structs.ErrPermissionDenied
-				}
-			}
-
 			for _, t := range tg.Tasks {
-				for _, vm := range t.VolumeMounts {
-					vol := tg.Volumes[vm.Volume]
-					if vm.PropagationMode == structs.VolumeMountPropagationBidirectional &&
-						!aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadWrite) {
-						return structs.ErrPermissionDenied
-					}
-				}
-
 				if t.CSIPluginConfig != nil {
 					if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityCSIRegisterPlugin) {
 						return structs.ErrPermissionDenied
@@ -564,7 +535,8 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 	args.Job = job
 
 	// Check for read-job permissions
-	if aclObj, err := j.srv.ResolveACL(args); err != nil {
+	aclObj, err := j.srv.ResolveACL(args)
+	if err != nil {
 		return err
 	} else if aclObj != nil && !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob) {
 		return structs.ErrPermissionDenied
@@ -572,6 +544,13 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 
 	// Validate the job and capture any warnings
 	validateWarnings, err := j.admissionValidators(args.Job)
+
+	// Check the volume mount permissions as Job.Register does. This runs
+	// after validation, as it does there, so that a job that fails validation
+	// is answered with the validation text.
+	if err == nil && aclObj != nil && !allowVolumeMounts(aclObj, args.RequestNamespace(), args.Job) {
+		return structs.ErrPermissionDenied
+	}
 	if err != nil {
 		if merr, ok := err.(*multierror.Error); ok {
 			for _, err := range merr.Errors {
@@ -1389,6 +1368,51 @@ func allowedNSes(aclObj *acl.ACL, state *state.StateStore, allow func(ns string)
 	return r, nil
 }
 
+// allowVolumeMounts checks that the token may mount every volume the job
+// requests. It is shared by Job.Register, Job.Plan and Job.Validate.
+func allowVolumeMounts(aclObj *acl.ACL, namespace string, job *structs.Job) bool {
+	for _, tg := range job.TaskGroups {
+		for _, vol := range tg.Volumes {
+			switch vol.Type {
+			case structs.VolumeTypeCSI:
+				if !allowCSIMount(aclObj, namespace) {
+					return false
+				}
+			case structs.VolumeTypeHost:
+				// If a volume is readonly, then we allow access if the user has ReadOnly
+				// or ReadWrite access to the volume. Otherwise we only allow access if
+				// they have ReadWrite access.
+				if vol.ReadOnly {
+					if !aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadOnly) &&
+						!aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadWrite) {
+						return false
+					}
+				} else {
+					if !aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadWrite) {
+						return false
+					}
+				}
+			default:
+				return false
+			}
+		}
+
+		for _, t := range tg.Tasks {
+			for _, vm := range t.VolumeMounts {
+				vol := tg.Volumes[vm.Volume]
+				if vol == nil {
+					continue
+				}
+				if vm.PropagationMode == structs.VolumeMountPropagationBidirectional &&
+					!aclObj.AllowHostVolumeOperation(vol.Source, acl.HostVolumeCapabilityMountReadWrite) {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
 // registrationsAreAllowed checks that the scheduler is not in
 // RejectJobRegistration mode for load-shedding.
 func registrationsAreAllowed(aclObj *acl.ACL, state *state.StateStore) (bool, error) {
@@ -1754,6 +1778,10 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		return err
 	} else if aclObj != nil {
 		if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySubmitJob) {
+			return structs.ErrPermissionDenied
+		}
+		// Check the volume mount permissions as Job.Register does
+		if !allowVolumeMounts(aclObj, args.RequestNamespace(), args.Job) {
 			return structs.ErrPermissionDenied
 		}
 		// Check if override is set and we do not have permissions
