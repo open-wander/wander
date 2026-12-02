@@ -13,7 +13,7 @@ import (
 
 const (
 	// envConsulToken is the consul http token environment variable
-	envConsulToken = "CONSUL_HTTP_TOKEN"
+	envConsulToken = "CONSUL_HTTP_TOKEN" // #nosec G101 -- environment variable name, not a credential
 
 	// demoConnectJob is the example connect enabled job useful for testing
 	demoConnectJob = "connect/input/demo.nomad"
@@ -74,10 +74,10 @@ func (tc *ConnectE2ETest) AfterEach(f *framework.F) {
 	}
 
 	for _, id := range tc.jobIds {
-		tc.Nomad().Jobs().Deregister(id, true, nil)
+		_, _, _ = tc.Nomad().Jobs().Deregister(id, true, nil)
 	}
 	tc.jobIds = []string{}
-	tc.Nomad().System().GarbageCollect()
+	_ = tc.Nomad().System().GarbageCollect()
 }
 
 func connectJobID() string {

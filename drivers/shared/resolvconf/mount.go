@@ -76,5 +76,5 @@ func copySystemDNS(filePath string) error {
 		return err
 	}
 
-	return os.WriteFile(filePath, content, 0644)
+	return os.WriteFile(filePath, content, 0644) // #nosec G306 -- file is mounted into tasks that run as other users and must be world readable
 }

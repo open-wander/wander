@@ -76,13 +76,13 @@ func (e *execHelper) runTTY(ctx context.Context, stream drivers.ExecTaskStream) 
 	ps, err := e.processWait()
 
 	// force close streams to close out the stream copying goroutines
-	tty.Close()
+	_ = tty.Close()
 
 	// wait until we get all process output
 	wg.Wait()
 
 	// wait to flush out output
-	stream.Send(cmdExitResult(ps, err))
+	_ = stream.Send(cmdExitResult(ps, err))
 
 	select {
 	case cerr := <-errCh:
@@ -127,15 +127,15 @@ func (e *execHelper) runNoTTY(ctx context.Context, stream drivers.ExecTaskStream
 	ps, err := e.processWait()
 
 	// force close streams to close out the stream copying goroutines
-	stdinPr.Close()
-	stdoutPw.Close()
-	stderrPw.Close()
+	_ = stdinPr.Close()
+	_ = stdoutPw.Close()
+	_ = stderrPw.Close()
 
 	// wait until we get all process output
 	wg.Wait()
 
 	// wait to flush out output
-	stream.Send(cmdExitResult(ps, err))
+	_ = stream.Send(cmdExitResult(ps, err))
 
 	select {
 	case cerr := <-errCh:
@@ -191,7 +191,7 @@ func handleStdin(logger hclog.Logger, stdin io.WriteCloser, stream drivers.ExecT
 				}
 			}
 			if m.Stdin.Close {
-				stdin.Close()
+				_ = stdin.Close()
 			}
 		} else if m.TtySize != nil {
 			err := setTTYSize(stdin, m.TtySize.Height, m.TtySize.Width)

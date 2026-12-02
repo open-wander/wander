@@ -321,7 +321,7 @@ func WrapTLSClient(conn net.Conn, tlsConfig *tls.Config) (net.Conn, error) {
 	}
 
 	if err := tlsConn.Handshake(); err != nil {
-		tlsConn.Close()
+		_ = tlsConn.Close()
 		return nil, err
 	}
 
@@ -344,7 +344,7 @@ func WrapTLSClient(conn net.Conn, tlsConfig *tls.Config) (net.Conn, error) {
 
 	_, err := certs[0].Verify(opts)
 	if err != nil {
-		tlsConn.Close()
+		_ = tlsConn.Close()
 		return nil, err
 	}
 
@@ -359,7 +359,7 @@ func (c *Config) IncomingTLSConfig() (*tls.Config, error) {
 		ClientAuth:               tls.NoClientCert,
 		CipherSuites:             c.CipherSuites,
 		MinVersion:               c.MinVersion,
-		PreferServerCipherSuites: c.PreferServerCipherSuites,
+		PreferServerCipherSuites: c.PreferServerCipherSuites, // #nosec G402 -- PreferServerCipherSuites is the operator TLS config option tls_prefer_server_cipher_suites; Go ignores it since 1.18
 	}
 
 	// Parse the CA cert if any
@@ -419,7 +419,7 @@ func ParseCiphers(tlsConfig *config.TLSConfig) ([]uint16, error) {
 	keyLoader := tlsConfig.GetKeyLoader()
 
 	// Ensure that the keypair has been loaded before continuing
-	keyLoader.LoadKeyPair(tlsConfig.CertFile, tlsConfig.KeyFile)
+	_, _ = keyLoader.LoadKeyPair(tlsConfig.CertFile, tlsConfig.KeyFile)
 
 	if keyLoader.GetCertificate() != nil {
 		supportedSignatureAlgorithm, err := getSignatureAlgorithm(keyLoader.GetCertificate())

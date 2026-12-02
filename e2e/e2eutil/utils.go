@@ -67,7 +67,7 @@ func stringToPtrOrNil(s string) *string {
 }
 
 func Parse2(t *testing.T, jobFile string) (*api.Job, error) {
-	f, err := os.Open(jobFile)
+	f, err := os.Open(jobFile) // #nosec G304 -- e2e test fixture path chosen by test code
 	require.NoError(t, err)
 	return jobspec2.Parse(jobFile, f)
 }

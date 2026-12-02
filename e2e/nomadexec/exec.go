@@ -124,20 +124,20 @@ func (tc *NomadExecE2ETest) TestExecBasicResponses(f *framework.F) {
 func (tc *NomadExecE2ETest) AfterAll(f *framework.F) {
 	jobs := tc.Nomad().Jobs()
 	if tc.jobID != "" {
-		jobs.Deregister(tc.jobID, true, nil)
+		_, _, _ = jobs.Deregister(tc.jobID, true, nil)
 	}
-	tc.Nomad().System().GarbageCollect()
+	_ = tc.Nomad().System().GarbageCollect()
 }
 
 func newTestStdin(tty bool, d string) io.Reader {
 	pr, pw := io.Pipe()
 	go func() {
-		pw.Write([]byte(d))
+		_, _ = pw.Write([]byte(d))
 
 		// when testing TTY, leave connection open for the entire duration of command
 		// closing stdin may cause TTY session prematurely before command completes
 		if !tty {
-			pw.Close()
+			_ = pw.Close()
 		}
 
 	}()

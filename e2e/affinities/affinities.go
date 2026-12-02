@@ -147,8 +147,8 @@ func (tc *BasicAffinityTest) AfterEach(f *framework.F) {
 	jobs := nomadClient.Jobs()
 	// Stop all jobs in test
 	for _, id := range tc.jobIds {
-		jobs.Deregister(id, true, nil)
+		_, _, _ = jobs.Deregister(id, true, nil)
 	}
 	// Garbage collect
-	nomadClient.System().GarbageCollect()
+	_ = nomadClient.System().GarbageCollect()
 }

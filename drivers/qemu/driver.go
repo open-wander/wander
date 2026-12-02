@@ -608,7 +608,7 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	if err := handle.SetDriverState(&qemuDriverState); err != nil {
 		d.logger.Error("failed to start task, error setting driver state", "error", err)
-		execImpl.Shutdown("", 0)
+		_ = execImpl.Shutdown("", 0)
 		pluginClient.Kill()
 		return nil, nil, fmt.Errorf("failed to set driver state: %v", err)
 	}

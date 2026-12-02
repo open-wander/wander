@@ -112,7 +112,7 @@ func execute() {
 			}
 			msg := popArg()
 			file := popArg()
-			os.WriteFile(file, []byte(msg), 0666)
+			_ = os.WriteFile(file, []byte(msg), 0666) // #nosec G306 -- test helper file, mode kept for existing behaviour
 
 		case "pgrp":
 			if len(args) < 1 {
@@ -138,7 +138,7 @@ func execute() {
 			}
 
 			// #nosec G703 -- pidFile is an explicit destination supplied by the test caller.
-			if err := os.WriteFile(pidFile, []byte(fmt.Sprintf("%d", cmd.Process.Pid)), 0777); err != nil {
+			if err := os.WriteFile(pidFile, []byte(fmt.Sprintf("%d", cmd.Process.Pid)), 0777); err != nil { // #nosec G306 -- test helper file, mode kept for existing behaviour
 				fmt.Fprintf(os.Stderr, "failed to write pid file: %v\n", err)
 				os.Exit(1)
 			}

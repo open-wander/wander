@@ -175,8 +175,8 @@ func (d *dockerLogger) openStreams(ctx context.Context, opts *StartOpts) (stdout
 
 	if ctx.Err() != nil {
 		// Stop was called and don't need files anymore
-		stdoutF.Close()
-		stderrF.Close()
+		_ = stdoutF.Close()
+		_ = stderrF.Close()
 		return nil, nil, ctx.Err()
 	}
 
@@ -198,10 +198,10 @@ func (d *dockerLogger) Stop() error {
 	d.stdLock.Unlock()
 
 	if stdout != nil {
-		stdout.Close()
+		_ = stdout.Close()
 	}
 	if stderr != nil {
-		stderr.Close()
+		_ = stderr.Close()
 	}
 	return nil
 }
@@ -272,7 +272,7 @@ func nextBackoff(backoff float64) float64 {
 		backoff = 0.5
 	}
 
-	backoff = backoff * 1.15 * (1.0 + rand.Float64())
+	backoff = backoff * 1.15 * (1.0 + rand.Float64()) // #nosec G404 -- retry backoff jitter, not security sensitive
 	if backoff > 120 {
 		backoff = 120
 	} else if backoff < 0.5 {

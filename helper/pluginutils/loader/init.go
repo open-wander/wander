@@ -231,7 +231,7 @@ func (l *PluginLoader) scan() ([]os.FileInfo, error) {
 		return nil, fmt.Errorf("failed to open plugin directory %q: %v", l.pluginDir, err)
 	}
 	files, err := f.Readdirnames(-1)
-	f.Close()
+	_ = f.Close()
 	if err != nil {
 		return nil, fmt.Errorf("failed to read plugin directory %q: %v", l.pluginDir, err)
 	}
@@ -319,7 +319,7 @@ func (l *PluginLoader) fingerprintPlugin(pluginExe os.FileInfo, config *config.P
 	}
 
 	// Build the command
-	cmd := exec.Command(info.exePath)
+	cmd := exec.Command(info.exePath) // #nosec G204 -- plugin executable from the operator configured plugin_dir, run without a shell
 	if config != nil {
 		cmd.Args = append(cmd.Args, config.Args...)
 		info.args = config.Args

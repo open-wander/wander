@@ -82,8 +82,9 @@ func WriteFileFor(path string, contents []byte, username string) error {
 		}
 	}
 
-	// Fallback to world readable
-	if err := os.WriteFile(path, contents, 0o666); err != nil {
+	// Fallback to world readable, so the task user can read the file, and
+	// writable only by its owner (owner decision 2026-12-02; 1.6.5 used 0666).
+	if err := os.WriteFile(path, contents, 0o644); err != nil { // #nosec G306 -- the task runs as another user and must read the file; only the owner may write it
 		if origErr != nil {
 			// Return both errors
 			return &multierror.Error{
@@ -146,7 +147,7 @@ func SocketFileFor(logger hclog.Logger, path, username string) (net.Listener, er
 
 	// Opportunistic least privileges failed above, so make sure anyone can use
 	// the socket.
-	if err := os.Chmod(path, 0o666); err != nil {
+	if err := os.Chmod(path, 0o666); err != nil { // #nosec G302 -- socket must be writable by task users; mode is deliberate
 		logger.Warn("error setting socket permissions", "path", path, "error", err)
 	}
 

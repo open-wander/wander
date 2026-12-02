@@ -39,8 +39,8 @@ type StreamClient struct {
 }
 
 func (sc *StreamClient) Close() {
-	sc.stream.Close()
-	sc.codec.Close()
+	_ = sc.stream.Close()
+	_ = sc.codec.Close()
 }
 
 // Conn is a pooled connection to a Nomad server
@@ -70,7 +70,7 @@ func (c *Conn) markForUse() {
 func (c *Conn) releaseUse() {
 	refCount := atomic.AddInt32(&c.refCount, -1)
 	if refCount == 0 && atomic.LoadInt32(&c.shouldClose) == 1 {
-		c.Close()
+		_ = c.Close()
 	}
 }
 
@@ -98,7 +98,7 @@ func (c *Conn) getRPCClient() (*StreamClient, error) {
 	}
 
 	if _, err := stream.Write([]byte{byte(RpcNomad)}); err != nil {
-		stream.Close()
+		_ = stream.Close()
 		return nil, err
 	}
 
@@ -233,7 +233,7 @@ func (p *ConnPool) Shutdown() error {
 	defer p.Unlock()
 
 	for _, conn := range p.pool {
-		conn.Close()
+		_ = conn.Close()
 	}
 	p.pool = make(map[string]*Conn)
 
@@ -258,7 +258,7 @@ func (p *ConnPool) ReloadTLS(tlsWrap tlsutil.RegionWrapper) {
 
 	oldPool := p.pool
 	for _, conn := range oldPool {
-		conn.Close()
+		_ = conn.Close()
 	}
 	p.pool = make(map[string]*Conn)
 	p.tlsWrap = tlsWrap
@@ -361,22 +361,22 @@ func (p *ConnPool) getNewConn(region string, addr net.Addr) (*Conn, error) {
 
 	// Cast to TCPConn
 	if tcp, ok := conn.(*net.TCPConn); ok {
-		tcp.SetKeepAlive(true)
-		tcp.SetNoDelay(true)
+		_ = tcp.SetKeepAlive(true)
+		_ = tcp.SetNoDelay(true)
 	}
 
 	// Check if TLS is enabled
 	if p.tlsWrap != nil {
 		// Switch the connection into TLS mode
 		if _, err := conn.Write([]byte{byte(RpcTLS)}); err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, err
 		}
 
 		// Wrap the connection in a TLS client
 		tlsConn, err := p.tlsWrap(region, conn)
 		if err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, err
 		}
 		conn = tlsConn
@@ -384,7 +384,7 @@ func (p *ConnPool) getNewConn(region string, addr net.Addr) (*Conn, error) {
 
 	// Write the multiplex byte to set the mode
 	if _, err := conn.Write([]byte{byte(RpcMultiplexV2)}); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
@@ -396,7 +396,7 @@ func (p *ConnPool) getNewConn(region string, addr net.Addr) (*Conn, error) {
 	// Create a multiplexed session
 	session, err := yamux.Client(conn, conf)
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
@@ -430,7 +430,7 @@ func (p *ConnPool) clearConn(conn *Conn) {
 
 	// Close down immediately if idle
 	if refCount := atomic.LoadInt32(&conn.refCount); refCount == 0 {
-		conn.Close()
+		_ = conn.Close()
 	}
 }
 
@@ -474,7 +474,7 @@ func (p *ConnPool) StreamingRPC(region string, addr net.Addr) (net.Conn, error) 
 	}
 
 	if _, err := s.Write([]byte{byte(RpcStreaming)}); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
@@ -543,7 +543,7 @@ func (p *ConnPool) reap() {
 			}
 
 			// Close the conn
-			conn.Close()
+			_ = conn.Close()
 
 			// Remove from pool
 			removed = append(removed, host)

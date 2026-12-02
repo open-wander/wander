@@ -198,18 +198,18 @@ func ResourcesToProto(r *Resources) *proto.Resources {
 			n.Device = network.Device
 			n.Ip = network.IP
 			n.Cidr = network.CIDR
-			n.Mbits = int32(network.MBits)
+			n.Mbits = int32(network.MBits) // #nosec G115 -- proto field is int32; network bandwidth in Mbit/s is far below 2^31
 			n.ReservedPorts = []*proto.NetworkPort{}
 			for _, port := range network.ReservedPorts {
 				n.ReservedPorts = append(n.ReservedPorts, &proto.NetworkPort{
 					Label: port.Label,
-					Value: int32(port.Value),
+					Value: int32(port.Value), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 				})
 			}
 			for _, port := range network.DynamicPorts {
 				n.DynamicPorts = append(n.DynamicPorts, &proto.NetworkPort{
 					Label: port.Label,
-					Value: int32(port.Value),
+					Value: int32(port.Value), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 				})
 			}
 			pb.AllocatedResources.Networks[i] = &n
@@ -234,8 +234,8 @@ func ResourcesToProto(r *Resources) *proto.Resources {
 		for i, port := range *r.Ports {
 			ports[i] = &proto.PortMapping{
 				Label:  port.Label,
-				Value:  int32(port.Value),
-				To:     int32(port.To),
+				Value:  int32(port.Value), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
+				To:     int32(port.To),    // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 				HostIp: port.HostIP,
 			}
 		}
@@ -362,7 +362,7 @@ func taskHandleFromProto(pb *proto.TaskHandle) *TaskHandle {
 
 func taskHandleToProto(handle *TaskHandle) *proto.TaskHandle {
 	return &proto.TaskHandle{
-		Version:     int32(handle.Version),
+		Version:     int32(handle.Version), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 		Config:      taskConfigToProto(handle.Config),
 		State:       taskStateToProtoMap[handle.State],
 		DriverState: handle.DriverState,
@@ -374,8 +374,8 @@ func exitResultToProto(result *ExitResult) *proto.ExitResult {
 		return &proto.ExitResult{}
 	}
 	return &proto.ExitResult{
-		ExitCode:  int32(result.ExitCode),
-		Signal:    int32(result.Signal),
+		ExitCode:  int32(result.ExitCode), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
+		Signal:    int32(result.Signal),   // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 		OomKilled: result.OOMKilled,
 	}
 }

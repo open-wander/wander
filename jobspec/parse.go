@@ -75,7 +75,7 @@ func ParseFile(path string) (*api.Job, error) {
 		return nil, err
 	}
 
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- jobspec path given by the caller, for example the CLI user
 	if err != nil {
 		return nil, err
 	}

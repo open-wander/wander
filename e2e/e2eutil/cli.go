@@ -17,7 +17,7 @@ import (
 func Command(cmd string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
 	defer cancel()
-	bytes, err := exec.CommandContext(ctx, cmd, args...).CombinedOutput()
+	bytes, err := exec.CommandContext(ctx, cmd, args...).CombinedOutput() // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	out := string(bytes)
 	if err != nil {
 		return out, fmt.Errorf("command %v %v failed: %v\nOutput: %v", cmd, args, err, out)

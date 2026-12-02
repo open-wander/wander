@@ -222,7 +222,7 @@ func (tc *VaultSecretsTest) TestVaultSecrets(f *framework.F) {
 // We need to namespace the keys in the policy, so read it in and replace the
 // values of the policy names
 func writePolicy(policyID, policyPath, testID string) (string, error) {
-	raw, err := os.ReadFile(policyPath)
+	raw, err := os.ReadFile(policyPath) // #nosec G304 -- e2e test fixture path chosen by test code
 	if err != nil {
 		return "", err
 	}
@@ -231,7 +231,7 @@ func writePolicy(policyID, policyPath, testID string) (string, error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "vault", "policy", "write", policyID, "-")
+	cmd := exec.CommandContext(ctx, "vault", "policy", "write", policyID, "-") // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return "", err
@@ -239,7 +239,7 @@ func writePolicy(policyID, policyPath, testID string) (string, error) {
 
 	go func() {
 		defer stdin.Close()
-		io.WriteString(stdin, policyDoc)
+		_, _ = io.WriteString(stdin, policyDoc)
 	}()
 
 	out, err := cmd.CombinedOutput()
@@ -256,7 +256,7 @@ func runJob(jobID, testID string, index int) error {
 	}
 	jobspec := string(raw)
 	jobspec = strings.ReplaceAll(jobspec, "TESTID", testID)
-	jobspec = strings.ReplaceAll(jobspec, "DEPLOYNUMBER", string(rune(index)))
+	jobspec = strings.ReplaceAll(jobspec, "DEPLOYNUMBER", string(rune(index))) // #nosec G115 -- test deployment counter is a small value, well inside the rune range
 
 	return e2e.RegisterFromJobspec(jobID, jobspec)
 }

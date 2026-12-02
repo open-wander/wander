@@ -55,10 +55,10 @@ func (tc *MetricsTest) AfterEach(f *framework.F) {
 		return
 	}
 	for _, jobID := range tc.jobIDs {
-		tc.Nomad().Jobs().Deregister(jobID, true, nil)
+		_, _, _ = tc.Nomad().Jobs().Deregister(jobID, true, nil)
 	}
 	tc.jobIDs = []string{}
-	tc.Nomad().System().GarbageCollect()
+	_ = tc.Nomad().System().GarbageCollect()
 }
 
 // AfterAll cleans up fabio/prometheus.

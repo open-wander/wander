@@ -54,7 +54,7 @@ func dockerImageRef(repo string, tag string) string {
 // loadDockerConfig loads the docker config at the specified path, returning an
 // error if it couldn't be read.
 func loadDockerConfig(file string) (*configfile.ConfigFile, error) {
-	f, err := os.Open(file)
+	f, err := os.Open(file) // #nosec G304 -- path comes from the task driver config or operator docker config
 	if err != nil {
 		return nil, fmt.Errorf("Failed to open auth config file: %v, error: %v", file, err)
 	}
@@ -175,7 +175,7 @@ func authFromHelper(helperName string) authBackend {
 			return nil, nil
 		}
 		helper := dockerAuthHelperPrefix + helperName
-		cmd := exec.Command(helper, "get")
+		cmd := exec.Command(helper, "get") // #nosec G204 -- credential helper binary comes from the operator docker config, fixed "get" argument, no shell
 
 		repoInfo, err := parseRepositoryInfo(repo)
 		if err != nil {

@@ -41,7 +41,7 @@ func (tc *EventsTest) AfterEach(f *framework.F) {
 	j := nomadClient.Jobs()
 
 	for _, id := range tc.jobIDs {
-		j.Deregister(id, true, nil)
+		_, _, _ = j.Deregister(id, true, nil)
 	}
 	_, err := e2eutil.Command("nomad", "system", "gc")
 	f.NoError(err)
@@ -155,7 +155,7 @@ func (tc *EventsTest) TestBlockedEvalEvents(f *framework.F) {
 	}()
 
 	// register job
-	e2eutil.Register(jobID, "events/input/large-job.nomad")
+	_ = e2eutil.Register(jobID, "events/input/large-job.nomad")
 
 	// ensure there is a deployment promotion event
 	testutil.WaitForResult(func() (bool, error) {

@@ -50,7 +50,7 @@ func NewCallbackServer(addr string) (*CallbackServer, error) {
 	mux := http.NewServeMux()
 	mux.Handle("/oidc/callback", srv)
 	go func() {
-		httpServer := &http.Server{Handler: mux}
+		httpServer := &http.Server{Handler: mux} // #nosec G112 -- short-lived local listener for the CLI login callback on an address the CLI chose
 		if err := httpServer.Serve(ln); err != nil {
 			srv.errCh <- err
 		}

@@ -161,7 +161,7 @@ func (s *grpcExecutorServer) Exec(ctx context.Context, req *proto.ExecRequest) (
 
 	return &proto.ExecResponse{
 		Output:   out,
-		ExitCode: int32(exit),
+		ExitCode: int32(exit), // #nosec G115 -- proto field is int32; exit codes, signal numbers, pids, ports and versions fit in int32
 	}, nil
 }
 

@@ -37,7 +37,7 @@ func (tc *ParameterizedTest) AfterEach(f *framework.F) {
 	j := nomadClient.Jobs()
 
 	for _, id := range tc.jobIDs {
-		j.Deregister(id, true, nil)
+		_, _, _ = j.Deregister(id, true, nil)
 	}
 	_, err := e2eutil.Command("nomad", "system", "gc")
 	f.NoError(err)

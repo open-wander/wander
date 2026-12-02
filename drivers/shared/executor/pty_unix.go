@@ -31,8 +31,8 @@ func setTTYSize(w io.Writer, height, width int32) error {
 	}
 
 	return pty.Setsize(f, &pty.Winsize{
-		Rows: uint16(height),
-		Cols: uint16(width),
+		Rows: uint16(height), // #nosec G115 -- terminal size from the exec resize message; truncation only affects the pty window size
+		Cols: uint16(width),  // #nosec G115 -- terminal size from the exec resize message; truncation only affects the pty window size
 	})
 
 }

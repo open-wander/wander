@@ -206,7 +206,7 @@ func (l *PluginLoader) dispensePlugin(
 	} else if cmd == "" && reattach == nil {
 		return nil, fmt.Errorf("one of launch command or reattach config must be specified")
 	} else if cmd != "" {
-		pluginCmd = exec.Command(cmd, args...)
+		pluginCmd = exec.Command(cmd, args...) // #nosec G204 -- plugin executable from the operator configured plugin_dir, run without a shell
 	}
 
 	client := plugin.NewClient(&plugin.ClientConfig{

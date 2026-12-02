@@ -174,7 +174,7 @@ func TestExecFSIsolation(t *testing.T, driver *DriverHarness, taskID string) {
 		t.Logf("created file in task: %v", tempfile)
 
 		// read from host
-		b, err := os.ReadFile(tempfile)
+		b, err := os.ReadFile(tempfile) // #nosec G304 -- test helper path chosen by the test
 		if !isolated {
 			require.NoError(t, err)
 			require.Equal(t, text, strings.TrimSpace(string(b)))

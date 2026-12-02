@@ -96,7 +96,7 @@ func newAgentTemplateVars() (*AgentTemplateVars, error) {
 }
 
 func writeConfig(path string, vars *AgentTemplateVars) error {
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0644)
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0644) // #nosec G302 G304 -- e2e test agent config file at a path chosen by test code; mode kept for existing behaviour
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ type NomadAgent struct {
 // NewMixedAgent creates a new Nomad agent in mixed server+client mode but does
 // not start the agent process until the Start() method is called.
 func NewMixedAgent(bin string) (*NomadAgent, error) {
-	if err := os.MkdirAll(BaseDir, 0755); err != nil {
+	if err := os.MkdirAll(BaseDir, 0755); err != nil { // #nosec G301 -- e2e scratch directory for the test agent; mode kept for existing behaviour
 		return nil, err
 	}
 	dir, err := os.MkdirTemp(BaseDir, "agent")
@@ -150,7 +150,7 @@ func NewMixedAgent(bin string) (*NomadAgent, error) {
 		DataDir:  dir,
 		ConfFile: conf,
 		Vars:     vars,
-		Cmd:      exec.Command(bin, "agent", "-config", conf, "-data-dir", dir),
+		Cmd:      exec.Command(bin, "agent", "-config", conf, "-data-dir", dir), // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	}
 	return na, nil
 }
@@ -159,7 +159,7 @@ func NewMixedAgent(bin string) (*NomadAgent, error) {
 func NewClientServerPair(bin string, serverOut, clientOut io.Writer) (
 	server *NomadAgent, client *NomadAgent, err error) {
 
-	if err := os.MkdirAll(BaseDir, 0755); err != nil {
+	if err := os.MkdirAll(BaseDir, 0755); err != nil { // #nosec G301 -- e2e scratch directory for the test agent; mode kept for existing behaviour
 		return nil, nil, err
 	}
 
@@ -185,7 +185,7 @@ func NewClientServerPair(bin string, serverOut, clientOut io.Writer) (
 		DataDir:  sdir,
 		ConfFile: sconf,
 		Vars:     svars,
-		Cmd:      exec.Command(bin, "agent", "-config", sconf, "-data-dir", sdir),
+		Cmd:      exec.Command(bin, "agent", "-config", sconf, "-data-dir", sdir), // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 	}
 	server.Cmd.Stdout = serverOut
 	server.Cmd.Stderr = serverOut
@@ -211,7 +211,7 @@ func NewClientServerPair(bin string, serverOut, clientOut io.Writer) (
 		DataDir:  cdir,
 		ConfFile: cconf,
 		Vars:     cvars,
-		Cmd: exec.Command(bin, "agent",
+		Cmd: exec.Command(bin, "agent", // #nosec G204 -- e2e harness command built from test code and flags, run without a shell
 			"-config", cconf,
 			"-data-dir", cdir,
 			"-servers", fmt.Sprintf("127.0.0.1:%d", svars.RPC),

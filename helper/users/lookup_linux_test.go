@@ -71,9 +71,9 @@ func TestWriteFileFor_Linux(t *testing.T) {
 		must.Eq(t, nobody.Uid, fmt.Sprintf("%d", linuxStat.Uid))
 		must.Eq(t, 0o600&(^umask), int(stat.Mode()))
 	} else {
-		t.Logf("Running as non-root: asserting %s is world readable", path)
+		t.Logf("Running as non-root: asserting %s is world readable and owner writable", path)
 		must.Eq(t, current.Uid, fmt.Sprintf("%d", linuxStat.Uid))
-		must.Eq(t, 0o666&(^umask), int(stat.Mode()))
+		must.Eq(t, 0o644&(^umask), int(stat.Mode()))
 	}
 }
 

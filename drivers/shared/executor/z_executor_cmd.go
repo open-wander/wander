@@ -32,7 +32,7 @@ func init() {
 			os.Exit(1)
 		}
 
-		f, err := os.OpenFile(executorConfig.LogFile, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0666)
+		f, err := os.OpenFile(executorConfig.LogFile, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0666) // #nosec G302 -- executor log file read by the agent user and task users; mode kept for existing behaviour
 		if err != nil {
 			hclog.L().Error(err.Error())
 			os.Exit(1)

@@ -66,7 +66,7 @@ func write(pr int, label, msg string) (string, error) {
 	sb.WriteString("\n")
 	sb.WriteString("```\n")
 	s := sb.String()
-	if err := os.WriteFile(filename, []byte(s), 0o644); err != nil {
+	if err := os.WriteFile(filename, []byte(s), 0o644); err != nil { // #nosec G306 -- changelog entry file in the repository, world readable like other source files
 		return "", err
 	}
 	return filename, nil

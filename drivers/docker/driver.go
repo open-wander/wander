@@ -349,7 +349,7 @@ CREATE:
 	container, err := d.createContainer(dockerClient, containerCfg, driverConfig.Image)
 	if err != nil {
 		d.logger.Error("failed to create container", "error", err)
-		dockerClient.RemoveContainer(docker.RemoveContainerOptions{
+		_ = dockerClient.RemoveContainer(docker.RemoveContainerOptions{
 			ID:    containerCfg.Name,
 			Force: true,
 		})
@@ -365,7 +365,7 @@ CREATE:
 		// Start the container
 		if err := d.startContainer(container); err != nil {
 			d.logger.Error("failed to start container", "container_id", container.ID, "error", err)
-			dockerClient.RemoveContainer(docker.RemoveContainerOptions{
+			_ = dockerClient.RemoveContainer(docker.RemoveContainerOptions{
 				ID:    container.ID,
 				Force: true,
 			})
@@ -384,13 +384,13 @@ CREATE:
 			ID: container.ID,
 		})
 		if err != nil {
-			dockerClient.RemoveContainer(docker.RemoveContainerOptions{
+			_ = dockerClient.RemoveContainer(docker.RemoveContainerOptions{
 				ID:    container.ID,
 				Force: true,
 			})
 			msg := "failed to inspect started container"
 			d.logger.Error(msg, "error", err)
-			dockerClient.RemoveContainer(docker.RemoveContainerOptions{
+			_ = dockerClient.RemoveContainer(docker.RemoveContainerOptions{
 				ID:    container.ID,
 				Force: true,
 			})
@@ -423,7 +423,7 @@ CREATE:
 		dlogger, pluginClient, err = d.setupNewDockerLogger(container, cfg, time.Unix(0, 0))
 		if err != nil {
 			d.logger.Error("an error occurred after container startup, terminating container", "container_id", container.ID)
-			dockerClient.RemoveContainer(docker.RemoveContainerOptions{ID: container.ID, Force: true})
+			_ = dockerClient.RemoveContainer(docker.RemoveContainerOptions{ID: container.ID, Force: true})
 			return nil, nil, err
 		}
 	}
@@ -456,10 +456,10 @@ CREATE:
 	if err := handle.SetDriverState(h.buildState()); err != nil {
 		d.logger.Error("error encoding container occurred after startup, terminating container", "container_id", container.ID, "error", err)
 		if collectingLogs {
-			dlogger.Stop()
+			_ = dlogger.Stop()
 			pluginClient.Kill()
 		}
-		dockerClient.RemoveContainer(docker.RemoveContainerOptions{ID: container.ID, Force: true})
+		_ = dockerClient.RemoveContainer(docker.RemoveContainerOptions{ID: container.ID, Force: true})
 		return nil, nil, err
 	}
 
@@ -629,7 +629,7 @@ func (d *Driver) pullImage(task *drivers.TaskConfig, driverConfig *TaskConfig, c
 		d.logger.Debug("did not find docker auth for repo", "repo", repo)
 	}
 
-	d.eventer.EmitEvent(&drivers.TaskEvent{
+	_ = d.eventer.EmitEvent(&drivers.TaskEvent{
 		TaskID:    task.ID,
 		AllocID:   task.AllocID,
 		TaskName:  task.Name,
@@ -650,7 +650,7 @@ func (d *Driver) pullImage(task *drivers.TaskConfig, driverConfig *TaskConfig, c
 
 func (d *Driver) emitEventFunc(task *drivers.TaskConfig) LogEventFn {
 	return func(msg string, annotations map[string]string) {
-		d.eventer.EmitEvent(&drivers.TaskEvent{
+		_ = d.eventer.EmitEvent(&drivers.TaskEvent{
 			TaskID:      task.ID,
 			AllocID:     task.AllocID,
 			TaskName:    task.Name,
@@ -688,7 +688,7 @@ func (d *Driver) loadImage(task *drivers.TaskConfig, driverConfig *TaskConfig, c
 	if err := client.LoadImage(docker.LoadImageOptions{InputStream: f}); err != nil {
 		return "", err
 	}
-	f.Close()
+	_ = f.Close()
 
 	dockerImage, err := client.InspectImage(driverConfig.Image)
 	if err != nil {
@@ -1774,7 +1774,7 @@ func (d *Driver) ExecTaskStreaming(ctx context.Context, taskID string, opts *dri
 				if !ok {
 					return
 				}
-				dockerClient.ResizeExecTTY(exec.ID, s.Height, s.Width)
+				_ = dockerClient.ResizeExecTTY(exec.ID, s.Height, s.Width)
 			}
 		}
 	}()

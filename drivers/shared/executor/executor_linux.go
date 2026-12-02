@@ -165,13 +165,13 @@ func (l *LibcontainerExecutor) Launch(command *ExecCommand) (*ProcessState, erro
 
 	// Starts the task
 	if err := container.Run(process); err != nil {
-		container.Destroy()
+		_ = container.Destroy()
 		return nil, err
 	}
 
 	pid, err := process.Pid()
 	if err != nil {
-		container.Destroy()
+		_ = container.Destroy()
 		return nil, err
 	}
 
@@ -436,6 +436,9 @@ func (l *LibcontainerExecutor) Exec(deadline time.Time, cmd string, args []strin
 	defer close(waitCh)
 	go l.handleExecWait(waitCh, process)
 
+	deadlineTimer, stopDeadlineTimer := helper.NewSafeTimer(time.Until(deadline))
+	defer stopDeadlineTimer()
+
 	select {
 	case result := <-waitCh:
 		ps := result.ps
@@ -452,8 +455,8 @@ func (l *LibcontainerExecutor) Exec(deadline time.Time, cmd string, args []strin
 		}
 		return buf.Bytes(), exitCode, nil
 
-	case <-time.After(time.Until(deadline)):
-		process.Signal(os.Kill)
+	case <-deadlineTimer.C:
+		_ = process.Signal(os.Kill)
 		return nil, 0, context.DeadlineExceeded
 	}
 

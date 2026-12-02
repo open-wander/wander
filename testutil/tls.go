@@ -18,7 +18,7 @@ func IsValidCertificate(t *testing.T, caPath string) *x509.Certificate {
 	t.Helper()
 
 	require.FileExists(t, caPath)
-	caData, err := os.ReadFile(caPath)
+	caData, err := os.ReadFile(caPath) // #nosec G304 -- test helper path chosen by the test
 	require.NoError(t, err)
 
 	ca, err := tlsutil.ParseCert(string(caData))
@@ -41,7 +41,7 @@ func IsValidSigner(t *testing.T, keyPath string) bool {
 		t.Fatalf("private key file %s: permissions: want: %o; have: %o", keyPath, want, have)
 	}
 
-	keyData, err := os.ReadFile(keyPath)
+	keyData, err := os.ReadFile(keyPath) // #nosec G304 -- test helper path chosen by the test
 	require.NoError(t, err)
 
 	signer, err := tlsutil.ParseSigner(string(keyData))

@@ -178,7 +178,7 @@ var (
 
 func (sub *Submission) run() {
 	if !sub.noRandomJobID {
-		sub.jobID = fmt.Sprintf("%s-%03d", sub.origJobID, rand.Int()%1000)
+		sub.jobID = fmt.Sprintf("%s-%03d", sub.origJobID, rand.Int()%1000) // #nosec G404 -- e2e test randomisation, not security sensitive
 		sub.jobSpec = idRe.ReplaceAllString(sub.jobSpec, fmt.Sprintf("job %q {", sub.jobID))
 	}
 
@@ -371,7 +371,7 @@ func (sub *Submission) setClient() {
 }
 
 func initialize(t *testing.T, filename string) *Submission {
-	b, err := os.ReadFile(filename)
+	b, err := os.ReadFile(filename) // #nosec G304 -- e2e test fixture path chosen by test code
 	must.NoError(t, err, must.Sprintf("failed to read job file %q", filename))
 
 	job := string(b)

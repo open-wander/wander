@@ -150,7 +150,7 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	}
 
 	// Check that we are actually running nomad
-	vcmd := exec.Command(path, "-version")
+	vcmd := exec.Command(path, "-version") // #nosec G204 -- test server binary path chosen by the test harness, run without a shell
 	vcmd.Stdout = nil
 	vcmd.Stderr = nil
 	if err := vcmd.Run(); err != nil {
@@ -184,7 +184,7 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	if _, err := configFile.Write(configContent); err != nil {
 		t.Fatalf("err: %s", err)
 	}
-	configFile.Close()
+	_ = configFile.Close()
 
 	stdout := io.Writer(os.Stdout)
 	if nomadConfig.Stdout != nil {
@@ -202,7 +202,7 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	}
 
 	// Start the server
-	cmd := exec.Command(path, args...)
+	cmd := exec.Command(path, args...) // #nosec G204 -- test server binary path chosen by the test harness, run without a shell
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
@@ -246,7 +246,7 @@ func (s *TestServer) Stop() {
 	go func() {
 		defer close(done)
 
-		s.cmd.Wait()
+		_ = s.cmd.Wait()
 	}()
 
 	// kill and wait gracefully

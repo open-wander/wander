@@ -595,7 +595,7 @@ func (d *Driver) resetCgroup(handle *taskHandle) {
 		if handle.taskConfig.Resources != nil &&
 			handle.taskConfig.Resources.LinuxResources != nil &&
 			handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath != "" {
-			err := os.Mkdir(handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath, 0755)
+			err := os.Mkdir(handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath, 0755) // #nosec G301 -- cgroup directory, mode 0755 is required for other users to traverse it
 			if err != nil {
 				d.logger.Trace("failed to reset cgroup", "path", handle.taskConfig.Resources.LinuxResources.CpusetCgroupPath)
 			}

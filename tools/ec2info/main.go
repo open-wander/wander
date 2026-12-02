@@ -174,7 +174,7 @@ func regionInfoAccumulate(output *ec2.DescribeInstanceTypesOutput, data map[stri
 
 // open the output file for writing.
 func open(output string) (io.ReadWriteCloser, error) {
-	return os.Create(output)
+	return os.Create(output) // #nosec G304 -- output path is an operator-chosen command line flag of this generator tool
 }
 
 // flatten region data, assuming instance type is the same across regions.
@@ -207,7 +207,7 @@ func write(w io.Writer, data map[string]specs, pkg string) error {
 
 // format the file using gofmt.
 func format(file string) error {
-	cmd := exec.Command("gofmt", "-w", file)
+	cmd := exec.Command("gofmt", "-w", file) // #nosec G204 -- fixed gofmt command run on the generated file, no shell
 	_, err := cmd.CombinedOutput()
 	return err
 }

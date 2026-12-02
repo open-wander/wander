@@ -32,10 +32,10 @@ func (tc *ConnectClientStateE2ETest) AfterEach(f *framework.F) {
 	}
 
 	for _, id := range tc.jobIDs {
-		tc.Nomad().Jobs().Deregister(id, true, nil)
+		_, _, _ = tc.Nomad().Jobs().Deregister(id, true, nil)
 	}
 	tc.jobIDs = []string{}
-	tc.Nomad().System().GarbageCollect()
+	_ = tc.Nomad().System().GarbageCollect()
 }
 
 func (tc *ConnectClientStateE2ETest) TestClientRestart(f *framework.F) {

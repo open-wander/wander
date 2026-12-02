@@ -11,7 +11,7 @@ import (
 )
 
 func ShortID(prefix string) string {
-	num := rand.Int31() % 1000
+	num := rand.Int31() % 1000 // #nosec G404 -- e2e test randomisation, not security sensitive
 	return fmt.Sprintf("%s-%03d", prefix, num)
 }
 

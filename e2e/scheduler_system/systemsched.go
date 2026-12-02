@@ -124,15 +124,15 @@ func (tc *SystemSchedTest) AfterEach(f *framework.F) {
 	nodesAPI := tc.Nomad().Nodes()
 	nodes, _, _ := nodesAPI.List(nil)
 	for _, node := range nodes {
-		nodesAPI.ToggleEligibility(node.ID, true, nil)
+		_, _ = nodesAPI.ToggleEligibility(node.ID, true, nil)
 	}
 
 	jobs := nomadClient.Jobs()
 	// Stop all jobs in test
 	for _, id := range tc.jobIDs {
-		jobs.Deregister(id, true, nil)
+		_, _, _ = jobs.Deregister(id, true, nil)
 	}
 	tc.jobIDs = []string{}
 	// Garbage collect
-	nomadClient.System().GarbageCollect()
+	_ = nomadClient.System().GarbageCollect()
 }

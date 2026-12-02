@@ -63,7 +63,7 @@ ff02::3 ip6-allhosts
 	// tasks within an alloc should be able to share and modify the file, so
 	// only write to it if it doesn't exist
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		err := os.WriteFile(path, []byte(content.String()), 0644)
+		err := os.WriteFile(path, []byte(content.String()), 0644) // #nosec G306 -- file is mounted into tasks that run as other users and must be world readable
 		if err != nil {
 			return nil, err
 		}

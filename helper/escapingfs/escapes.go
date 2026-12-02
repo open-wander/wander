@@ -126,5 +126,5 @@ func EnsurePath(path string, dir bool) error {
 	if !dir {
 		path = filepath.Dir(path)
 	}
-	return os.MkdirAll(path, 0755)
+	return os.MkdirAll(path, 0755) // #nosec G301 -- directory must be traversable by task users; mode kept for existing behaviour
 }
