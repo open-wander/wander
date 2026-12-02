@@ -12,7 +12,7 @@ BREAKING CHANGES:
 
 SECURITY:
 
-* ACL fix (2768122d01)
+* acl: Refuse a client node secret as an ACL token on server endpoints when ACLs are enabled. Versions up to 0.1.1 accepted it. See [GHSA-5pv7-663p-fvqj](https://github.com/open-wander/wander/security/advisories/GHSA-5pv7-663p-fvqj).
 
 IMPROVEMENTS:
 
