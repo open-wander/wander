@@ -138,7 +138,7 @@ func (c *csiHook) Prerun() error {
 		func(result *volumePublishResult) *state.CSIVolumeStub {
 			return result.stub
 		})
-	c.allocRunnerShim.SetCSIVolumes(stubs)
+	_ = c.allocRunnerShim.SetCSIVolumes(stubs)
 
 	return nil
 }

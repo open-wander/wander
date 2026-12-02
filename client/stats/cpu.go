@@ -45,8 +45,8 @@ func Init(configCpuTotalCompute uint64) error {
 			cpuPowerCoreMHz = m1cpu.PCoreHz() / 1_000_000
 			cpuEfficiencyCoreCount = m1cpu.ECoreCount()
 			cpuEfficiencyCoreMHz = m1cpu.ECoreHz() / 1_000_000
-			bigTicks := uint64(cpuPowerCoreCount) * cpuPowerCoreMHz
-			littleTicks := uint64(cpuEfficiencyCoreCount) * cpuEfficiencyCoreMHz
+			bigTicks := uint64(cpuPowerCoreCount) * cpuPowerCoreMHz              // #nosec G115 -- the core count comes from the operating system and is non-negative
+			littleTicks := uint64(cpuEfficiencyCoreCount) * cpuEfficiencyCoreMHz // #nosec G115 -- the core count comes from the operating system and is non-negative
 			detectedCpuTotalTicks = bigTicks + littleTicks
 		default:
 			// for now, all other cpu types assume only power cores
@@ -74,7 +74,7 @@ func Init(configCpuTotalCompute uint64) error {
 
 			// compute ticks using only power core, until we add support for
 			// detecting little cores on non-apple platforms
-			detectedCpuTotalTicks = uint64(cpuPowerCoreCount) * cpuPowerCoreMHz
+			detectedCpuTotalTicks = uint64(cpuPowerCoreCount) * cpuPowerCoreMHz // #nosec G115 -- the core count comes from the operating system and is non-negative
 
 			initErr = err
 		}

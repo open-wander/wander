@@ -31,12 +31,12 @@ func CreateAndRead(path string) (func() (io.ReadCloser, error), error) {
 }
 
 func OpenReader(path string) (io.ReadCloser, error) {
-	return os.OpenFile(path, unix.O_RDONLY, os.ModeNamedPipe)
+	return os.OpenFile(path, unix.O_RDONLY, os.ModeNamedPipe) // #nosec G302 G304 -- path is an agent-built task log fifo; the mode argument only selects named pipes
 }
 
 // OpenWriter opens a fifo file for writer, assuming it already exists, returns io.WriteCloser
 func OpenWriter(path string) (io.WriteCloser, error) {
-	return os.OpenFile(path, unix.O_WRONLY, os.ModeNamedPipe)
+	return os.OpenFile(path, unix.O_WRONLY, os.ModeNamedPipe) // #nosec G302 G304 -- path is an agent-built task log fifo; the mode argument only selects named pipes
 }
 
 // Remove a fifo that already exists at a given path

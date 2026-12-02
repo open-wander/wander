@@ -62,11 +62,11 @@ func (f *StorageFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerpr
 	// set the disk size for the response
 	// COMPAT(0.10): Remove in 0.10
 	resp.Resources = &structs.Resources{
-		DiskMB: int(free / bytesPerMegabyte),
+		DiskMB: int(free / bytesPerMegabyte), // #nosec G115 -- the free byte count divided by one MiB is far below the int limit
 	}
 	resp.NodeResources = &structs.NodeResources{
 		Disk: structs.NodeDiskResources{
-			DiskMB: int64(free / bytesPerMegabyte),
+			DiskMB: int64(free / bytesPerMegabyte), // #nosec G115 -- the free byte count divided by one MiB is far below the int64 limit
 		},
 	}
 	resp.Detected = true

@@ -358,7 +358,7 @@ func (c *CSI) ControllerListVolumes(req *structs.ClientCSIControllerListVolumesR
 			}
 		}
 		resp.Entries = append(resp.Entries, vol)
-		if req.MaxEntries != 0 && int32(len(resp.Entries)) == req.MaxEntries {
+		if req.MaxEntries != 0 && int32(len(resp.Entries)) == req.MaxEntries { // #nosec G115 -- len(resp.Entries) never exceeds the int32 MaxEntries because the loop stops once it is reached
 			break
 		}
 	}
@@ -487,7 +487,7 @@ func (c *CSI) ControllerListSnapshots(req *structs.ClientCSIControllerListSnapsh
 			PluginID:               req.PluginID,
 		}
 		resp.Entries = append(resp.Entries, snap)
-		if req.MaxEntries != 0 && int32(len(resp.Entries)) == req.MaxEntries {
+		if req.MaxEntries != 0 && int32(len(resp.Entries)) == req.MaxEntries { // #nosec G115 -- len(resp.Entries) never exceeds the int32 MaxEntries because the loop stops once it is reached
 			break
 		}
 	}

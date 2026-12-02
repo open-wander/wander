@@ -219,8 +219,8 @@ func (c *Client) streamingRpcConn(server *servers.Server, method string) (net.Co
 
 	// Cast to TCPConn
 	if tcp, ok := conn.(*net.TCPConn); ok {
-		tcp.SetKeepAlive(true)
-		tcp.SetNoDelay(true)
+		_ = tcp.SetKeepAlive(true)
+		_ = tcp.SetNoDelay(true)
 	}
 
 	// Check if TLS is enabled
@@ -231,14 +231,14 @@ func (c *Client) streamingRpcConn(server *servers.Server, method string) (net.Co
 	if tlsWrap != nil {
 		// Switch the connection into TLS mode
 		if _, err := conn.Write([]byte{byte(pool.RpcTLS)}); err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, err
 		}
 
 		// Wrap the connection in a TLS client
 		tlsConn, err := tlsWrap(c.Region(), conn)
 		if err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, err
 		}
 		conn = tlsConn
@@ -246,7 +246,7 @@ func (c *Client) streamingRpcConn(server *servers.Server, method string) (net.Co
 
 	// Write the multiplex byte to set the mode
 	if _, err := conn.Write([]byte{byte(pool.RpcStreaming)}); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
@@ -257,19 +257,19 @@ func (c *Client) streamingRpcConn(server *servers.Server, method string) (net.Co
 		Method: method,
 	}
 	if err := encoder.Encode(header); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
 	// Wait for the acknowledgement
 	var ack structs.StreamingRpcAck
 	if err := decoder.Decode(&ack); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
 	if ack.Error != "" {
-		conn.Close()
+		_ = conn.Close()
 		return nil, errors.New(ack.Error)
 	}
 
@@ -285,7 +285,7 @@ func (c *Client) setupClientRpc(rpcs map[string]interface{}) {
 	if rpcs != nil {
 		// override RPCs
 		for name, rpc := range rpcs {
-			c.rpcServer.RegisterName(name, rpc)
+			_ = c.rpcServer.RegisterName(name, rpc)
 		}
 	} else {
 		c.endpoints.ClientStats = &ClientStats{c}
@@ -304,15 +304,15 @@ func (c *Client) setupClientRpc(rpcs map[string]interface{}) {
 // setupClientRpcServer is used to populate a client RPC server with endpoints.
 func (c *Client) setupClientRpcServer(server *rpc.Server) {
 	// Register the endpoints
-	server.Register(c.endpoints.ClientStats)
-	server.Register(c.endpoints.CSI)
+	_ = server.Register(c.endpoints.ClientStats)
+	_ = server.Register(c.endpoints.CSI)
 	if err := server.Register(c.endpoints.HostVolume); err != nil {
 		c.logger.Error("failed to register the host volume RPC endpoint", "error", err)
 	}
-	server.Register(c.endpoints.FileSystem)
-	server.Register(c.endpoints.Allocations)
-	server.Register(c.endpoints.Agent)
-	server.Register(c.endpoints.NodeMeta)
+	_ = server.Register(c.endpoints.FileSystem)
+	_ = server.Register(c.endpoints.Allocations)
+	_ = server.Register(c.endpoints.Agent)
+	_ = server.Register(c.endpoints.NodeMeta)
 }
 
 // rpcConnListener is a long lived function that listens for new connections
@@ -365,7 +365,7 @@ func (c *Client) handleConn(conn net.Conn) {
 		if err != io.EOF {
 			c.rpcLogger.Error("error reading byte", "error", err)
 		}
-		conn.Close()
+		_ = conn.Close()
 		return
 	}
 
@@ -379,7 +379,7 @@ func (c *Client) handleConn(conn net.Conn) {
 
 	default:
 		c.rpcLogger.Error("unrecognized RPC byte", "byte", buf[0])
-		conn.Close()
+		_ = conn.Close()
 		return
 	}
 }
@@ -433,7 +433,7 @@ func (c *Client) handleStreamingConn(conn net.Conn) {
 	// Send the acknowledgement
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 	if err := encoder.Encode(ack); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return
 	}
 

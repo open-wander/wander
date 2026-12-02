@@ -64,7 +64,7 @@ func diffAllocs(existing map[string]uint64, allocs *allocUpdates) *diffResult {
 // shuffleStrings randomly shuffles the list of strings
 func shuffleStrings(list []string) {
 	for i := range list {
-		j := rand.Intn(i + 1)
+		j := rand.Intn(i + 1) // #nosec G404 -- the shuffle of server addresses needs no secure randomness
 		list[i], list[j] = list[j], list[i]
 	}
 }

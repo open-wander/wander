@@ -1,0 +1,7 @@
+```release-note:bug
+client: treat a negative `reserved.disk` and a negative `cpu_total_compute` as zero instead of wrapping to a very large value
+```
+
+```release-note:improvement
+client: Write the client ID and secret ID files in the client state directory with mode 0600 instead of 0700.
+```

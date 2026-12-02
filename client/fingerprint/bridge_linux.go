@@ -106,7 +106,7 @@ func (f *BridgeFingerprint) findDir(dirname string) error {
 }
 
 func (f *BridgeFingerprint) searchFile(module, filename string, re *regexp.Regexp) error {
-	file, err := os.Open(filename)
+	file, err := os.Open(filename) // #nosec G304 -- filename is a kernel module path built from the running kernel release
 	if err != nil {
 		return fmt.Errorf("failed to open %s: %v", filename, err)
 	}

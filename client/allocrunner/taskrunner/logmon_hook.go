@@ -223,7 +223,7 @@ func (h *logmonHook) Stop(_ context.Context, req *interfaces.TaskStopRequest, _ 
 	}
 
 	if h.logmon != nil {
-		h.logmon.Stop()
+		_ = h.logmon.Stop()
 	}
 	if h.logmonPluginClient != nil {
 		h.logmonPluginClient.Kill()

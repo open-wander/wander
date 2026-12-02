@@ -63,7 +63,7 @@ func (f *CPUFingerprint) Fingerprint(request *FingerprintRequest, response *Fing
 }
 
 func (f *CPUFingerprint) initialize(request *FingerprintRequest) {
-	if err := stats.Init(uint64(request.Config.CpuCompute)); err != nil {
+	if err := stats.Init(cpuComputeOverride(request.Config.CpuCompute)); err != nil {
 		f.logger.Warn("failed initializing stats collector", "error", err)
 	}
 }
@@ -97,6 +97,16 @@ func (*CPUFingerprint) cores(count int) string {
 	return strconv.Itoa(count)
 }
 
+// cpuComputeOverride converts the configured total CPU compute to the unsigned
+// value stats.Init expects. A zero or negative value means the compute is not
+// set and is passed as zero instead of wrapping to a huge unsigned value.
+func cpuComputeOverride(configured int) uint64 {
+	if configured <= 0 {
+		return 0
+	}
+	return uint64(configured)
+}
+
 func (f *CPUFingerprint) setCoreCount(response *FingerprintResponse) {
 	power, efficiency := stats.CPUNumCores()
 	switch {
@@ -109,7 +119,7 @@ func (f *CPUFingerprint) setCoreCount(response *FingerprintResponse) {
 		response.AddAttribute("cpu.numcores", f.cores(power))
 		f.logger.Debug("detected CPU core count", power)
 	}
-	f.nodeResources.Cpu.TotalCpuCores = uint16(power + efficiency)
+	f.nodeResources.Cpu.TotalCpuCores = uint16(power + efficiency) // #nosec G115 -- core counts come from the operating system and are far below the uint16 limit
 }
 
 func (f *CPUFingerprint) setReservableCores(request *FingerprintRequest, response *FingerprintResponse) {

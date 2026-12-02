@@ -115,7 +115,7 @@ func (f *EnvGCEFingerprint) Get(attribute string, recursive bool) (string, error
 	}
 
 	resp, err := io.ReadAll(res.Body)
-	res.Body.Close()
+	_ = res.Body.Close()
 	if err != nil {
 		f.logger.Error("error reading response body for GCE attribute", "attribute", attribute, "error", err)
 		return "", err

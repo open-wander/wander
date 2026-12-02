@@ -186,7 +186,7 @@ func (f *EnvAWSFingerprint) Fingerprint(request *FingerprintRequest, response *F
 		if ticks := specs.Ticks(); request.Config.CpuCompute <= 0 {
 			response.AddAttribute("cpu.totalcompute", fmt.Sprintf("%d", ticks))
 			f.logger.Debug("setting ec2 cpu", "ticks", ticks)
-			stats.SetCpuTotalTicks(uint64(ticks))
+			stats.SetCpuTotalTicks(uint64(ticks)) // #nosec G115 -- ticks come from the built-in EC2 instance type table and are positive
 			resources = new(structs.Resources)
 			resources.CPU = ticks
 			if nodeResources == nil {

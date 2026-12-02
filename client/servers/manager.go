@@ -111,7 +111,7 @@ func (s Servers) cycle() {
 // shuffle shuffles the server list in place
 func (s Servers) shuffle() {
 	for i := len(s) - 1; i > 0; i-- {
-		j := rand.Int31n(int32(i + 1))
+		j := rand.Int31n(int32(i + 1)) // #nosec G404 G115 -- the shuffle of the server list needs no secure randomness and i+1 is bounded by the server count
 		s[i], s[j] = s[j], s[i]
 	}
 }

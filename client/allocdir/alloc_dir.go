@@ -243,7 +243,7 @@ func (d *AllocDir) Move(other *AllocDir, tasks []*structs.Task) error {
 	otherDataDir := filepath.Join(other.SharedDir, SharedDataDir)
 	dataDir := filepath.Join(d.SharedDir, SharedDataDir)
 	if fileInfo, err := os.Stat(otherDataDir); fileInfo != nil && err == nil {
-		os.Remove(dataDir) // remove an empty data dir if it exists
+		_ = os.Remove(dataDir) // remove an empty data dir if it exists
 		if err := os.Rename(otherDataDir, dataDir); err != nil {
 			return fmt.Errorf("error moving data dir: %v", err)
 		}
@@ -258,11 +258,11 @@ func (d *AllocDir) Move(other *AllocDir, tasks []*structs.Task) error {
 		if fileInfo != nil && err == nil {
 			// TaskDirs haven't been built yet, so create it
 			newTaskDir := filepath.Join(d.AllocDir, task.Name)
-			if err := os.MkdirAll(newTaskDir, 0777); err != nil {
+			if err := os.MkdirAll(newTaskDir, 0777); err != nil { // #nosec G301 -- the task dir is created 0777 so tasks running as other users can use it
 				return fmt.Errorf("error creating task %q dir: %v", task.Name, err)
 			}
 			localDir := filepath.Join(newTaskDir, TaskLocal)
-			os.Remove(localDir) // remove an empty local dir if it exists
+			_ = os.Remove(localDir) // remove an empty local dir if it exists
 			if err := os.Rename(otherTaskLocal, localDir); err != nil {
 				return fmt.Errorf("error moving task %q local dir: %v", task.Name, err)
 			}
@@ -335,12 +335,12 @@ func (d *AllocDir) UnmountAll() error {
 // Build the directory tree for an allocation.
 func (d *AllocDir) Build() error {
 	// Make the alloc directory, owned by the nomad process.
-	if err := os.MkdirAll(d.AllocDir, 0755); err != nil {
+	if err := os.MkdirAll(d.AllocDir, 0755); err != nil { // #nosec G301 -- the alloc dir is world-readable by design: it only holds the 0777 shared dir and per-task dirs whose own modes protect their contents
 		return fmt.Errorf("Failed to make the alloc directory %v: %v", d.AllocDir, err)
 	}
 
 	// Make the shared directory and make it available to all user/groups.
-	if err := os.MkdirAll(d.SharedDir, 0777); err != nil {
+	if err := os.MkdirAll(d.SharedDir, 0777); err != nil { // #nosec G301 -- the shared alloc dir is 0777 so tasks running as different users can share data
 		return err
 	}
 
@@ -352,7 +352,7 @@ func (d *AllocDir) Build() error {
 	// Create shared subdirs
 	for _, dir := range SharedAllocDirs {
 		p := filepath.Join(d.SharedDir, dir)
-		if err := os.MkdirAll(p, 0777); err != nil {
+		if err := os.MkdirAll(p, 0777); err != nil { // #nosec G301 -- the shared alloc subdirectories are 0777 so tasks running as different users can share data
 			return err
 		}
 		if err := dropDirPermissions(p, os.ModePerm); err != nil {
@@ -428,7 +428,7 @@ func (d *AllocDir) Stat(path string) (*cstructs.AllocFileInfo, error) {
 func detectContentType(fileInfo os.FileInfo, path string) string {
 	contentType := "application/octet-stream"
 	if !fileInfo.IsDir() {
-		f, err := os.Open(path)
+		f, err := os.Open(path) // #nosec G304 -- path comes from Stat, which rejects paths escaping the alloc dir with PathEscapesAllocDir
 		// Best effort content type detection
 		// We ignore errors because this is optional information
 		if err == nil {
@@ -437,7 +437,7 @@ func detectContentType(fileInfo os.FileInfo, path string) string {
 			if err == nil {
 				contentType = http.DetectContentType(fileBytes[:n])
 			}
-			f.Close()
+			_ = f.Close()
 		}
 	}
 	// Special case json files
@@ -471,7 +471,7 @@ func (d *AllocDir) ReadAt(path string, offset int64) (io.ReadCloser, error) {
 	}
 	d.mu.RUnlock()
 
-	f, err := os.Open(p)
+	f, err := os.Open(p) // #nosec G304 -- p is under the alloc dir: PathEscapesAllocDir rejects escaping paths and secrets/private dirs are refused above
 	if err != nil {
 		return nil, err
 	}
@@ -537,13 +537,13 @@ func getFileWatcher(path string) watch.FileWatcher {
 // both greater than 0)
 func fileCopy(src, dst string, uid, gid int, perm os.FileMode) error {
 	// Do a simple copy.
-	srcFile, err := os.Open(src)
+	srcFile, err := os.Open(src) // #nosec G304 -- src is an agent-built path inside the previous alloc dir or a task dir being linked or copied
 	if err != nil {
 		return fmt.Errorf("Couldn't open src file %v: %v", src, err)
 	}
 	defer srcFile.Close()
 
-	dstFile, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE, perm)
+	dstFile, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE, perm) // #nosec G304 -- dst is an agent-built path inside the new alloc or task dir
 	if err != nil {
 		return fmt.Errorf("Couldn't create destination file %v: %v", dst, err)
 	}
@@ -575,7 +575,7 @@ func pathExists(path string) bool {
 // pathEmpty returns true if a path exists, is listable, and is empty. If the
 // path does not exist or is not listable an error is returned.
 func pathEmpty(path string) (bool, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- path is an agent-built alloc or task directory
 	if err != nil {
 		return false, err
 	}

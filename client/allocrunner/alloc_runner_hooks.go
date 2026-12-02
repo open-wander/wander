@@ -78,7 +78,7 @@ func (a *allocHealthSetter) SetHealth(healthy, isDeploy bool, trackerTaskEvents 
 	a.ar.stateUpdater.AllocStateUpdated(calloc)
 
 	// Broadcast client alloc to listeners
-	a.ar.allocBroadcaster.Send(calloc)
+	_ = a.ar.allocBroadcaster.Send(calloc)
 }
 
 // initRunnerHooks initializes the runners hooks.
@@ -365,7 +365,7 @@ func (ar *allocRunner) taskRestartHooks() {
 				"name", name, "start", start)
 		}
 
-		re.PreTaskRestart()
+		_ = re.PreTaskRestart()
 
 		if ar.logger.IsTrace() {
 			end := time.Now()

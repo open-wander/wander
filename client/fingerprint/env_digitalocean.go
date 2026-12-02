@@ -86,7 +86,7 @@ func (f *EnvDigitalOceanFingerprint) Get(attribute string, format string) (strin
 	}
 
 	body, err := io.ReadAll(res.Body)
-	res.Body.Close()
+	_ = res.Body.Close()
 	if err != nil {
 		f.logger.Error("failed to read metadata", "attribute", attribute, "error", err, "resp_code", res.StatusCode)
 		return "", err

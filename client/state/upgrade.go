@@ -68,14 +68,14 @@ func addMeta(tx *bbolt.Tx) error {
 // backupDB backs up the existing state database prior to upgrade overwriting
 // previous backups.
 func backupDB(bdb *bbolt.DB, dst string) error {
-	fd, err := os.Create(dst)
+	fd, err := os.Create(dst) // #nosec G304 -- dst is the backup path next to the operator-configured state db
 	if err != nil {
 		return err
 	}
 
 	return bdb.View(func(tx *bbolt.Tx) error {
 		if _, err := tx.WriteTo(fd); err != nil {
-			fd.Close()
+			_ = fd.Close()
 			return err
 		}
 
@@ -158,17 +158,17 @@ func upgradeAllocBucket(logger hclog.Logger, tx *boltdd.Tx, bkt *bbolt.Bucket, a
 			allocFound = true
 		case "alloc-dir":
 			// Drop alloc-dir entries as they're no longer needed.
-			cur.Delete()
+			_ = cur.Delete()
 		case "immutable":
 			// Drop immutable state. Nothing from it needs to be
 			// upgraded.
-			cur.Delete()
+			_ = cur.Delete()
 		case "mutable":
 			// Decode and upgrade
 			if err := upgradeOldAllocMutable(tx, allocID, v); err != nil {
 				return err
 			}
-			cur.Delete()
+			_ = cur.Delete()
 		default:
 			if v != nil {
 				logger.Warn("deleting unexpected state entry for allocation",

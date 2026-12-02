@@ -149,7 +149,7 @@ func (h *sidsHook) earlyExit() bool {
 // writeToken writes token into the secrets directory for the task.
 func (h *sidsHook) writeToken(dir string, token string) error {
 	tokenPath := filepath.Join(dir, sidsTokenFile)
-	if err := os.WriteFile(tokenPath, []byte(token), sidsTokenFilePerms); err != nil {
+	if err := os.WriteFile(tokenPath, []byte(token), sidsTokenFilePerms); err != nil { // #nosec G306 -- the SI token is 0440 so the task user in the task group can read it; only the agent and the task read it
 		return fmt.Errorf("failed to write SI token: %w", err)
 	}
 	return nil
@@ -160,7 +160,7 @@ func (h *sidsHook) writeToken(dir string, token string) error {
 // is returned only for some other (e.g. disk IO) error.
 func (h *sidsHook) recoverToken(dir string) (string, error) {
 	tokenPath := filepath.Join(dir, sidsTokenFile)
-	token, err := os.ReadFile(tokenPath)
+	token, err := os.ReadFile(tokenPath) // #nosec G304 -- path is the SI token file name inside the agent-built task secrets dir
 	if err != nil {
 		if !os.IsNotExist(err) {
 			h.logger.Error("failed to recover SI token", "error", err)

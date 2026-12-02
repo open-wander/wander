@@ -137,7 +137,7 @@ func (*manager) PluginType() string { return base.PluginTypeDevice }
 func (m *manager) Run() {
 	// Check if there are any plugins that didn't get cleanly shutdown before
 	// and if there are shut them down.
-	m.cleanupStalePlugins()
+	_ = m.cleanupStalePlugins()
 
 	// Get device plugins
 	devices := m.loader.Catalog()[base.PluginTypeDevice]

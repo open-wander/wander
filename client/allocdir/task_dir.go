@@ -82,7 +82,7 @@ func newTaskDir(logger hclog.Logger, clientAllocDir, allocDir, taskName string) 
 // allows skipping chroot creation if the caller knows it has already been
 // done. client.alloc_dir will be skipped.
 func (t *TaskDir) Build(createChroot bool, chroot map[string]string) error {
-	if err := os.MkdirAll(t.Dir, 0777); err != nil {
+	if err := os.MkdirAll(t.Dir, 0777); err != nil { // #nosec G301 -- the task dir is 0777 so tasks running as other users can use it
 		return err
 	}
 
@@ -92,7 +92,7 @@ func (t *TaskDir) Build(createChroot bool, chroot map[string]string) error {
 	}
 
 	// Create a local directory that each task can use.
-	if err := os.MkdirAll(t.LocalDir, 0777); err != nil {
+	if err := os.MkdirAll(t.LocalDir, 0777); err != nil { // #nosec G301 -- the task local dir is 0777 so tasks running as other users can use it
 		return err
 	}
 

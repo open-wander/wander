@@ -50,7 +50,7 @@ func NewRestartTracker(policy *structs.RestartPolicy, jobType string, tlc *struc
 		startTime: time.Now(),
 		onSuccess: onSuccess,
 		policy:    policy,
-		rand:      rand.New(rand.NewSource(time.Now().Unix())),
+		rand:      rand.New(rand.NewSource(time.Now().Unix())), // #nosec G404 -- the generator only adds restart delay jitter and is not security relevant
 	}
 }
 

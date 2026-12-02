@@ -40,7 +40,7 @@ func NewNS(nsName string) (ns.NetNS, error) {
 	// Create the directory for mounting network namespaces
 	// This needs to be a shared mountpoint in case it is mounted in to
 	// other namespaces (containers)
-	err := os.MkdirAll(NetNSRunDir, 0755)
+	err := os.MkdirAll(NetNSRunDir, 0755) // #nosec G301 -- the network namespace run dir is 0755 as ip netns and container runtimes expect
 	if err != nil {
 		return nil, err
 	}
@@ -71,11 +71,11 @@ func NewNS(nsName string) (ns.NetNS, error) {
 
 	// create an empty file at the mount point
 	nsPath := path.Join(NetNSRunDir, nsName)
-	mountPointFd, err := os.Create(nsPath)
+	mountPointFd, err := os.Create(nsPath) // #nosec G304 -- nsPath is the netns run dir joined with an allocation-derived namespace name built by the agent
 	if err != nil {
 		return nil, err
 	}
-	mountPointFd.Close()
+	_ = mountPointFd.Close()
 
 	// Ensure the mount point is cleaned up on errors; if the namespace
 	// was successfully mounted this will have no effect because the file

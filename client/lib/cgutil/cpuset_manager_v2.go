@@ -63,7 +63,7 @@ func NewCpusetManagerV2(parent string, reservable []uint16, logger hclog.Logger)
 	}
 
 	parentAbs := filepath.Join(CgroupRoot, parent)
-	if err := os.MkdirAll(parentAbs, 0o755); err != nil {
+	if err := os.MkdirAll(parentAbs, 0o755); err != nil { // #nosec G301 -- cgroup directories are 0755 as the kernel and container runtimes expect
 		logger.Error("failed to ensure nomad parent cgroup exists; disabling cpuset management", "error", err)
 		return new(NoopCpusetManager)
 	}

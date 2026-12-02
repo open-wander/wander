@@ -129,7 +129,7 @@ func (i *instanceManager) runLoop() {
 		select {
 		case <-i.shutdownCtx.Done():
 			if i.client != nil {
-				i.client.Close()
+				_ = i.client.Close()
 				i.client = nil
 			}
 

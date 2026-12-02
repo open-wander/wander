@@ -100,7 +100,7 @@ func TestRPCOnlyClient(t testing.T, srvAddr net.Addr, rpcs map[string]interface{
 
 	client.rpcServer = rpc.NewServer()
 	for name, rpc := range rpcs {
-		client.rpcServer.RegisterName(name, rpc)
+		_ = client.rpcServer.RegisterName(name, rpc)
 	}
 
 	client.connPool = pool.NewPool(testlog.HCLogger(t), 10*time.Second, 10, nil)
@@ -110,7 +110,7 @@ func TestRPCOnlyClient(t testing.T, srvAddr net.Addr, rpcs map[string]interface{
 
 		go func() {
 			defer close(ch)
-			client.connPool.Shutdown()
+			_ = client.connPool.Shutdown()
 			client.shutdownGroup.Wait()
 			cleanup()
 		}()

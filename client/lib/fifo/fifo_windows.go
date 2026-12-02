@@ -48,7 +48,7 @@ func (f *winFIFO) Read(p []byte) (n int, err error) {
 	// to emulate unix fifo behavior
 	n, err = conn.Read(p)
 	if err == io.EOF {
-		f.listener.Close()
+		_ = f.listener.Close()
 	}
 	return n, err
 }
@@ -63,8 +63,8 @@ func (f *winFIFO) Write(p []byte) (n int, err error) {
 	// to emulate unix fifo behavior
 	n, err = conn.Write(p)
 	if err == io.EOF {
-		conn.Close()
-		f.listener.Close()
+		_ = conn.Close()
+		_ = f.listener.Close()
 	}
 	return n, err
 
@@ -73,7 +73,7 @@ func (f *winFIFO) Write(p []byte) (n int, err error) {
 func (f *winFIFO) Close() error {
 	f.connLock.Lock()
 	if f.conn != nil {
-		f.conn.Close()
+		_ = f.conn.Close()
 	}
 	f.connLock.Unlock()
 	return f.listener.Close()
@@ -119,7 +119,7 @@ func Remove(path string) error {
 		return conn.Close()
 	}
 
-	os.Remove(path)
+	_ = os.Remove(path)
 	return nil
 }
 

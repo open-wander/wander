@@ -463,7 +463,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 	tr.initLabels()
 
 	// Initialize initial task received event
-	tr.appendEvent(structs.NewTaskEvent(structs.TaskReceived))
+	_ = tr.appendEvent(structs.NewTaskEvent(structs.TaskReceived))
 
 	return tr, nil
 }
@@ -1287,7 +1287,7 @@ func (tr *TaskRunner) UpdateState(state string, event *structs.TaskEvent) {
 
 	if event != nil {
 		// Append the event
-		tr.appendEvent(event)
+		_ = tr.appendEvent(event)
 	}
 
 	// Update the state
@@ -1350,7 +1350,7 @@ func (tr *TaskRunner) EmitEvent(event *structs.TaskEvent) {
 	tr.stateLock.Lock()
 	defer tr.stateLock.Unlock()
 
-	tr.appendEvent(event)
+	_ = tr.appendEvent(event)
 
 	if err := tr.stateDB.PutTaskState(tr.allocID, tr.taskName, tr.state); err != nil {
 		// Only a warning because the next event/state-transition will
@@ -1371,7 +1371,7 @@ func (tr *TaskRunner) AppendEvent(event *structs.TaskEvent) {
 	tr.stateLock.Lock()
 	defer tr.stateLock.Unlock()
 
-	tr.appendEvent(event)
+	_ = tr.appendEvent(event)
 
 	if err := tr.stateDB.PutTaskState(tr.allocID, tr.taskName, tr.state); err != nil {
 		// Only a warning because the next event/state-transition will
@@ -1426,7 +1426,7 @@ func (tr *TaskRunner) Update(update *structs.Allocation) {
 		te := structs.NewTaskEvent(structs.TaskKilled).
 			SetKillReason("update missing task").
 			SetFailsTask()
-		tr.Kill(context.Background(), te)
+		_ = tr.Kill(context.Background(), te)
 		return
 	}
 
@@ -1472,7 +1472,7 @@ func (tr *TaskRunner) Shutdown() {
 	tr.shutdownHooks()
 
 	// Persist once more
-	tr.persistLocalState()
+	_ = tr.persistLocalState()
 }
 
 // LatestResourceUsage returns the last resource utilization datapoint

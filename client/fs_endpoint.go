@@ -94,7 +94,7 @@ func handleStreamResultError(err error, code *int64, encoder *codec.Encoder) {
 		return
 	}
 
-	encoder.Encode(&cstructs.StreamErrWrapper{
+	_ = encoder.Encode(&cstructs.StreamErrWrapper{
 		Error: cstructs.NewRpcError(err, code),
 	})
 }

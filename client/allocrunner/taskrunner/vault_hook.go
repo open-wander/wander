@@ -143,7 +143,7 @@ func (h *vaultHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartRe
 	// Handle upgrade path by searching for the previous token in all possible
 	// paths where the token may be.
 	for _, path := range []string{h.privateDirTokenPath, h.secretsDirTokenPath} {
-		data, err := os.ReadFile(path)
+		data, err := os.ReadFile(path) // #nosec G304 -- path is one of the two agent-built token paths in the task private and secrets dirs
 		if err != nil {
 			if !os.IsNotExist(err) {
 				return fmt.Errorf("failed to recover vault token from %s: %v", path, err)
@@ -223,7 +223,7 @@ OUTER:
 			if err := h.writeToken(token); err != nil {
 				errorString := "failed to write Vault token to disk"
 				h.logger.Error(errorString, "error", err)
-				h.lifecycle.Kill(h.ctx,
+				_ = h.lifecycle.Kill(h.ctx,
 					structs.NewTaskEvent(structs.TaskKilling).
 						SetFailsTask().
 						SetDisplayMessage(fmt.Sprintf("Vault %v", errorString)))
@@ -259,7 +259,7 @@ OUTER:
 				s, err := signals.Parse(h.vaultBlock.ChangeSignal)
 				if err != nil {
 					h.logger.Error("failed to parse signal", "error", err)
-					h.lifecycle.Kill(h.ctx,
+					_ = h.lifecycle.Kill(h.ctx,
 						structs.NewTaskEvent(structs.TaskKilling).
 							SetFailsTask().
 							SetDisplayMessage(fmt.Sprintf("Vault: failed to parse signal: %v", err)))
@@ -269,7 +269,7 @@ OUTER:
 				event := structs.NewTaskEvent(structs.TaskSignaling).SetTaskSignal(s).SetDisplayMessage("Vault: new Vault token acquired")
 				if err := h.lifecycle.Signal(event, h.vaultBlock.ChangeSignal); err != nil {
 					h.logger.Error("failed to send signal", "error", err)
-					h.lifecycle.Kill(h.ctx,
+					_ = h.lifecycle.Kill(h.ctx,
 						structs.NewTaskEvent(structs.TaskKilling).
 							SetFailsTask().
 							SetDisplayMessage(fmt.Sprintf("Vault: failed to send signal: %v", err)))
@@ -277,7 +277,7 @@ OUTER:
 				}
 			case structs.VaultChangeModeRestart:
 				const noFailure = false
-				h.lifecycle.Restart(h.ctx,
+				_ = h.lifecycle.Restart(h.ctx,
 					structs.NewTaskEvent(structs.TaskRestartSignal).
 						SetDisplayMessage("Vault: new Vault token acquired"), false)
 			case structs.VaultChangeModeNoop:
@@ -321,7 +321,7 @@ func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 		// Check if this is a server side error
 		if structs.IsServerSide(err) {
 			h.logger.Error("failed to derive Vault token", "error", err, "server_side", true)
-			h.lifecycle.Kill(h.ctx,
+			_ = h.lifecycle.Kill(h.ctx,
 				structs.NewTaskEvent(structs.TaskKilling).
 					SetFailsTask().
 					SetDisplayMessage(fmt.Sprintf("Vault: server failed to derive vault token: %v", err)))
@@ -331,7 +331,7 @@ func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 		// Check if we can't recover from the error
 		if !structs.IsRecoverable(err) {
 			h.logger.Error("failed to derive Vault token", "error", err, "recoverable", false)
-			h.lifecycle.Kill(h.ctx,
+			_ = h.lifecycle.Kill(h.ctx,
 				structs.NewTaskEvent(structs.TaskKilling).
 					SetFailsTask().
 					SetDisplayMessage(fmt.Sprintf("Vault: failed to derive vault token: %v", err)))
@@ -363,7 +363,7 @@ func (h *vaultHook) writeToken(token string) error {
 	// private directory was introduced, so keep using the secret directory to
 	// prevent unnecessary errors during task recovery.
 	if _, err := os.Stat(path.Dir(h.privateDirTokenPath)); os.IsNotExist(err) {
-		if err := os.WriteFile(h.secretsDirTokenPath, []byte(token), 0666); err != nil {
+		if err := os.WriteFile(h.secretsDirTokenPath, []byte(token), 0666); err != nil { // #nosec G306 -- the token in the secrets dir is 0666 (before umask) so the task user can read it
 			return fmt.Errorf("failed to write vault token to secrets dir: %v", err)
 		}
 		return nil
@@ -373,7 +373,7 @@ func (h *vaultHook) writeToken(token string) error {
 		return fmt.Errorf("failed to write vault token: %v", err)
 	}
 	if !h.vaultBlock.DisableFile {
-		if err := os.WriteFile(h.secretsDirTokenPath, []byte(token), 0666); err != nil {
+		if err := os.WriteFile(h.secretsDirTokenPath, []byte(token), 0666); err != nil { // #nosec G306 -- the token in the secrets dir is 0666 (before umask) so the task user can read it; the private dir copy is 0600
 			return fmt.Errorf("failed to write vault token to secrets dir: %v", err)
 		}
 	}

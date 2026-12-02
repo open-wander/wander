@@ -98,8 +98,8 @@ func (h *DriverHandle) ExecStreaming(ctx context.Context,
 		return err
 	}
 
-	execOpts.Stdout.Close()
-	execOpts.Stderr.Close()
+	_ = execOpts.Stdout.Close()
+	_ = execOpts.Stderr.Close()
 
 	select {
 	case err = <-doneCh:

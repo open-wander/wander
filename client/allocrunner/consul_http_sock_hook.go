@@ -172,7 +172,7 @@ func (p *httpSocketProxy) run(alloc *structs.Allocation) error {
 	// running as a non-privileged user. Unix does not allow setting domain
 	// socket permissions when creating the file, so we must manually call
 	// chmod afterwards.
-	if err := os.Chmod(hostHTTPSockPath, os.ModePerm); err != nil {
+	if err := os.Chmod(hostHTTPSockPath, os.ModePerm); err != nil { // #nosec G302 -- the Consul HTTP proxy socket must be usable by tasks running as any user; unix does not allow setting socket modes at creation
 		return fmt.Errorf("unable to set permissions on unix socket: %w", err)
 	}
 

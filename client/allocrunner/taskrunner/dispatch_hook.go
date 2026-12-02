@@ -67,9 +67,9 @@ func writeDispatchPayload(base, filename string, payload []byte) error {
 		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(renderTo), 0777); err != nil {
+	if err := os.MkdirAll(filepath.Dir(renderTo), 0777); err != nil { // #nosec G301 -- the dispatch payload directory is 0777 so tasks running as other users can read it; the destination is checked against the task dir by the job validation
 		return err
 	}
 
-	return os.WriteFile(renderTo, decoded, 0777)
+	return os.WriteFile(renderTo, decoded, 0777) // #nosec G306 -- the dispatch payload is written 0777 so tasks running as other users can read and run it; the destination is inside the task dir
 }
