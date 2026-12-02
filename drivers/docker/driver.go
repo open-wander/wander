@@ -583,7 +583,7 @@ START:
 func nextBackoff(attempted int) time.Duration {
 	// attempts in 200ms, 800ms, 3.2s, 12.8s, 51.2s
 	// TODO: add randomization factor and extract to a helper
-	return 1 << (2 * uint64(attempted)) * 50 * time.Millisecond
+	return 1 << (2 * uint64(attempted)) * 50 * time.Millisecond // #nosec G115 -- attempted is between 1 and 5 at every call site, so the shift is at most 10
 }
 
 // createImage creates a docker image either by pulling it from a registry or by

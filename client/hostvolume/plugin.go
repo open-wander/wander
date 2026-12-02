@@ -277,7 +277,7 @@ func runPlugin(ctx context.Context, path string, args, env []string, limits Limi
 	}
 	errb.limit, errb.onOverflow = limits.Stderr, cancel
 
-	cmd := exec.CommandContext(ctx, path, args...)
+	cmd := exec.CommandContext(ctx, path, args...) // #nosec G204 -- path is a plugin file found by DiscoverWith in the operator-configured plugin dir (regular file, executable, ID checked by ValidateID); argv is explicit and no shell is used
 	if env == nil {
 		env = []string{} // nil would inherit the agent environment
 	}

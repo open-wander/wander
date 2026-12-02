@@ -457,7 +457,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "  cd ui-htmx && make dev\n\n")
 		os.Exit(1)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 
 	if resp.StatusCode != 200 {
 		logger.Error("Server returned non-200 status", "statusCode", resp.StatusCode)

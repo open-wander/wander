@@ -4342,3 +4342,62 @@ func TestFSM_BatchDeregisterJob_DynamicHostVolumeClaims(t *testing.T) {
 	require.Nil(t, fsm.Apply(makeLog(buf)))
 	require.Equal(t, []string{"claim-" + stopped.ID}, claimCleanupClaimIDs(t, fsm.State()))
 }
+
+// failNthWriteSink records every Write and fails the one at index failAt only,
+// so the one-byte record type write can fail while later writes would succeed.
+type failNthWriteSink struct {
+	MockSink
+	writes [][]byte
+	failAt int
+}
+
+func (s *failNthWriteSink) Write(p []byte) (int, error) {
+	n := len(s.writes)
+	s.writes = append(s.writes, append([]byte(nil), p...))
+	if n == s.failAt {
+		return 0, errors.New("synthetic sink write failure")
+	}
+	return s.MockSink.Write(p)
+}
+
+func TestFSM_Persist_DynamicHostVolumes_TypeWriteFailure(t *testing.T) {
+	ci.Parallel(t)
+
+	fsm := testFSM(t)
+	dynamicHostVolumeFSMFixtures(t, fsm)
+	snap, err := fsm.Snapshot()
+	must.NoError(t, err)
+	defer snap.Release()
+
+	// Record a clean run to find the type byte writes.
+	clean := &failNthWriteSink{MockSink: MockSink{bytes.NewBuffer(nil), false}, failAt: -1}
+	must.NoError(t, snap.Persist(clean))
+
+	cases := []struct {
+		name string
+		typ  SnapshotType
+	}{
+		{"volume", DynamicHostVolumeSnapshot},
+		{"claim", DynamicHostVolumeClaimSnapshot},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := -1
+			for i, w := range clean.writes {
+				if len(w) == 1 && w[0] == byte(tc.typ) {
+					idx = i
+					break
+				}
+			}
+			must.GreaterEq(t, 0, idx)
+
+			sink := &failNthWriteSink{MockSink: MockSink{bytes.NewBuffer(nil), false}, failAt: idx}
+			err := snap.Persist(sink)
+			must.Error(t, err)
+			must.StrContains(t, err.Error(), "synthetic sink write failure")
+			// Nothing is encoded after the failed type byte.
+			must.Eq(t, idx+1, len(sink.writes))
+			must.True(t, sink.cancel)
+		})
+	}
+}

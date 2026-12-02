@@ -2543,11 +2543,11 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistDynamicHostVolumes(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistDynamicHostVolumeClaims(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistEnterpriseTables(sink, encoder); err != nil {
@@ -2997,7 +2997,9 @@ func (s *nomadSnapshot) persistDynamicHostVolumes(sink raft.SnapshotSink, encode
 		return err
 	}
 	for raw := volumes.Next(); raw != nil; raw = volumes.Next() {
-		sink.Write([]byte{byte(DynamicHostVolumeSnapshot)})
+		if _, err := sink.Write([]byte{byte(DynamicHostVolumeSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(raw.(*structs.DynamicHostVolume)); err != nil {
 			return err
 		}
@@ -3013,7 +3015,9 @@ func (s *nomadSnapshot) persistDynamicHostVolumeClaims(sink raft.SnapshotSink, e
 		return err
 	}
 	for raw := claims.Next(); raw != nil; raw = claims.Next() {
-		sink.Write([]byte{byte(DynamicHostVolumeClaimSnapshot)})
+		if _, err := sink.Write([]byte{byte(DynamicHostVolumeClaimSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(raw.(*structs.DynamicHostVolumeClaim)); err != nil {
 			return err
 		}

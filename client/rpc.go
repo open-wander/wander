@@ -306,7 +306,9 @@ func (c *Client) setupClientRpcServer(server *rpc.Server) {
 	// Register the endpoints
 	server.Register(c.endpoints.ClientStats)
 	server.Register(c.endpoints.CSI)
-	server.Register(c.endpoints.HostVolume)
+	if err := server.Register(c.endpoints.HostVolume); err != nil {
+		c.logger.Error("failed to register the host volume RPC endpoint", "error", err)
+	}
 	server.Register(c.endpoints.FileSystem)
 	server.Register(c.endpoints.Allocations)
 	server.Register(c.endpoints.Agent)

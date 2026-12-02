@@ -71,7 +71,7 @@ func StartTestServer(config TestServerConfig) (*TestServer, func()) {
 			panic(fmt.Sprintf("failed to find available port: %v", err))
 		}
 		port = listener.Addr().(*net.TCPAddr).Port
-		listener.Close()
+		_ = listener.Close()
 	}
 
 	// Create handler and router using the same pattern as cmd/dev/main.go
@@ -166,7 +166,7 @@ func waitForServer(url string, timeout time.Duration) error {
 		// Wander cluster behind its API client.
 		resp, err := client.Get(url + "/ui/static/css/output.css")
 		if err == nil {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if resp.StatusCode < 500 {
 				return nil
 			}

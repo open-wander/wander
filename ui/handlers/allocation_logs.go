@@ -272,7 +272,7 @@ func (h *AllocationLogsHandler) streamLogsFromNomad(sse *SSEHandler, r *http.Req
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
 		h.handler.logger.Error("no Nomad client available for log streaming")
-		sse.WriteJSON("error", map[string]string{
+		_ = sse.WriteJSON("error", map[string]string{
 			"message": "Wander client not available",
 		})
 		return
@@ -285,7 +285,7 @@ func (h *AllocationLogsHandler) streamLogsFromNomad(sse *SSEHandler, r *http.Req
 	alloc, _, err := client.Allocations().Info(allocID, queryOpts)
 	if err != nil {
 		h.handler.logger.Error("failed to fetch allocation for log streaming", "allocID", allocID, "error", err)
-		sse.WriteJSON("error", map[string]string{
+		_ = sse.WriteJSON("error", map[string]string{
 			"message": "Unable to fetch the allocation for log streaming",
 		})
 		return
@@ -363,7 +363,7 @@ func (h *AllocationLogsHandler) streamLogsFromNomad(sse *SSEHandler, r *http.Req
 
 			if event.err != nil {
 				h.handler.logger.Error("log stream error from Wander", "allocID", allocID, "type", event.logType, "error", event.err)
-				sse.WriteJSON("error", map[string]string{
+				_ = sse.WriteJSON("error", map[string]string{
 					"message": "The allocation log stream ended unexpectedly",
 				})
 				return

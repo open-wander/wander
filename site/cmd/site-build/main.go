@@ -32,10 +32,10 @@ func build(outputDir, staticDir string) error {
 			return fmt.Errorf("render %s: %w", page.Output, err)
 		}
 		path := filepath.Join(outputDir, filepath.FromSlash(page.Output))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil { // #nosec G301 -- generated static site files must be world readable for serving
 			return fmt.Errorf("create page directory: %w", err)
 		}
-		if err := os.WriteFile(path, rendered.Bytes(), 0o644); err != nil {
+		if err := os.WriteFile(path, rendered.Bytes(), 0o644); err != nil { // #nosec G306 -- generated static site files must be world readable for serving
 			return fmt.Errorf("write %s: %w", page.Output, err)
 		}
 	}
@@ -64,7 +64,11 @@ func validateInternalReferences(outputDir string) error {
 		if walkErr != nil || info.IsDir() || filepath.Ext(path) != ".html" {
 			return walkErr
 		}
-		content, err := os.ReadFile(path)
+		rel, err := filepath.Rel(outputDir, path)
+		if err != nil {
+			return err
+		}
+		content, err := root.ReadFile(rel)
 		if err != nil {
 			return err
 		}

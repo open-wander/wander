@@ -323,7 +323,7 @@ func (h *JobsAPIHandler) ScaleTaskGroup(w http.ResponseWriter, r *http.Request, 
 
 	// Return success with eval ID in JSON response
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{
+	_ = json.NewEncoder(w).Encode(map[string]string{
 		"evalID": resp.EvalID,
 	})
 }
