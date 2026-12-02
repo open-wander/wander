@@ -150,7 +150,6 @@ func authFromDockerConfig(file string) authBackend {
 				auth := &docker.AuthConfiguration{
 					Username:      dockerAuthConfig.Username,
 					Password:      dockerAuthConfig.Password,
-					Email:         dockerAuthConfig.Email,
 					ServerAddress: dockerAuthConfig.ServerAddress,
 					IdentityToken: dockerAuthConfig.IdentityToken,
 					RegistryToken: dockerAuthConfig.RegistryToken,
