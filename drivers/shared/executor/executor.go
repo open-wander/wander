@@ -24,6 +24,7 @@ import (
 	"github.com/open-wander/wander/client/lib/fifo"
 	"github.com/open-wander/wander/client/lib/resources"
 	cstructs "github.com/open-wander/wander/client/structs"
+	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/stats"
 	"github.com/open-wander/wander/plugins/drivers"
 	"github.com/syndtr/gocapability/capability"
@@ -550,11 +551,13 @@ func (e *UniversalExecutor) Shutdown(signal string, grace time.Duration) error {
 			return err
 		}
 
+		graceTimer, stopGraceTimer := helper.NewSafeTimer(grace)
 		select {
 		case <-e.processExited:
-		case <-time.After(grace):
+		case <-graceTimer.C:
 			_ = proc.Kill()
 		}
+		stopGraceTimer()
 	} else {
 		_ = proc.Kill()
 	}

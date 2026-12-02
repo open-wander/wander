@@ -48,8 +48,11 @@ func (tc *MetricsTest) setUpPrometheus(f *framework.F) error {
 }
 
 func (tc *MetricsTest) tearDownPrometheus(f *framework.F) {
-	_, _, _ = tc.Nomad().Jobs().Deregister(tc.prometheusID, true, nil)
-	_, _, _ = tc.Nomad().Jobs().Deregister(tc.fabioID, true, nil)
+	for _, id := range []string{tc.prometheusID, tc.fabioID} {
+		if _, _, err := tc.Nomad().Jobs().Deregister(id, true, nil); err != nil {
+			f.T().Logf("failed to deregister %s: %v", id, err)
+		}
+	}
 	_ = tc.Nomad().System().GarbageCollect()
 }
 
