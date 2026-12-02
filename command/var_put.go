@@ -229,7 +229,7 @@ func (c *VarPutCommand) Run(args []string) int {
 			return 1
 		}
 		verbose(fmt.Sprintf("Reading whole %s variable specification from %q", strings.ToUpper(c.inFmt), specPath))
-		c.contents, err = os.ReadFile(specPath)
+		c.contents, err = os.ReadFile(specPath) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error reading %q: %s", specPath, err))
 			return 1
@@ -265,7 +265,7 @@ func (c *VarPutCommand) Run(args []string) int {
 		}
 		verbose(fmt.Sprintf("Creating variable %q from specification file %q", path, arg))
 		fPath := arg[1:]
-		c.contents, err = os.ReadFile(fPath)
+		c.contents, err = os.ReadFile(fPath) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("error reading %q: %s", fPath, err))
 			return 1
@@ -475,7 +475,7 @@ func parseVariableSpecImpl(result *api.Variable, list *ast.ObjectList) error {
 			if !ok {
 				return fmt.Errorf("%s must be integer; got (%T) %[2]v", index, value)
 			}
-			idx := uint64(vInt)
+			idx := uint64(vInt) // #nosec G115 -- operator-supplied check index decoded as an int; a negative value wraps and the server rejects the mismatched check-index
 			n := strings.ReplaceAll(strings.Title(strings.ReplaceAll(index, "_", " ")), " ", "")
 			m[n] = idx
 			delete(m, index)

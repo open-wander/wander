@@ -94,7 +94,7 @@ func (c *ACLBootstrapCommand) Run(args []string) int {
 			terminalToken, err = io.ReadAll(os.Stdin)
 		default:
 			file = args[0]
-			terminalToken, err = os.ReadFile(file)
+			terminalToken, err = os.ReadFile(file) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 		}
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error reading provided token: %v", err))

@@ -117,7 +117,7 @@ func (c *OperatorSnapshotSaveCommand) Run(args []string) int {
 		return 1
 	}
 
-	tmpFile, err := os.Create(filename + ".tmp")
+	tmpFile, err := os.Create(filename + ".tmp") // #nosec G304 -- path is the output file named by the operator
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Failed to create file: %v", err))
 		return 1

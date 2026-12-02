@@ -1,0 +1,11 @@
+```release-note:improvement
+agent: The HTTP API closes a connection that has not finished sending its request headers within 30 seconds, or within `https_handshake_timeout` when TLS is enabled and that timeout is shorter. With TLS enabled, a TLS handshake is also limited to 30 seconds, so an `https_handshake_timeout` above 30 seconds no longer extends it.
+```
+
+```release-note:bug
+agent: The 400 response for an invalid stale query parameter is now sent as text/plain with X-Content-Type-Options set to nosniff.
+```
+
+```release-note:improvement
+api: The websocket client now reads at most 64 KiB of the response body when a handshake fails.
+```

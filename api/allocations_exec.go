@@ -126,7 +126,7 @@ func (s *execSession) startTransmit(ctx context.Context, conn *websocket.Conn) <
 		sendLock.Lock()
 		defer sendLock.Unlock()
 
-		conn.WriteJSON(v)
+		_ = conn.WriteJSON(v)
 	}
 
 	errCh := make(chan error, 4)
@@ -226,12 +226,12 @@ func (s *execSession) startReceiving(ctx context.Context, conn *websocket.Conn) 
 			switch {
 			case frame.Stdout != nil:
 				if len(frame.Stdout.Data) != 0 {
-					s.stdout.Write(frame.Stdout.Data)
+					_, _ = s.stdout.Write(frame.Stdout.Data)
 				}
 				// don't really do anything if stdout is closing
 			case frame.Stderr != nil:
 				if len(frame.Stderr.Data) != 0 {
-					s.stderr.Write(frame.Stderr.Data)
+					_, _ = s.stderr.Write(frame.Stderr.Data)
 				}
 				// don't really do anything if stderr is closing
 			case frame.Exited && frame.Result != nil:

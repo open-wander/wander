@@ -70,7 +70,7 @@ func (l *logFile) openNew() error {
 	// Try creating or opening the active log file. Since the active log file
 	// always has the same name, append log entries to prevent overwriting
 	// previous log data.
-	filePointer, err := os.OpenFile(newfilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0640)
+	filePointer, err := os.OpenFile(newfilePath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0640) // #nosec G304 G302 -- log path is agent log_file configuration; log files are group readable (0640) so operators and log shippers can read them
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func (l *logFile) rotate() error {
 	timeElapsed := time.Since(l.LastCreated)
 	// Rotate if we hit the byte file limit or the time limit
 	if (l.BytesWritten >= int64(l.MaxBytes) && (l.MaxBytes > 0)) || timeElapsed >= l.duration {
-		l.FileInfo.Close()
+		_ = l.FileInfo.Close()
 
 		// Move current log file to a timestamped file.
 		rotateTime := now()

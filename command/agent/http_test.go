@@ -1608,3 +1608,67 @@ func encodeReq(obj interface{}) io.ReadCloser {
 	enc.Encode(obj)
 	return io.NopCloser(buf)
 }
+
+// TestHTTPServer_ReadHeaderTimeout asserts that the agent HTTP server closes a
+// connection that stalls while sending request headers.
+func TestHTTPServer_ReadHeaderTimeout(t *testing.T) {
+	// Not parallel: the timeout is a package variable.
+	old := httpReadHeaderTimeout
+	httpReadHeaderTimeout = 300 * time.Millisecond
+	defer func() { httpReadHeaderTimeout = old }()
+
+	httpTest(t, nil, func(s *TestAgent) {
+		conn, err := net.Dial("tcp", s.Server.Addr)
+		must.NoError(t, err)
+		defer func() { _ = conn.Close() }()
+
+		// Send an incomplete request: the header block is never terminated.
+		_, err = conn.Write([]byte("GET /v1/agent/self HTTP/1.1\r\nHost: localhost\r\n"))
+		must.NoError(t, err)
+
+		must.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+		buf := make([]byte, 1024)
+		_, err = conn.Read(buf)
+		// The server must close the connection (possibly after a 408
+		// response) rather than leave it open until our deadline.
+		var nerr net.Error
+		if errors.As(err, &nerr) {
+			must.False(t, nerr.Timeout(), must.Sprint("server did not close a connection stalled in the request headers"))
+		}
+	})
+}
+
+func TestParseConsistency_InvalidStaleIsPlainText(t *testing.T) {
+	ci.Parallel(t)
+
+	req, err := http.NewRequest(http.MethodGet, "/v1/catalog/nodes?stale=%3Cscript%3Ex%3C/script%3E", nil)
+	must.NoError(t, err)
+	resp := httptest.NewRecorder()
+	parseConsistency(resp, req, &structs.QueryOptions{})
+
+	must.EqOp(t, http.StatusBadRequest, resp.Code)
+	must.EqOp(t, "text/plain; charset=utf-8", resp.Header().Get("Content-Type"))
+	must.EqOp(t, "nosniff", resp.Header().Get("X-Content-Type-Options"))
+}
+
+func TestReadHeaderTimeout(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name      string
+		isTLS     bool
+		handshake time.Duration
+		expect    time.Duration
+	}{
+		{"plain, no handshake timeout", false, 0, httpReadHeaderTimeout},
+		{"plain ignores handshake timeout", false, time.Second, httpReadHeaderTimeout},
+		{"tls, handshake timeout disabled", true, 0, httpReadHeaderTimeout},
+		{"tls, short handshake timeout wins", true, 5 * time.Second, 5 * time.Second},
+		{"tls, long handshake timeout capped", true, time.Hour, httpReadHeaderTimeout},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			must.EqOp(t, tc.expect, readHeaderTimeout(tc.isTLS, tc.handshake))
+		})
+	}
+}

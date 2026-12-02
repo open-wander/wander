@@ -512,7 +512,7 @@ func (s *HTTPServer) allocExec(allocID string, resp http.ResponseWriter, req *ht
 	}
 
 	if err := readWsHandshake(conn.ReadJSON, req, &args.QueryOptions); err != nil {
-		conn.WriteMessage(websocket.CloseMessage,
+		_ = conn.WriteMessage(websocket.CloseMessage,
 			websocket.FormatCloseMessage(toWsCode(400), err.Error()))
 		return nil, err
 	}
@@ -588,7 +588,7 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		<-ctx.Done()
-		httpPipe.Close()
+		_ = httpPipe.Close()
 
 		// don't close ws - wait to drain messages
 	}()
@@ -659,7 +659,7 @@ func (s *HTTPServer) execStreamImpl(ws *websocket.Conn, args *cstructs.AllocExec
 		_ = writeMessage(websocket.CloseMessage,
 			websocket.FormatCloseMessage(toWsCode(codedErr.Code()), codedErr.Error()))
 	}
-	ws.Close()
+	_ = ws.Close()
 
 	return nil, codedErr
 }

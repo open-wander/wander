@@ -140,7 +140,7 @@ func (c *VarListCommand) Run(args []string) int {
 
 	qo := &api.QueryOptions{
 		Filter:    filter,
-		PerPage:   int32(perPage),
+		PerPage:   int32(perPage), // #nosec G115 -- page size from a CLI flag; a value above 2^31-1 is not a realistic page size
 		NextToken: pageToken,
 		Params:    map[string]string{},
 	}

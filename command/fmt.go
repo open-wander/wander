@@ -145,7 +145,7 @@ func (f *FormatCommand) Run(args []string) int {
 	f.fmt()
 
 	if f.hclDiags.HasErrors() {
-		f.diagWr.WriteDiagnostics(f.hclDiags)
+		_ = f.diagWr.WriteDiagnostics(f.hclDiags)
 	}
 
 	if f.errs != nil {
@@ -180,7 +180,7 @@ func (f *FormatCommand) fmt() {
 			f.processDir(path)
 		} else {
 			if isNomadFile(info) {
-				fp, err := os.Open(path)
+				fp, err := os.Open(path) // #nosec G304 -- path is a file or directory named by the operator
 				if err != nil {
 					f.appendError(fmt.Errorf("Failed to open file %s: %w", path, err))
 					continue
@@ -188,7 +188,7 @@ func (f *FormatCommand) fmt() {
 
 				f.processFile(path, fp)
 
-				fp.Close()
+				_ = fp.Close()
 			} else {
 				f.appendError(fmt.Errorf("Only .nomad and .hcl files can be processed using wander fmt"))
 				continue
@@ -223,7 +223,7 @@ func (f *FormatCommand) processDir(path string) {
 		}
 
 		if isNomadFile(info) {
-			fp, err := os.Open(subpath)
+			fp, err := os.Open(subpath) // #nosec G304 -- path is a file or directory named by the operator
 			if err != nil {
 				f.appendError(fmt.Errorf("Failed to open file %s: %w", path, err))
 				continue
@@ -231,7 +231,7 @@ func (f *FormatCommand) processDir(path string) {
 
 			f.processFile(subpath, fp)
 
-			fp.Close()
+			_ = fp.Close()
 		}
 	}
 }
@@ -271,7 +271,7 @@ func (f *FormatCommand) processFile(path string, r io.Reader) {
 		}
 
 		if f.writeFile {
-			if err := os.WriteFile(path, out, 0644); err != nil {
+			if err := os.WriteFile(path, out, 0644); err != nil { // #nosec G306 -- formatted file replaces an operator file and keeps the usual 0644 mode
 				f.appendError(fmt.Errorf("Failed to write file %s: %w", path, err))
 				return
 			}

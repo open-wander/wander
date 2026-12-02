@@ -595,7 +595,7 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 func extractVarFiles(filenames []string) (string, error) {
 	var sb strings.Builder
 	for _, filename := range filenames {
-		b, err := os.ReadFile(filename)
+		b, err := os.ReadFile(filename) // #nosec G304 -- path is a file named by the operator
 		if err != nil {
 			return "", err
 		}
@@ -738,7 +738,7 @@ func loadDataSource(data string, testStdin io.Reader) (string, error) {
 }
 
 func loadFromFile(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is a file named by the operator
 	if err != nil {
 		return "", fmt.Errorf("Failed to read file: %v", err)
 	}

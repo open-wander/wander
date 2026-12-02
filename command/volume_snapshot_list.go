@@ -155,7 +155,7 @@ func (c *VolumeSnapshotListCommand) Run(args []string) int {
 		PluginID: pluginID,
 		Secrets:  secrets,
 		QueryOptions: api.QueryOptions{
-			PerPage:   int32(perPage),
+			PerPage:   int32(perPage), // #nosec G115 -- page size from a CLI flag; a value above 2^31-1 is not a realistic page size
 			NextToken: pageToken,
 			Params:    map[string]string{},
 		},
@@ -194,7 +194,7 @@ func csiFormatSnapshots(snapshots []*api.CSISnapshot, verbose bool) string {
 		rows = append(rows, fmt.Sprintf("%s|%s|%s|%s|%v",
 			v.ID,
 			limit(v.ExternalSourceVolumeID, length),
-			humanize.IBytes(uint64(v.SizeBytes)),
+			humanize.IBytes(uint64(v.SizeBytes)), // #nosec G115 -- snapshot sizes are non-negative
 			formatUnixNanoTime(v.CreateTime*1e9), // seconds to nanoseconds
 			v.IsReady,
 		))

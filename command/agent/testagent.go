@@ -172,9 +172,9 @@ RETRY:
 	} else {
 
 		if agent != nil {
-			agent.Shutdown()
+			_ = agent.Shutdown()
 		}
-		wait := time.Duration(rand.Int31n(2000)) * time.Millisecond
+		wait := time.Duration(rand.Int31n(2000)) * time.Millisecond // #nosec G404 -- random delay for test startup, not security relevant
 		a.T.Logf("%s: retrying in %v", a.Name, wait)
 		time.Sleep(wait)
 
@@ -213,7 +213,7 @@ RETRY:
 		})
 	}
 	if failed {
-		a.Agent.Shutdown()
+		_ = a.Agent.Shutdown()
 		if i == 0 {
 			a.T.Fatalf("ran out of retries trying to start test agent")
 		}
@@ -235,7 +235,7 @@ RETRY:
 
 func (a *TestAgent) start() (*Agent, error) {
 	inm := metrics.NewInmemSink(10*time.Second, time.Minute)
-	metrics.NewGlobal(metrics.DefaultConfig("service-name"), inm)
+	_, _ = metrics.NewGlobal(metrics.DefaultConfig("service-name"), inm)
 
 	if inm == nil {
 		return nil, fmt.Errorf("unable to set up in memory metrics needed for agent initialization")

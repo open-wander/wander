@@ -674,7 +674,7 @@ func (c *OperatorDebugCommand) Run(args []string) int {
 	}
 
 	// Write index json/html manifest files
-	c.writeManifest()
+	_ = c.writeManifest()
 
 	// Exit before archive if output directory was specified
 	if output != "" {
@@ -725,7 +725,7 @@ func (c *OperatorDebugCommand) collect(client *api.Client) error {
 	if vaultAddr == "" {
 		vaultAddr = c.getVaultAddrFromSelf(self)
 	}
-	c.collectVault(clusterDir, vaultAddr)
+	_ = c.collectVault(clusterDir, vaultAddr)
 
 	c.collectAgentHosts(client)
 	c.collectPeriodicPprofs(client)
@@ -779,7 +779,7 @@ func (c *OperatorDebugCommand) startMonitors(client *api.Client) {
 // called in a go routine. Errors are ignored, we want to build the archive even if a node
 // is unavailable
 func (c *OperatorDebugCommand) startMonitor(path, idKey, nodeID string, client *api.Client) {
-	c.mkdir(path, nodeID)
+	_ = c.mkdir(path, nodeID)
 	fh, err := os.Create(c.path(path, nodeID, "monitor.log"))
 	if err != nil {
 		return
@@ -805,13 +805,13 @@ func (c *OperatorDebugCommand) startMonitor(path, idKey, nodeID string, client *
 			if out == nil {
 				continue
 			}
-			fh.Write(out.Data)
+			_, _ = fh.Write(out.Data)
 
 		case err, ok := <-errCh:
 			if !ok {
 				return
 			}
-			fh.WriteString(fmt.Sprintf("monitor: %s\n", err.Error()))
+			_, _ = fh.WriteString(fmt.Sprintf("monitor: %s\n", err.Error()))
 			return
 
 		case <-c.ctx.Done():
@@ -1129,7 +1129,7 @@ func (c *OperatorDebugCommand) collectPeriodic(client *api.Client) {
 			name = fmt.Sprintf("%04d", intervalCount)
 			dir = filepath.Join(intervalDir, name)
 			c.Ui.Output(fmt.Sprintf("    Capture interval %s", name))
-			c.collectNomad(dir, client)
+			_ = c.collectNomad(dir, client)
 			c.collectOperator(dir, client)
 			interval = time.After(c.interval)
 			intervalCount++
@@ -1322,7 +1322,7 @@ func (c *OperatorDebugCommand) writeBytes(dir, file string, data []byte) error {
 	}
 
 	// Create the file
-	fh, err := os.Create(filePath)
+	fh, err := os.Create(filePath) // #nosec G304 -- path is built under the debug output directory chosen by the operator
 	if err != nil {
 		return fmt.Errorf("failed to create file %q, err: %w", filePath, err)
 	}
@@ -1380,7 +1380,7 @@ func (c *OperatorDebugCommand) newFile(dir, file string) writerGetter {
 			return nil, err
 		}
 
-		writer, err := os.Create(filePath)
+		writer, err := os.Create(filePath) // #nosec G304 -- path is built under the debug output directory chosen by the operator
 		if err != nil {
 			return nil, fmt.Errorf("failed to create file %q: %w", filePath, err)
 		}
@@ -1501,7 +1501,7 @@ type errorWrapper struct {
 // writeBody is a helper that writes the body of an http.Response to the archive
 func (c *OperatorDebugCommand) writeBody(dir, file string, resp *http.Response, err error) {
 	if err != nil {
-		c.writeError(dir, file, err)
+		_ = c.writeError(dir, file, err)
 		return
 	}
 
@@ -1513,7 +1513,7 @@ func (c *OperatorDebugCommand) writeBody(dir, file string, resp *http.Response, 
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		c.writeError(dir, file, err)
+		_ = c.writeError(dir, file, err)
 		return
 	}
 
@@ -1571,17 +1571,17 @@ func (c *OperatorDebugCommand) reportErr(err error) {
 func (c *OperatorDebugCommand) writeManifest() error {
 	// Write the JSON
 	path := filepath.Join(c.collectDir, "index.json")
-	jsonFh, err := os.Create(path)
+	jsonFh, err := os.Create(path) // #nosec G304 -- path is built under the debug output directory chosen by the operator
 	if err != nil {
 		return err
 	}
 	defer jsonFh.Close()
 
-	json.NewEncoder(jsonFh).Encode(c.manifest)
+	_ = json.NewEncoder(jsonFh).Encode(c.manifest)
 
 	// Write the HTML
 	path = filepath.Join(c.collectDir, "index.html")
-	htmlFh, err := os.Create(path)
+	htmlFh, err := os.Create(path) // #nosec G304 -- path is built under the debug output directory chosen by the operator
 	if err != nil {
 		return err
 	}
@@ -1594,11 +1594,11 @@ func (c *OperatorDebugCommand) writeManifest() error {
 	}
 	tail := "</ul></body></html>\n"
 
-	head.Execute(htmlFh, c.timestamp)
+	_ = head.Execute(htmlFh, c.timestamp)
 	for _, f := range c.manifest {
-		line.Execute(htmlFh, f)
+		_ = line.Execute(htmlFh, f)
 	}
-	htmlFh.WriteString(tail)
+	_, _ = htmlFh.WriteString(tail)
 
 	return nil
 }
@@ -1648,7 +1648,7 @@ func TarCZF(archive string, src, target string) error {
 	defer root.Close()
 
 	// create the archive
-	fh, err := os.Create(archive)
+	fh, err := os.Create(archive) // #nosec G304 -- path is built under the debug output directory chosen by the operator
 	if err != nil {
 		return err
 	}

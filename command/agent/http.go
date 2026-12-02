@@ -63,6 +63,11 @@ const (
 )
 
 var (
+	// httpReadHeaderTimeout bounds how long a client may take to send the
+	// request headers on the agent HTTP API. It does not limit request bodies
+	// or responses, so blocking queries and streams are unaffected.
+	httpReadHeaderTimeout = 30 * time.Second
+
 	// Set to false by stub_asset if the ui build tag isn't enabled
 	uiEnabled = true
 
@@ -182,15 +187,16 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 
 		// Create HTTP server with timeouts
 		httpServer := http.Server{
-			Addr:      srv.Addr,
-			Handler:   handlers.CompressHandler(srv.mux),
-			ConnState: makeConnState(config.TLSConfig.EnableHTTP, handshakeTimeout, maxConns, srv.logger),
-			ErrorLog:  newHTTPServerLogger(srv.logger),
+			Addr:              srv.Addr,
+			Handler:           handlers.CompressHandler(srv.mux),
+			ConnState:         makeConnState(config.TLSConfig.EnableHTTP, handshakeTimeout, maxConns, srv.logger),
+			ErrorLog:          newHTTPServerLogger(srv.logger),
+			ReadHeaderTimeout: readHeaderTimeout(config.TLSConfig.EnableHTTP, handshakeTimeout),
 		}
 
 		go func() {
 			defer close(srv.listenerCh)
-			httpServer.Serve(ln)
+			_ = httpServer.Serve(ln)
 		}()
 
 		srvs = append(srvs, srv)
@@ -222,7 +228,7 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 		srv.registerHandlers(config.EnableDebug)
 
 		// builtinServer adds a wrapper to always authenticate requests
-		httpServer := http.Server{
+		httpServer := http.Server{ // #nosec G112 -- serves only the in-process task API listener, which is never reachable over the network
 			Addr:     srv.Addr,
 			Handler:  newAuthMiddleware(srv, srv.mux),
 			ErrorLog: newHTTPServerLogger(srv.logger),
@@ -232,7 +238,7 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 
 		go func() {
 			defer close(srv.listenerCh)
-			httpServer.Serve(agent.builtinListener)
+			_ = httpServer.Serve(agent.builtinListener)
 		}()
 
 		// Don't append builtin servers to srvs as they don't need to be reloaded
@@ -240,6 +246,17 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 	}
 
 	return srvs, nil
+}
+
+// readHeaderTimeout returns the request header read timeout for an agent HTTP
+// server. The server applies it from the moment a connection is accepted, which
+// replaces the connection deadline that makeConnState sets for the TLS
+// handshake, so it must not exceed the configured handshake timeout.
+func readHeaderTimeout(isTLS bool, handshakeTimeout time.Duration) time.Duration {
+	if isTLS && handshakeTimeout > 0 && handshakeTimeout < httpReadHeaderTimeout {
+		return handshakeTimeout
+	}
+	return httpReadHeaderTimeout
 }
 
 // makeConnState returns a ConnState func for use in an http.Server. If
@@ -268,13 +285,13 @@ func makeConnState(isTLS bool, handshakeTimeout time.Duration, connLimit int, lo
 			case http.StateNew:
 				// Set deadline to prevent slow send before TLS handshake or first
 				// byte of request.
-				conn.SetDeadline(time.Now().Add(handshakeTimeout))
+				_ = conn.SetDeadline(time.Now().Add(handshakeTimeout))
 			case http.StateActive:
 				// Clear read deadline. We should maybe set read timeouts more
 				// generally but that's a bigger task as some HTTP endpoints may
 				// stream large requests and responses (e.g. snapshot) so we can't
 				// set sensible blanket timeouts here.
-				conn.SetDeadline(time.Time{})
+				_ = conn.SetDeadline(time.Time{})
 			}
 
 			// Call connection limiter
@@ -289,13 +306,13 @@ func makeConnState(isTLS bool, handshakeTimeout time.Duration, connLimit int, lo
 		case http.StateNew:
 			// Set deadline to prevent slow send before TLS handshake or first
 			// byte of request.
-			conn.SetDeadline(time.Now().Add(handshakeTimeout))
+			_ = conn.SetDeadline(time.Now().Add(handshakeTimeout))
 		case http.StateActive:
 			// Clear read deadline. We should maybe set read timeouts more
 			// generally but that's a bigger task as some HTTP endpoints may
 			// stream large requests and responses (e.g. snapshot) so we can't
 			// set sensible blanket timeouts here.
-			conn.SetDeadline(time.Time{})
+			_ = conn.SetDeadline(time.Time{})
 		}
 	}
 }
@@ -319,13 +336,13 @@ func connLimiter(connLimit int, logger log.Logger) func(conn net.Conn, state htt
 			metrics.IncrCounter([]string{"nomad", "agent", "http", "exceeded"}, 1)
 			if n := limiter.Reserve(); n.Delay() == 0 {
 				logger.Warn("Too many concurrent connections", "address", conn.RemoteAddr().String(), "limit", connLimit)
-				conn.SetDeadline(time.Now().Add(10 * time.Millisecond))
-				conn.Write(tooManyRequestsResponse)
+				_ = conn.SetDeadline(time.Now().Add(10 * time.Millisecond))
+				_, _ = conn.Write(tooManyRequestsResponse)
 			} else {
 				n.Cancel()
 			}
 		}
-		conn.Close()
+		_ = conn.Close()
 	})
 }
 
@@ -341,8 +358,8 @@ func (ln tcpKeepAliveListener) Accept() (c net.Conn, err error) {
 	if err != nil {
 		return
 	}
-	tc.SetKeepAlive(true)
-	tc.SetKeepAlivePeriod(30 * time.Second)
+	_ = tc.SetKeepAlive(true)
+	_ = tc.SetKeepAlivePeriod(30 * time.Second)
 	return tc, nil
 }
 
@@ -350,7 +367,7 @@ func (ln tcpKeepAliveListener) Accept() (c net.Conn, err error) {
 func (s *HTTPServer) Shutdown() {
 	if s != nil {
 		s.logger.Debug("shutting down http server")
-		s.listener.Close()
+		_ = s.listener.Close()
 		<-s.listenerCh // block until http.Serve has returned.
 	}
 }
@@ -533,7 +550,7 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	} else {
 		// Write the stubHTML
 		s.mux.HandleFunc("/ui/", func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte(stubHTML))
+			_, _ = w.Write([]byte(stubHTML))
 		})
 		if uiEnabled && !uiConfigEnabled {
 			s.logger.Warn("UI is disabled")
@@ -620,7 +637,7 @@ func (b *builtinAPI) Shutdown() {
 	defer b.srvLock.Unlock()
 
 	if b.srv != nil {
-		b.srv.Close()
+		_ = b.srv.Close()
 	}
 
 	select {
@@ -684,7 +701,7 @@ func (s *HTTPServer) handleRootFallthrough() http.Handler {
 			if req.URL.RawQuery != "" {
 				url = url + "?" + req.URL.RawQuery
 			}
-			http.Redirect(w, req, url, http.StatusTemporaryRedirect)
+			http.Redirect(w, req, url, http.StatusTemporaryRedirect) // #nosec G710 -- redirect target is the fixed path /ui/ plus the query string, so it cannot leave this host
 		} else {
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -760,7 +777,7 @@ func (s *HTTPServer) wrap(handler func(resp http.ResponseWriter, req *http.Reque
 			}
 
 			resp.WriteHeader(code)
-			resp.Write([]byte(errMsg))
+			_, _ = resp.Write([]byte(errMsg))
 			if isAPIClientError(code) {
 				s.logger.Debug("request failed", "method", req.Method, "path", reqURL, "error", err, "code", code)
 			} else {
@@ -793,7 +810,7 @@ func (s *HTTPServer) wrap(handler func(resp http.ResponseWriter, req *http.Reque
 				goto HAS_ERR
 			}
 			resp.Header().Set("Content-Type", "application/json")
-			resp.Write(buf.Bytes())
+			_, _ = resp.Write(buf.Bytes())
 		}
 	}
 	return f
@@ -818,7 +835,7 @@ func (s *HTTPServer) wrapNonJSON(handler func(resp http.ResponseWriter, req *htt
 		if err != nil {
 			code, errMsg := errCodeFromHandler(err)
 			resp.WriteHeader(code)
-			resp.Write([]byte(errMsg))
+			_, _ = resp.Write([]byte(errMsg))
 			if isAPIClientError(code) {
 				s.logger.Debug("request failed", "method", req.Method, "path", reqURL, "error", err, "code", code)
 			} else {
@@ -829,7 +846,7 @@ func (s *HTTPServer) wrapNonJSON(handler func(resp http.ResponseWriter, req *htt
 
 		// write response
 		if obj != nil {
-			resp.Write(obj)
+			_, _ = resp.Write(obj)
 		}
 	}
 	return f
@@ -867,7 +884,7 @@ func setKnownLeader(resp http.ResponseWriter, known bool) {
 
 // setLastContact is used to set the last contact header
 func setLastContact(resp http.ResponseWriter, last time.Duration) {
-	lastMsec := uint64(last / time.Millisecond)
+	lastMsec := uint64(last / time.Millisecond) // #nosec G115 -- last contact is a non-negative duration
 	resp.Header().Set("X-Nomad-LastContact", strconv.FormatUint(lastMsec, 10))
 }
 
@@ -901,7 +918,7 @@ func parseWait(resp http.ResponseWriter, req *http.Request, b *structs.QueryOpti
 		dur, err := time.ParseDuration(wait)
 		if err != nil {
 			resp.WriteHeader(http.StatusBadRequest)
-			resp.Write([]byte("Invalid wait time"))
+			_, _ = resp.Write([]byte("Invalid wait time"))
 			return true
 		}
 		b.MaxQueryTime = dur
@@ -910,7 +927,7 @@ func parseWait(resp http.ResponseWriter, req *http.Request, b *structs.QueryOpti
 		index, err := strconv.ParseUint(idx, 10, 64)
 		if err != nil {
 			resp.WriteHeader(http.StatusBadRequest)
-			resp.Write([]byte("Invalid index"))
+			_, _ = resp.Write([]byte("Invalid index"))
 			return true
 		}
 		b.MinQueryIndex = index
@@ -928,8 +945,12 @@ func parseConsistency(resp http.ResponseWriter, req *http.Request, b *structs.Qu
 		}
 		staleQuery, err := strconv.ParseBool(staleVal[0])
 		if err != nil {
+			// the message echoes the query string, so stop browsers from
+			// sniffing it as HTML
+			resp.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			resp.Header().Set("X-Content-Type-Options", "nosniff")
 			resp.WriteHeader(http.StatusBadRequest)
-			_, _ = resp.Write([]byte(fmt.Sprintf("Expect `true` or `false` for `stale` query string parameter, got %s", staleVal[0])))
+			_, _ = resp.Write([]byte(fmt.Sprintf("Expect `true` or `false` for `stale` query string parameter, got %s", staleVal[0]))) // #nosec G705 -- response is text/plain with nosniff, so the echoed value is not rendered as HTML
 			return
 		}
 		b.AllowStale = staleQuery
@@ -1164,14 +1185,14 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 	if a.srv.parse(resp, req, &args.Region, &args.QueryOptions) {
 		// Error parsing request, 400
 		resp.WriteHeader(http.StatusBadRequest)
-		resp.Write([]byte(http.StatusText(http.StatusBadRequest)))
+		_, _ = resp.Write([]byte(http.StatusText(http.StatusBadRequest)))
 		return
 	}
 
 	if args.AuthToken == "" {
 		// 401 instead of 403 since no token was present.
 		resp.WriteHeader(http.StatusUnauthorized)
-		resp.Write([]byte(http.StatusText(http.StatusUnauthorized)))
+		_, _ = resp.Write([]byte(http.StatusText(http.StatusUnauthorized)))
 		return
 	}
 
@@ -1181,13 +1202,13 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 		if strings.HasSuffix(err.Error(), structs.ErrPermissionDenied.Error()) {
 			a.srv.logger.Debug("Failed to authenticated Task API request", "method", req.Method, "url", req.URL)
 			resp.WriteHeader(http.StatusForbidden)
-			resp.Write([]byte(http.StatusText(http.StatusForbidden)))
+			_, _ = resp.Write([]byte(http.StatusText(http.StatusForbidden)))
 			return
 		}
 
 		a.srv.logger.Error("error authenticating built API request", "error", err, "url", req.URL, "method", req.Method)
 		resp.WriteHeader(http.StatusInternalServerError)
-		resp.Write([]byte("Server error authenticating request\n"))
+		_, _ = resp.Write([]byte("Server error authenticating request\n"))
 		return
 	}
 
@@ -1195,7 +1216,7 @@ func (a *authMiddleware) ServeHTTP(resp http.ResponseWriter, req *http.Request) 
 	if reply.Identity == nil || (reply.Identity.ACLToken == nil && reply.Identity.Claims == nil) {
 		a.srv.logger.Debug("Failed to authenticated Task API request", "method", req.Method, "url", req.URL)
 		resp.WriteHeader(http.StatusForbidden)
-		resp.Write([]byte(http.StatusText(http.StatusForbidden)))
+		_, _ = resp.Write([]byte(http.StatusText(http.StatusForbidden)))
 		return
 	}
 

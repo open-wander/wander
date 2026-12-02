@@ -312,7 +312,7 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 			conf.AutopilotConfig.LastContactThreshold = agentConfig.Autopilot.LastContactThreshold
 		}
 		if agentConfig.Autopilot.MaxTrailingLogs != 0 {
-			conf.AutopilotConfig.MaxTrailingLogs = uint64(agentConfig.Autopilot.MaxTrailingLogs)
+			conf.AutopilotConfig.MaxTrailingLogs = uint64(agentConfig.Autopilot.MaxTrailingLogs) // #nosec G115 -- autopilot max_trailing_logs is a log count from agent configuration
 		}
 		if agentConfig.Autopilot.MinQuorum != 0 {
 			conf.AutopilotConfig.MinQuorum = uint(agentConfig.Autopilot.MinQuorum)
@@ -593,7 +593,7 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse max job source bytes: %w", err)
 	}
-	conf.JobMaxSourceSize = int(jobMaxSourceBytes)
+	conf.JobMaxSourceSize = int(jobMaxSourceBytes) // #nosec G115 -- job_max_source_size is a small byte count from agent configuration
 
 	return conf, nil
 }
@@ -1019,7 +1019,7 @@ func (a *Agent) setupNodeID(config *nomad.Config) error {
 	// validate it. Saved state overwrites any configured node id
 	fileID := filepath.Join(config.DataDir, "node-id")
 	if _, err := os.Stat(fileID); err == nil {
-		rawID, err := os.ReadFile(fileID)
+		rawID, err := os.ReadFile(fileID) // #nosec G304 -- path is under the operator-configured data_dir
 		if err != nil {
 			return err
 		}

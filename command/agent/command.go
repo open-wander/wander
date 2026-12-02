@@ -583,7 +583,7 @@ func (c *Command) setupAgent(config *Config, logger hclog.InterceptLogger, logOu
 	// Setup the HTTP server
 	httpServers, err := NewHTTPServers(agent, config)
 	if err != nil {
-		agent.Shutdown()
+		_ = agent.Shutdown()
 		c.Ui.Error(fmt.Sprintf("Error starting http server: %s", err))
 		return err
 	}
@@ -789,7 +789,7 @@ func (c *Command) Run(args []string) int {
 	}
 
 	defer func() {
-		c.agent.Shutdown()
+		_ = c.agent.Shutdown()
 
 		// Shutdown the http server at the end, to ease debugging if
 		// the agent takes long to shutdown
@@ -1216,10 +1216,10 @@ func (c *Command) setupTelemetry(config *Config) (*metrics.InmemSink, error) {
 	// Initialize the global sink
 	if len(fanout) > 0 {
 		fanout = append(fanout, inm)
-		metrics.NewGlobal(metricsConf, fanout)
+		_, _ = metrics.NewGlobal(metricsConf, fanout)
 	} else {
 		metricsConf.EnableHostname = false
-		metrics.NewGlobal(metricsConf, inm)
+		_, _ = metrics.NewGlobal(metricsConf, inm)
 	}
 
 	return inm, nil

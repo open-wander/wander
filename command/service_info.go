@@ -117,7 +117,7 @@ func (s *ServiceInfoCommand) Run(args []string) int {
 	// Set up the options to capture any filter passed.
 	opts := api.QueryOptions{
 		Filter:    filter,
-		PerPage:   int32(perPage),
+		PerPage:   int32(perPage), // #nosec G115 -- page size from a CLI flag; a value above 2^31-1 is not a realistic page size
 		NextToken: pageToken,
 	}
 

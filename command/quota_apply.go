@@ -94,7 +94,7 @@ func (c *QuotaApplyCommand) Run(args []string) int {
 			return 1
 		}
 	} else {
-		rawQuota, err = os.ReadFile(file)
+		rawQuota, err = os.ReadFile(file) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Failed to read file: %v", err))
 			return 1

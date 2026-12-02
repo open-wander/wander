@@ -1242,7 +1242,7 @@ func (mode *devModeConfig) networkConfig() error {
 func DevConfig(mode *devModeConfig) *Config {
 	if mode == nil {
 		mode = &devModeConfig{defaultMode: true}
-		mode.networkConfig()
+		_ = mode.networkConfig()
 	}
 	conf := DefaultConfig()
 	conf.BindAddr = mode.bindAddr
@@ -2482,7 +2482,7 @@ func LoadConfig(path string) (*Config, error) {
 // LoadConfigDir loads all the configurations in the given directory
 // in alphabetical order.
 func LoadConfigDir(dir string) (*Config, error) {
-	f, err := os.Open(dir)
+	f, err := os.Open(dir) // #nosec G304 -- directory is operator configuration passed with -config
 	if err != nil {
 		return nil, err
 	}

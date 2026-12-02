@@ -152,7 +152,7 @@ func formatScalingEventListOutput(e scalingEventList, verbose bool, limit int) [
 			output[i+1] += fmt.Sprintf("|%v|%s|%s",
 				e[i].event.Error, e[i].event.Message, valueOrNil(e[i].event.EvalID))
 		}
-		output[i+1] += fmt.Sprintf("|%v", formatTime(time.Unix(0, int64(e[i].event.Time))))
+		output[i+1] += fmt.Sprintf("|%v", formatTime(time.Unix(0, int64(e[i].event.Time)))) // #nosec G115 -- event time is Unix nanoseconds, which fits int64 until the year 2262
 		i++
 	}
 	return output

@@ -198,7 +198,7 @@ func (c *NodeStatusCommand) Run(args []string) int {
 		// details.
 		opts := api.QueryOptions{
 			Filter:    c.filter,
-			PerPage:   int32(c.perPage),
+			PerPage:   int32(c.perPage), // #nosec G115 -- page size from a CLI flag; a value above 2^31-1 is not a realistic page size
 			NextToken: c.pageToken,
 		}
 
@@ -515,7 +515,7 @@ func (c *NodeStatusCommand) formatNode(client *api.Client, node *api.Node) int {
 		c.Ui.Error(fmt.Sprintf("error fetching node stats: %v", nodeStatsErr))
 	}
 	if hostStats != nil {
-		uptime := time.Duration(hostStats.Uptime * uint64(time.Second))
+		uptime := time.Duration(hostStats.Uptime * uint64(time.Second)) // #nosec G115 -- uptime in seconds; overflow would need about 292 years
 		basic = append(basic, fmt.Sprintf("Uptime|%s", uptime.String()))
 	}
 
@@ -921,9 +921,9 @@ func getAllocatedResources(client *api.Client, runningAllocs []*api.Allocation, 
 		cpu,
 		*total.CPU,
 		humanize.IBytes(uint64(mem*bytesPerMegabyte)),
-		humanize.IBytes(uint64(*total.MemoryMB*bytesPerMegabyte)),
+		humanize.IBytes(uint64(*total.MemoryMB*bytesPerMegabyte)), // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 		humanize.IBytes(uint64(disk*bytesPerMegabyte)),
-		humanize.IBytes(uint64(*total.DiskMB*bytesPerMegabyte)))
+		humanize.IBytes(uint64(*total.DiskMB*bytesPerMegabyte))) // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 
 	return resources
 }
@@ -973,7 +973,7 @@ func getActualResources(client *api.Client, runningAllocs []*api.Allocation, nod
 		math.Floor(cpu),
 		*total.CPU,
 		humanize.IBytes(mem),
-		humanize.IBytes(uint64(*total.MemoryMB*bytesPerMegabyte)))
+		humanize.IBytes(uint64(*total.MemoryMB*bytesPerMegabyte))) // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 
 	return resources, nil
 }

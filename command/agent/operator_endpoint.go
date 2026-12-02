@@ -337,7 +337,7 @@ func (s *HTTPServer) snapshotSaveRequest(resp http.ResponseWriter, req *http.Req
 	defer cancel()
 	go func() {
 		<-ctx.Done()
-		httpPipe.Close()
+		_ = httpPipe.Close()
 	}()
 
 	errCh := make(chan HTTPCodedError, 2)
@@ -410,7 +410,7 @@ func (s *HTTPServer) snapshotRestoreRequest(resp http.ResponseWriter, req *http.
 	defer cancel()
 	go func() {
 		<-ctx.Done()
-		httpPipe.Close()
+		_ = httpPipe.Close()
 	}()
 
 	errCh := make(chan HTTPCodedError, 2)

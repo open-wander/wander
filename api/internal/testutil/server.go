@@ -158,7 +158,7 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	}
 
 	// Check that we are actually running nomad
-	_, err = exec.Command(path, "-version").CombinedOutput()
+	_, err = exec.Command(path, "-version").CombinedOutput() // #nosec G204 -- test harness runs the nomad binary named by the test environment, with fixed arguments and no shell
 	must.NoError(t, err)
 
 	dataDir, err := os.MkdirTemp("", "nomad")
@@ -205,7 +205,7 @@ func NewTestServer(t testing.T, cb ServerConfigCallback) *TestServer {
 	}
 
 	// Start the server
-	cmd := exec.Command(path, args...)
+	cmd := exec.Command(path, args...) // #nosec G204 -- test harness runs the nomad binary named by the test environment, with fixed arguments and no shell
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	must.NoError(t, cmd.Start())

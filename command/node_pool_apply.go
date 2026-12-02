@@ -100,7 +100,7 @@ func (c *NodePoolApplyCommand) Run(args []string) int {
 			path = "stdin.nomad.hcl"
 		}
 	default:
-		content, err = os.ReadFile(path)
+		content, err = os.ReadFile(path) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Failed to read file %q: %v", path, err))
 			return 1

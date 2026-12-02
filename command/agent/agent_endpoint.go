@@ -248,7 +248,7 @@ func (s *HTTPServer) AgentMonitor(resp http.ResponseWriter, req *http.Request) (
 	ctx, cancel := context.WithCancel(req.Context())
 	go func() {
 		<-ctx.Done()
-		httpPipe.Close()
+		_ = httpPipe.Close()
 	}()
 
 	// Create an output that gets flushed on every write

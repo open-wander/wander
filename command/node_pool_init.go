@@ -114,7 +114,7 @@ func (c *NodePoolInitCommand) Run(args []string) int {
 	}
 
 	// Write out the example
-	err = os.WriteFile(fileName, fileContent, 0660)
+	err = os.WriteFile(fileName, fileContent, 0660) // #nosec G306 -- starter file is written to the working directory and is meant to be edited and shared, so keeps the usual 0660 mode
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Failed to write %q: %v", fileName, err))
 		return 1

@@ -234,12 +234,12 @@ func (c *TLSCertCreateCommand) Run(args []string) int {
 
 	caFile := strings.Replace(c.ca, "#DOMAIN#", c.domain, 1)
 	keyFile := strings.Replace(c.key, "#DOMAIN#", c.domain, 1)
-	cert, err := os.ReadFile(caFile)
+	cert, err := os.ReadFile(caFile) // #nosec G304 -- path is a CA or key file named by the operator
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error reading CA: %s", err))
 		return 1
 	}
-	caKey, err := os.ReadFile(keyFile)
+	caKey, err := os.ReadFile(keyFile) // #nosec G304 -- path is a CA or key file named by the operator
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error reading CA key: %s", err))
 		return 1
