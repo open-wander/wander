@@ -275,10 +275,12 @@ state keeps its status and value. A facet that nothing states, or that no input,
 error, permission or lock applies to, is a requirement with a `Wander policy:`
 reason and the test of the rule it follows. Validation of a volume request and
 of a `volume_mount` is pure: it reads the request and changes nothing. The mount
-check runs in `Job.Register`, after job validation, and reads the host_volume
-block of the request `source`. The RPC boundary named above as out of scope is
-now covered: the volume and claim handlers check their capability in the
-namespace of the call, and `Job.Plan` and `Job.Validate` do not check mounts.
+check runs in `Job.Register`, `Job.Plan` and `Job.Validate`, after job
+validation in all three, and reads the host_volume block of the request
+`source`. The RPC boundary named above as out of scope is now covered: the
+volume and claim handlers check their capability in the namespace of the call,
+and `Job.Plan` and `Job.Validate` check the mount capabilities as
+`Job.Register` does (Wander policy, owner decision 2026-12-02).
 
 | Row | Result | Evidence |
 | --- | --- | --- |
@@ -291,7 +293,7 @@ namespace of the call, and `Job.Plan` and `Job.Validate` do not check mounts.
 | DHV-B-135 mount-readonly, DHV-B-136 mount-readwrite | Implemented. A read-only request takes either capability, a read-write request and a bidirectional mount need `mount-readwrite`, and a refusal is the fixed `Permission denied`. No `host-volume-*` namespace capability is needed or enough | `TestJobEndpoint_Register_HostVolumeMountACL`, `TestJobEndpoint_Register_ACL`, `TestJobEndpoint_Register_HostVolumeMountACLFollowsPolicy`, `TestHostVolumeMountCapabilities` (DHV-T-135, 136, 1416, 143) |
 | DHV-B-137 to DHV-B-141 namespace capabilities | Implemented. Each capability and its implications are asserted at the policy, the compiled ACL and the RPC. A refused call reaches no client and leaves the record unchanged | `TestHostVolumeCreate_ACL`, `TestParse_HostVolumeNamespaceCapabilities`, `TestHostVolumeClaim_ACL`, `TestHostVolumeNamespaceCapabilities`, `TestHostVolumeRemove_ACL`, `TestHostVolumeEndpoint_ACLFollowsPolicy` (DHV-T-137 to 141, 1417) |
 | DHV-B-142 namespace-wildcards, DHV-B-143 deny-precedence, DHV-B-144 shorthand-policies | Implemented. The exact name beats a glob and the closest glob wins; a deny beats every other grant for its name; the shorthands expand as listed above, and there is no list shorthand | `TestWildcardHostVolumeMatching`, `TestHostVolumeMountCapabilities`, `TestHostVolumeMount_NameRules`, `TestHostVolumeEndpoint_ACL`, `TestHostVolumeMount_ConcurrentChecks` (DHV-T-142 to 144, 1408, 1409) |
-| DHV-B-145 RPC-boundary | Implemented as a requirement: `Job.Register` enforces the mount capabilities, `Job.Plan` needs `submit-job` and `Job.Validate` needs `read-job`, and the volume and claim RPCs check their capability in the namespace of the call | `TestJobEndpoint_PlanAndValidate_HostVolumeMountNotChecked`, `TestHostVolumeCreate_ACL`, `TestHostVolumeEndpoint_ACL`, `TestHostVolumeRemove_ACL` (DHV-T-145, 137, 144, 141) |
+| DHV-B-145 RPC-boundary | Implemented as a requirement: `Job.Register`, `Job.Plan` and `Job.Validate` enforce the mount capabilities (Wander policy, owner decision 2026-12-02), and the volume and claim RPCs check their capability in the namespace of the call | `TestJobEndpoint_PlanAndValidate_VolumeMountACL`, `TestHostVolumeCreate_ACL`, `TestHostVolumeEndpoint_ACL`, `TestHostVolumeRemove_ACL` (DHV-T-145, 137, 144, 141) |
 | DHV-B-146 path-disclosure | Implemented as a requirement: no refusal, validation error, filter reason, audit line or log line holds a host path, a token secret, a parameter value or plugin output | `TestHostVolumeAudit_LeaksNothing`, `TestDynamicHostVolumeValidationAggregationAndRedaction`, `TestHostVolumeChecker_Dynamic`, `TestHostVolumeChecker_FilteredMetricCodes` (DHV-T-146, 1413, 173, 508) |
 
 Differences from the documented or observed interface, each stated in the
@@ -310,8 +312,9 @@ matching facet:
   be matched by a glob.
 - DHV-B-134: job validation runs before the permission checks of `Job.Register`,
   so a token without `submit-job` is told the validation text of its own job.
-- DHV-B-135 and DHV-B-145: `Job.Plan` and `Job.Validate` do not check the mount
-  capabilities, so a token can plan a job that it cannot register.
+- DHV-B-135 and DHV-B-145: Wander policy (owner decision 2026-12-02): Job.Plan
+  and Job.Validate check the mount capabilities as Job.Register does. Nomad
+  1.6.5 checks them in `Job.Register` only.
 - DHV-B-140 and DHV-B-144: the specification lists only `host-volume-write` in
   the `write` expansion. Wander applies the implications to a capability however
   it was granted, so `write` also holds create, register, read and delete.
