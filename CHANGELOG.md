@@ -1,5 +1,10 @@
 ## UNRELEASED
 
+SECURITY:
+
+* Client fix (055f2ca0d2) [[GH-147](https://github.com/open-wander/wander/pull/147)]
+* Docker driver fix (2d876e1f90) [[GH-148](https://github.com/open-wander/wander/pull/148)]
+
 ## 0.1.2 (December 01, 2026)
 
 FEATURES:
