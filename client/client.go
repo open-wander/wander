@@ -1507,7 +1507,7 @@ func ensureNodeID(conf *config.Config) (id, secret string, err error) {
 		id = hostID
 
 		// Persist the ID
-		if err := os.WriteFile(idPath, []byte(id), 0700); err != nil { // #nosec G306 -- the client ID file is in the operator-configured state dir; 0700 is the inherited mode and is not widened
+		if err := os.WriteFile(idPath, []byte(id), 0600); err != nil {
 			return "", "", err
 		}
 	}
@@ -1519,7 +1519,7 @@ func ensureNodeID(conf *config.Config) (id, secret string, err error) {
 		secret = uuid.Generate()
 
 		// Persist the ID
-		if err := os.WriteFile(secretPath, []byte(secret), 0700); err != nil { // #nosec G306 -- the client secret file is in the operator-configured state dir; 0700 is the inherited mode and is not widened
+		if err := os.WriteFile(secretPath, []byte(secret), 0600); err != nil {
 			return "", "", err
 		}
 	}
