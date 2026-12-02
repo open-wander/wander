@@ -460,7 +460,7 @@ func (p *remotePrevAlloc) Migrate(ctx context.Context, dest *allocdir.AllocDir) 
 
 	if err := dest.Move(prevAllocDir, p.tasks); err != nil {
 		// cleanup on error
-		prevAllocDir.Destroy()
+		_ = prevAllocDir.Destroy()
 		return err
 	}
 
@@ -536,12 +536,12 @@ func (p *remotePrevAlloc) migrateAllocDir(ctx context.Context, nodeAddr string) 
 	qo := &nomadapi.QueryOptions{AuthToken: p.migrateToken}
 	resp, err := apiClient.Raw().Response(url, qo)
 	if err != nil {
-		prevAllocDir.Destroy()
+		_ = prevAllocDir.Destroy()
 		return nil, fmt.Errorf("error getting snapshot from previous alloc %q: %v", p.prevAllocID, err)
 	}
 
 	if err := p.streamAllocDir(ctx, resp, prevAllocDir.AllocDir); err != nil {
-		prevAllocDir.Destroy()
+		_ = prevAllocDir.Destroy()
 		return nil, err
 	}
 
@@ -554,6 +554,14 @@ func (p *remotePrevAlloc) streamAllocDir(ctx context.Context, resp io.ReadCloser
 	p.logger.Debug("streaming snapshot of previous alloc", "destination", dest)
 	tr := tar.NewReader(resp)
 	defer resp.Close()
+
+	// Every write goes through root so that names and symlinks sent by the
+	// remote node cannot place files outside of dest.
+	root, err := os.OpenRoot(dest)
+	if err != nil {
+		return fmt.Errorf("error opening destination %q: %v", dest, err)
+	}
+	defer root.Close()
 
 	// Cache effective uid as we only run Chown if we're root
 	euid := syscall.Geteuid()
@@ -586,6 +594,15 @@ func (p *remotePrevAlloc) streamAllocDir(ctx context.Context, resp io.ReadCloser
 				p.prevAllocID, p.allocID, err)
 		}
 
+		if hdr.Name != errorFilename && !filepath.IsLocal(hdr.Name) {
+			return fmt.Errorf("error streaming previous alloc %q for new alloc %q: invalid path %q in snapshot",
+				p.prevAllocID, p.allocID, hdr.Name)
+		}
+
+		// Only the permission bits are applied; setuid, setgid and sticky
+		// bits sent by the remote node are ignored.
+		perm := os.FileMode(hdr.Mode & 0o777)
+
 		if hdr.Name == errorFilename {
 			// Error snapshotting on the remote side, try to read
 			// the message out of the file and return it.
@@ -600,12 +617,14 @@ func (p *remotePrevAlloc) streamAllocDir(ctx context.Context, resp io.ReadCloser
 
 		// If the header is for a directory we create the directory
 		if hdr.Typeflag == tar.TypeDir {
-			name := filepath.Join(dest, hdr.Name)
-			os.MkdirAll(name, os.FileMode(hdr.Mode))
+			name := hdr.Name
+			if err := root.MkdirAll(name, perm); err != nil {
+				return fmt.Errorf("error creating directory %q: %v", name, err)
+			}
 
 			// Can't change owner if not root or on Windows.
 			if euid == 0 {
-				if err := os.Chown(name, hdr.Uid, hdr.Gid); err != nil {
+				if err := root.Chown(name, hdr.Uid, hdr.Gid); err != nil {
 					return fmt.Errorf("error chowning directory %v", err)
 				}
 			}
@@ -613,28 +632,28 @@ func (p *remotePrevAlloc) streamAllocDir(ctx context.Context, resp io.ReadCloser
 		}
 		// If the header is for a symlink we create the symlink
 		if hdr.Typeflag == tar.TypeSymlink {
-			if err = os.Symlink(hdr.Linkname, filepath.Join(dest, hdr.Name)); err != nil {
+			if err = root.Symlink(hdr.Linkname, hdr.Name); err != nil {
 				return fmt.Errorf("error creating symlink: %v", err)
 			}
 			continue
 		}
 		// If the header is a file, we write to a file
 		if hdr.Typeflag == tar.TypeReg {
-			f, err := os.Create(filepath.Join(dest, hdr.Name))
+			f, err := root.Create(hdr.Name)
 			if err != nil {
 				return fmt.Errorf("error creating file: %v", err)
 			}
 
 			// Setting the permissions of the file as the origin.
-			if err := f.Chmod(os.FileMode(hdr.Mode)); err != nil {
-				f.Close()
+			if err := f.Chmod(perm); err != nil {
+				_ = f.Close()
 				return fmt.Errorf("error chmoding file %v", err)
 			}
 
 			// Can't change owner if not root or on Windows.
 			if euid == 0 {
 				if err := f.Chown(hdr.Uid, hdr.Gid); err != nil {
-					f.Close()
+					_ = f.Close()
 					return fmt.Errorf("error chowning file %v", err)
 				}
 			}
@@ -645,15 +664,18 @@ func (p *remotePrevAlloc) streamAllocDir(ctx context.Context, resp io.ReadCloser
 				n, err := tr.Read(buf)
 				if n > 0 && (err == nil || err == io.EOF) {
 					if _, err := f.Write(buf[:n]); err != nil {
-						f.Close()
+						_ = f.Close()
 						return fmt.Errorf("error writing to file %q: %v", f.Name(), err)
 					}
 				}
 
 				if err != nil {
-					f.Close()
+					closeErr := f.Close()
 					if err != io.EOF {
 						return fmt.Errorf("error reading snapshot: %v", err)
+					}
+					if closeErr != nil {
+						return fmt.Errorf("error closing file %q: %v", f.Name(), closeErr)
 					}
 					break
 				}
