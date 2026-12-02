@@ -125,35 +125,35 @@ func (m *MockACLsAPI) RoleRead(roleID string, _ *api.QueryOptions) (*api.ACLRole
 // Example Consul ACL tokens for use in tests. These tokens belong to the
 // default Consul namespace.
 const (
-	ExampleOperatorTokenID0 = "de591604-86eb-1e6f-8b44-d4db752921ae"
-	ExampleOperatorTokenID1 = "59c219c2-47e4-43f3-bb45-258fd13f59d5"
-	ExampleOperatorTokenID2 = "868cc216-e123-4c2b-b362-f4d4c087de8e"
-	ExampleOperatorTokenID3 = "6177d1b9-c0f6-4118-b891-d818a3cb80b1"
-	ExampleOperatorTokenID4 = "754ae26c-f3cc-e088-d486-9c0d20f5eaea"
-	ExampleOperatorTokenID5 = "097cbb45-506b-c79c-ec38-82eb0dc0794a"
-	ExampleOperatorTokenID6 = "6268bd42-6f72-4c90-9c83-90ed6336dcf9"
+	ExampleOperatorTokenID0 = "de591604-86eb-1e6f-8b44-d4db752921ae" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID1 = "59c219c2-47e4-43f3-bb45-258fd13f59d5" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID2 = "868cc216-e123-4c2b-b362-f4d4c087de8e" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID3 = "6177d1b9-c0f6-4118-b891-d818a3cb80b1" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID4 = "754ae26c-f3cc-e088-d486-9c0d20f5eaea" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID5 = "097cbb45-506b-c79c-ec38-82eb0dc0794a" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID6 = "6268bd42-6f72-4c90-9c83-90ed6336dcf9" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
 )
 
 // Example Consul ACL tokens for use in tests that match the policies as the
 // tokens above, but these belong to the "banana" Consul namespace.
 const (
-	ExampleOperatorTokenID10 = "ddfe688f-655f-e8dd-1db5-5650eed00aeb"
-	ExampleOperatorTokenID11 = "46d09394-598c-1e55-b7fd-64cd2f409707"
-	ExampleOperatorTokenID12 = "a041cb88-0f4b-0314-89f6-10e1e093d2e5"
-	ExampleOperatorTokenID13 = "cc22a583-243f-3258-14ad-db0e56749657"
-	ExampleOperatorTokenID14 = "5b6d0508-13a6-4bc3-33a1-ba1941e1175b"
-	ExampleOperatorTokenID15 = "e9db1754-c075-d0fc-0a7e-de1e9e7bff98"
+	ExampleOperatorTokenID10 = "ddfe688f-655f-e8dd-1db5-5650eed00aeb" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID11 = "46d09394-598c-1e55-b7fd-64cd2f409707" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID12 = "a041cb88-0f4b-0314-89f6-10e1e093d2e5" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID13 = "cc22a583-243f-3258-14ad-db0e56749657" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID14 = "5b6d0508-13a6-4bc3-33a1-ba1941e1175b" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID15 = "e9db1754-c075-d0fc-0a7e-de1e9e7bff98" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
 )
 
 // Example Consul ACL tokens for use in tests that match the policies as the
 // tokens above, but these belong to the "default" Consul namespace.
 const (
-	ExampleOperatorTokenID20 = "937b3287-557c-5af8-beb0-d62191988719"
-	ExampleOperatorTokenID21 = "067fd927-abfb-d98f-b693-bb05dccea565"
-	ExampleOperatorTokenID22 = "71f8030f-f6bd-6157-6614-ba6a0bbfba9f"
-	ExampleOperatorTokenID23 = "1dfd2982-b7a1-89ec-09b4-74712983d13c"
-	ExampleOperatorTokenID24 = "d26dbc2a-d5d8-e3d9-8a38-e05dec499124"
-	ExampleOperatorTokenID25 = "dd5a8eef-554c-a1f9-fdb8-f25eb77258bc"
+	ExampleOperatorTokenID20 = "937b3287-557c-5af8-beb0-d62191988719" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID21 = "067fd927-abfb-d98f-b693-bb05dccea565" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID22 = "71f8030f-f6bd-6157-6614-ba6a0bbfba9f" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID23 = "1dfd2982-b7a1-89ec-09b4-74712983d13c" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID24 = "d26dbc2a-d5d8-e3d9-8a38-e05dec499124" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
+	ExampleOperatorTokenID25 = "dd5a8eef-554c-a1f9-fdb8-f25eb77258bc" // #nosec G101 -- fixture UUID for Consul ACL tests, not a credential
 )
 
 var (

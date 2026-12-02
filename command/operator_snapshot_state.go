@@ -78,7 +78,7 @@ func (c *OperatorSnapshotStateCommand) Run(args []string) int {
 	}
 
 	path := flags.Args()[0]
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error opening snapshot file: %s", err))
 		return 1

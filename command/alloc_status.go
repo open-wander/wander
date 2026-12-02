@@ -610,10 +610,10 @@ func (c *AllocStatusCommand) outputTaskResources(alloc *api.Allocation, task str
 
 	// Display the rolled up stats. If possible prefer the live statistics
 	cpuUsage := strconv.Itoa(*resource.CPU)
-	memUsage := humanize.IBytes(uint64(*resource.MemoryMB * bytesPerMegabyte))
+	memUsage := humanize.IBytes(uint64(*resource.MemoryMB * bytesPerMegabyte)) // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 	memMax := ""
 	if max := resource.MemoryMaxMB; max != nil && *max != 0 && *max != *resource.MemoryMB {
-		memMax = "Max: " + humanize.IBytes(uint64(*resource.MemoryMaxMB*bytesPerMegabyte))
+		memMax = "Max: " + humanize.IBytes(uint64(*resource.MemoryMaxMB*bytesPerMegabyte)) // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 	}
 	var deviceStats []*api.DeviceGroupStats
 
@@ -637,7 +637,7 @@ func (c *AllocStatusCommand) outputTaskResources(alloc *api.Allocation, task str
 	resourcesOutput = append(resourcesOutput, fmt.Sprintf("%v MHz|%v|%v|%v",
 		cpuUsage,
 		memUsage,
-		humanize.IBytes(uint64(*alloc.Resources.DiskMB*bytesPerMegabyte)),
+		humanize.IBytes(uint64(*alloc.Resources.DiskMB*bytesPerMegabyte)), // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 		firstAddr))
 	if memMax != "" || secondAddr != "" {
 		resourcesOutput = append(resourcesOutput, fmt.Sprintf("|%v||%v", memMax, secondAddr))

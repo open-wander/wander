@@ -236,7 +236,7 @@ func (f *AllocFSCommand) Run(args []string) int {
 			if machine {
 				size = fmt.Sprintf("%d", file.Size)
 			} else {
-				size = humanize.IBytes(uint64(file.Size))
+				size = humanize.IBytes(uint64(file.Size)) // #nosec G115 -- file sizes are non-negative
 			}
 			out[1] = fmt.Sprintf("%s|%s|%s|%s|%s", file.FileMode, size,
 				formatTime(file.ModTime), file.ContentType, fn)
@@ -265,7 +265,7 @@ func (f *AllocFSCommand) Run(args []string) int {
 			if machine {
 				size = fmt.Sprintf("%d", file.Size)
 			} else {
-				size = humanize.IBytes(uint64(file.Size))
+				size = humanize.IBytes(uint64(file.Size)) // #nosec G115 -- file sizes are non-negative
 			}
 			out[i+1] = fmt.Sprintf("%s|%s|%s|%s",
 				file.FileMode,
@@ -379,7 +379,7 @@ func (f *AllocFSCommand) followFile(client *api.Client, alloc *api.Allocation,
 		<-signalCh
 
 		// End the streaming
-		r.Close()
+		_ = r.Close()
 	}()
 
 	return r, nil
@@ -413,7 +413,7 @@ func getRandomJobAlloc(client *api.Client, jobID, namespace string) (*api.Alloca
 		runningAllocs = allocs
 	}
 
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	r := rand.New(rand.NewSource(time.Now().UnixNano())) // #nosec G404 -- random allocation choice for the CLI, not security relevant
 	alloc := runningAllocs[r.Intn(len(runningAllocs))]
 
 	return alloc, err

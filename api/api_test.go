@@ -622,3 +622,45 @@ func TestClient_autoUnzip(t *testing.T) {
 		Body:   io.NopCloser(&b),
 	}, nil)
 }
+
+func TestClient_websocket_ErrorBodyLimit(t *testing.T) {
+	// A server that refuses the upgrade with a very large gzip body must not
+	// make the client buffer the whole body in the returned error.
+	var raw bytes.Buffer
+	zw := gzip.NewWriter(&raw)
+	_, err := zw.Write(bytes.Repeat([]byte("a"), 8*maxWebsocketErrorBody))
+	must.NoError(t, err)
+	must.NoError(t, zw.Close())
+
+	for _, gz := range []bool{true, false} {
+		gz := gz
+		t.Run(fmt.Sprintf("gzip=%v", gz), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if gz {
+					w.Header().Set("Content-Encoding", "gzip")
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = w.Write(raw.Bytes())
+					return
+				}
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write(bytes.Repeat([]byte("a"), 8*maxWebsocketErrorBody))
+			}))
+			defer srv.Close()
+
+			conf := DefaultConfig()
+			conf.Address = srv.URL
+			c, err := NewClient(conf)
+			must.NoError(t, err)
+
+			_, _, err = c.websocket("/v1/test", nil)
+			must.Error(t, err)
+
+			var ure UnexpectedResponseError
+			must.True(t, errors.As(err, &ure))
+			// the body is formatted as a byte slice ("97 97 ..."), so a
+			// capped body is at most about 3 characters per byte
+			must.Positive(t, len(ure.Body()))
+			must.Less(t, 4*maxWebsocketErrorBody, len(ure.Body()))
+		})
+	}
+}

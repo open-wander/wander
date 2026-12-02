@@ -149,7 +149,7 @@ func (c *MonitorCommand) Run(args []string) int {
 	go func() {
 		<-signalCh
 		// End the streaming
-		r.Close()
+		_ = r.Close()
 	}()
 
 	_, err = io.Copy(os.Stdout, r)

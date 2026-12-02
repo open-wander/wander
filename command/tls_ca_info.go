@@ -67,7 +67,7 @@ func (c *TLSCAInfoCommand) Run(args []string) int {
 	}
 	if len(args) == 1 {
 		file = args[0]
-		certFile, err = os.ReadFile(file)
+		certFile, err = os.ReadFile(file) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Error reading CA file: %v", err))
 			return 1

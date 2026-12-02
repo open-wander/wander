@@ -96,7 +96,7 @@ func (op *Operator) RaftRemovePeerByAddress(address string, q *WriteOptions) err
 		return err
 	}
 
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	return nil
 }
 
@@ -116,7 +116,7 @@ func (op *Operator) RaftRemovePeerByID(id string, q *WriteOptions) error {
 		return err
 	}
 
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	return nil
 }
 
@@ -231,8 +231,8 @@ func (op *Operator) Snapshot(q *QueryOptions) (io.ReadCloser, error) {
 
 	cr, err := newChecksumValidatingReader(resp.Body, digest)
 	if err != nil {
-		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
 
 		return nil, err
 	}
@@ -322,7 +322,7 @@ func (op *Operator) ApplyLicense(license string, opts *ApplyLicenseOptions, q *W
 	defer resp.Body.Close()
 
 	wm := &WriteMeta{RequestTime: rtt}
-	parseWriteMeta(resp, wm)
+	_ = parseWriteMeta(resp, wm)
 
 	return wm, nil
 }
@@ -358,7 +358,7 @@ func (op *Operator) LicenseGet(q *QueryOptions) (*LicenseReply, *QueryMeta, erro
 	}
 
 	qm := &QueryMeta{}
-	parseQueryMeta(resp, qm)
+	_ = parseQueryMeta(resp, qm)
 	qm.RequestTime = rtt
 
 	return &reply, qm, nil

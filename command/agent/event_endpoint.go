@@ -75,7 +75,7 @@ func (s *HTTPServer) EventStream(resp http.ResponseWriter, req *http.Request) (i
 	defer cancel()
 	go func() {
 		<-ctx.Done()
-		httpPipe.Close()
+		_ = httpPipe.Close()
 	}()
 
 	// Create an output that gets flushed on every write

@@ -200,7 +200,7 @@ func (c *DeploymentStatusCommand) Run(args []string) int {
 
 		c.Ui.Output(fmt.Sprintf("%s: Monitoring deployment %q",
 			formatTime(time.Now()), limit(deploy.ID, length)))
-		c.monitor(client, deploy.ID, meta.LastIndex, wait, verbose)
+		_, _ = c.monitor(client, deploy.ID, meta.LastIndex, wait, verbose)
 
 		return 0
 	}
@@ -358,8 +358,8 @@ UPDATE:
 					break UPDATE
 				}
 
-				d.Close()
-				c.ttyMonitor(client, rollback.ID, index, wait, verbose)
+				_ = d.Close()
+				_, _ = c.ttyMonitor(client, rollback.ID, index, wait, verbose)
 				return
 			} else {
 				endSpinner = glint.Layout(
@@ -466,7 +466,7 @@ func (c *DeploymentStatusCommand) defaultMonitor(client *api.Client, deployID st
 				if rollback == nil || rollback.ID == deploy.ID {
 					return
 				}
-				c.defaultMonitor(client, rollback.ID, index, wait, verbose)
+				_, _ = c.defaultMonitor(client, rollback.ID, index, wait, verbose)
 			}
 			return
 

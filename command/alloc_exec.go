@@ -279,7 +279,7 @@ func (l *AllocExecCommand) execImpl(client *api.Client, alloc *api.Allocation, t
 					outCleanup()
 					inCleanup()
 
-					stderr.Write([]byte("\nConnection closed\n"))
+					_, _ = stderr.Write([]byte("\nConnection closed\n"))
 					cancelFn()
 					return true
 				default:
@@ -322,7 +322,7 @@ func setRawTerminal(stream interface{}) (cleanup func(), err error) {
 		return nil, err
 	}
 
-	return func() { term.RestoreTerminal(fd, state) }, nil
+	return func() { _ = term.RestoreTerminal(fd, state) }, nil
 }
 
 // setRawTerminalOutput sets the output stream in Windows to raw mode,
@@ -339,7 +339,7 @@ func setRawTerminalOutput(stream interface{}) (cleanup func(), err error) {
 		return nil, err
 	}
 
-	return func() { term.RestoreTerminal(fd, state) }, nil
+	return func() { _ = term.RestoreTerminal(fd, state) }, nil
 }
 
 // watchTerminalSize watches terminal size changes to propagate to remote tty.

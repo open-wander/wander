@@ -158,7 +158,7 @@ func groupedHelpFunc(f cli.HelpFunc) cli.HelpFunc {
 			printCommand(tw, v, commands[v])
 		}
 
-		tw.Flush()
+		_ = tw.Flush()
 
 		return strings.TrimSpace(b.String())
 	}

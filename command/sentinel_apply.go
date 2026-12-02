@@ -100,7 +100,7 @@ func (c *SentinelApplyCommand) Run(args []string) int {
 			return 1
 		}
 	} else {
-		rawPolicy, err = os.ReadFile(file)
+		rawPolicy, err = os.ReadFile(file) // #nosec G304 -- path is a command line argument chosen by the operator running the CLI
 		if err != nil {
 			c.Ui.Error(fmt.Sprintf("Failed to read file: %v", err))
 			return 1

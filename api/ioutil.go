@@ -4,7 +4,7 @@
 package api
 
 import (
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- md5 is one of the artifact checksum algorithms a client may request; it is not used for authentication
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
@@ -52,7 +52,7 @@ func newChecksumValidatingReader(r io.ReadCloser, digest string) (io.ReadCloser,
 	case "sha-512":
 		hash = sha512.New()
 	case "md5":
-		hash = md5.New()
+		hash = md5.New() // #nosec G401 -- md5 is one of the artifact checksum algorithms a client may request; it is not used for authentication
 	}
 
 	return &checksumValidatingReader{

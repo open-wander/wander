@@ -26,7 +26,7 @@ func ParseConfigFile(path string) (*Config, error) {
 		return nil, err
 	}
 
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- config path is operator configuration passed with -config
 	if err != nil {
 		return nil, err
 	}

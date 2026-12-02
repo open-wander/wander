@@ -117,7 +117,7 @@ func makeEnvRedactSet() map[string]struct{} {
 
 // slurp returns the file contents as a string, returning an error string
 func slurp(path string) string {
-	fh, err := os.Open(path)
+	fh, err := os.Open(path) // #nosec G304 -- slurp is only called with the fixed paths /etc/hosts and /etc/resolv.conf
 	if err != nil {
 		return err.Error()
 	}

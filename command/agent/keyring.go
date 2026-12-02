@@ -57,14 +57,14 @@ func initKeyring(path, key string, l log.Logger) error {
 		return err
 	}
 
-	fh, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
+	fh, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600) // #nosec G304 -- path is under the operator-configured data_dir
 	if err != nil {
 		return err
 	}
 	defer fh.Close()
 
 	if _, err := fh.Write(keyringBytes); err != nil {
-		os.Remove(path)
+		_ = os.Remove(path)
 		return err
 	}
 

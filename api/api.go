@@ -88,6 +88,10 @@ const (
 	// by the API which indicates the caller does not have permission to
 	// perform the action.
 	PermissionDeniedErrorContent = "Permission denied"
+
+	// maxWebsocketErrorBody caps how much of a failed websocket handshake
+	// response body is read into the returned error.
+	maxWebsocketErrorBody = 64 * 1024
 )
 
 // QueryOptions are used to parametrize a query
@@ -496,7 +500,7 @@ func ConfigureTLS(httpClient *http.Client, tlsConfig *TLSConfig) error {
 		return err
 	}
 
-	clientTLSConfig.InsecureSkipVerify = tlsConfig.Insecure
+	clientTLSConfig.InsecureSkipVerify = tlsConfig.Insecure // #nosec G402 -- InsecureSkipVerify follows the operator setting NOMAD_SKIP_VERIFY or -tls-skip-verify, secure by default
 
 	if foundClientCert {
 		clientTLSConfig.Certificates = []tls.Certificate{clientCert}
@@ -976,11 +980,11 @@ func (c *Client) websocket(endpoint string, q *QueryOptions) (*websocket.Conn, *
 					withExpectedStatuses([]int{http.StatusSwitchingProtocols}),
 					withError(err))
 			}
-			io.Copy(&buf, greader)
+			_, _ = io.Copy(&buf, io.LimitReader(greader, maxWebsocketErrorBody))
 		} else {
-			io.Copy(&buf, resp.Body)
+			_, _ = io.Copy(&buf, io.LimitReader(resp.Body, maxWebsocketErrorBody))
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 
 		return nil, nil, newUnexpectedResponseError(
 			fromStatusCode(resp.StatusCode),
@@ -1008,7 +1012,7 @@ func (c *Client) query(endpoint string, out any, q *QueryOptions) (*QueryMeta, e
 	defer resp.Body.Close()
 
 	qm := &QueryMeta{}
-	parseQueryMeta(resp, qm)
+	_ = parseQueryMeta(resp, qm)
 	qm.RequestTime = rtt
 
 	if err := decodeBody(resp, out); err != nil {
@@ -1033,7 +1037,7 @@ func (c *Client) putQuery(endpoint string, in, out any, q *QueryOptions) (*Query
 	defer resp.Body.Close()
 
 	qm := &QueryMeta{}
-	parseQueryMeta(resp, qm)
+	_ = parseQueryMeta(resp, qm)
 	qm.RequestTime = rtt
 
 	if err := decodeBody(resp, out); err != nil {
@@ -1064,7 +1068,7 @@ func (c *Client) postQuery(endpoint string, in, out any, q *QueryOptions) (*Quer
 	defer resp.Body.Close()
 
 	qm := &QueryMeta{}
-	parseQueryMeta(resp, qm)
+	_ = parseQueryMeta(resp, qm)
 	qm.RequestTime = rtt
 
 	if err := decodeBody(resp, out); err != nil {
@@ -1097,7 +1101,7 @@ func (c *Client) write(verb, endpoint string, in, out any, q *WriteOptions) (*Wr
 	defer resp.Body.Close()
 
 	wm := &WriteMeta{RequestTime: rtt}
-	parseWriteMeta(resp, wm)
+	_ = parseWriteMeta(resp, wm)
 
 	if out != nil {
 		if err := decodeBody(resp, &out); err != nil {
@@ -1123,7 +1127,7 @@ func (c *Client) delete(endpoint string, in, out any, q *WriteOptions) (*WriteMe
 	defer resp.Body.Close()
 
 	wm := &WriteMeta{RequestTime: rtt}
-	parseWriteMeta(resp, wm)
+	_ = parseWriteMeta(resp, wm)
 
 	if out != nil {
 		if err := decodeBody(resp, &out); err != nil {
@@ -1149,7 +1153,7 @@ func parseQueryMeta(resp *http.Response, q *QueryMeta) error {
 	if err != nil {
 		return fmt.Errorf("Failed to parse X-Nomad-LastContact: %v", err)
 	}
-	q.LastContact = time.Duration(last) * time.Millisecond
+	q.LastContact = time.Duration(last) * time.Millisecond // #nosec G115 -- last contact is in milliseconds from the server; overflow would need about 292 years
 	q.NextToken = header.Get("X-Nomad-NextToken")
 
 	// Parse the X-Nomad-KnownLeader

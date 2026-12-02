@@ -370,7 +370,7 @@ func (s *HTTPServer) fsStreamImpl(resp http.ResponseWriter,
 	ctx, cancel := context.WithCancel(req.Context())
 	go func() {
 		<-ctx.Done()
-		httpPipe.Close()
+		_ = httpPipe.Close()
 	}()
 
 	// Create an output that gets flushed on every write
