@@ -1,4 +1,4 @@
-## UNRELEASED
+## 0.1.3 (December 02, 2026)
 
 SECURITY:
 
