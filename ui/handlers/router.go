@@ -306,11 +306,12 @@ func (r *Router) wrapMiddleware(h http.Handler) http.Handler {
 
 // ServeHTTP implements http.Handler, allowing Router to be used as an HTTP handler.
 func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	r.mux.ServeHTTP(w, req)
+	CrossSiteWriteMiddleware(r.mux).ServeHTTP(w, req)
 }
 
-// Handler returns the underlying http.ServeMux for advanced use cases.
-// This allows the router to be composed with other routers or middleware.
+// Handler returns the router as an http.Handler for composition with other
+// routers or middleware. It returns the router itself, not the bare mux, so
+// the cross-site write check cannot be bypassed.
 func (r *Router) Handler() http.Handler {
-	return r.mux
+	return r
 }

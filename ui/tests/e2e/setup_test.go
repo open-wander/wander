@@ -837,6 +837,10 @@ func request(t *testing.T, client *http.Client, method, endpoint, token, content
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
+	// A browser marks its own form posts same-origin. Without this the UI
+	// refuses writes as cross-site before ACLs are consulted, and the denial
+	// assertions would no longer test ACLs.
+	req.Header.Set("Origin", req.URL.Scheme+"://"+req.URL.Host)
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("send %s %s request: %v", method, endpoint, err)
