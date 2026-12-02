@@ -55,13 +55,13 @@ func (h *Handler) RenderForbidden(w http.ResponseWriter, r *http.Request, err Fo
 	// For HTMX requests, return a simple error message
 	if IsHTMXFromRequest(r) {
 		w.Header().Set("Content-Type", "text/html")
-		w.Write([]byte(renderForbiddenPartial(err)))
+		_, _ = w.Write([]byte(renderForbiddenPartial(err)))
 		return
 	}
 
 	// For full page requests, render a complete error page
 	w.Header().Set("Content-Type", "text/html")
-	w.Write([]byte(renderForbiddenPage(err)))
+	_, _ = w.Write([]byte(renderForbiddenPage(err)))
 }
 
 // renderForbiddenPartial returns HTML for a partial error display (HTMX requests)
@@ -212,13 +212,13 @@ func (h *Handler) RenderNotFound(w http.ResponseWriter, r *http.Request, err Not
 	// For HTMX requests, return a simple error message
 	if IsHTMXFromRequest(r) {
 		w.Header().Set("Content-Type", "text/html")
-		w.Write([]byte(renderNotFoundPartial(err)))
+		_, _ = w.Write([]byte(renderNotFoundPartial(err)))
 		return
 	}
 
 	// For full page requests, render a complete error page
 	w.Header().Set("Content-Type", "text/html")
-	w.Write([]byte(renderNotFoundPage(err)))
+	_, _ = w.Write([]byte(renderNotFoundPage(err)))
 }
 
 // renderNotFoundPartial returns HTML for a partial error display (HTMX requests)
@@ -355,13 +355,13 @@ func (h *Handler) RenderClusterUnavailable(w http.ResponseWriter, r *http.Reques
 	// For HTMX requests, return a simple error message
 	if IsHTMXFromRequest(r) {
 		w.Header().Set("Content-Type", "text/html")
-		w.Write([]byte(renderClusterUnavailablePartial(err)))
+		_, _ = w.Write([]byte(renderClusterUnavailablePartial(err)))
 		return
 	}
 
 	// For full page requests, render a complete error page
 	w.Header().Set("Content-Type", "text/html")
-	w.Write([]byte(renderClusterUnavailablePage(err)))
+	_, _ = w.Write([]byte(renderClusterUnavailablePage(err)))
 }
 
 // renderClusterUnavailablePartial returns HTML for a partial error display (HTMX requests)

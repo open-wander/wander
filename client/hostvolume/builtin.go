@@ -184,7 +184,7 @@ func (o *Ops) openManagedRoot(op string) (*os.Root, *OpError) {
 	}
 	ri, err := root.Stat(".")
 	if err != nil || !os.SameFile(li, ri) {
-		root.Close()
+		_ = root.Close()
 		return nil, opErr(op, ReasonInvalidPath, "managed volumes directory changed while opening")
 	}
 	return root, nil
@@ -217,7 +217,7 @@ func (o *Ops) CreateBuiltin(ctx context.Context, req OpRequest) (_ CreateResult,
 	}
 	if root == nil {
 		// The root does not exist yet, as on a fresh agent: create it once.
-		if err := os.MkdirAll(o.VolumesDir, managedRootMode); err != nil {
+		if err := os.MkdirAll(o.VolumesDir, managedRootMode); err != nil { // #nosec G301 -- managed root must be traversable (0711, no read) so volumes owned by other uids can be reached; each volume sets its own mode
 			return CreateResult{}, opErr(op, ReasonFilesystem, "managed volumes directory cannot be created")
 		}
 		if root, oerr = o.openManagedRoot(op); oerr != nil {

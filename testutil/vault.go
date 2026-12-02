@@ -53,7 +53,7 @@ func NewTestVaultFromPath(t testing.T, binary string) *TestVault {
 	http := fmt.Sprintf("http://127.0.0.1:%d", port)
 	root := fmt.Sprintf("-dev-root-token-id=%s", token)
 
-	cmd := exec.Command(binary, "server", "-dev", "-dev-no-store-token", bind, root)
+	cmd := exec.Command(binary, "server", "-dev", "-dev-no-store-token", bind, root) // #nosec G204 -- test helper starting the vault binary a test names, with generated arguments and no shell
 	cmd.Stdout = testlog.NewWriter(t)
 	cmd.Stderr = testlog.NewWriter(t)
 
@@ -130,7 +130,7 @@ func NewTestVaultDelayed(t testing.T) *TestVault {
 	http := fmt.Sprintf("http://127.0.0.1:%d", port)
 	root := fmt.Sprintf("-dev-root-token-id=%s", token)
 
-	cmd := exec.Command("vault", "server", "-dev", "-dev-no-store-token", bind, root)
+	cmd := exec.Command("vault", "server", "-dev", "-dev-no-store-token", bind, root) // #nosec G204 -- test helper starting a vault dev server with a fixed command and generated arguments
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 

@@ -28,7 +28,7 @@ func SystemPath() string {
 
 // Read parses a resolver configuration file.
 func Read(path string) (Config, error) {
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) // #nosec G304 -- path is a resolver file chosen by the agent or test, not request input
 	if err != nil {
 		return Config{}, err
 	}
@@ -77,7 +77,7 @@ func Write(path string, nameservers, searches, options []string) error {
 	}
 	writeResolverDirective(&content, "search", searches)
 	writeResolverDirective(&content, "options", options)
-	return os.WriteFile(path, []byte(content.String()), 0o644)
+	return os.WriteFile(path, []byte(content.String()), 0o644) // #nosec G306 -- the file is bind-mounted into tasks that run as other users, which must be able to read it
 }
 
 func writeResolverDirective(content *strings.Builder, name string, values []string) {

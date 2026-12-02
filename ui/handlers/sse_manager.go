@@ -408,7 +408,7 @@ func (m *SSEManager) cleanup(enableLogging bool) {
 		m.mu.Lock()
 		for _, handler := range deadHandlers {
 			m.unregisterLocked(handler)
-			handler.Close()
+			_ = handler.Close()
 		}
 		m.mu.Unlock()
 	}
@@ -425,7 +425,7 @@ func (m *SSEManager) Shutdown() {
 	defer m.mu.Unlock()
 
 	for handler := range m.connections {
-		handler.Close()
+		_ = handler.Close()
 	}
 
 	// Clear all data

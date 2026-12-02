@@ -206,8 +206,8 @@ func (h *ExecHandler) handleSession(r *http.Request, clientWS *websocket.Conn, a
 	)
 
 	// Close output pipes to signal readers to stop
-	stdoutWriter.Close()
-	stderrWriter.Close()
+	_ = stdoutWriter.Close()
+	_ = stderrWriter.Close()
 
 	// Wait for all output to be delivered before reporting command completion.
 	outputWG.Wait()
@@ -230,10 +230,10 @@ func (h *ExecHandler) handleSession(r *http.Request, clientWS *websocket.Conn, a
 			Type:    MsgTypeError,
 			Message: "Exec session failed.",
 		}
-		h.sendMessageToClient(clientWS, errMsg)
+		_ = h.sendMessageToClient(clientWS, errMsg)
 	}
 
-	h.sendMessageToClient(clientWS, exitMsg)
+	_ = h.sendMessageToClient(clientWS, exitMsg)
 
 	h.handler.logger.Info("exec session completed",
 		"allocID", alloc.ID,

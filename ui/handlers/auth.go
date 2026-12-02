@@ -355,7 +355,7 @@ func (h *Handler) ClearTokenCache(w http.ResponseWriter, r *http.Request) {
 		"method", r.Method,
 		"path", r.URL.Path)
 	w.WriteHeader(http.StatusOK)
-	w.Write([]byte("Token cache entry cleared"))
+	_, _ = w.Write([]byte("Token cache entry cleared"))
 }
 
 // GetTokenInfo is a handler that returns information about the current token.

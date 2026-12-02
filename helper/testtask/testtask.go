@@ -130,7 +130,7 @@ func execute() {
 
 			pidFile := popArg()
 
-			cmd := exec.Command(Path(), args...) // #nosec G702 -- this test helper intentionally re-executes itself with caller-controlled test arguments.
+			cmd := exec.Command(Path(), args...) // #nosec G204 G702 -- this test helper intentionally re-executes itself with caller-controlled test arguments.
 			SetCmdEnv(cmd)
 			if err := cmd.Start(); err != nil {
 				fmt.Fprintf(os.Stderr, "failed to fork/exec: %v\n", err)

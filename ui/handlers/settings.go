@@ -118,7 +118,7 @@ func (h *SettingsHandler) UpdateToken(w http.ResponseWriter, r *http.Request) {
 		h.handler.logger.Error("failed to parse form", "error", err)
 		w.Header().Set("Content-Type", "text/html")
 		w.WriteHeader(http.StatusBadRequest)
-		RenderPartial(w, r, settingspartials.TokenError("Invalid form data"))
+		_ = RenderPartial(w, r, settingspartials.TokenError("Invalid form data"))
 		return
 	}
 
