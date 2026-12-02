@@ -674,13 +674,24 @@ func (d *Driver) resolveRegistryAuthentication(driverConfig *TaskConfig, repo st
 	})
 }
 
+// openImageArchive opens the image archive the load option names. The name
+// comes from the job, so it is opened through a root on the task's local
+// directory: a path or symlink that leads out of that directory is refused.
+func openImageArchive(localDir, name string) (*os.File, error) {
+	root, err := os.OpenRoot(localDir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return root.Open(name)
+}
+
 // loadImage creates an image by loading it from the file system
 func (d *Driver) loadImage(task *drivers.TaskConfig, driverConfig *TaskConfig, client *docker.Client) (id string, err error) {
 
-	archive := filepath.Join(task.TaskDir().LocalDir, driverConfig.LoadImage)
-	d.logger.Debug("loading image from disk", "archive", archive)
+	d.logger.Debug("loading image from disk", "archive", driverConfig.LoadImage)
 
-	f, err := os.Open(archive)
+	f, err := openImageArchive(task.TaskDir().LocalDir, driverConfig.LoadImage)
 	if err != nil {
 		return "", fmt.Errorf("unable to open image archive: %v", err)
 	}
