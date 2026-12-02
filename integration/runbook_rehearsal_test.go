@@ -210,6 +210,20 @@ func TestRunbook_Rehearsal(t *testing.T) {
 	agentctl(t, node.Service, "restart")
 	waitAgentUp(t, node.Service)
 
+	// The allocation of step 3 kept running across the restart, and exec must
+	// still reach it. The executor was started by the agent that has exited.
+	eventually(t, failureTimeout, func() error {
+		a, _, err := admin().Allocations().Info(first.ID, nil)
+		if err != nil {
+			return err
+		}
+		if a.ClientStatus != api.AllocClientStatusRunning {
+			return fmt.Errorf("allocation %s is %s", first.ID, a.ClientStatus)
+		}
+		return nil
+	})
+	must.Eq(t, rehearsalMarker, r.run("wander alloc exec -job rehearsal cat /data/marker"))
+
 	// Step 5: the volume is ready again and the marker is the same, on the
 	// host and for a new run of the job.
 	eventually(t, failureTimeout, func() error {

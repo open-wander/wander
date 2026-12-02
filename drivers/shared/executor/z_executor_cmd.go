@@ -9,6 +9,7 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 	plugin "github.com/hashicorp/go-plugin"
+	"github.com/sirupsen/logrus"
 
 	"github.com/open-wander/wander/plugins/base"
 )
@@ -36,6 +37,14 @@ func init() {
 			hclog.L().Error(err.Error())
 			os.Exit(1)
 		}
+
+		// logrus, which libcontainer logs through, keeps the os.Stderr of
+		// package initialisation: file descriptor 2, a pipe to the process
+		// that started the executor. Once that process exits, as the agent
+		// does on a restart, a write to the pipe fails with EPIPE and Go ends
+		// the executor, in the middle of the first exec after the
+		// restart. Log to the executor log file instead.
+		logrus.SetOutput(f)
 
 		// Create the logger
 		logger := hclog.New(&hclog.LoggerOptions{
