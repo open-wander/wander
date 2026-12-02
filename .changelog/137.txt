@@ -1,0 +1,3 @@
+```release-note:bug
+storage: Answer an orphan list or orphan removal that names a 36-character node ID that is not a UUID with an empty list or 404 instead of a server error.
+```
