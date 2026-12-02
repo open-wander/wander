@@ -177,7 +177,9 @@ func TestActionRoutesRejectUnsupportedMethods(t *testing.T) {
 	})
 
 	response := httptest.NewRecorder()
-	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/v1/auth/token-info", nil))
+	tokenInfo := httptest.NewRequest(http.MethodPost, "/api/v1/auth/token-info", nil)
+	tokenInfo.Header.Set("Sec-Fetch-Site", "same-origin")
+	router.ServeHTTP(response, tokenInfo)
 	assertRouteStatus(t, response, http.MethodPost, "/api/v1/auth/token-info", http.StatusMethodNotAllowed)
 }
 
@@ -362,7 +364,11 @@ func assertRoutesHaveStatus(t *testing.T, router *Router, method string, wantSta
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			response := httptest.NewRecorder()
-			router.ServeHTTP(response, httptest.NewRequest(method, path, nil))
+			request := httptest.NewRequest(method, path, nil)
+			// Same-origin, so the cross-site write gate passes and the route's
+			// own method handling is what is asserted.
+			request.Header.Set("Sec-Fetch-Site", "same-origin")
+			router.ServeHTTP(response, request)
 			assertRouteStatus(t, response, method, path, wantStatus)
 		})
 	}

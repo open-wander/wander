@@ -73,28 +73,6 @@ func (h *HostVolumesHandler) route(rest string) (hostVolumeRoute, bool) {
 	return hostVolumeRoute{}, false
 }
 
-// hostVolumeWriteAllowed is the cross-site defence of the write routes. The
-// token cookie is SameSite=Strict, but with ACLs disabled no token is needed,
-// so a foreign page could otherwise post a form. A request is accepted only
-// when the browser did not mark it cross-site and it is either an htmx request
-// (a custom header, which a foreign page cannot send without a failed CORS
-// preflight), marked same-origin by the browser, or carries an Origin that
-// names this host. The browser's same-origin mark is trusted over Origin
-// because a reverse proxy may rewrite Host.
-func hostVolumeWriteAllowed(r *http.Request) bool {
-	switch r.Header.Get("Sec-Fetch-Site") {
-	case "cross-site":
-		return false
-	case "same-origin":
-		return true
-	}
-	if IsHTMXRequest(r) {
-		return true
-	}
-	origin, err := url.Parse(r.Header.Get("Origin"))
-	return err == nil && origin.Host != "" && origin.Host == r.Host
-}
-
 // hostVolumeAllowed reports whether the session holds a capability. Without
 // permissions in the context the controls stay visible: only the server can say.
 func hostVolumeAllowed(r *http.Request, check func(*UserPermissions) bool) bool {

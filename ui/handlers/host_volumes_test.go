@@ -212,6 +212,9 @@ func hvServe(t *testing.T, handler http.Handler, path string, htmx bool, token s
 func hvServeMethod(t *testing.T, handler http.Handler, method, path string, htmx bool, token string, wantStatus int) string {
 	t.Helper()
 	request := httptest.NewRequest(method, path, nil)
+	// Same-origin, so the cross-site write gate passes and the route's own
+	// method handling is what the caller observes.
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
 	if htmx {
 		request.Header.Set(HXRequest, "true")
 		request.Header.Set("HX-Target", "host-volumes-table-container")

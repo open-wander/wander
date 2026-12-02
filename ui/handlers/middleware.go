@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"unicode"
 )
@@ -198,5 +199,44 @@ func ACLMiddleware(next http.Handler) http.Handler {
 
 		// Call the next handler with the updated context
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// sameOriginWrite is the cross-site defence of the UI write routes. The
+// token cookie is SameSite=Strict, but with ACLs disabled no token is needed,
+// so a foreign page could otherwise post a form. A request is accepted only
+// when the browser did not mark it cross-site and it is either an htmx request
+// (a custom header, which a foreign page cannot send without a failed CORS
+// preflight), marked same-origin by the browser, or carries an Origin that
+// names this host. The browser's same-origin mark is trusted over Origin
+// because a reverse proxy may rewrite Host.
+func sameOriginWrite(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "cross-site":
+		return false
+	case "same-origin":
+		return true
+	}
+	if IsHTMXRequest(r) {
+		return true
+	}
+	origin, err := url.Parse(r.Header.Get("Origin"))
+	return err == nil && origin.Host != "" && origin.Host == r.Host
+}
+
+// CrossSiteWriteMiddleware refuses every request that is not a GET, HEAD or
+// OPTIONS unless sameOriginWrite accepts it. It runs before routing, so every
+// write route, and any route added later, is covered.
+func CrossSiteWriteMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+		default:
+			if !sameOriginWrite(r) {
+				http.Error(w, "Cross-site request refused", http.StatusForbidden)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }

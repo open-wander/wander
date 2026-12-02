@@ -1,0 +1,3 @@
+```release-note:security
+ui: Refuse POST, PUT and DELETE requests to the web UI that a browser marks as cross-site, or that carry an Origin naming another host without the htmx request header. The host volume pages already applied this rule; it now applies to every UI write route, with or without ACLs.
+```
