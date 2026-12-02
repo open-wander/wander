@@ -1,5 +1,12 @@
 import { Browser, expect, Page, test } from '@playwright/test';
 
+// Writes sent with page.request carry none of the fetch metadata a browser
+// adds, so they name this origin, as a form submitted by the page does. The UI
+// refuses cross-site writes.
+function sameOrigin() {
+  return { Origin: new URL(test.info().project.use.baseURL as string).origin };
+}
+
 function captureBrowserErrors(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -565,7 +572,7 @@ test.describe('Wander release smoke', () => {
       await expect(teamPage).toHaveURL(/\/ui\/variables\?namespace=team-a&region=global$/);
       await expect(teamPage.getByText(variablePath, { exact: true })).toHaveCount(0);
     } finally {
-      await teamPage.request.delete(`/ui/variables/${variablePath}?namespace=team-a`);
+      await teamPage.request.delete(`/ui/variables/${variablePath}?namespace=team-a`, { headers: sameOrigin() });
       await close();
     }
   });
@@ -603,7 +610,7 @@ test.describe('Wander release smoke', () => {
       await expect(page.getByRole('heading', { name: templateName, exact: true })).toHaveCount(0);
       expect(browserErrors).toEqual([]);
     } finally {
-      await page.request.delete(`/ui/jobs/run/templates/manage/${templateName}?namespace=default`);
+      await page.request.delete(`/ui/jobs/run/templates/manage/${templateName}?namespace=default`, { headers: sameOrigin() });
     }
   });
 
@@ -691,6 +698,7 @@ test.describe('Wander release smoke', () => {
       await page.getByLabel('Value', { exact: true }).fill('release-smoke');
       await expect(page.getByRole('button', { name: 'Save metadata' })).toBeVisible();
       const setResponse = await page.request.post(metadataURL, {
+        headers: sameOrigin(),
         form: { operation: 'set', key: metadataKey, value: 'release-smoke' },
       });
       expect(setResponse.ok()).toBeTruthy();
@@ -699,6 +707,7 @@ test.describe('Wander release smoke', () => {
       await expect(metadataRow).toBeVisible();
       await expect(metadataRow.getByRole('button', { name: 'Unset' })).toBeVisible();
       const unsetResponse = await page.request.post(metadataURL, {
+        headers: sameOrigin(),
         form: { operation: 'unset', key: metadataKey },
       });
       expect(unsetResponse.ok()).toBeTruthy();
@@ -706,6 +715,7 @@ test.describe('Wander release smoke', () => {
       await expect(page.getByText(metadataKey, { exact: true })).toHaveCount(0);
     } finally {
       await page.request.post(metadataURL, {
+        headers: sameOrigin(),
         form: { operation: 'unset', key: metadataKey },
       });
     }
@@ -837,6 +847,7 @@ test.describe('Wander release smoke', () => {
 
     try {
       const create = await page.request.post('/ui/jobs/_new/run?namespace=default&region=global', {
+        headers: sameOrigin(),
         data: {
           definition: initialSource,
           format: 'hcl',
@@ -882,7 +893,7 @@ test.describe('Wander release smoke', () => {
       await expect(diffDialog).toBeHidden();
       expect(browserErrors).toEqual([]);
     } finally {
-      await page.request.post(`/api/jobs/${jobID}/purge?namespace=default&region=global`);
+      await page.request.post(`/api/jobs/${jobID}/purge?namespace=default&region=global`, { headers: sameOrigin() });
     }
   });
 
