@@ -62,14 +62,14 @@ func Bridge(a, b io.ReadWriteCloser) {
 	go func() {
 		defer wg.Done()
 		_, _ = io.Copy(a, b)
-		a.Close()
-		b.Close()
+		_ = a.Close()
+		_ = b.Close()
 	}()
 	go func() {
 		defer wg.Done()
 		_, _ = io.Copy(b, a)
-		a.Close()
-		b.Close()
+		_ = a.Close()
+		_ = b.Close()
 	}()
 	wg.Wait()
 }

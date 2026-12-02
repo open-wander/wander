@@ -722,7 +722,7 @@ func getDynamicPortsPrecise(nodeUsed Bitmap, portsInOffer []int, minDynamicPort,
 
 	numAvailable := len(availablePorts)
 	for i := 0; i < numDyn; i++ {
-		j := rand.Intn(numAvailable)
+		j := rand.Intn(numAvailable) // #nosec G404 -- dynamic port choice; a port number is not a secret
 		availablePorts[i], availablePorts[j] = availablePorts[j], availablePorts[i]
 	}
 
@@ -751,7 +751,7 @@ func getDynamicPortsStochastic(nodeUsed Bitmap, portsInOffer []int, minDynamicPo
 
 		randPort := minDynamicPort
 		if maxDynamicPort-minDynamicPort > 0 {
-			randPort = randPort + rand.Intn(maxDynamicPort-minDynamicPort)
+			randPort = randPort + rand.Intn(maxDynamicPort-minDynamicPort) // #nosec G404 -- dynamic port choice; a port number is not a secret
 		}
 
 		if nodeUsed != nil && nodeUsed.Check(uint(randPort)) {

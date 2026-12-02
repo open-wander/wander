@@ -160,7 +160,7 @@ func (b *eventBuffer) Tail() *bufferItem {
 func (b *eventBuffer) StartAtClosest(index uint64) (*bufferItem, int) {
 	item := b.Head()
 	if index < item.Events.Index {
-		return item, int(item.Events.Index) - int(index)
+		return item, int(item.Events.Index) - int(index) // #nosec G115 -- buffer offset; a wrapped client index gives a negative offset, which the callers treat as start at the closest item
 	}
 	if item.Events.Index == index {
 		return item, 0
@@ -170,10 +170,10 @@ func (b *eventBuffer) StartAtClosest(index uint64) (*bufferItem, int) {
 		prev := item
 		item = item.NextNoBlock()
 		if item == nil {
-			return prev, int(index) - int(prev.Events.Index)
+			return prev, int(index) - int(prev.Events.Index) // #nosec G115 -- buffer offset; a wrapped client index gives a negative offset, which the callers treat as start at the closest item
 		}
 		if index < item.Events.Index {
-			return item, int(item.Events.Index) - int(index)
+			return item, int(item.Events.Index) - int(index) // #nosec G115 -- buffer offset; a wrapped client index gives a negative offset, which the callers treat as start at the closest item
 		}
 		if index == item.Events.Index {
 			return item, 0

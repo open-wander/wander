@@ -255,7 +255,7 @@ WAIT:
 		case <-interval:
 			goto RECONCILE
 		case member := <-reconcileCh:
-			s.reconcileMember(member)
+			_ = s.reconcileMember(member)
 		case errCh := <-s.reassertLeaderCh:
 			// Recompute leader state, by asserting leadership and
 			// repopulating leader states.
@@ -273,7 +273,7 @@ WAIT:
 			}
 
 			// refresh leadership state
-			s.revokeLeadership()
+			_ = s.revokeLeadership()
 			err := s.establishLeadership(stopCh)
 			errCh <- err
 
@@ -478,7 +478,7 @@ START:
 		}
 
 		// Rate limit how often we attempt replication
-		limiter.Wait(context.Background())
+		_ = limiter.Wait(context.Background())
 
 		// Fetch the list of namespaces
 		var resp structs.NamespaceListResponse
@@ -627,7 +627,7 @@ func (s *Server) replicateNodePools(stopCh chan struct{}) {
 		}
 
 		// Rate limit how often we attempt replication
-		limiter.Wait(context.Background())
+		_ = limiter.Wait(context.Background())
 
 		if !ServersMeetMinimumVersion(
 			s.serf.Members(), s.Region(), minNodePoolsVersion, true) {
@@ -1135,7 +1135,7 @@ func (s *Server) reapFailedEvaluations(stopCh chan struct{}) {
 				// scheduling for the job after the cluster is hopefully more stable
 				// due to the fairly large backoff.
 				followupEvalWait := s.config.EvalFailedFollowupBaselineDelay +
-					time.Duration(rand.Int63n(int64(s.config.EvalFailedFollowupDelayRange)))
+					time.Duration(rand.Int63n(int64(s.config.EvalFailedFollowupDelayRange))) // #nosec G404 -- jitter for follow-up evaluation delay; not security relevant
 
 				followupEval := eval.CreateFailedFollowUpEval(followupEvalWait)
 				updateEval.NextEval = followupEval.ID
@@ -1152,7 +1152,7 @@ func (s *Server) reapFailedEvaluations(stopCh chan struct{}) {
 				}
 			}
 			// Ack completion
-			s.evalBroker.Ack(eval.ID, token)
+			_ = s.evalBroker.Ack(eval.ID, token)
 		}
 	}
 }
@@ -1210,9 +1210,9 @@ func (s *Server) reapCancelableEvaluations(stopCh chan struct{}) chan struct{} {
 			case <-stopCh:
 				return
 			case <-wakeCh:
-				cancelCancelableEvals(s)
+				_ = cancelCancelableEvals(s)
 			case <-timer.C:
-				cancelCancelableEvals(s)
+				_ = cancelCancelableEvals(s)
 				timer.Reset(s.config.EvalReapCancelableInterval)
 			}
 		}
@@ -1699,7 +1699,7 @@ START:
 			return
 		default:
 			// Rate limit how often we attempt replication
-			limiter.Wait(context.Background())
+			_ = limiter.Wait(context.Background())
 
 			// Fetch the list of policies
 			var resp structs.ACLPolicyListResponse
@@ -1841,7 +1841,7 @@ START:
 			return
 		default:
 			// Rate limit how often we attempt replication
-			limiter.Wait(context.Background())
+			_ = limiter.Wait(context.Background())
 
 			// Fetch the list of tokens
 			var resp structs.ACLTokenListResponse

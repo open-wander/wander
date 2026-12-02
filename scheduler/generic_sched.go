@@ -282,7 +282,9 @@ func (s *GenericScheduler) process() (bool, error) {
 	// Construct the placement stack
 	s.stack = NewGenericStack(s.batch, s.ctx)
 	if !s.job.Stopped() {
-		s.setJob(s.job)
+		if err := s.setJob(s.job); err != nil {
+			return false, err
+		}
 	}
 
 	// Compute the target job allocations
@@ -554,7 +556,7 @@ func (s *GenericScheduler) computePlacements(destructive, place []placementResul
 				} else {
 					jobVersion := -1
 					if job != nil {
-						jobVersion = int(job.Version)
+						jobVersion = int(job.Version) // #nosec G115 -- job versions are small non-negative counters
 					}
 					s.logger.Debug("failed to find appropriate job; using the latest", "expected_version", missing.MinJobVersion, "found_version", jobVersion)
 				}
@@ -570,7 +572,9 @@ func (s *GenericScheduler) computePlacements(destructive, place []placementResul
 			// Use downgraded job in scheduling stack to honor old job
 			// resources, constraints, and node pool scheduler configuration.
 			if downgradedJob != nil {
-				s.setJob(downgradedJob)
+				if err := s.setJob(downgradedJob); err != nil {
+					return err
+				}
 
 				if needsToSetNodes(downgradedJob, s.job) {
 					nodes, byDC, err = s.setNodes(downgradedJob)
@@ -611,7 +615,9 @@ func (s *GenericScheduler) computePlacements(destructive, place []placementResul
 			// Restore stack job and nodes now that placement is done, to use
 			// plan job version
 			if downgradedJob != nil {
-				s.setJob(s.job)
+				if err := s.setJob(s.job); err != nil {
+					return err
+				}
 
 				if needsToSetNodes(downgradedJob, s.job) {
 					nodes, byDC, err = s.setNodes(s.job)

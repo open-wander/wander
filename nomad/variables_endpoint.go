@@ -267,7 +267,7 @@ func (sv *Variables) Read(args *structs.VariablesReadRequest, reply *structs.Var
 				reply.Data = &ov
 				reply.Index = out.ModifyIndex
 			} else {
-				sv.srv.setReplyQueryMeta(s, state.TableVariables, &reply.QueryMeta)
+				_ = sv.srv.setReplyQueryMeta(s, state.TableVariables, &reply.QueryMeta)
 			}
 			return nil
 		}}

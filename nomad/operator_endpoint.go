@@ -465,7 +465,7 @@ func (op *Operator) snapshotSave(conn io.ReadWriteCloser) {
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 
 	handleFailure := func(code int, err error) {
-		encoder.Encode(&structs.SnapshotSaveResponse{
+		_ = encoder.Encode(&structs.SnapshotSaveResponse{
 			ErrorCode: code,
 			ErrorMsg:  err.Error(),
 		})
@@ -554,7 +554,7 @@ func (op *Operator) snapshotRestore(conn io.ReadWriteCloser) {
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 
 	handleFailure := func(code int, err error) {
-		encoder.Encode(&structs.SnapshotRestoreResponse{
+		_ = encoder.Encode(&structs.SnapshotRestoreResponse{
 			ErrorCode: code,
 			ErrorMsg:  err.Error(),
 		})
@@ -662,7 +662,7 @@ func (op *Operator) snapshotRestore(conn io.ReadWriteCloser) {
 
 	reply.Index, _ = op.srv.State().LatestIndex()
 	op.srv.setQueryMeta(&reply.QueryMeta)
-	encoder.Encode(reply)
+	_ = encoder.Encode(reply)
 }
 
 func decodeStreamOutput(decoder *codec.Decoder) (io.Reader, <-chan error) {

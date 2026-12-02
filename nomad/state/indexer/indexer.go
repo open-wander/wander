@@ -76,6 +76,6 @@ func (b *IndexBuilder) Bytes() []byte { return (*bytes.Buffer)(b).Bytes() }
 func (b *IndexBuilder) Time(t time.Time) {
 	val := t.Unix()
 	buf := make([]byte, 8)
-	binary.BigEndian.PutUint64(buf, uint64(val))
-	(*bytes.Buffer)(b).Write(buf)
+	binary.BigEndian.PutUint64(buf, uint64(val)) // #nosec G115 -- deliberate bit reinterpretation for the memdb index key; the key encoding must not change
+	_, _ = (*bytes.Buffer)(b).Write(buf)
 }

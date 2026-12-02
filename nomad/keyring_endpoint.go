@@ -355,7 +355,10 @@ func (k *Keyring) Delete(args *structs.KeyringDeleteRootKeyRequest, reply *struc
 	}
 
 	// remove the key from the keyring too
-	k.encrypter.RemoveKey(args.KeyID)
+	if err := k.encrypter.RemoveKey(args.KeyID); err != nil {
+		// the raft delete has already been applied, so the RPC still succeeds
+		k.logger.Warn("failed to remove key from keyring", "key_id", args.KeyID, "error", err)
+	}
 
 	reply.Index = index
 	return nil

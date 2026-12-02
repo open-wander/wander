@@ -129,7 +129,7 @@ func AllocForNode(n *structs.Node) *structs.Allocation {
 	nodeIP := n.NodeResources.NodeNetworks[0].Addresses[0].Address
 
 	dynamicPortRange := structs.DefaultMaxDynamicPort - structs.DefaultMinDynamicPort
-	randomDynamicPort := rand.Intn(dynamicPortRange) + structs.DefaultMinDynamicPort
+	randomDynamicPort := rand.Intn(dynamicPortRange) + structs.DefaultMinDynamicPort // #nosec G404 -- test data
 
 	alloc := Alloc()
 	alloc.NodeID = n.ID
@@ -151,7 +151,7 @@ func AllocForNodeWithoutReservedPort(n *structs.Node) *structs.Allocation {
 	nodeIP := n.NodeResources.NodeNetworks[0].Addresses[0].Address
 
 	dynamicPortRange := structs.DefaultMaxDynamicPort - structs.DefaultMinDynamicPort
-	randomDynamicPort := rand.Intn(dynamicPortRange) + structs.DefaultMinDynamicPort
+	randomDynamicPort := rand.Intn(dynamicPortRange) + structs.DefaultMinDynamicPort // #nosec G404 -- test data
 
 	alloc := AllocWithoutReservedPort()
 	alloc.NodeID = n.ID

@@ -364,7 +364,7 @@ func (j *Job) submissionController(args *structs.JobRegisterRequest) error {
 	if totalSize > maxSize {
 		args.Submission = nil
 		totalSizeHuman := humanize.Bytes(uint64(totalSize))
-		maxSizeHuman := humanize.Bytes(uint64(maxSize))
+		maxSizeHuman := humanize.Bytes(uint64(maxSize)) // #nosec G115 -- size is only formatted for an error message and is a non-negative configured limit
 		return fmt.Errorf("job source size of %s exceeds maximum of %s and will be discarded", totalSizeHuman, maxSizeHuman)
 	}
 	return nil

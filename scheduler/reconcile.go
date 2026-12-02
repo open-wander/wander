@@ -611,7 +611,7 @@ func (a *allocReconciler) computeCanaries(tg *structs.TaskGroup, dstate *structs
 	dstate.DesiredCanaries = tg.Update.Canary
 
 	if !a.deploymentPaused && !a.deploymentFailed {
-		desiredChanges.Canary += uint64(tg.Update.Canary - len(canaries))
+		desiredChanges.Canary += uint64(tg.Update.Canary - len(canaries)) // #nosec G115 -- only reached when len(canaries) < Update.Canary, so the difference is positive
 		for _, name := range nameIndex.NextCanaries(uint(desiredChanges.Canary), canaries, destructive) {
 			a.result.place = append(a.result.place, allocPlaceResult{
 				name:      name,
@@ -890,8 +890,8 @@ func (a *allocReconciler) computeDestructiveUpdates(destructive allocSet, underP
 
 	// Do all destructive updates
 	minimum := min(len(destructive), underProvisionedBy)
-	desiredChanges.DestructiveUpdate += uint64(minimum)
-	desiredChanges.Ignore += uint64(len(destructive) - minimum)
+	desiredChanges.DestructiveUpdate += uint64(minimum)         // #nosec G115 -- minimum is at most len(destructive) and is used to slice destructive on the next line, so it is not negative
+	desiredChanges.Ignore += uint64(len(destructive) - minimum) // #nosec G115 -- minimum is at most len(destructive), so the difference is not negative
 	for _, alloc := range destructive.nameOrder()[:minimum] {
 		a.result.destructiveUpdate = append(a.result.destructiveUpdate, allocDestructiveResult{
 			placeName:             alloc.Name,

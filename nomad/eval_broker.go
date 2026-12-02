@@ -259,7 +259,7 @@ func (b *EvalBroker) processEnqueue(eval *structs.Evaluation, token string) {
 	}
 
 	if !eval.WaitUntil.IsZero() {
-		b.delayHeap.Push(&evalWrapper{eval}, eval.WaitUntil)
+		_ = b.delayHeap.Push(&evalWrapper{eval}, eval.WaitUntil)
 		b.stats.TotalWaiting += 1
 		b.stats.DelayedEvals[eval.ID] = eval
 		// Signal an update.
@@ -439,7 +439,7 @@ func (b *EvalBroker) scanForSchedulers(schedulers []string) (*structs.Evaluation
 	default:
 		// Multiple tasks. We pick a random task so that we fairly
 		// distribute work.
-		offset := rand.Intn(n)
+		offset := rand.Intn(n) // #nosec G404 -- picks a starting offset to spread dequeues; not security relevant
 		return b.dequeueForSched(eligibleSched[offset])
 	}
 }
@@ -457,7 +457,7 @@ func (b *EvalBroker) dequeueForSched(sched string) (*structs.Evaluation, string,
 
 	// Setup Nack timer
 	nackTimer := time.AfterFunc(b.nackTimeout, func() {
-		b.Nack(eval.ID, token)
+		_ = b.Nack(eval.ID, token)
 	})
 
 	// Add to the unack queue
@@ -811,7 +811,7 @@ func (b *EvalBroker) runDelayedEvalsWatcher(ctx context.Context, updateCh <-chan
 		case <-timerChannel:
 			// remove from the heap since we can enqueue it now
 			b.l.Lock()
-			b.delayHeap.Remove(&evalWrapper{eval})
+			_ = b.delayHeap.Remove(&evalWrapper{eval})
 			b.stats.TotalWaiting -= 1
 			delete(b.stats.DelayedEvals, eval.ID)
 			b.enqueueLocked(eval, eval.Type)

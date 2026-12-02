@@ -204,7 +204,7 @@ func (p *PeriodicDispatch) Add(job *structs.Job) error {
 	_, tracked := p.tracked[tuple]
 	if disabled {
 		if tracked {
-			p.removeLocked(tuple)
+			_ = p.removeLocked(tuple)
 		}
 
 		// If the job is disabled and we aren't tracking it, do nothing.
@@ -365,7 +365,7 @@ func (p *PeriodicDispatch) dispatch(job *structs.Job, launchTime time.Time) {
 
 	p.logger.Debug(" launching job", "job", job.NamespacedID(), "launch_time", launchTime)
 	p.l.Unlock()
-	p.createEval(job, launchTime)
+	_, _ = p.createEval(job, launchTime)
 }
 
 // nextLaunch returns the next job to launch and when it should be launched. If
@@ -415,7 +415,7 @@ func (p *PeriodicDispatch) deriveJob(periodicJob *structs.Job, time time.Time) (
 			p.logger.Error("deriving child job from periodic job failed; deregistering from periodic runner",
 				"job", periodicJob.NamespacedID(), "error", r)
 
-			p.Remove(periodicJob.Namespace, periodicJob.ID)
+			_ = p.Remove(periodicJob.Namespace, periodicJob.ID)
 			derived = nil
 			err = fmt.Errorf("Failed to create a copy of the periodic job %q (%s): %v",
 				periodicJob.ID, periodicJob.Namespace, r)

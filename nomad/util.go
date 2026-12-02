@@ -37,7 +37,7 @@ func ensurePath(path string, dir bool) error {
 	if !dir {
 		path = filepath.Dir(path)
 	}
-	return os.MkdirAll(path, 0755)
+	return os.MkdirAll(path, 0755) // #nosec G301 -- data and raft directories must stay readable by operators and tooling
 }
 
 // serverParts is used to return the parts of a server role
@@ -208,7 +208,7 @@ func ServersMeetMinimumWanderVersion(members []serf.Member, region string, minVe
 // shuffleStrings randomly shuffles the list of strings
 func shuffleStrings(list []string) {
 	for i := range list {
-		j := rand.Intn(i + 1)
+		j := rand.Intn(i + 1) // #nosec G404 -- shuffle for load spreading; not security relevant
 		list[i], list[j] = list[j], list[i]
 	}
 }

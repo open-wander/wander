@@ -25,7 +25,7 @@ import (
 const (
 	// siTokenDescriptionFmt is the format for the .Description field of
 	// service identity tokens generated on behalf of Nomad.
-	siTokenDescriptionFmt = "_nomad_si [%s] [%s] [%s]"
+	siTokenDescriptionFmt = "_nomad_si [%s] [%s] [%s]" // #nosec G101 -- format string for a Consul token description, not a credential
 
 	// siTokenRequestRateLimit is the maximum number of requests per second Nomad
 	// will make against Consul for requesting SI tokens.

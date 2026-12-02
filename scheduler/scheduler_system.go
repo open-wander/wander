@@ -156,7 +156,9 @@ func (s *SystemScheduler) process() (bool, error) {
 	// Construct the placement stack
 	s.stack = NewSystemStack(s.sysbatch, s.ctx)
 	if !s.job.Stopped() {
-		s.setJob(s.job)
+		if err := s.setJob(s.job); err != nil {
+			return false, err
+		}
 	}
 
 	// Compute the target job allocations
@@ -432,7 +434,7 @@ func (s *SystemScheduler) computePlacements(place []allocTuple) error {
 
 			// Actual failure to start this task on this candidate node, report it individually
 			s.failedTGAllocs[tgName] = s.ctx.Metrics()
-			s.addBlocked(node)
+			_ = s.addBlocked(node)
 
 			continue
 		}

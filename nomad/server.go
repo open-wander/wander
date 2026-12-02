@@ -386,7 +386,7 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 
 	// Setup Vault
 	if err := s.setupVaultClient(); err != nil {
-		s.Shutdown()
+		_ = s.Shutdown()
 		s.logger.Error("failed to setup Vault client", "error", err)
 		return nil, fmt.Errorf("Failed to setup Vault client: %v", err)
 	}
@@ -412,14 +412,14 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 
 	// Initialize the RPC layer
 	if err := s.setupRPC(tlsWrap); err != nil {
-		s.Shutdown()
+		_ = s.Shutdown()
 		s.logger.Error("failed to start RPC layer", "error", err)
 		return nil, fmt.Errorf("Failed to start RPC layer: %v", err)
 	}
 
 	// Initialize the Raft server
 	if err := s.setupRaft(); err != nil {
-		s.Shutdown()
+		_ = s.Shutdown()
 		s.logger.Error("failed to start Raft", "error", err)
 		return nil, fmt.Errorf("Failed to start Raft: %v", err)
 	}
@@ -427,14 +427,14 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	// Initialize the wan Serf
 	s.serf, err = s.setupSerf(config.SerfConfig, s.eventCh, serfSnapshot)
 	if err != nil {
-		s.Shutdown()
+		_ = s.Shutdown()
 		s.logger.Error("failed to start serf WAN", "error", err)
 		return nil, fmt.Errorf("Failed to start serf: %v", err)
 	}
 
 	// Initialize the scheduling workers
 	if err := s.setupWorkers(s.shutdownCtx); err != nil {
-		s.Shutdown()
+		_ = s.Shutdown()
 		s.logger.Error("failed to start workers", "error", err)
 		return nil, fmt.Errorf("Failed to start workers: %v", err)
 	}
@@ -647,7 +647,7 @@ func (s *Server) reloadTLSConnections(newTLSConfig *config.TLSConfig) error {
 	// Create the new listener with the update TLS config
 	listener, err := s.createRPCListener()
 	if err != nil {
-		listener.Close()
+		_ = listener.Close()
 		return err
 	}
 
@@ -677,32 +677,32 @@ func (s *Server) Shutdown() error {
 	s.shutdownCancel()
 
 	if s.serf != nil {
-		s.serf.Shutdown()
+		_ = s.serf.Shutdown()
 	}
 
 	if s.raft != nil {
-		s.raftTransport.Close()
-		s.raftLayer.Close()
+		_ = s.raftTransport.Close()
+		_ = s.raftLayer.Close()
 		future := s.raft.Shutdown()
 		if err := future.Error(); err != nil {
 			s.logger.Warn("error shutting down raft", "error", err)
 		}
 		if s.raftStore != nil {
-			s.raftStore.Close()
+			_ = s.raftStore.Close()
 		}
 	}
 
 	// Shutdown the RPC listener
 	if s.rpcListener != nil {
-		s.rpcListener.Close()
+		_ = s.rpcListener.Close()
 	}
 
 	// Close the connection pool
-	s.connPool.Shutdown()
+	_ = s.connPool.Shutdown()
 
 	// Close the fsm
 	if s.fsm != nil {
-		s.fsm.Close()
+		_ = s.fsm.Close()
 	}
 
 	// Stop Vault token renewal and revocations
@@ -1156,7 +1156,7 @@ func (s *Server) setupRPC(tlsWrap tlsutil.RegionWrapper) error {
 
 	listener, err := s.createRPCListener()
 	if err != nil {
-		listener.Close()
+		_ = listener.Close()
 		return err
 	}
 
@@ -1169,11 +1169,11 @@ func (s *Server) setupRPC(tlsWrap tlsutil.RegionWrapper) error {
 	// Verify that we have a usable advertise address
 	clientAddr, ok := s.clientRpcAdvertise.(*net.TCPAddr)
 	if !ok {
-		listener.Close()
+		_ = listener.Close()
 		return fmt.Errorf("Client RPC advertise address is not a TCP Address: %v", clientAddr)
 	}
 	if clientAddr.IP.IsUnspecified() {
-		listener.Close()
+		_ = listener.Close()
 		return fmt.Errorf("Client RPC advertise address is not advertisable: %v", clientAddr)
 	}
 
@@ -1201,7 +1201,7 @@ func (s *Server) setupRPC(tlsWrap tlsutil.RegionWrapper) error {
 		return fmt.Errorf("Server RPC advertise address is not a TCP Address: %v", serverAddr)
 	}
 	if serverAddr.IP.IsUnspecified() {
-		listener.Close()
+		_ = listener.Close()
 		return fmt.Errorf("Server RPC advertise address is not advertisable: %v", serverAddr)
 	}
 
@@ -1356,7 +1356,7 @@ func (s *Server) setupRaft() error {
 		if err := s.checkRaftVersionFile(raftVersionFilePath); err != nil {
 			return err
 		}
-		if err := os.WriteFile(raftVersionFilePath, []byte(raftVersionFileContent), 0644); err != nil {
+		if err := os.WriteFile(raftVersionFilePath, []byte(raftVersionFileContent), 0644); err != nil { // #nosec G306 -- raft version file in the operator data directory must stay readable by tooling
 			return fmt.Errorf("failed to write Raft version file: %v", err)
 		}
 
@@ -1381,7 +1381,7 @@ func (s *Server) setupRaft() error {
 		// Wrap the store in a LogCache to improve performance
 		cacheStore, err := raft.NewLogCache(raftLogCacheSize, store)
 		if err != nil {
-			store.Close()
+			_ = store.Close()
 			return err
 		}
 		log = cacheStore
@@ -1390,7 +1390,7 @@ func (s *Server) setupRaft() error {
 		snapshots, err := raft.NewFileSnapshotStore(path, snapshotsRetained, s.config.LogOutput)
 		if err != nil {
 			if s.raftStore != nil {
-				s.raftStore.Close()
+				_ = s.raftStore.Close()
 			}
 			return err
 		}
@@ -1406,7 +1406,7 @@ func (s *Server) setupRaft() error {
 		peersFile := filepath.Join(path, "peers.json")
 		peersInfoFile := filepath.Join(path, "peers.info")
 		if _, err := os.Stat(peersInfoFile); os.IsNotExist(err) {
-			if err := os.WriteFile(peersInfoFile, []byte(peersInfoContent), 0644); err != nil {
+			if err := os.WriteFile(peersInfoFile, []byte(peersInfoContent), 0644); err != nil { // #nosec G306 -- peers.info is operator documentation and must stay readable
 				return fmt.Errorf("failed to write peers.info file: %v", err)
 			}
 
@@ -1492,7 +1492,7 @@ func (s *Server) checkRaftVersionFile(path string) error {
 		return nil
 	}
 
-	v, err := os.ReadFile(path)
+	v, err := os.ReadFile(path) // #nosec G304 -- path is under the operator raft directory
 	if err != nil {
 		s.logger.Warn(fmt.Sprintf("unable to read Raft version file, %s", baseWarning), "error", err)
 		return nil
@@ -1702,7 +1702,7 @@ func reloadSchedulers(s *Server, newArgs *SchedulerWorkerPoolArgs) {
 	// TODO: If EnabledSchedulers didn't change, we can scale rather than drain and rebuild
 	s.config.NumSchedulers = newArgs.NumSchedulers
 	s.config.EnabledSchedulers = newArgs.EnabledSchedulers
-	s.setupNewWorkersLocked()
+	_ = s.setupNewWorkersLocked()
 }
 
 // setupWorkers is used to start the scheduling workers

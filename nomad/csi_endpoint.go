@@ -1225,8 +1225,8 @@ func (v *CSIVolume) expandVolume(vol *structs.CSIVolume, plugin *structs.CSIPlug
 	newMin := capacity.RequiredBytes
 	logger := v.logger.Named("expandVolume").With(
 		"vol", vol.ID,
-		"requested_min", humanize.Bytes(uint64(newMin)),
-		"requested_max", humanize.Bytes(uint64(newMax)),
+		"requested_min", humanize.Bytes(uint64(newMin)), // #nosec G115 -- capacity is only formatted for a log or error message; a negative value gives a wrong string and nothing else
+		"requested_max", humanize.Bytes(uint64(newMax)), // #nosec G115 -- capacity is only formatted for a log or error message; a negative value gives a wrong string and nothing else
 	)
 
 	// If requested capacity values are unset, skip everything.
@@ -1247,12 +1247,12 @@ func (v *CSIVolume) expandVolume(vol *structs.CSIVolume, plugin *structs.CSIPlug
 		if newMax < newMin {
 			return fmt.Errorf("max requested capacity (%s) less than or equal to min (%s)",
 				humanize.Bytes(uint64(newMax)),
-				humanize.Bytes(uint64(newMin)))
+				humanize.Bytes(uint64(newMin))) // #nosec G115 -- capacity is only formatted for a log or error message; a negative value gives a wrong string and nothing else
 		}
 		if newMax < vol.Capacity {
 			return fmt.Errorf("max requested capacity (%s) less than or equal to current (%s)",
 				humanize.Bytes(uint64(newMax)),
-				humanize.Bytes(uint64(vol.Capacity)))
+				humanize.Bytes(uint64(vol.Capacity))) // #nosec G115 -- capacity is only formatted for a log or error message; a negative value gives a wrong string and nothing else
 		}
 	}
 
@@ -1446,7 +1446,7 @@ func (v *CSIVolume) ListExternal(args *structs.CSIVolumeExternalListRequest, rep
 	if err != nil {
 		return err
 	}
-	if args.PerPage > 0 && args.PerPage < int32(len(cResp.Entries)) {
+	if args.PerPage > 0 && args.PerPage < int32(len(cResp.Entries)) { // #nosec G115 -- only compared when PerPage > 0; the entry count would need to exceed 2^31 to wrap
 		// this should be done in the plugin already, but enforce it
 		reply.Volumes = cResp.Entries[:args.PerPage]
 	} else {
@@ -1677,7 +1677,7 @@ func (v *CSIVolume) ListSnapshots(args *structs.CSISnapshotListRequest, reply *s
 	if err != nil {
 		return err
 	}
-	if args.PerPage > 0 && args.PerPage < int32(len(cResp.Entries)) {
+	if args.PerPage > 0 && args.PerPage < int32(len(cResp.Entries)) { // #nosec G115 -- only compared when PerPage > 0; the entry count would need to exceed 2^31 to wrap
 		// this should be done in the plugin already, but enforce it
 		reply.Snapshots = cResp.Entries[:args.PerPage]
 	} else {

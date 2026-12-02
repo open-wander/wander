@@ -429,7 +429,8 @@ func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64
 
 	// Update the status of deployments effected by the plan.
 	if len(results.DeploymentUpdates) != 0 {
-		s.upsertDeploymentUpdates(index, results.DeploymentUpdates, txn)
+		// upsertDeploymentUpdates failures are discarded so that applying a log entry stays deterministic across versions.
+		_ = s.upsertDeploymentUpdates(index, results.DeploymentUpdates, txn)
 	}
 
 	if results.EvalID != "" {
@@ -5859,7 +5860,8 @@ func (s *StateStore) updateSummaryWithAlloc(index uint64, alloc *structs.Allocat
 	if summaryChanged {
 		jobSummary.ModifyIndex = index
 
-		s.updatePluginWithJobSummary(index, jobSummary, alloc, txn)
+		// plugin summary failures are discarded so that applying a log entry stays deterministic across versions.
+		_ = s.updatePluginWithJobSummary(index, jobSummary, alloc, txn)
 
 		// Update the indexes table for job summary
 		if err := txn.Insert("index", &IndexEntry{"job_summary", index}); err != nil {
@@ -6462,7 +6464,8 @@ func (s *StateStore) SchedulerSetConfig(index uint64, config *structs.SchedulerC
 	tx := s.db.WriteTxn(index)
 	defer tx.Abort()
 
-	s.schedulerSetConfigTxn(index, tx, config)
+	// config write failures are discarded so that applying a log entry stays deterministic across versions.
+	_ = s.schedulerSetConfigTxn(index, tx, config)
 
 	return tx.Commit()
 }
@@ -6531,7 +6534,8 @@ func (s *StateStore) SchedulerCASConfig(index, cidx uint64, config *structs.Sche
 		return false, nil
 	}
 
-	s.schedulerSetConfigTxn(index, tx, config)
+	// config write failures are discarded so that applying a log entry stays deterministic across versions.
+	_ = s.schedulerSetConfigTxn(index, tx, config)
 
 	if err := tx.Commit(); err != nil {
 		return false, err

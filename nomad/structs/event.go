@@ -52,7 +52,7 @@ const (
 	TypeJobBatchDeregistered          = "JobBatchDeregistered"
 	TypePlanResult                    = "PlanResult"
 	TypeACLTokenDeleted               = "ACLTokenDeleted"
-	TypeACLTokenUpserted              = "ACLTokenUpserted"
+	TypeACLTokenUpserted              = "ACLTokenUpserted" // #nosec G101 -- event type name, not a credential
 	TypeACLPolicyDeleted              = "ACLPolicyDeleted"
 	TypeACLPolicyUpserted             = "ACLPolicyUpserted"
 	TypeACLRoleDeleted                = "ACLRoleDeleted"

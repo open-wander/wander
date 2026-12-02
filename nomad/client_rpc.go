@@ -263,7 +263,7 @@ func NodeRpc(session *yamux.Session, method string, args, reply interface{}) err
 
 	// Write the RpcNomad byte to set the mode
 	if _, err := stream.Write([]byte{byte(pool.RpcNomad)}); err != nil {
-		stream.Close()
+		_ = stream.Close()
 		return fmt.Errorf("set mode: %v", err)
 	}
 
@@ -289,7 +289,7 @@ func NodeStreamingRpc(session *yamux.Session, method string) (net.Conn, error) {
 
 	// Write the RpcNomad byte to set the mode
 	if _, err := stream.Write([]byte{byte(pool.RpcStreaming)}); err != nil {
-		stream.Close()
+		_ = stream.Close()
 		return nil, err
 	}
 
@@ -300,19 +300,19 @@ func NodeStreamingRpc(session *yamux.Session, method string) (net.Conn, error) {
 		Method: method,
 	}
 	if err := encoder.Encode(header); err != nil {
-		stream.Close()
+		_ = stream.Close()
 		return nil, err
 	}
 
 	// Wait for the acknowledgement
 	var ack structs.StreamingRpcAck
 	if err := decoder.Decode(&ack); err != nil {
-		stream.Close()
+		_ = stream.Close()
 		return nil, err
 	}
 
 	if ack.Error != "" {
-		stream.Close()
+		_ = stream.Close()
 		return nil, errors.New(ack.Error)
 	}
 
