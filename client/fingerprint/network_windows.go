@@ -16,7 +16,7 @@ func (f *NetworkFingerprint) linkSpeed(device string) int {
 	path := "powershell.exe"
 	powershellParams := "-NoProfile"
 
-	outBytes, err := exec.Command(path, powershellParams, command).Output()
+	outBytes, err := exec.Command(path, powershellParams, command).Output() // #nosec G204 -- device is the interface name from the OS or the operator network_interface setting and is interpolated into a PowerShell command string; see owner decision
 	if err != nil {
 		f.logger.Warn("failed to detect link speed", "device", device, "path", path, "command", command, "error", err)
 		return 0

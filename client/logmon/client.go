@@ -5,6 +5,7 @@ package logmon
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/open-wander/wander/client/logmon/proto"
@@ -25,8 +26,8 @@ func (c *logmonClient) Start(cfg *LogConfig) error {
 		LogDir:         cfg.LogDir,
 		StdoutFileName: cfg.StdoutLogFile,
 		StderrFileName: cfg.StderrLogFile,
-		MaxFiles:       uint32(cfg.MaxFiles),
-		MaxFileSizeMb:  uint32(cfg.MaxFileSizeMB),
+		MaxFiles:       clampUint32(cfg.MaxFiles),
+		MaxFileSizeMb:  clampUint32(cfg.MaxFileSizeMB),
 		StdoutFifo:     cfg.StdoutFifo,
 		StderrFifo:     cfg.StderrFifo,
 	}
@@ -35,6 +36,18 @@ func (c *logmonClient) Start(cfg *LogConfig) error {
 
 	_, err := c.client.Start(ctx, req)
 	return grpcutils.HandleGrpcErr(err, c.doneCtx)
+}
+
+// clampUint32 converts n to uint32, saturating at the bounds instead of
+// wrapping.
+func clampUint32(n int) uint32 {
+	if n < 0 {
+		return 0
+	}
+	if uint64(n) > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(n)
 }
 
 func (c *logmonClient) Stop() error {

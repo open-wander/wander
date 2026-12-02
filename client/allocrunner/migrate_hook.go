@@ -51,7 +51,7 @@ func (h *diskMigrationHook) Prerun() error {
 		h.logger.Warn("error migrating data from previous alloc", "error", err)
 
 		// Recreate alloc dir to ensure a clean slate
-		h.allocDir.Destroy()
+		_ = h.allocDir.Destroy()
 		if err := h.allocDir.Build(); err != nil {
 			return fmt.Errorf("failed to clean task directories after failed migration: %v", err)
 		}

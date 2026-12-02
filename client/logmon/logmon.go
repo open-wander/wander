@@ -253,7 +253,7 @@ func (l *logRotatorWrapper) start(openFn func() (io.ReadCloser, error)) {
 			// or similar issues. Since this is already running in
 			// a goroutine its safe to block until the process is
 			// force-killed.
-			reader.Close()
+			_ = reader.Close()
 		}
 	}()
 }
@@ -295,5 +295,5 @@ func (l *logRotatorWrapper) Close() {
 		l.logger.Warn("timed out waiting for read-side of process output pipe to close")
 	}
 
-	l.rotatorWriter.Close()
+	_ = l.rotatorWriter.Close()
 }

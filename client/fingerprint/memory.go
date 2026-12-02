@@ -39,7 +39,7 @@ func (f *MemoryFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerpri
 			return err
 		}
 		if memInfo.Total > 0 {
-			totalMemory = int64(memInfo.Total)
+			totalMemory = int64(memInfo.Total) // #nosec G115 -- total physical memory in bytes is below the int64 limit
 		}
 	}
 

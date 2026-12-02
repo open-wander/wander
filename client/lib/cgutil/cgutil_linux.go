@@ -97,7 +97,7 @@ func ConfigureBasicCgroups(config *lcc.Config) error {
 	if err != nil {
 		return fmt.Errorf("failed to find %s cgroup mountpoint: %v", subsystem, err)
 	}
-	if err = os.MkdirAll(path, 0755); err != nil {
+	if err = os.MkdirAll(path, 0755); err != nil { // #nosec G301 -- cgroup directories are 0755 as the kernel and container runtimes expect
 		return err
 	}
 	config.Cgroups.Path = path

@@ -40,23 +40,23 @@ func TestClientConfig(t testing.T) (*Config, func()) {
 		t.Fatalf("error creating client dir: %v", err)
 	}
 	cleanup := func() {
-		os.RemoveAll(parent)
+		_ = os.RemoveAll(parent)
 	}
 
 	// Fixup nomadtest dir permissions
-	if err = os.Chmod(parent, 0777); err != nil {
+	if err = os.Chmod(parent, 0777); err != nil { // #nosec G302 -- test helper: the temporary parent dir must be traversable by task users
 		t.Fatalf("error updating permissions on nomadtest dir")
 	}
 
 	allocDir := filepath.Join(parent, "allocs")
-	if err := os.Mkdir(allocDir, 0777); err != nil {
+	if err := os.Mkdir(allocDir, 0777); err != nil { // #nosec G301 -- test helper: temporary alloc dir
 		cleanup()
 		t.Fatalf("error creating alloc dir: %v", err)
 	}
 	conf.AllocDir = allocDir
 
 	stateDir := filepath.Join(parent, "client")
-	if err := os.Mkdir(stateDir, 0777); err != nil {
+	if err := os.Mkdir(stateDir, 0777); err != nil { // #nosec G301 -- test helper: temporary state dir
 		cleanup()
 		t.Fatalf("error creating alloc dir: %v", err)
 	}

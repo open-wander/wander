@@ -235,6 +235,42 @@ func TestAllocGarbageCollector_MakeRoomForAllocations_EnoughSpace(t *testing.T) 
 	}
 }
 
+// A negative ReservedDiskMB is treated as no reservation rather than wrapping
+// to a huge reserved size that would force a collection every time.
+func TestAllocGarbageCollector_MakeRoomForAllocations_NegativeReserved(t *testing.T) {
+	ci.Parallel(t)
+
+	logger := testlog.HCLogger(t)
+	statsCollector := &MockStatsCollector{}
+	conf := gcConfig()
+	conf.ReservedDiskMB = -20
+	gc := NewAllocGarbageCollector(logger, statsCollector, &MockAllocCounter{}, conf)
+
+	ar1, cleanup1 := allocrunner.TestAllocRunnerFromAlloc(t, mock.Alloc())
+	defer cleanup1()
+	go ar1.Run()
+	gc.MarkForCollection(ar1.Alloc().ID, ar1)
+	exitAllocRunner(ar1)
+
+	// The first stats read (the early enough-space check) reports 200MB free.
+	// A later read would report none, so any fall through to the collection
+	// loop would destroy the alloc runner.
+	statsCollector.availableValues = []uint64{200 * MB, 0}
+	statsCollector.usedPercents = []float64{0, 0}
+	statsCollector.inodePercents = []float64{0, 0}
+
+	alloc := mock.Alloc()
+	alloc.AllocatedResources.Shared.DiskMB = 150
+	if err := gc.MakeRoomFor([]*structs.Allocation{alloc}); err != nil {
+		t.Fatalf("err: %v", err)
+	}
+
+	// Enough space is available, so nothing was collected.
+	if gc.allocRunners.Pop() == nil {
+		t.Fatalf("expected the alloc runner to remain in the GC queue")
+	}
+}
+
 func TestAllocGarbageCollector_MakeRoomForAllocations_GC_Partial(t *testing.T) {
 	ci.Parallel(t)
 

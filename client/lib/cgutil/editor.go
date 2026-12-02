@@ -21,7 +21,7 @@ func (e *editor) path(file string) string {
 }
 
 func (e *editor) write(file, content string) error {
-	return os.WriteFile(e.path(file), []byte(content), 0o644)
+	return os.WriteFile(e.path(file), []byte(content), 0o644) // #nosec G306 -- the path is a cgroup control file under the agent cgroup parent; the kernel owns these files and 0644 matches its default mode
 }
 
 func (e *editor) read(file string) (string, error) {

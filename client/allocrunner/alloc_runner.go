@@ -638,7 +638,7 @@ func (ar *allocRunner) handleTaskStateUpdates() {
 		ar.stateUpdater.AllocStateUpdated(calloc)
 
 		// Broadcast client alloc to listeners
-		ar.allocBroadcaster.Send(calloc)
+		_ = ar.allocBroadcaster.Send(calloc)
 	}
 }
 

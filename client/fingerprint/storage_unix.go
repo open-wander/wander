@@ -32,7 +32,7 @@ func (f *StorageFingerprint) diskFree(path string) (volume string, total, free u
 		dfArgs = "-k"
 	}
 
-	mountOutput, err := exec.Command("df", dfArgs, absPath).Output()
+	mountOutput, err := exec.Command("df", dfArgs, absPath).Output() // #nosec G204 -- the binary is the fixed name df and absPath is the agent-controlled alloc dir; no shell is used
 	if err != nil {
 		return "", 0, 0, fmt.Errorf("failed to determine mount point for %s", absPath)
 	}

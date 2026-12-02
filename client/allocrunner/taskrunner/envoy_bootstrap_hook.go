@@ -289,7 +289,7 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 	bootstrapArgs := bootstrap.args()
 
 	// Write args to file for debugging
-	argsFile, err := os.Create(bootstrapCmdPath)
+	argsFile, err := os.Create(bootstrapCmdPath) // #nosec G304 -- path is an agent-built file inside the task secrets dir
 	if err != nil {
 		return fmt.Errorf("failed to write bootstrap command line: %w", err)
 	}
@@ -304,7 +304,7 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 	bootstrapEnv = append(bootstrapEnv, h.groupEnv()...)
 
 	// Write env to file for debugging
-	envFile, err := os.Create(bootstrapEnvPath)
+	envFile, err := os.Create(bootstrapEnvPath) // #nosec G304 -- path is an agent-built file inside the task secrets dir
 	if err != nil {
 		return fmt.Errorf("failed to write bootstrap environment: %w", err)
 	}
@@ -334,11 +334,11 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 		}
 
 		// Prepare bootstrap command to run.
-		cmd := exec.CommandContext(ctx, "consul", bootstrapArgs...)
+		cmd := exec.CommandContext(ctx, "consul", bootstrapArgs...) // #nosec G204 -- the binary is the fixed name consul and argv is built from the allocation's Connect proxy settings; no shell is used
 		cmd.Env = bootstrapEnv
 
 		// Redirect stdout to secrets/envoy_bootstrap.json.
-		stdout, fileErr := os.Create(bootstrapFilePath)
+		stdout, fileErr := os.Create(bootstrapFilePath) // #nosec G304 -- path is an agent-built file inside the task secrets dir
 		if fileErr != nil {
 			return false, fmt.Errorf("failed to create secrets/envoy_bootstrap.json for envoy: %w", fileErr)
 		}
@@ -346,7 +346,7 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 		cmd.Stdout = stdout
 
 		// Redirect stderr into another file for later debugging.
-		stderr, fileErr := os.OpenFile(bootstrapStderrPath, os.O_RDWR|os.O_CREATE, 0644)
+		stderr, fileErr := os.OpenFile(bootstrapStderrPath, os.O_RDWR|os.O_CREATE, 0644) // #nosec G302 G304 -- path is an agent-built log file inside the task secrets dir; the stderr capture is 0644 as inherited
 		if fileErr != nil {
 			return false, fmt.Errorf("failed to create alloc/logs/envoy_bootstrap.stderr.0 for envoy: %w", fileErr)
 		}
@@ -450,7 +450,7 @@ func buildEnvoyBind(alloc *structs.Allocation, ifce, service, task string, taskE
 }
 
 func (h *envoyBootstrapHook) writeConfig(filename, config string) error {
-	if err := os.WriteFile(filename, []byte(config), 0440); err != nil {
+	if err := os.WriteFile(filename, []byte(config), 0440); err != nil { // #nosec G306 -- 0440 lets the task group read the bootstrap config; the file is read-only to its owner
 		_ = os.Remove(filename)
 		return err
 	}
@@ -598,7 +598,7 @@ func (e envoyBootstrapArgs) env(env []string) []string {
 // Consul ACLs are enabled), it will be in place by the time we try to read it.
 func (h *envoyBootstrapHook) maybeLoadSIToken(task, dir string) (string, error) {
 	tokenPath := filepath.Join(dir, sidsTokenFile)
-	token, err := os.ReadFile(tokenPath)
+	token, err := os.ReadFile(tokenPath) // #nosec G304 -- path is the SI token file name inside the agent-built task secrets dir
 	if err != nil {
 		if !os.IsNotExist(err) {
 			h.logger.Error("failed to load SI token", "task", task, "error", err)

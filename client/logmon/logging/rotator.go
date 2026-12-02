@@ -95,8 +95,8 @@ func (f *FileRotator) Write(p []byte) (n int, err error) {
 		// open the next file
 		if forceRotate || f.currentWr >= f.FileSize {
 			forceRotate = false
-			f.flushBuffer()
-			f.currentFile.Close()
+			_ = f.flushBuffer()
+			_ = f.currentFile.Close()
 			if err := f.nextFile(); err != nil {
 				f.logger.Error("error creating next file", "error", err)
 				return 0, err
@@ -221,7 +221,7 @@ func (f *FileRotator) lastFile() error {
 // createFile opens a new or existing file for writing
 func (f *FileRotator) createFile() error {
 	logFileName := filepath.Join(f.path, fmt.Sprintf("%s.%d", f.baseFileName, f.logFileIdx))
-	cFile, err := os.OpenFile(logFileName, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0644)
+	cFile, err := os.OpenFile(logFileName, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0644) // #nosec G302 G304 -- the log file is in the agent-built task log dir and is 0644 so log shippers can read it
 	if err != nil {
 		return err
 	}
@@ -242,7 +242,7 @@ func (f *FileRotator) flushPeriodically() {
 	for {
 		select {
 		case <-f.flushTicker.C:
-			f.flushBuffer()
+			_ = f.flushBuffer()
 		case <-f.doneCh:
 			return
 		}
@@ -257,14 +257,14 @@ func (f *FileRotator) Close() error {
 
 	// Stop the ticker and flush for one last time
 	f.flushTicker.Stop()
-	f.flushBuffer()
+	_ = f.flushBuffer()
 
 	// Stop the go routines
 	if !f.closed {
 		close(f.doneCh)
 		close(f.purgeCh)
 		f.closed = true
-		f.currentFile.Close()
+		_ = f.currentFile.Close()
 	}
 
 	return nil

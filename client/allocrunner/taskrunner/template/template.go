@@ -232,7 +232,7 @@ func (tm *TaskTemplateManager) run() {
 	// Read environment variables from env templates before we unblock
 	envMap, err := loadTemplateEnv(tm.config.Templates, tm.config.EnvBuilder.Build())
 	if err != nil {
-		tm.config.Lifecycle.Kill(context.Background(),
+		_ = tm.config.Lifecycle.Kill(context.Background(),
 			structs.NewTaskEvent(structs.TaskKilling).
 				SetFailsTask().
 				SetDisplayMessage(fmt.Sprintf("Template failed to read environment variables: %v", err)))
@@ -279,7 +279,7 @@ WAIT:
 				continue
 			}
 
-			tm.config.Lifecycle.Kill(context.Background(),
+			_ = tm.config.Lifecycle.Kill(context.Background(),
 				structs.NewTaskEvent(structs.TaskKilling).
 					SetFailsTask().
 					SetDisplayMessage(fmt.Sprintf("Template failed: %v", err)))
@@ -393,7 +393,7 @@ func (tm *TaskTemplateManager) handleTemplateRerenders(allRenderedTime time.Time
 				continue
 			}
 
-			tm.config.Lifecycle.Kill(context.Background(),
+			_ = tm.config.Lifecycle.Kill(context.Background(),
 				structs.NewTaskEvent(structs.TaskKilling).
 					SetFailsTask().
 					SetDisplayMessage(fmt.Sprintf("Template failed: %v", err)))
@@ -428,7 +428,7 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 		// Lookup the template and determine what to do
 		tmpls, ok := tm.lookup[id]
 		if !ok {
-			tm.config.Lifecycle.Kill(context.Background(),
+			_ = tm.config.Lifecycle.Kill(context.Background(),
 				structs.NewTaskEvent(structs.TaskKilling).
 					SetFailsTask().
 					SetDisplayMessage(fmt.Sprintf("Template runner returned unknown template id %q", id)))
@@ -438,7 +438,7 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 		// Read environment variables from templates
 		envMap, err := loadTemplateEnv(tm.config.Templates, tm.config.EnvBuilder.Build())
 		if err != nil {
-			tm.config.Lifecycle.Kill(context.Background(),
+			_ = tm.config.Lifecycle.Kill(context.Background(),
 				structs.NewTaskEvent(structs.TaskKilling).
 					SetFailsTask().
 					SetDisplayMessage(fmt.Sprintf("Template failed to read environment variables: %v", err)))
@@ -474,7 +474,7 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 	// Apply splay timeout to avoid applying change_mode too frequently.
 	if splay != 0 {
 		ns := splay.Nanoseconds()
-		offset := rand.Int63n(ns)
+		offset := rand.Int63n(ns) // #nosec G404 -- splay only spreads template restarts in time and is not security relevant
 		t := time.Duration(offset)
 
 		select {
@@ -490,7 +490,7 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 	}
 
 	if restart {
-		tm.config.Lifecycle.Restart(context.Background(),
+		_ = tm.config.Lifecycle.Restart(context.Background(),
 			structs.NewTaskEvent(structs.TaskRestartSignal).
 				SetDisplayMessage("Template with change_mode restart re-rendered"), false)
 	} else {
@@ -517,7 +517,7 @@ func (tm *TaskTemplateManager) handleChangeModeSignal(signals map[string]struct{
 			flat = append(flat, tm.signals[signal])
 		}
 
-		tm.config.Lifecycle.Kill(context.Background(),
+		_ = tm.config.Lifecycle.Kill(context.Background(),
 			structs.NewTaskEvent(structs.TaskKilling).
 				SetFailsTask().
 				SetDisplayMessage(fmt.Sprintf("Template failed to send signals %v: %v", flat, err)))
@@ -541,7 +541,7 @@ func (tm *TaskTemplateManager) handleScriptError(script *structs.ChangeScript, m
 	tm.config.Events.EmitEvent(ev)
 
 	if script.FailOnError {
-		tm.config.Lifecycle.Kill(context.Background(),
+		_ = tm.config.Lifecycle.Kill(context.Background(),
 			structs.NewTaskEvent(structs.TaskKilling).
 				SetFailsTask().
 				SetDisplayMessage("Template script failed, task is being killed"))
@@ -949,7 +949,7 @@ func loadTemplateEnv(tmpls []*structs.Template, taskEnv *taskenv.TaskEnv) (map[s
 
 		// we checked escape before we rendered the file
 		dest, _ := taskEnv.ClientPath(t.DestPath, true)
-		f, err := os.Open(dest)
+		f, err := os.Open(dest) // #nosec G304 -- dest is resolved with taskEnv.ClientPath, and the escape check ran before the template was rendered
 		if err != nil {
 			return nil, fmt.Errorf("error opening env template: %v", err)
 		}

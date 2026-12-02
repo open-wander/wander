@@ -35,11 +35,11 @@ func SetupDir(t *testing.T) (string, string) {
 	taskDir := filepath.Join(allocDir, "local")
 	topDir := filepath.Dir(allocDir)
 
-	must.NoError(t, os.Chmod(topDir, 0o755))
+	must.NoError(t, os.Chmod(topDir, 0o755)) // #nosec G302 -- test helper: directories are made traversable for the artifact sandbox user
 
-	must.NoError(t, os.Chmod(allocDir, 0o755))
+	must.NoError(t, os.Chmod(allocDir, 0o755)) // #nosec G302 -- test helper: directories are made traversable for the artifact sandbox user
 
-	must.NoError(t, os.Mkdir(taskDir, 0o755))
-	must.NoError(t, os.Chmod(taskDir, 0o755))
+	must.NoError(t, os.Mkdir(taskDir, 0o755)) // #nosec G301 -- test helper: directories are made traversable for the artifact sandbox user
+	must.NoError(t, os.Chmod(taskDir, 0o755)) // #nosec G302 -- test helper: directories are made traversable for the artifact sandbox user
 	return allocDir, taskDir
 }

@@ -121,7 +121,7 @@ func (tr *TaskRunner) clearDriverHandle() {
 	tr.handleLock.Lock()
 	defer tr.handleLock.Unlock()
 	if tr.handle != nil {
-		tr.driver.DestroyTask(tr.handle.ID(), true)
+		_ = tr.driver.DestroyTask(tr.handle.ID(), true)
 	}
 	tr.handle = nil
 }

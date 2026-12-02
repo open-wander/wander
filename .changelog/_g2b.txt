@@ -1,0 +1,3 @@
+```release-note:bug
+client: treat a negative `reserved.disk` and a negative `cpu_total_compute` as zero instead of wrapping to a very large value
+```

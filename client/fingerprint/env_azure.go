@@ -100,7 +100,7 @@ func (f *EnvAzureFingerprint) Get(attribute string, format string) (string, erro
 	}
 
 	resp, err := io.ReadAll(res.Body)
-	res.Body.Close()
+	_ = res.Body.Close()
 	if err != nil {
 		f.logger.Error("error reading response body for Azure attribute", "attribute", attribute, "error", err)
 		return "", err

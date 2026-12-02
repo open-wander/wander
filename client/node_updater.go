@@ -48,7 +48,7 @@ SEND_BATCH:
 
 	// csi updates
 	var csiChanged bool
-	c.batchNodeUpdates.batchCSIUpdates(func(name string, info *structs.CSIInfo) {
+	_ = c.batchNodeUpdates.batchCSIUpdates(func(name string, info *structs.CSIInfo) {
 		if c.updateNodeFromCSIControllerLocked(name, info, newConfig.Node) {
 			if newConfig.Node.CSIControllerPlugins[name].UpdateTime.IsZero() {
 				newConfig.Node.CSIControllerPlugins[name].UpdateTime = time.Now()
@@ -65,7 +65,7 @@ SEND_BATCH:
 
 	// driver node updates
 	var driverChanged bool
-	c.batchNodeUpdates.batchDriverUpdates(func(driver string, info *structs.DriverInfo) {
+	_ = c.batchNodeUpdates.batchDriverUpdates(func(driver string, info *structs.DriverInfo) {
 		if c.applyNodeUpdatesFromDriver(driver, info, newConfig.Node) {
 			newConfig.Node.Drivers[driver] = info
 			if newConfig.Node.Drivers[driver].UpdateTime.IsZero() {
@@ -77,7 +77,7 @@ SEND_BATCH:
 
 	// device node updates
 	var devicesChanged bool
-	c.batchNodeUpdates.batchDevicesUpdates(func(devices []*structs.NodeDeviceResource) {
+	_ = c.batchNodeUpdates.batchDevicesUpdates(func(devices []*structs.NodeDeviceResource) {
 		if c.updateNodeFromDevicesLocked(devices) {
 			newConfig.Node.NodeResources.Devices = devices
 			devicesChanged = true

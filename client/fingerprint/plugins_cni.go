@@ -97,7 +97,7 @@ func (f *PluginsCNIFingerprint) detectOnePlugin(pluginPath string, entry os.DirE
 	// the version will be "unknown"
 	// execute with no args; at least container-networking plugins respond with
 	// version string in this case, which makes Windows support simpler
-	cmd := exec.CommandContext(ctx, exePath)
+	cmd := exec.CommandContext(ctx, exePath) // #nosec G204 -- exePath is a CNI plugin binary found in the operator-configured cni_path; no arguments and no shell
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		f.logger.Debug("failed to detect CNI plugin version", "name", fi.Name(), "error", err)

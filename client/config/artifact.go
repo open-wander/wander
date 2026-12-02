@@ -69,13 +69,13 @@ func ArtifactConfigFromAgent(c *config.ArtifactConfig) (*ArtifactConfig, error) 
 
 	return &ArtifactConfig{
 		HTTPReadTimeout:             httpReadTimeout,
-		HTTPMaxBytes:                int64(httpMaxSize),
+		HTTPMaxBytes:                int64(httpMaxSize), // #nosec G115 -- httpMaxSize comes from humanize.ParseBytes on the operator's artifact config; values above 8 EiB are not meaningful
 		GCSTimeout:                  gcsTimeout,
 		GitTimeout:                  gitTimeout,
 		HgTimeout:                   hgTimeout,
 		S3Timeout:                   s3Timeout,
 		DecompressionLimitFileCount: *c.DecompressionFileCountLimit,
-		DecompressionLimitSize:      int64(decompressionSizeLimit),
+		DecompressionLimitSize:      int64(decompressionSizeLimit), // #nosec G115 -- decompressionSizeLimit comes from humanize.ParseBytes on the operator's artifact config; values above 8 EiB are not meaningful
 		DisableFilesystemIsolation:  *c.DisableFilesystemIsolation,
 		SetEnvironmentVariables:     *c.SetEnvironmentVariables,
 	}, nil

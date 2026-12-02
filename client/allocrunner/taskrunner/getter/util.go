@@ -135,7 +135,7 @@ func (s *Sandbox) runCmd(env *parameters) error {
 
 	// start the subprocess, passing in parameters via stdin
 	output := new(bytes.Buffer)
-	cmd := exec.CommandContext(ctx, bin, SubCommand)
+	cmd := exec.CommandContext(ctx, bin, SubCommand) // #nosec G204 -- the agent re-executes its own binary with the fixed sub command; no shell is used
 	cmd.Env = environment(env.TaskDir, env.SetEnvironmentVariables)
 	cmd.Stdin = env.reader()
 	cmd.Stdout = output

@@ -64,7 +64,7 @@ func newCNINetworkConfigurator(logger log.Logger, cniPath, cniInterfacePrefix, c
 func newCNINetworkConfiguratorWithConf(logger log.Logger, cniPath, cniInterfacePrefix string, ignorePortMappingHostIP bool, cniConf []byte) (*cniNetworkConfigurator, error) {
 	conf := &cniNetworkConfigurator{
 		cniConf:                 cniConf,
-		rand:                    rand.New(rand.NewSource(time.Now().Unix())),
+		rand:                    rand.New(rand.NewSource(time.Now().Unix())), // #nosec G404 -- the generator only adds a sleep jitter between CNI setup retries and is not security relevant
 		logger:                  logger,
 		ignorePortMappingHostIP: ignorePortMappingHostIP,
 	}

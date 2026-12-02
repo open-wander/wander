@@ -126,9 +126,9 @@ func (h *connectNativeHook) Prestart(
 }
 
 const (
-	secretCAFilename       = "consul_ca_file.pem"
-	secretCertfileFilename = "consul_cert_file.pem"
-	secretKeyfileFilename  = "consul_key_file.pem"
+	secretCAFilename       = "consul_ca_file.pem"   // #nosec G101 -- file name of the copied Consul CA certificate, not a credential
+	secretCertfileFilename = "consul_cert_file.pem" // #nosec G101 -- file name of the copied Consul client certificate, not a credential
+	secretKeyfileFilename  = "consul_key_file.pem"  // #nosec G101 -- file name of the copied Consul client key, not a credential
 )
 
 func (h *connectNativeHook) copyCertificates(consulConfig consulTransportConfig, dir string) error {
@@ -149,14 +149,14 @@ func (connectNativeHook) copyCertificate(source, dir, name string) error {
 		return nil
 	}
 
-	original, err := os.Open(source)
+	original, err := os.Open(source) // #nosec G304 -- source is the Consul TLS file path set by the operator in the client consul configuration
 	if err != nil {
 		return fmt.Errorf("failed to open consul TLS certificate: %w", err)
 	}
 	defer original.Close()
 
 	destination := filepath.Join(dir, name)
-	fd, err := os.Create(destination)
+	fd, err := os.Create(destination) // #nosec G304 -- destination is the agent-built path inside the task secrets dir
 	if err != nil {
 		return fmt.Errorf("failed to create secrets/%s: %w", name, err)
 	}
@@ -272,7 +272,7 @@ func (h *connectNativeHook) maybeSetSITokenEnv(dir, task string, env map[string]
 		return nil
 	}
 
-	token, err := os.ReadFile(filepath.Join(dir, sidsTokenFile))
+	token, err := os.ReadFile(filepath.Join(dir, sidsTokenFile)) // #nosec G304 -- path is the SI token file name inside the agent-built task secrets dir
 	if err != nil {
 		if !os.IsNotExist(err) {
 			return fmt.Errorf("failed to load SI token for native task %s: %w", task, err)

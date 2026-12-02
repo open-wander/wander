@@ -307,7 +307,7 @@ func (i *instanceManager) dispense() (plugin device.DevicePlugin, err error) {
 
 	// Store the reattach config
 	if c, ok := pluginInstance.ReattachConfig(); ok {
-		i.storeReattach(c)
+		_ = i.storeReattach(c)
 	}
 
 	return device, nil
@@ -322,7 +322,7 @@ func (i *instanceManager) cleanup() {
 
 	if i.plugin != nil && !i.plugin.Exited() {
 		i.plugin.Kill()
-		i.storeReattach(nil)
+		_ = i.storeReattach(nil)
 	}
 }
 

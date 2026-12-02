@@ -471,7 +471,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	}
 	csiManager := csimanager.New(csiConfig)
 	c.csimanager = csiManager
-	c.pluginManagers.RegisterAndRun(csiManager.PluginManager())
+	_ = c.pluginManagers.RegisterAndRun(csiManager.PluginManager())
 
 	// Setup the driver manager
 	driverConfig := &drivermanager.Config{
@@ -486,7 +486,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	}
 	drvManager := drivermanager.New(driverConfig)
 	c.drivermanager = drvManager
-	c.pluginManagers.RegisterAndRun(drvManager)
+	_ = c.pluginManagers.RegisterAndRun(drvManager)
 
 	// Setup the device manager
 	devConfig := &devicemanager.Config{
@@ -499,7 +499,7 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	}
 	devManager := devicemanager.New(devConfig)
 	c.devicemanager = devManager
-	c.pluginManagers.RegisterAndRun(devManager)
+	_ = c.pluginManagers.RegisterAndRun(devManager)
 
 	// Set up the service registration wrapper using the Consul and Nomad
 	// implementations. The Nomad implementation is only ever used on the
@@ -726,7 +726,7 @@ func (c *Client) init() error {
 
 	// Ensure the alloc dir exists if we have one
 	if conf.AllocDir != "" {
-		if err := os.MkdirAll(conf.AllocDir, 0711); err != nil {
+		if err := os.MkdirAll(conf.AllocDir, 0711); err != nil { // #nosec G301 -- the alloc dir parent is 0711 so task users can traverse to their task dir but not list other allocations
 			return fmt.Errorf("failed creating alloc dir: %s", err)
 		}
 	} else {
@@ -742,7 +742,7 @@ func (c *Client) init() error {
 		}
 
 		// Change the permissions to have the execute bit
-		if err := os.Chmod(p, 0711); err != nil {
+		if err := os.Chmod(p, 0711); err != nil { // #nosec G302 -- 0711 lets task users traverse to their task dir but not list other allocations
 			return fmt.Errorf("failed to change directory permissions for the AllocDir: %v", err)
 		}
 
@@ -955,13 +955,13 @@ func (c *Client) Shutdown() error {
 	close(c.shutdownCh)
 
 	// Must close connection pool to unblock alloc watcher
-	c.connPool.Shutdown()
+	_ = c.connPool.Shutdown()
 
 	// Wait for goroutines to stop
 	c.shutdownGroup.Wait()
 
 	// One final save state
-	c.saveState()
+	_ = c.saveState()
 	return c.stateDB.Close()
 }
 
@@ -1278,7 +1278,7 @@ func (c *Client) restoreState() error {
 			c.logger.Warn(
 				"found an alloc without any local state, deleting from client state db",
 				"alloc_id", alloc.ID)
-			c.stateDB.DeleteAllocationBucket(alloc.ID, state.WithBatchMode())
+			_ = c.stateDB.DeleteAllocationBucket(alloc.ID, state.WithBatchMode())
 			continue
 		}
 
@@ -1488,14 +1488,14 @@ func ensureNodeID(conf *config.Config) (id, secret string, err error) {
 
 	// Attempt to read existing ID
 	idPath := filepath.Join(conf.StateDir, "client-id")
-	idBuf, err := os.ReadFile(idPath)
+	idBuf, err := os.ReadFile(idPath) // #nosec G304 -- path is client-id in the operator-configured state dir
 	if err != nil && !os.IsNotExist(err) {
 		return "", "", err
 	}
 
 	// Attempt to read existing secret ID
 	secretPath := filepath.Join(conf.StateDir, "secret-id")
-	secretBuf, err := os.ReadFile(secretPath)
+	secretBuf, err := os.ReadFile(secretPath) // #nosec G304 -- path is secret-id in the operator-configured state dir
 	if err != nil && !os.IsNotExist(err) {
 		return "", "", err
 	}
@@ -1507,7 +1507,7 @@ func ensureNodeID(conf *config.Config) (id, secret string, err error) {
 		id = hostID
 
 		// Persist the ID
-		if err := os.WriteFile(idPath, []byte(id), 0700); err != nil {
+		if err := os.WriteFile(idPath, []byte(id), 0700); err != nil { // #nosec G306 -- the client ID file is in the operator-configured state dir; 0700 is the inherited mode and is not widened
 			return "", "", err
 		}
 	}
@@ -1519,7 +1519,7 @@ func ensureNodeID(conf *config.Config) (id, secret string, err error) {
 		secret = uuid.Generate()
 
 		// Persist the ID
-		if err := os.WriteFile(secretPath, []byte(secret), 0700); err != nil {
+		if err := os.WriteFile(secretPath, []byte(secret), 0700); err != nil { // #nosec G306 -- the client secret file is in the operator-configured state dir; 0700 is the inherited mode and is not widened
 			return "", "", err
 		}
 	}
@@ -2034,7 +2034,7 @@ func (c *Client) retryRegisterNode() {
 			// has been assigned to a new region), so clear the token and local
 			// state for next pass.
 			authToken = ""
-			c.stateDB.PutNodeRegistration(&cstructs.NodeRegistration{HasRegistered: false})
+			_ = c.stateDB.PutNodeRegistration(&cstructs.NodeRegistration{HasRegistered: false})
 			c.logger.Error("error registering", "error", err)
 		} else {
 			c.logger.Error("error registering", "error", err)

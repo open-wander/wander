@@ -17,7 +17,7 @@ func (f *NetworkFingerprint) linkSpeedSys(device string) int {
 	path := fmt.Sprintf("/sys/class/net/%s/speed", device)
 
 	// Read contents of the device/speed file
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) // #nosec G304 -- path is /sys/class/net/<device>/speed where device is an interface name reported by the kernel
 	if err != nil {
 		f.logger.Debug("unable to read link speed", "path", path, "device", device)
 		return 0
@@ -51,7 +51,7 @@ func (f *NetworkFingerprint) linkSpeed(device string) int {
 
 // linkSpeedEthtool determines link speed in Mb/s with 'ethtool'.
 func (f *NetworkFingerprint) linkSpeedEthtool(path, device string) int {
-	outBytes, err := exec.Command(path, device).Output()
+	outBytes, err := exec.Command(path, device).Output() // #nosec G204 -- path is the ethtool or mii-tool binary found on the host and device is an interface name reported by the kernel; no shell is used
 	if err != nil {
 		f.logger.Warn("error calling ethtool", "error", err, "path", path, "device", device)
 		return 0

@@ -24,7 +24,7 @@ const (
 // linkDir bind mounts src to dst as Linux doesn't support hardlinking
 // directories.
 func linkDir(src, dst string) error {
-	if err := os.MkdirAll(dst, 0777); err != nil {
+	if err := os.MkdirAll(dst, 0777); err != nil { // #nosec G301 -- the bind mount target is a task dir path built by the agent and is 0777 so tasks running as other users can use it
 		return err
 	}
 
@@ -48,7 +48,7 @@ func unlinkDir(dir string) error {
 func createSecretDir(dir string) error {
 	// Only mount the tmpfs if we are root
 	if unix.Geteuid() == 0 {
-		if err := os.MkdirAll(dir, 0777); err != nil {
+		if err := os.MkdirAll(dir, 0777); err != nil { // #nosec G301 -- the secrets dir is 0777 so tasks running as other users can use it; the tmpfs mounted on it is only readable through the task's own access
 			return err
 		}
 
@@ -65,16 +65,16 @@ func createSecretDir(dir string) error {
 		}
 
 		// Create the marker file so we don't try to mount more than once
-		f, err := os.OpenFile(marker, os.O_RDWR|os.O_CREATE, 0666)
+		f, err := os.OpenFile(marker, os.O_RDWR|os.O_CREATE, 0666) // #nosec G302 G304 -- marker is an agent-built path in the task secrets dir; the empty marker file only records that the tmpfs is mounted
 		if err != nil {
 			// Hard fail since if this fails something is really wrong
 			return err
 		}
-		f.Close()
+		_ = f.Close()
 		return nil
 	}
 
-	return os.MkdirAll(dir, 0777)
+	return os.MkdirAll(dir, 0777) // #nosec G301 -- the secrets dir is 0777 so tasks running as other users can use it
 }
 
 // createSecretDir removes the secrets dir folder

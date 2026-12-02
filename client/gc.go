@@ -276,12 +276,12 @@ func (a *AllocGarbageCollector) MakeRoomFor(allocations []*structs.Allocation) e
 	// we don't need to garbage collect terminated allocations
 	if hostStats := a.statsCollector.Stats(); hostStats != nil {
 		var availableForAllocations uint64
-		if hostStats.AllocDirStats.Available < uint64(a.config.ReservedDiskMB*MB) {
+		if hostStats.AllocDirStats.Available < diskMBToBytes(int64(a.config.ReservedDiskMB)) {
 			availableForAllocations = 0
 		} else {
-			availableForAllocations = hostStats.AllocDirStats.Available - uint64(a.config.ReservedDiskMB*MB)
+			availableForAllocations = hostStats.AllocDirStats.Available - diskMBToBytes(int64(a.config.ReservedDiskMB))
 		}
-		if uint64(totalResource.DiskMB*MB) < availableForAllocations {
+		if diskMBToBytes(totalResource.DiskMB) < availableForAllocations {
 			return nil
 		}
 	}
@@ -304,7 +304,7 @@ func (a *AllocGarbageCollector) MakeRoomFor(allocations []*structs.Allocation) e
 		}
 
 		if allocDirStats != nil {
-			if allocDirStats.Available >= uint64(totalResource.DiskMB*MB) {
+			if allocDirStats.Available >= diskMBToBytes(totalResource.DiskMB) {
 				break
 			}
 		} else {
@@ -455,4 +455,14 @@ func (i *IndexedGCAllocPQ) Length() int {
 	defer i.pqLock.Unlock()
 
 	return len(i.heap)
+}
+
+// diskMBToBytes converts a size in megabytes to bytes. Negative sizes, such as
+// a negative reserved disk in the agent configuration, count as zero rather
+// than wrapping to a huge unsigned value.
+func diskMBToBytes(mb int64) uint64 {
+	if mb <= 0 {
+		return 0
+	}
+	return uint64(mb) * MB
 }
