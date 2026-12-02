@@ -64,7 +64,11 @@ func validateInternalReferences(outputDir string) error {
 		if walkErr != nil || info.IsDir() || filepath.Ext(path) != ".html" {
 			return walkErr
 		}
-		content, err := os.ReadFile(path) // #nosec G304 -- path comes from walking the generated output directory
+		rel, err := filepath.Rel(outputDir, path)
+		if err != nil {
+			return err
+		}
+		content, err := root.ReadFile(rel)
 		if err != nil {
 			return err
 		}
