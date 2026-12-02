@@ -1,0 +1,3 @@
+```release-note:bug
+client: Fixed a bug where `alloc exec` into a task that kept running across a client agent restart failed with "plugin is shut down" and ended the task. The executor logged through a pipe to the agent that started it, and its first write after that agent exited ended the executor. The executor now logs to its own log file. Tasks started by an earlier build keep their old executor until they restart.
+```
