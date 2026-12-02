@@ -1,5 +1,12 @@
 ## UNRELEASED
 
+## 0.1.3 (December 02, 2026)
+
+SECURITY:
+
+* client: Unpack a migrated allocation directory only inside the destination directory. Versions up to 0.1.2 followed `../` entry names and symlinks in the stream from the previous client node. See [GHSA-28f6-56rw-9g28](https://github.com/open-wander/wander/security/advisories/GHSA-28f6-56rw-9g28). [[GH-147](https://github.com/open-wander/wander/pull/147)]
+* drivers/docker: Refuse a `load` archive path or symlink that leads outside the task's `local` directory. Versions up to 0.1.2 opened the file it named on the host. See [GHSA-4qgx-ffcx-fjgr](https://github.com/open-wander/wander/security/advisories/GHSA-4qgx-ffcx-fjgr). [[GH-148](https://github.com/open-wander/wander/pull/148)]
+
 ## 0.1.2 (December 01, 2026)
 
 FEATURES:
