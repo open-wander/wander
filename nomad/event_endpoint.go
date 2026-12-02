@@ -59,7 +59,7 @@ func (e *Event) stream(conn io.ReadWriteCloser) {
 	subReq := &stream.SubscribeRequest{
 		Token:     args.AuthToken,
 		Topics:    args.Topics,
-		Index:     uint64(args.Index),
+		Index:     uint64(args.Index), // #nosec G115 -- a negative client index wraps; the broker then starts at the newest buffered events, which are still ACL-filtered (inherited 1.6.5 behaviour)
 		Namespace: args.Namespace,
 	}
 
@@ -93,7 +93,7 @@ func (e *Event) stream(conn io.ReadWriteCloser) {
 	defer cancel()
 	// goroutine to detect remote side closing
 	go func() {
-		io.Copy(io.Discard, conn)
+		_, _ = io.Copy(io.Discard, conn)
 		cancel()
 	}()
 
@@ -209,7 +209,7 @@ func handleJsonResultError(err error, code *int64, encoder *codec.Encoder) {
 		return
 	}
 
-	encoder.Encode(&structs.EventStreamWrapper{
+	_ = encoder.Encode(&structs.EventStreamWrapper{
 		Error: structs.NewRpcError(err, code),
 	})
 }

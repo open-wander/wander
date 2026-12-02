@@ -159,7 +159,7 @@ func TestServerErr(t testing.T, cb func(*Config)) (*Server, func(), error) {
 			if server != nil {
 				_ = server.Shutdown()
 			}
-			wait := time.Duration(rand.Int31n(2000)) * time.Millisecond
+			wait := time.Duration(rand.Int31n(2000)) * time.Millisecond // #nosec G404 -- test helper jitter
 			time.Sleep(wait)
 		}
 

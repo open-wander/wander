@@ -482,7 +482,7 @@ func (a *ACL) Bootstrap(args *structs.ACLTokenBootstrapRequest, reply *structs.A
 
 	// note: we're intentionally throwing away any auth error here and only
 	// authenticate so that we can measure rate metrics
-	a.srv.Authenticate(a.ctx, args)
+	_ = a.srv.Authenticate(a.ctx, args)
 	if done, err := a.srv.forward("ACL.Bootstrap", args, args, reply); done {
 		return err
 	}
@@ -567,7 +567,7 @@ func (a *ACL) fileBootstrapResetIndex() uint64 {
 	path := filepath.Join(a.srv.config.DataDir, aclBootstrapReset)
 
 	// Read the file
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) // #nosec G304 -- path is the operator data directory plus a fixed name
 	if err != nil {
 		if !os.IsNotExist(err) {
 			a.logger.Error("failed to read bootstrap file", "path", path, "error", err)

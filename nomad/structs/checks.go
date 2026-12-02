@@ -4,7 +4,7 @@
 package structs
 
 import (
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- identity hash for a check, not a security use
 	"fmt"
 )
 
@@ -76,7 +76,7 @@ const (
 //
 // Checks of group-level services have no task.
 func NomadCheckID(allocID, group string, c *ServiceCheck) CheckID {
-	sum := md5.New()
+	sum := md5.New() // #nosec G401 -- identity hash for a check, not a security use
 	hashString(sum, allocID)
 	hashString(sum, group)
 	hashString(sum, c.TaskName)

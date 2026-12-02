@@ -28,7 +28,7 @@ func NewStatusEndpoint(srv *Server, ctx *RPCContext) *Status {
 func (s *Status) Ping(args structs.GenericRequest, reply *struct{}) error {
 	// note: we're intentionally throwing away any auth error here and only
 	// authenticate so that we can measure rate metrics
-	s.srv.Authenticate(s.ctx, &args)
+	_ = s.srv.Authenticate(s.ctx, &args)
 	s.srv.MeasureRPCRate("status", structs.RateMetricRead, &args)
 	return nil
 }
@@ -37,7 +37,7 @@ func (s *Status) Ping(args structs.GenericRequest, reply *struct{}) error {
 func (s *Status) Leader(args *structs.GenericRequest, reply *string) error {
 	// note: we're intentionally throwing away any auth error here and only
 	// authenticate so that we can measure rate metrics
-	s.srv.Authenticate(s.ctx, args)
+	_ = s.srv.Authenticate(s.ctx, args)
 	s.srv.MeasureRPCRate("status", structs.RateMetricRead, args)
 
 	if args.Region == "" {
@@ -60,7 +60,7 @@ func (s *Status) Leader(args *structs.GenericRequest, reply *string) error {
 func (s *Status) Peers(args *structs.GenericRequest, reply *[]string) error {
 	// note: we're intentionally throwing away any auth error here and only
 	// authenticate so that we can measure rate metrics
-	s.srv.Authenticate(s.ctx, args)
+	_ = s.srv.Authenticate(s.ctx, args)
 	s.srv.MeasureRPCRate("status", structs.RateMetricList, args)
 
 	if args.Region == "" {
@@ -126,7 +126,7 @@ func (s *Status) Members(args *structs.GenericRequest, reply *structs.ServerMemb
 func (s *Status) RaftStats(args *structs.GenericRequest, reply *structs.RaftStats) error {
 	// note: we're intentionally throwing away any auth error here and only
 	// authenticate so that we can measure rate metrics
-	s.srv.Authenticate(s.ctx, args)
+	_ = s.srv.Authenticate(s.ctx, args)
 	s.srv.MeasureRPCRate("status", structs.RateMetricRead, args)
 
 	stats := s.srv.raft.Stats()
@@ -150,7 +150,7 @@ func (s *Status) RaftStats(args *structs.GenericRequest, reply *structs.RaftStat
 func (s *Status) HasNodeConn(args *structs.NodeSpecificRequest, reply *structs.NodeConnQueryResponse) error {
 	// note: we're intentionally throwing away any auth error here and only
 	// authenticate so that we can measure rate metrics
-	s.srv.Authenticate(s.ctx, args)
+	_ = s.srv.Authenticate(s.ctx, args)
 	s.srv.MeasureRPCRate("status", structs.RateMetricRead, args)
 
 	// Validate the args

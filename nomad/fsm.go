@@ -936,7 +936,8 @@ func (n *nomadFSM) handleJobDeregister(index uint64, jobID, namespace string, pu
 		// We always delete from the periodic launch table because it is possible that
 		// the job was updated to be non-periodic, thus checking if it is periodic
 		// doesn't ensure we clean it up properly.
-		n.state.DeletePeriodicLaunchTxn(index, namespace, jobID, tx)
+		// launch deletion failures are discarded so that applying a log entry stays deterministic across versions.
+		_ = n.state.DeletePeriodicLaunchTxn(index, namespace, jobID, tx)
 	} else {
 		// Get the current job and mark it as stopped and re-insert it.
 		ws := memdb.NewWatchSet()
@@ -2152,7 +2153,8 @@ func (n *nomadFSM) reconcileQueuedAllocations(index uint64) error {
 			AnnotatePlan:   true,
 		}
 		// Ignore eval event creation during snapshot restore
-		snap.UpsertEvals(structs.IgnoreUnknownTypeFlag, 100, []*structs.Evaluation{eval})
+		// the eval is only used for blocked-eval tracking; the error is discarded as in earlier releases.
+		_ = snap.UpsertEvals(structs.IgnoreUnknownTypeFlag, 100, []*structs.Evaluation{eval})
 		// Create the scheduler and run it
 		sched, err := scheduler.NewScheduler(eval.Type, n.logger, nil, snap, planner)
 		if err != nil {
@@ -2454,92 +2456,95 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 	// Write the header
 	header := snapshotHeader{}
 	if err := encoder.Encode(&header); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 
 	// Write the time table
-	sink.Write([]byte{byte(TimeTableSnapshot)})
+	if _, err := sink.Write([]byte{byte(TimeTableSnapshot)}); err != nil {
+		_ = sink.Cancel()
+		return err
+	}
 	if err := s.timetable.Serialize(encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 
 	// Write all the data out
 	if err := s.persistIndexes(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistNodes(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistNodePools(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistJobs(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistEvals(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistAllocs(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistPeriodicLaunches(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistJobSummaries(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistVaultAccessors(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistSITokenAccessors(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistJobVersions(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistDeployments(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistScalingPolicies(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistScalingEvents(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistCSIPlugins(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistCSIVolumes(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistACLPolicies(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistACLTokens(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistNamespaces(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistDynamicHostVolumes(sink, encoder); err != nil {
@@ -2551,43 +2556,43 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		return err
 	}
 	if err := s.persistEnterpriseTables(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistSchedulerConfig(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistClusterMetadata(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistServiceRegistrations(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistVariables(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistVariablesQuotas(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistRootKeyMeta(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistACLRoles(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistACLAuthMethods(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	if err := s.persistACLBindingRules(sink, encoder); err != nil {
-		sink.Cancel()
+		_ = sink.Cancel()
 		return err
 	}
 	return nil
@@ -2612,7 +2617,9 @@ func (s *nomadSnapshot) persistIndexes(sink raft.SnapshotSink,
 		idx := raw.(*state.IndexEntry)
 
 		// Write out a node registration
-		sink.Write([]byte{byte(IndexSnapshot)})
+		if _, err := sink.Write([]byte{byte(IndexSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(idx); err != nil {
 			return err
 		}
@@ -2640,7 +2647,9 @@ func (s *nomadSnapshot) persistNodes(sink raft.SnapshotSink,
 		node := raw.(*structs.Node)
 
 		// Write out a node registration
-		sink.Write([]byte{byte(NodeSnapshot)})
+		if _, err := sink.Write([]byte{byte(NodeSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(node); err != nil {
 			return err
 		}
@@ -2661,7 +2670,9 @@ func (s *nomadSnapshot) persistNodePools(sink raft.SnapshotSink,
 	for raw := pools.Next(); raw != nil; raw = pools.Next() {
 		pool := raw.(*structs.NodePool)
 
-		sink.Write([]byte{byte(NodePoolSnapshot)})
+		if _, err := sink.Write([]byte{byte(NodePoolSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(pool); err != nil {
 			return err
 		}
@@ -2689,7 +2700,9 @@ func (s *nomadSnapshot) persistJobs(sink raft.SnapshotSink,
 		job := raw.(*structs.Job)
 
 		// Write out a job registration
-		sink.Write([]byte{byte(JobSnapshot)})
+		if _, err := sink.Write([]byte{byte(JobSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(job); err != nil {
 			return err
 		}
@@ -2717,7 +2730,9 @@ func (s *nomadSnapshot) persistEvals(sink raft.SnapshotSink,
 		eval := raw.(*structs.Evaluation)
 
 		// Write out the evaluation
-		sink.Write([]byte{byte(EvalSnapshot)})
+		if _, err := sink.Write([]byte{byte(EvalSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(eval); err != nil {
 			return err
 		}
@@ -2745,7 +2760,9 @@ func (s *nomadSnapshot) persistAllocs(sink raft.SnapshotSink,
 		alloc := raw.(*structs.Allocation)
 
 		// Write out the evaluation
-		sink.Write([]byte{byte(AllocSnapshot)})
+		if _, err := sink.Write([]byte{byte(AllocSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(alloc); err != nil {
 			return err
 		}
@@ -2773,7 +2790,9 @@ func (s *nomadSnapshot) persistPeriodicLaunches(sink raft.SnapshotSink,
 		launch := raw.(*structs.PeriodicLaunch)
 
 		// Write out a job registration
-		sink.Write([]byte{byte(PeriodicLaunchSnapshot)})
+		if _, err := sink.Write([]byte{byte(PeriodicLaunchSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(launch); err != nil {
 			return err
 		}
@@ -2798,7 +2817,9 @@ func (s *nomadSnapshot) persistJobSummaries(sink raft.SnapshotSink,
 
 		jobSummary := raw.(*structs.JobSummary)
 
-		sink.Write([]byte{byte(JobSummarySnapshot)})
+		if _, err := sink.Write([]byte{byte(JobSummarySnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(jobSummary); err != nil {
 			return err
 		}
@@ -2823,7 +2844,9 @@ func (s *nomadSnapshot) persistVaultAccessors(sink raft.SnapshotSink,
 
 		accessor := raw.(*structs.VaultAccessor)
 
-		sink.Write([]byte{byte(VaultAccessorSnapshot)})
+		if _, err := sink.Write([]byte{byte(VaultAccessorSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(accessor); err != nil {
 			return err
 		}
@@ -2840,7 +2863,9 @@ func (s *nomadSnapshot) persistSITokenAccessors(sink raft.SnapshotSink, encoder 
 
 	for raw := accessors.Next(); raw != nil; raw = accessors.Next() {
 		accessor := raw.(*structs.SITokenAccessor)
-		sink.Write([]byte{byte(ServiceIdentityTokenAccessorSnapshot)})
+		if _, err := sink.Write([]byte{byte(ServiceIdentityTokenAccessorSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(accessor); err != nil {
 			return err
 		}
@@ -2868,7 +2893,9 @@ func (s *nomadSnapshot) persistJobVersions(sink raft.SnapshotSink,
 		job := raw.(*structs.Job)
 
 		// Write out a job registration
-		sink.Write([]byte{byte(JobVersionSnapshot)})
+		if _, err := sink.Write([]byte{byte(JobVersionSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(job); err != nil {
 			return err
 		}
@@ -2896,7 +2923,9 @@ func (s *nomadSnapshot) persistDeployments(sink raft.SnapshotSink,
 		deployment := raw.(*structs.Deployment)
 
 		// Write out a job registration
-		sink.Write([]byte{byte(DeploymentSnapshot)})
+		if _, err := sink.Write([]byte{byte(DeploymentSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(deployment); err != nil {
 			return err
 		}
@@ -2924,7 +2953,9 @@ func (s *nomadSnapshot) persistACLPolicies(sink raft.SnapshotSink,
 		policy := raw.(*structs.ACLPolicy)
 
 		// Write out a policy registration
-		sink.Write([]byte{byte(ACLPolicySnapshot)})
+		if _, err := sink.Write([]byte{byte(ACLPolicySnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(policy); err != nil {
 			return err
 		}
@@ -2952,7 +2983,9 @@ func (s *nomadSnapshot) persistACLTokens(sink raft.SnapshotSink,
 		token := raw.(*structs.ACLToken)
 
 		// Write out a token registration
-		sink.Write([]byte{byte(ACLTokenSnapshot)})
+		if _, err := sink.Write([]byte{byte(ACLTokenSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(token); err != nil {
 			return err
 		}
@@ -2980,7 +3013,9 @@ func (s *nomadSnapshot) persistNamespaces(sink raft.SnapshotSink, encoder *codec
 		namespace := raw.(*structs.Namespace)
 
 		// Write out a namespace registration
-		sink.Write([]byte{byte(NamespaceSnapshot)})
+		if _, err := sink.Write([]byte{byte(NamespaceSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(namespace); err != nil {
 			return err
 		}
@@ -3036,7 +3071,9 @@ func (s *nomadSnapshot) persistSchedulerConfig(sink raft.SnapshotSink,
 		return nil
 	}
 	// Write out scheduler config
-	sink.Write([]byte{byte(SchedulerConfigSnapshot)})
+	if _, err := sink.Write([]byte{byte(SchedulerConfigSnapshot)}); err != nil {
+		return err
+	}
 	if err := encoder.Encode(schedConfig); err != nil {
 		return err
 	}
@@ -3057,7 +3094,9 @@ func (s *nomadSnapshot) persistClusterMetadata(sink raft.SnapshotSink,
 	}
 
 	// Write out the cluster metadata
-	sink.Write([]byte{byte(ClusterMetadataSnapshot)})
+	if _, err := sink.Write([]byte{byte(ClusterMetadataSnapshot)}); err != nil {
+		return err
+	}
 	if err := encoder.Encode(clusterMetadata); err != nil {
 		return err
 	}
@@ -3086,7 +3125,9 @@ func (s *nomadSnapshot) persistScalingPolicies(sink raft.SnapshotSink,
 		scalingPolicy := raw.(*structs.ScalingPolicy)
 
 		// Write out a scaling policy snapshot
-		sink.Write([]byte{byte(ScalingPolicySnapshot)})
+		if _, err := sink.Write([]byte{byte(ScalingPolicySnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(scalingPolicy); err != nil {
 			return err
 		}
@@ -3113,7 +3154,9 @@ func (s *nomadSnapshot) persistScalingEvents(sink raft.SnapshotSink, encoder *co
 		events := raw.(*structs.JobScalingEvents)
 
 		// Write out a scaling events snapshot
-		sink.Write([]byte{byte(ScalingEventsSnapshot)})
+		if _, err := sink.Write([]byte{byte(ScalingEventsSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(events); err != nil {
 			return err
 		}
@@ -3142,7 +3185,9 @@ func (s *nomadSnapshot) persistCSIPlugins(sink raft.SnapshotSink,
 		plugin := raw.(*structs.CSIPlugin)
 
 		// Write out a plugin snapshot
-		sink.Write([]byte{byte(CSIPluginSnapshot)})
+		if _, err := sink.Write([]byte{byte(CSIPluginSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(plugin); err != nil {
 			return err
 		}
@@ -3171,7 +3216,9 @@ func (s *nomadSnapshot) persistCSIVolumes(sink raft.SnapshotSink,
 		volume := raw.(*structs.CSIVolume)
 
 		// Write out a volume snapshot
-		sink.Write([]byte{byte(CSIVolumeSnapshot)})
+		if _, err := sink.Write([]byte{byte(CSIVolumeSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(volume); err != nil {
 			return err
 		}
@@ -3197,7 +3244,9 @@ func (s *nomadSnapshot) persistServiceRegistrations(sink raft.SnapshotSink,
 			reg := raw.(*structs.ServiceRegistration)
 
 			// Write out a service registration snapshot.
-			sink.Write([]byte{byte(ServiceRegistrationSnapshot)})
+			if _, err := sink.Write([]byte{byte(ServiceRegistrationSnapshot)}); err != nil {
+				return err
+			}
 			if err := encoder.Encode(reg); err != nil {
 				return err
 			}
@@ -3221,7 +3270,9 @@ func (s *nomadSnapshot) persistVariables(sink raft.SnapshotSink,
 			break
 		}
 		variable := raw.(*structs.VariableEncrypted)
-		sink.Write([]byte{byte(VariablesSnapshot)})
+		if _, err := sink.Write([]byte{byte(VariablesSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(variable); err != nil {
 			return err
 		}
@@ -3244,7 +3295,9 @@ func (s *nomadSnapshot) persistVariablesQuotas(sink raft.SnapshotSink,
 			break
 		}
 		dirEntry := raw.(*structs.VariablesQuota)
-		sink.Write([]byte{byte(VariablesQuotaSnapshot)})
+		if _, err := sink.Write([]byte{byte(VariablesQuotaSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(dirEntry); err != nil {
 			return err
 		}
@@ -3267,7 +3320,9 @@ func (s *nomadSnapshot) persistRootKeyMeta(sink raft.SnapshotSink,
 			break
 		}
 		key := raw.(*structs.RootKeyMeta)
-		sink.Write([]byte{byte(RootKeyMetaSnapshot)})
+		if _, err := sink.Write([]byte{byte(RootKeyMetaSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(key); err != nil {
 			return err
 		}
@@ -3292,7 +3347,9 @@ func (s *nomadSnapshot) persistACLRoles(sink raft.SnapshotSink,
 		role := raw.(*structs.ACLRole)
 
 		// Write out an ACL role snapshot.
-		sink.Write([]byte{byte(ACLRoleSnapshot)})
+		if _, err := sink.Write([]byte{byte(ACLRoleSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(role); err != nil {
 			return err
 		}
@@ -3314,7 +3371,9 @@ func (s *nomadSnapshot) persistACLAuthMethods(sink raft.SnapshotSink,
 		method := raw.(*structs.ACLAuthMethod)
 
 		// write the snapshot
-		sink.Write([]byte{byte(ACLAuthMethodSnapshot)})
+		if _, err := sink.Write([]byte{byte(ACLAuthMethodSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(method); err != nil {
 			return err
 		}
@@ -3335,7 +3394,9 @@ func (s *nomadSnapshot) persistACLBindingRules(sink raft.SnapshotSink, encoder *
 		bindingRule := raw.(*structs.ACLBindingRule)
 
 		// write the snapshot
-		sink.Write([]byte{byte(ACLBindingRuleSnapshot)})
+		if _, err := sink.Write([]byte{byte(ACLBindingRuleSnapshot)}); err != nil {
+			return err
+		}
 		if err := encoder.Encode(bindingRule); err != nil {
 			return err
 		}

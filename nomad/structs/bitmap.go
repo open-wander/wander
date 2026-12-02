@@ -52,7 +52,7 @@ func (b Bitmap) Unset(idx uint) {
 	bucket := idx >> 3
 	// Mask should be all ones minus the idx position
 	offset := 1 << (idx & 7)
-	mask := byte(offset ^ 0xff)
+	mask := byte(offset ^ 0xff) // #nosec G115 -- offset is 1<<(idx&7), at most 128, so it fits in a byte
 	b[bucket] &= mask
 }
 

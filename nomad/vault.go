@@ -59,19 +59,19 @@ const (
 	vaultCapabilitiesLookupPath = "sys/capabilities-self"
 
 	// vaultTokenRenewPath is the path used to renew our token
-	vaultTokenRenewPath = "auth/token/renew-self"
+	vaultTokenRenewPath = "auth/token/renew-self" // #nosec G101 -- Vault API path, not a credential
 
 	// vaultTokenLookupPath is the path used to lookup a token
-	vaultTokenLookupPath = "auth/token/lookup"
+	vaultTokenLookupPath = "auth/token/lookup" // #nosec G101 -- Vault API path, not a credential
 
 	// vaultTokenRevokePath is the path used to revoke a token
-	vaultTokenRevokePath = "auth/token/revoke-accessor"
+	vaultTokenRevokePath = "auth/token/revoke-accessor" // #nosec G101 -- Vault API path, not a credential
 
 	// vaultRoleLookupPath is the path to lookup a role
 	vaultRoleLookupPath = "auth/token/roles/%s"
 
 	// vaultRoleCreatePath is the path to create a token from a role
-	vaultTokenRoleCreatePath = "auth/token/create/%s"
+	vaultTokenRoleCreatePath = "auth/token/create/%s" // #nosec G101 -- Vault API path, not a credential
 )
 
 var (
@@ -312,7 +312,7 @@ func (v *vaultClient) Stop() {
 
 	if running {
 		v.tomb.Kill(nil)
-		v.tomb.Wait()
+		_ = v.tomb.Wait()
 		v.flush()
 	}
 }
@@ -390,7 +390,7 @@ func (v *vaultClient) SetConfig(config *config.VaultConfig) error {
 		// Locking around tomb.Wait can deadlock with
 		// establishConnection exiting, so we must unlock here.
 		v.l.Unlock()
-		v.tomb.Wait()
+		_ = v.tomb.Wait()
 		v.l.Lock()
 
 		// Stop accepting any new requests
@@ -637,7 +637,7 @@ func nextBackoff(backoff float64, expiry time.Time) float64 {
 
 	if maxBackoff < 0 {
 		// expiry passed
-		return 60 * (1.0 + rand.Float64())
+		return 60 * (1.0 + rand.Float64()) // #nosec G404 -- backoff jitter; not security relevant
 	}
 
 	switch {
@@ -648,7 +648,7 @@ func nextBackoff(backoff float64, expiry time.Time) float64 {
 	}
 
 	// Add randomness
-	backoff = backoff * (1.0 + rand.Float64())
+	backoff = backoff * (1.0 + rand.Float64()) // #nosec G404 -- backoff jitter; not security relevant
 
 	if backoff > maxBackoff.Seconds() {
 		backoff = maxBackoff.Seconds()

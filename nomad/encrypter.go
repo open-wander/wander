@@ -364,7 +364,7 @@ func (e *Encrypter) saveKeyToStore(rootKey *structs.RootKey) error {
 // loadKeyFromStore deserializes a root key from disk.
 func (e *Encrypter) loadKeyFromStore(path string) (*structs.RootKey, error) {
 
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) // #nosec G304 -- path comes from listing the operator keystore directory
 	if err != nil {
 		return nil, err
 	}
@@ -404,7 +404,7 @@ func (e *Encrypter) loadKeyFromStore(path string) (*structs.RootKey, error) {
 // external KMS providers in the future.
 func (e *Encrypter) newKMSWrapper(keyID string, kek []byte) (kms.Wrapper, error) {
 	wrapper := aead.NewWrapper()
-	wrapper.SetConfig(context.Background(),
+	_, _ = wrapper.SetConfig(context.Background(),
 		aead.WithAeadType(kms.AeadTypeAesGcm),
 		aead.WithHashType(kms.HashTypeSha256),
 		kms.WithKeyId(keyID),

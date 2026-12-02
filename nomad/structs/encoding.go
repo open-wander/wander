@@ -35,7 +35,7 @@ func (n nomadJsonEncodingExtensions) UpdateExt(_ interface{}, _ interface{}) {}
 // It should be called on any JsonHandle which is used by the API HTTP server.
 func NomadJsonEncodingExtensions(h *codec.JsonHandle) *codec.JsonHandle {
 	for tpe := range extendedTypes {
-		h.SetInterfaceExt(tpe, 1, nomadJsonEncodingExtensions{})
+		_ = h.SetInterfaceExt(tpe, 1, nomadJsonEncodingExtensions{})
 	}
 	return h
 }

@@ -331,7 +331,7 @@ OUTER:
 				// Reset the network index and try the offer again
 				netIdx.Release()
 				netIdx = structs.NewNetworkIndex()
-				netIdx.SetNode(option.Node)
+				_ = netIdx.SetNode(option.Node)
 				netIdx.AddAllocs(proposed)
 
 				offer, err = netIdx.AssignPorts(ask)
@@ -401,7 +401,7 @@ OUTER:
 					// Reset the network index and try the offer again
 					netIdx.Release()
 					netIdx = structs.NewNetworkIndex()
-					netIdx.SetNode(option.Node)
+					_ = netIdx.SetNode(option.Node)
 					netIdx.AddAllocs(proposed)
 
 					offer, err = netIdx.AssignTaskNetwork(ask)

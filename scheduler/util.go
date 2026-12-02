@@ -173,7 +173,7 @@ func shuffleNodes(plan *structs.Plan, index uint64, nodes []*structs.Node) {
 	// for retried plans the index is the plan result's RefreshIndex
 	// so that we don't retry with the exact same shuffle
 	seed ^= index
-	r := rand.New(rand.NewSource(int64(seed >> 2)))
+	r := rand.New(rand.NewSource(int64(seed >> 2))) // #nosec G404 -- seeded shuffle that must be deterministic per evaluation
 
 	n := len(nodes)
 	for i := n - 1; i > 0; i-- {

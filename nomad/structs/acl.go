@@ -38,14 +38,14 @@ const (
 	//
 	// Args: ACLTokenUpsertRequest
 	// Reply: ACLTokenUpsertResponse
-	ACLUpsertTokensRPCMethod = "ACL.UpsertTokens"
+	ACLUpsertTokensRPCMethod = "ACL.UpsertTokens" // #nosec G101 -- RPC method name, not a credential
 
 	// ACLDeleteTokensRPCMethod is the RPC method for batch deleting ACL
 	// tokens.
 	//
 	// Args: ACLTokenDeleteRequest
 	// Reply: GenericResponse
-	ACLDeleteTokensRPCMethod = "ACL.DeleteTokens"
+	ACLDeleteTokensRPCMethod = "ACL.DeleteTokens" // #nosec G101 -- RPC method name, not a credential
 
 	// ACLUpsertRolesRPCMethod is the RPC method for batch creating or
 	// modifying ACL roles.

@@ -264,7 +264,7 @@ func (n *NodeDrainer) handleDeadlinedNodes(nodes []string) {
 		forceStop = append(forceStop, allocs...)
 	}
 	n.l.RUnlock()
-	n.batchDrainAllocs(forceStop)
+	_, _ = n.batchDrainAllocs(forceStop)
 
 	// Create the node event
 	event := structs.NewNodeEvent().

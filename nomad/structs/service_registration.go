@@ -4,7 +4,7 @@
 package structs
 
 import (
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- identity hash for an index key, not a security use
 	"encoding/binary"
 	"fmt"
 
@@ -180,9 +180,9 @@ func (s *ServiceRegistration) GetNamespace() string {
 // HashWith generates a unique value representative of s based on the contents of s.
 func (s *ServiceRegistration) HashWith(key string) string {
 	buf := make([]byte, 8)
-	binary.BigEndian.PutUint64(buf, uint64(s.Port))
+	binary.BigEndian.PutUint64(buf, uint64(s.Port)) // #nosec G115 -- deliberate bit reinterpretation for the index key; the key encoding must not change
 
-	sum := md5.New()
+	sum := md5.New() // #nosec G401 -- identity hash for an index key, not a security use
 	sum.Write(buf)
 	sum.Write([]byte(s.AllocID))
 	sum.Write([]byte(s.ID))

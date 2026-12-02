@@ -36,7 +36,7 @@ func Variables(minU, maxU uint8) MockVariables {
 	vc := min
 	// handle cases with irrational arguments. Max < Min = min
 	if max > min {
-		vc = rand.Intn(max-min) + min
+		vc = rand.Intn(max-min) + min // #nosec G404 -- test data
 	}
 	svs := make([]*structs.VariableDecrypted, vc)
 	paths := make(map[string]*structs.VariableDecrypted, vc)
@@ -94,7 +94,7 @@ func VariablesEncrypted(minU, maxU uint8) MockVariablesEncrypted {
 	vc := min
 	// handle cases with irrational arguments. Max < Min = min
 	if max > min {
-		vc = rand.Intn(max-min) + min
+		vc = rand.Intn(max-min) + min // #nosec G404 -- test data
 	}
 	svs := make([]*structs.VariableEncrypted, vc)
 	paths := make(map[string]*structs.VariableEncrypted, vc)
@@ -132,14 +132,14 @@ func (svs MockVariablesEncrypted) List() []*structs.VariableEncrypted {
 
 func mockVariableMetadata() structs.VariableMetadata {
 	envs := []string{"dev", "test", "prod"}
-	envIdx := rand.Intn(3)
+	envIdx := rand.Intn(3) // #nosec G404 -- test data
 	env := envs[envIdx]
 	domain := gofakeit.DomainName()
 
 	out := structs.VariableMetadata{
 		Namespace:   "default",
 		Path:        strings.ReplaceAll(env+"."+domain, ".", "/"),
-		CreateIndex: uint64(rand.Intn(100) + 100),
+		CreateIndex: uint64(rand.Intn(100) + 100), // #nosec G115 G404 -- test data; the value is between 0 and 200
 		CreateTime:  gofakeit.DateRange(time.Now().AddDate(0, -1, 0), time.Now()).UnixNano(),
 	}
 	out.ModifyIndex = out.CreateIndex
@@ -148,7 +148,7 @@ func mockVariableMetadata() structs.VariableMetadata {
 	// Flip a coin to see if we should return a "modified" object
 	if gofakeit.Bool() {
 		out.ModifyTime = gofakeit.DateRange(time.Unix(0, out.CreateTime), time.Now()).UnixNano()
-		out.ModifyIndex = out.CreateIndex + uint64(rand.Intn(100))
+		out.ModifyIndex = out.CreateIndex + uint64(rand.Intn(100)) // #nosec G115 G404 -- test data; the value is between 0 and 200
 	}
 	return out
 }

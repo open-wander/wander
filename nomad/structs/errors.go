@@ -14,9 +14,9 @@ const (
 	errNoLeader                   = "No cluster leader"
 	errNotReadyForConsistentReads = "Not ready to serve consistent reads"
 	errNoRegionPath               = "No path to region"
-	errTokenNotFound              = "ACL token not found"
-	errTokenExpired               = "ACL token expired"
-	errTokenInvalid               = "ACL token is invalid" // not a UUID
+	errTokenNotFound              = "ACL token not found"  // #nosec G101 -- error message, not a credential
+	errTokenExpired               = "ACL token expired"    // #nosec G101 -- error message, not a credential
+	errTokenInvalid               = "ACL token is invalid" // #nosec G101 -- error message, not a credential; not a UUID
 	errPermissionDenied           = "Permission denied"
 	errJobRegistrationDisabled    = "Job registration, dispatch, and scale are disabled by the scheduler configuration"
 	errNoNodeConn                 = "No path to node"

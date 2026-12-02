@@ -4,7 +4,7 @@
 package config
 
 import (
-	"crypto/md5"
+	"crypto/md5" // #nosec G501 -- checksum used only to detect TLS file changes, not a security use
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
@@ -172,7 +172,7 @@ func (t *TLSConfig) Copy() *TLSConfig {
 
 	new.TLSPreferServerCipherSuites = t.TLSPreferServerCipherSuites
 
-	new.SetChecksum()
+	_ = new.SetChecksum()
 
 	return new
 }
@@ -278,13 +278,13 @@ func (t *TLSConfig) SetChecksum() error {
 }
 
 func getFileChecksum(filepath string) (string, error) {
-	f, err := os.Open(filepath)
+	f, err := os.Open(filepath) // #nosec G304 -- path is the operator configured TLS certificate file
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
 
-	h := md5.New()
+	h := md5.New() // #nosec G401 -- checksum used only to detect TLS file changes, not a security use
 	if _, err := io.Copy(h, f); err != nil {
 		return "", err
 	}
@@ -293,14 +293,14 @@ func getFileChecksum(filepath string) (string, error) {
 }
 
 func createChecksumOfFiles(inputs ...string) (string, error) {
-	h := md5.New()
+	h := md5.New() // #nosec G401 -- checksum used only to detect TLS file changes, not a security use
 
 	for _, input := range inputs {
 		checksum, err := getFileChecksum(input)
 		if err != nil {
 			return "", err
 		}
-		io.WriteString(h, checksum)
+		_, _ = io.WriteString(h, checksum)
 	}
 
 	return hex.EncodeToString(h.Sum(nil)), nil

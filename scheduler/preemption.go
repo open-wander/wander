@@ -538,7 +538,7 @@ OUTER:
 				preemptedAllocs = append(preemptedAllocs, alloc)
 
 				// Check if we met needed count
-				if preemptedCount+devInst.FreeCount() >= int(neededCount) {
+				if preemptedCount+devInst.FreeCount() >= int(neededCount) { // #nosec G115 -- neededCount is a device count requested by a job and fits in an int
 					preemptionOptions = append(preemptionOptions, &deviceGroupAllocs{
 						allocs:          preemptedAllocs,
 						deviceInstances: allocsGrp.deviceInstances,
@@ -551,7 +551,7 @@ OUTER:
 
 	// Find the combination of allocs with lowest net priority
 	if len(preemptionOptions) > 0 {
-		return selectBestAllocs(preemptionOptions, int(neededCount))
+		return selectBestAllocs(preemptionOptions, int(neededCount)) // #nosec G115 -- neededCount is a device count requested by a job and fits in an int
 	}
 
 	return nil

@@ -26,7 +26,7 @@ func NewRegionEndpoint(srv *Server, ctx *RPCContext) *Region {
 func (r *Region) List(args *structs.GenericRequest, reply *[]string) error {
 	// note: we're intentionally throwing away any auth error here and only
 	// authenticate so that we can measure rate metrics
-	r.srv.Authenticate(r.ctx, args)
+	_ = r.srv.Authenticate(r.ctx, args)
 	r.srv.MeasureRPCRate("region", structs.RateMetricList, args)
 
 	*reply = r.srv.Regions()

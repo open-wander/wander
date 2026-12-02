@@ -176,7 +176,7 @@ func (r *rpcHandler) listen(ctx context.Context) {
 			if err != nil {
 				r.logger.Error("rejecting client for exceeding maximum RPC connections",
 					"remote_addr", conn.RemoteAddr(), "limit", r.connLimit)
-				conn.Close()
+				_ = conn.Close()
 				continue
 			}
 
@@ -233,7 +233,7 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 	// Limit how long an unauthenticated client can hold the connection
 	// open before they send the magic byte.
 	if !rpcCtx.TLS && r.srv.config.RPCHandshakeTimeout > 0 {
-		conn.SetDeadline(time.Now().Add(r.srv.config.RPCHandshakeTimeout))
+		_ = conn.SetDeadline(time.Now().Add(r.srv.config.RPCHandshakeTimeout))
 	}
 
 	// Read a single byte
@@ -242,21 +242,21 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 		if err != io.EOF {
 			r.logger.Error("failed to read first RPC byte", "error", err)
 		}
-		conn.Close()
+		_ = conn.Close()
 		return
 	}
 
 	// Reset the deadline as we aren't sure what is expected next - it depends on
 	// the protocol.
 	if !rpcCtx.TLS && r.srv.config.RPCHandshakeTimeout > 0 {
-		conn.SetDeadline(time.Time{})
+		_ = conn.SetDeadline(time.Time{})
 	}
 
 	// Enforce TLS if EnableRPC is set
 	if r.srv.config.TLSConfig.EnableRPC && !rpcCtx.TLS && pool.RPCType(buf[0]) != pool.RpcTLS {
 		if !r.srv.config.TLSConfig.RPCUpgradeMode {
 			r.logger.Warn("non-TLS connection attempted with RequireTLS set", "remote_addr", conn.RemoteAddr())
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
 	}
@@ -277,10 +277,10 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 		metrics.IncrCounter([]string{"nomad", "rpc", "raft_handoff"}, 1)
 		// Ensure that when TLS is configured, only certificates from `server.<region>.nomad` are accepted for Raft connections.
 		if err := r.validateRaftTLS(rpcCtx); err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
-		r.srv.raftLayer.Handoff(ctx, conn)
+		_ = r.srv.raftLayer.Handoff(ctx, conn)
 
 	case pool.RpcMultiplex:
 		r.handleMultiplex(ctx, conn, rpcCtx)
@@ -288,14 +288,14 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 	case pool.RpcTLS:
 		if r.srv.rpcTLS == nil {
 			r.logger.Warn("TLS connection attempted, server not configured for TLS")
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
 
 		// Don't allow malicious client to create TLS-in-TLS forever.
 		if rpcCtx.TLS {
 			r.logger.Error("TLS connection attempting to establish inner TLS connection", "remote_addr", conn.RemoteAddr())
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
 
@@ -306,7 +306,7 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 		tlsConn, ok := conn.(*tls.Conn)
 		if !ok {
 			r.logger.Error("expected TLS connection", "got", log.Fmt("%T", conn))
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
 
@@ -314,18 +314,18 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 		// unauthenticated users from holding connections open
 		// indefinitely.
 		if r.srv.config.RPCHandshakeTimeout > 0 {
-			tlsConn.SetDeadline(time.Now().Add(r.srv.config.RPCHandshakeTimeout))
+			_ = tlsConn.SetDeadline(time.Now().Add(r.srv.config.RPCHandshakeTimeout))
 		}
 
 		if err := tlsConn.Handshake(); err != nil {
 			r.logger.Warn("failed TLS handshake", "remote_addr", tlsConn.RemoteAddr(), "error", err)
-			conn.Close()
+			_ = conn.Close()
 			return
 		}
 
 		// Reset the deadline as unauthenticated users have now been rejected.
 		if r.srv.config.RPCHandshakeTimeout > 0 {
-			tlsConn.SetDeadline(time.Time{})
+			_ = tlsConn.SetDeadline(time.Time{})
 		}
 
 		// Update the connection context with the fact that the connection is
@@ -348,7 +348,7 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 			if err != nil {
 				r.logger.Error("rejecting client for exceeding maximum streaming RPC connections",
 					"remote_addr", conn.RemoteAddr(), "stream_limit", r.streamLimit)
-				conn.Close()
+				_ = conn.Close()
 				return
 			}
 			defer free()
@@ -360,7 +360,7 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 
 	default:
 		r.logger.Error("unrecognized RPC byte", "byte", buf[0])
-		conn.Close()
+		_ = conn.Close()
 		return
 	}
 }
@@ -372,7 +372,7 @@ func (r *rpcHandler) handleMultiplex(ctx context.Context, conn net.Conn, rpcCtx 
 		// Remove any potential mapping between a NodeID to this connection and
 		// close the underlying connection.
 		r.srv.removeNodeConn(rpcCtx)
-		conn.Close()
+		_ = conn.Close()
 	}()
 
 	conf := yamux.DefaultConfig()
@@ -460,7 +460,7 @@ func (r *rpcHandler) handleStreamingConn(conn net.Conn) {
 	// Send the acknowledgement
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 	if err := encoder.Encode(ack); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return
 	}
 
@@ -481,7 +481,7 @@ func (r *rpcHandler) handleMultiplexV2(ctx context.Context, conn net.Conn, rpcCt
 		// Remove any potential mapping between a NodeID to this connection and
 		// close the underlying connection.
 		r.srv.removeNodeConn(rpcCtx)
-		conn.Close()
+		_ = conn.Close()
 	}()
 
 	conf := yamux.DefaultConfig()
@@ -672,7 +672,7 @@ func (r *rpcHandler) findRegionServer(region string) (*serverParts, error) {
 	}
 
 	// Select a random addr
-	offset := rand.Intn(len(servers))
+	offset := rand.Intn(len(servers)) // #nosec G404 -- picks a starting server to spread load; not security relevant
 	return servers[offset], nil
 }
 
@@ -734,19 +734,19 @@ func (r *rpcHandler) streamingRpcImpl(conn net.Conn, method string) (net.Conn, e
 		Method: method,
 	}
 	if err := encoder.Encode(header); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
 	// Wait for the acknowledgement
 	var ack structs.StreamingRpcAck
 	if err := decoder.Decode(&ack); err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 
 	if ack.Error != "" {
-		conn.Close()
+		_ = conn.Close()
 		return nil, errors.New(ack.Error)
 	}
 

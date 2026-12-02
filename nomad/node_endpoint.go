@@ -458,7 +458,7 @@ func (n *Node) deregister(args *structs.NodeBatchDeregisterRequest,
 		nodeID := node.ID
 
 		// Clear the heartbeat timer if any
-		n.srv.clearHeartbeatTimer(nodeID)
+		_ = n.srv.clearHeartbeatTimer(nodeID)
 
 		// Create the evaluations for this node
 		evalIDs, evalIndex, err := n.createNodeEvals(node, index)

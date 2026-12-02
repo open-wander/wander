@@ -116,7 +116,7 @@ func (l *RaftLayer) Dial(address raft.ServerAddress, timeout time.Duration) (net
 	if tlsWrapper != nil {
 		// Switch the connection into TLS mode
 		if _, err := conn.Write([]byte{byte(pool.RpcTLS)}); err != nil {
-			conn.Close()
+			_ = conn.Close()
 			return nil, err
 		}
 
@@ -130,7 +130,7 @@ func (l *RaftLayer) Dial(address raft.ServerAddress, timeout time.Duration) (net
 	// Write the Raft byte to set the mode
 	_, err = conn.Write([]byte{byte(pool.RpcRaft)})
 	if err != nil {
-		conn.Close()
+		_ = conn.Close()
 		return nil, err
 	}
 	return conn, err

@@ -4,7 +4,7 @@
 package structs
 
 import (
-	"crypto/sha1"
+	"crypto/sha1" // #nosec G505 -- identity hash for service change detection, not a security use
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -462,7 +462,7 @@ func (sc *ServiceCheck) TriggersRestarts() bool {
 // the PortLabel is blank, the Service's PortLabel will be used after Hash is
 // called.
 func (sc *ServiceCheck) Hash(serviceID string) string {
-	h := sha1.New()
+	h := sha1.New() // #nosec G401 -- identity hash for service change detection, not a security use
 	hashString(h, serviceID)
 	hashString(h, sc.Name)
 	hashString(h, sc.Type)
@@ -834,7 +834,7 @@ func (s *Service) ValidateName(name string) error {
 // as they're hashed independently and the provider in order to not cause churn
 // during cluster upgrades.
 func (s *Service) Hash(allocID, taskName string, canary bool) string {
-	h := sha1.New()
+	h := sha1.New() // #nosec G401 -- identity hash for service change detection, not a security use
 	hashString(h, allocID)
 	hashString(h, taskName)
 	hashString(h, s.Name)

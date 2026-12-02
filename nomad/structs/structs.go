@@ -6,8 +6,8 @@ package structs
 import (
 	"bytes"
 	"container/heap"
-	"crypto/md5"
-	"crypto/sha1"
+	"crypto/md5"  // #nosec G501 -- content checksum, not a security use
+	"crypto/sha1" // #nosec G505 -- content checksum, not a security use
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base32"
@@ -11758,12 +11758,12 @@ const (
 	// CoreJobLocalTokenExpiredGC is used for the garbage collection of
 	// expired local ACL tokens. We periodically scan for expired tokens and
 	// delete them.
-	CoreJobLocalTokenExpiredGC = "local-token-expired-gc"
+	CoreJobLocalTokenExpiredGC = "local-token-expired-gc" // #nosec G101 -- core job name, not a credential
 
 	// CoreJobGlobalTokenExpiredGC is used for the garbage collection of
 	// expired global ACL tokens. We periodically scan for expired tokens and
 	// delete them.
-	CoreJobGlobalTokenExpiredGC = "global-token-expired-gc"
+	CoreJobGlobalTokenExpiredGC = "global-token-expired-gc" // #nosec G101 -- core job name, not a credential
 
 	// CoreJobRootKeyRotateGC is used for periodic key rotation and
 	// garbage collection of unused encryption keys.
