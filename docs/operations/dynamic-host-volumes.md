@@ -53,6 +53,9 @@ client {
   dynamic host volumes are unavailable on that client. A dev agent has no
   `data_dir`, so set the keys to use volumes with it.
 - A change takes effect after an agent restart. A reload does not apply it.
+  A reload (SIGHUP) does rescan the plugin directory at once, so a plugin
+  added, removed or fixed there is advertised or withdrawn without waiting for
+  the next periodic pass, which runs every 60 seconds.
 - The built-in `mkdir` plugin is advertised only when the volumes directory is
   set. Clients on Windows advertise no plugin at all.
 - The `integration/config/client-host-volumes.hcl` file in the repository is a
