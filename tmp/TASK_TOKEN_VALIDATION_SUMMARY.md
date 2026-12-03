@@ -5,12 +5,12 @@
 ## Files Changed
 
 ### Created
-1. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/auth.go` - Core token validation logic
-2. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/auth_test.go` - Unit tests for auth functionality
+1. `ui/handlers/auth.go` - Core token validation logic
+2. `ui/handlers/auth_test.go` - Unit tests for auth functionality
 
 ### Modified
-1. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/context.go` - Added `GetACLTokenInfoFromRequest()` helper
-2. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/router.go` - Added documentation on how to enable token validation
+1. `ui/handlers/context.go` - Added `GetACLTokenInfoFromRequest()` helper
+2. `ui/handlers/router.go` - Added documentation on how to enable token validation
 
 ## Implementation Details
 

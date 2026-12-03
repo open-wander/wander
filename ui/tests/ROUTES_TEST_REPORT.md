@@ -10,7 +10,7 @@ Tests cannot run due to existing compilation errors in the codebase that must be
 
 ## File Created
 
-- `/Users/stokvis/dev/wander/wander/ui-htmx/tests/routes_test.go` (557 lines, 48 test cases)
+- `ui/tests/routes_test.go` (557 lines, 48 test cases)
 
 ## Routes Tested
 

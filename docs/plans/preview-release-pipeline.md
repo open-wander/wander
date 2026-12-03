@@ -40,8 +40,7 @@ and compatibility testing without presenting them as the stable 0.1.0 release.
 - Artifacts use `wander_` names. `scripts/dist.sh` is now an offline packaging
   helper only: it creates versioned local artifacts and checksums but cannot
   tag, sign, upload, or publish a release.
-- Workflow dispatch uses the repository-scoped GitHub token. Local GitHub
-  access continues to use Quartermaster and `gh-qm`.
+- Workflow dispatch uses the repository-scoped GitHub token.
 
 ## First preview procedure
 
