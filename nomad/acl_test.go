@@ -137,6 +137,10 @@ func TestAuthenticate_mTLS(t *testing.T) {
 	claims2Token, _, err := leader.encrypter.SignClaims(claims2)
 	must.NoError(t, err, must.Sprint("could not sign claims"))
 
+	// A workload token authenticates only as the default token its alloc holds
+	alloc1.SignedIdentities = map[string]string{"web": claims1Token}
+	alloc2.SignedIdentities = map[string]string{"web": claims2Token}
+
 	planReq := &structs.ApplyPlanResultsRequest{
 		AllocUpdateRequest: structs.AllocUpdateRequest{
 			Alloc: []*structs.Allocation{alloc1, alloc2},
@@ -314,6 +318,38 @@ func TestAuthenticate_mTLS(t *testing.T) {
 
 		})
 	}
+}
+
+// TestServer_VerifyClaim_DefaultIdentityOnly verifies three validly signed
+// tokens for a running alloc's task: the default token the alloc holds, the
+// task's named identity token, and a second default token the alloc does not
+// hold. Only the first may verify.
+func TestServer_VerifyClaim_DefaultIdentityOnly(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+
+	alloc := mock.Alloc()
+	alloc.ClientStatus = structs.AllocClientStatusRunning
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Identities = []*structs.WorkloadIdentity{
+		{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+	}
+	must.NoError(t, signAllocIdentities(srv.encrypter, alloc.Job, []*structs.Allocation{alloc}, ""))
+	must.NoError(t, srv.fsm.State().UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
+
+	_, err := srv.VerifyClaim(alloc.SignedIdentities[task.Name])
+	must.NoError(t, err)
+
+	_, err = srv.VerifyClaim(alloc.SignedNamedIdentities[task.Name]["vault_default"])
+	must.ErrorContains(t, err, "not the allocation's default identity")
+
+	unheld, _, err := srv.encrypter.SignClaims(alloc.ToWorkloadIdentityClaims(alloc.Job, task.Name, task.Identity, ""))
+	must.NoError(t, err)
+	_, err = srv.VerifyClaim(unheld)
+	must.ErrorContains(t, err, "not the allocation's default identity")
 }
 
 func TestResolveACLToken(t *testing.T) {

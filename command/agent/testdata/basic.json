@@ -286,6 +286,7 @@
       "node_gc_threshold": "12h",
       "non_voting_server": true,
       "num_schedulers": 2,
+      "oidc_issuer": "https://wander.example.invalid",
       "plan_rejection_tracker": {
         "enabled": true,
         "node_threshold": 100,

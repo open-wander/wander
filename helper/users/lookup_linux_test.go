@@ -8,6 +8,7 @@ package users
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -74,6 +75,51 @@ func TestWriteFileFor_Linux(t *testing.T) {
 		t.Logf("Running as non-root: asserting %s is world readable and owner writable", path)
 		must.Eq(t, current.Uid, fmt.Sprintf("%d", linuxStat.Uid))
 		must.Eq(t, 0o644&(^umask), int(stat.Mode()))
+	}
+}
+
+// TestWriteFileFor_ReplacesAtomically writes a file, opens it, and writes it
+// again. The open handle must still read the first contents, because the new
+// file replaces the old one instead of overwriting it in place.
+func TestWriteFileFor_ReplacesAtomically(t *testing.T) {
+	for _, username := range []string{"", "nobody"} {
+		t.Run("user "+username, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "token")
+			must.NoError(t, WriteFileFor(path, []byte("first-token"), username))
+
+			open, err := os.Open(path)
+			must.NoError(t, err)
+			defer open.Close()
+
+			must.NoError(t, WriteFileFor(path, []byte("second-token"), username))
+
+			old, err := io.ReadAll(open)
+			must.NoError(t, err)
+			must.Eq(t, "first-token", string(old))
+
+			current, err := os.ReadFile(path)
+			must.NoError(t, err)
+			must.Eq(t, "second-token", string(current))
+		})
+	}
+}
+
+// TestWriteFileInRootFor_NewDirsTraversable writes a file for the nobody user
+// two directories below the root, neither of which exists yet. Both must be
+// created 0755, so a task running as a user other than the client's can reach
+// its file.
+func TestWriteFileInRootFor_NewDirsTraversable(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	must.NoError(t, err)
+	defer root.Close()
+
+	must.NoError(t, WriteFileInRootFor(root, filepath.Join("a", "b", "token"), []byte("token"), "nobody"))
+
+	for _, sub := range []string{"a", filepath.Join("a", "b")} {
+		stat, err := os.Stat(filepath.Join(dir, sub))
+		must.NoError(t, err)
+		must.Eq(t, os.FileMode(0o755), stat.Mode().Perm(), must.Sprintf("directory %s", sub))
 	}
 }
 

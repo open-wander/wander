@@ -12,6 +12,17 @@ all future variables.
 
 If ACLs are enabled, this command requires a management token.
 
+The new key also signs every workload identity token from then on, and it is
+active at once. Any key that automatic rotation had already published ahead of
+time is retired, since it was kept in the same keystore. Use a manual rotation
+after a suspected key leak.
+
+Because the new key was never published before it started signing, a verifier
+such as Vault or OpenBao that cached the key set from `/.well-known/jwks.json`
+rejects tokens signed with it until it fetches the key set again. The endpoint
+allows caching for up to one hour. Automatic rotation avoids this gap by
+publishing the next key long before it signs.
+
 ## Usage
 
 ```plaintext

@@ -132,10 +132,11 @@ const (
 	NamespaceUpsertRequestType MessageType = 64
 	NamespaceDeleteRequestType MessageType = 65
 
-	// The dynamic host volume commands belong to Wander and have no Nomad 1.6.5
-	// counterpart. The block starts at 100 so it stays clear of the 1.6.5 types
-	// (0-60, 64-65), the free 61-63 gap and SystemInitializationType (127), and
-	// every value is below 128 so none carries IgnoreUnknownTypeFlag.
+	// The dynamic host volume and identity renewal commands belong to Wander and
+	// have no Nomad 1.6.5 counterpart. The block starts at 100 so it stays clear
+	// of the 1.6.5 types (0-60, 64-65), the free 61-63 gap and
+	// SystemInitializationType (127), and every value is below 128 so none
+	// carries IgnoreUnknownTypeFlag.
 	//
 	// The flag is deliberately not set. A server that does not know these types
 	// (Nomad 1.6.5 or an older Wander) would otherwise skip the entry and silently
@@ -151,6 +152,7 @@ const (
 	DynamicHostVolumeMarkDeletingRequestType MessageType = 103
 	DynamicHostVolumeRemoveRequestType       MessageType = 104
 	DynamicHostVolumeClaimDeleteRequestType  MessageType = 105
+	AllocSigningKeysRequestType              MessageType = 106
 )
 
 const (
@@ -1166,6 +1168,49 @@ type AllocUpdateRequest struct {
 	Job *Job
 
 	WriteRequest
+}
+
+// AllocSigningKeysRequest records the keys that signed renewed identity tokens
+// on an alloc. The tokens themselves stay with the client.
+type AllocSigningKeysRequest struct {
+	AllocID string
+	KeyIDs  []string
+
+	WriteRequest
+}
+
+// RenewWorkloadIdentitiesRequest asks a server to re-sign named identity tokens
+// for tasks of an allocation running on the requesting node.
+type RenewWorkloadIdentitiesRequest struct {
+	NodeID     string
+	SecretID   string
+	AllocID    string
+	Identities []*WorkloadIdentityRef
+
+	WriteRequest
+}
+
+// WorkloadIdentityRef names one identity of one task, as a renewal request asks
+// for it and a renewal response answers it.
+type WorkloadIdentityRef struct {
+	TaskName     string
+	IdentityName string
+}
+
+// RenewWorkloadIdentitiesResponse returns the renewed tokens. Error carries any
+// failure, marked recoverable when a retry can succeed.
+type RenewWorkloadIdentitiesResponse struct {
+	Tokens []*SignedWorkloadIdentity
+	Error  *RecoverableError
+
+	WriteMeta
+}
+
+// SignedWorkloadIdentity is a renewed identity token with the task and identity
+// it belongs to.
+type SignedWorkloadIdentity struct {
+	WorkloadIdentityRef
+	Token string
 }
 
 // AllocUpdateDesiredTransitionRequest is used to submit changes to allocations
@@ -5882,14 +5927,19 @@ func (d *DispatchPayloadConfig) Copy() *DispatchPayloadConfig {
 }
 
 func (d *DispatchPayloadConfig) Validate() error {
-	// Verify the destination doesn't escape
-	escaped, err := escapingfs.PathEscapesAllocViaRelative("task/local/", d.File)
+	return validateTaskRelativePath("task/local/", d.File)
+}
+
+// validateTaskRelativePath checks that a path written relative to base, a
+// directory inside the task, stays within the allocation directory.
+func validateTaskRelativePath(base, path string) error {
+	escaped, err := escapingfs.PathEscapesAllocViaRelative(base, path)
 	if err != nil {
 		return fmt.Errorf("invalid destination path: %v", err)
-	} else if escaped {
-		return fmt.Errorf("destination escapes allocation directory")
 	}
-
+	if escaped {
+		return errors.New("destination escapes allocation directory")
+	}
 	return nil
 }
 
@@ -7564,6 +7614,8 @@ type Task struct {
 	// Identity controls if and how the workload identity is exposed to
 	// tasks similar to the Vault block.
 	Identity *WorkloadIdentity
+
+	Identities []*WorkloadIdentity
 }
 
 // UsesConnect is for conveniently detecting if the Task is able to make use
@@ -7625,6 +7677,7 @@ func (t *Task) Copy() *Task {
 	nt.DispatchPayload = nt.DispatchPayload.Copy()
 	nt.Lifecycle = nt.Lifecycle.Copy()
 	nt.Identity = nt.Identity.Copy()
+	nt.Identities = helper.CopySlice(nt.Identities)
 
 	if t.Artifacts != nil {
 		artifacts := make([]*TaskArtifact, 0, len(t.Artifacts))
@@ -7692,6 +7745,13 @@ func (t *Task) Canonicalize(job *Job, tg *TaskGroup) {
 	for _, template := range t.Templates {
 		template.Canonicalize()
 	}
+
+	// Every task has a default identity, and its audience is always the API
+	if t.Identity == nil {
+		t.Identity = &WorkloadIdentity{}
+	}
+	t.Identity.Name = WorkloadIdentityDefaultName
+	t.Identity.Audience = []string{WorkloadIdentityDefaultAudience}
 }
 
 func (t *Task) GoString() string {
@@ -7818,6 +7878,9 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 			mErr.Errors = append(mErr.Errors, fmt.Errorf("Dispatch Payload validation failed: %v", err))
 		}
 	}
+
+	// Validate the default and named workload identities
+	mErr.Errors = append(mErr.Errors, t.identityErrors()...)
 
 	// Validate the Lifecycle block if there
 	if t.Lifecycle != nil {
@@ -8050,6 +8113,12 @@ func (t *Task) Warnings() error {
 		}
 	}
 
+	for _, wi := range t.Identities {
+		if err := wi.Warnings(); err != nil {
+			mErr.Errors = append(mErr.Errors, multierror.Prefix(err, fmt.Sprintf("Identity[%s]", wi.Name)))
+		}
+	}
+
 	return mErr.ErrorOrNil()
 }
 
@@ -8182,15 +8251,15 @@ func ValidateConnectProxyService(serviceName string, tgServices []*Service) erro
 const (
 	// TemplateChangeModeNoop marks that no action should be taken if the
 	// template is re-rendered
-	TemplateChangeModeNoop = "noop"
+	TemplateChangeModeNoop = ChangeModeNoop
 
 	// TemplateChangeModeSignal marks that the task should be signaled if the
 	// template is re-rendered
-	TemplateChangeModeSignal = "signal"
+	TemplateChangeModeSignal = ChangeModeSignal
 
 	// TemplateChangeModeRestart marks that the task should be restarted if the
 	// template is re-rendered
-	TemplateChangeModeRestart = "restart"
+	TemplateChangeModeRestart = ChangeModeRestart
 
 	// TemplateChangeModeScript marks that the task should trigger a script if
 	// the template is re-rendered
@@ -8351,11 +8420,8 @@ func (t *Template) Validate() error {
 	}
 
 	// Verify the destination doesn't escape
-	escaped, err := escapingfs.PathEscapesAllocViaRelative("task", t.DestPath)
-	if err != nil {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("invalid destination path: %v", err))
-	} else if escaped {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("destination escapes allocation directory"))
+	if err := validateTaskRelativePath("task", t.DestPath); err != nil {
+		mErr.Errors = append(mErr.Errors, err)
 	}
 
 	// Verify a proper change mode
@@ -8373,7 +8439,7 @@ func (t *Template) Validate() error {
 			_ = multierror.Append(&mErr, fmt.Errorf("must specify change script configuration value when change mode is script"))
 		}
 
-		if err = t.ChangeScript.Validate(); err != nil {
+		if err := t.ChangeScript.Validate(); err != nil {
 			_ = multierror.Append(&mErr, err)
 		}
 	default:
@@ -8392,7 +8458,7 @@ func (t *Template) Validate() error {
 		}
 	}
 
-	if err = t.Wait.Validate(); err != nil {
+	if err := t.Wait.Validate(); err != nil {
 		_ = multierror.Append(&mErr, err)
 	}
 
@@ -9330,11 +9396,8 @@ func (ta *TaskArtifact) Validate() error {
 			ta.GetterMode, GetterModeAny, GetterModeFile, GetterModeDir))
 	}
 
-	escaped, err := escapingfs.PathEscapesAllocViaRelative("task", ta.RelativeDest)
-	if err != nil {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("invalid destination path: %v", err))
-	} else if escaped {
-		mErr.Errors = append(mErr.Errors, fmt.Errorf("destination escapes allocation directory"))
+	if err := validateTaskRelativePath("task", ta.RelativeDest); err != nil {
+		mErr.Errors = append(mErr.Errors, err)
 	}
 
 	if err := ta.validateChecksum(); err != nil {
@@ -9820,13 +9883,13 @@ var (
 
 const (
 	// VaultChangeModeNoop takes no action when a new token is retrieved.
-	VaultChangeModeNoop = "noop"
+	VaultChangeModeNoop = ChangeModeNoop
 
 	// VaultChangeModeSignal signals the task when a new token is retrieved.
-	VaultChangeModeSignal = "signal"
+	VaultChangeModeSignal = ChangeModeSignal
 
 	// VaultChangeModeRestart restarts the task when a new token is retrieved.
-	VaultChangeModeRestart = "restart"
+	VaultChangeModeRestart = ChangeModeRestart
 )
 
 // Vault stores the set of permissions a task needs access to from Vault.
@@ -10522,8 +10585,11 @@ type Allocation struct {
 	// applier.
 	SignedIdentities map[string]string `json:"-"`
 
-	// SigningKeyID is the key used to sign the SignedIdentities field.
-	SigningKeyID string
+	SignedNamedIdentities map[string]map[string]string `json:"-"`
+
+	// SigningKeyIDs lists every key that signed one of the alloc's identity
+	// tokens, so none of them is garbage collected while the alloc is live.
+	SigningKeyIDs []string
 
 	// Raft Indexes
 	CreateIndex uint64
@@ -10674,6 +10740,15 @@ func (a *Allocation) copyImpl(job bool) *Allocation {
 
 	na.RescheduleTracker = a.RescheduleTracker.Copy()
 	na.PreemptedAllocations = slices.Clone(a.PreemptedAllocations)
+
+	na.SignedIdentities = maps.Clone(a.SignedIdentities)
+	na.SigningKeyIDs = slices.Clone(a.SigningKeyIDs)
+	if a.SignedNamedIdentities != nil {
+		na.SignedNamedIdentities = make(map[string]map[string]string, len(a.SignedNamedIdentities))
+		for task, tokens := range a.SignedNamedIdentities {
+			na.SignedNamedIdentities[task] = maps.Clone(tokens)
+		}
+	}
 	return na
 }
 
@@ -11195,10 +11270,6 @@ func (a *Allocation) ToIdentityClaims(job *Job) *IdentityClaims {
 		JobID:        a.JobID,
 		AllocationID: a.ID,
 		RegisteredClaims: jwt.RegisteredClaims{
-			// TODO: implement a refresh loop to prevent allocation identities from
-			// expiring before the allocation is terminal. Once that's implemented,
-			// add an ExpiresAt here ExpiresAt: &jwt.NumericDate{}
-			// https://github.com/hashicorp/nomad/issues/16258
 			NotBefore: now,
 			IssuedAt:  now,
 		},
@@ -11215,6 +11286,71 @@ func (a *Allocation) ToTaskIdentityClaims(job *Job, taskName string) *IdentityCl
 		claims.TaskName = taskName
 	}
 	return claims
+}
+
+// ToWorkloadIdentityClaims builds the claims for one identity of a task: the task
+// claims plus the identity's subject, audience, expiry, a fresh token ID, and the
+// issuer when the servers have one. A nil identity means the default one.
+func (a *Allocation) ToWorkloadIdentityClaims(job *Job, taskName string, wi *WorkloadIdentity, issuer string) *IdentityClaims {
+	claims := a.ToTaskIdentityClaims(job, taskName)
+
+	name := WorkloadIdentityDefaultName
+	if wi != nil && wi.Name != "" {
+		name = wi.Name
+	}
+	var region string
+	if job != nil {
+		region = job.Region
+	}
+
+	claims.Subject = strings.Join([]string{region, a.Namespace, claims.JobID, a.TaskGroup, taskName, name}, ":")
+	claims.ID = uuid.Generate()
+	claims.Issuer = issuer
+	if wi != nil {
+		claims.Audience = jwt.ClaimStrings(wi.Audience)
+		if wi.TTL > 0 {
+			claims.ExpiresAt = jwt.NewNumericDate(claims.IssuedAt.Add(wi.TTL))
+		}
+	}
+	return claims
+}
+
+// IdentityKeyIDs returns the sorted key IDs named by the kid headers of the
+// alloc's identity tokens, once each. Tokens without a readable kid are skipped.
+func (a *Allocation) IdentityKeyIDs() []string {
+	var keyIDs []string
+	add := func(token string) {
+		parsed, _, err := jwt.NewParser().ParseUnverified(token, &jwt.RegisteredClaims{})
+		if err != nil {
+			return
+		}
+		if keyID, _ := parsed.Header["kid"].(string); keyID != "" && !slices.Contains(keyIDs, keyID) {
+			keyIDs = append(keyIDs, keyID)
+		}
+	}
+	for _, token := range a.SignedIdentities {
+		add(token)
+	}
+	for _, named := range a.SignedNamedIdentities {
+		for _, token := range named {
+			add(token)
+		}
+	}
+	slices.Sort(keyIDs)
+	return keyIDs
+}
+
+// AddSigningKeyIDs adds key IDs to the alloc's signing keys, keeping the list
+// sorted with each key once. It builds a new slice, so copies never share it.
+func (a *Allocation) AddSigningKeyIDs(keyIDs ...string) {
+	merged := slices.Clone(a.SigningKeyIDs)
+	for _, keyID := range keyIDs {
+		if keyID != "" && !slices.Contains(merged, keyID) {
+			merged = append(merged, keyID)
+		}
+	}
+	slices.Sort(merged)
+	a.SigningKeyIDs = merged
 }
 
 // IdentityClaims are the input to a JWT identifying a workload. It

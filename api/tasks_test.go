@@ -185,6 +185,57 @@ func TestTask_NewTask(t *testing.T) {
 	must.Eq(t, expect, task)
 }
 
+// TestTask_AddIdentity adds parsed identity blocks to a task in order. The
+// first unnamed block or block named "default" must become the task's Identity,
+// and every other block must join Identities.
+func TestTask_AddIdentity(t *testing.T) {
+	testutil.Parallel(t)
+
+	unnamed := &WorkloadIdentity{Env: true}
+	namedDefault := &WorkloadIdentity{Name: "default", File: true}
+	named := &WorkloadIdentity{Name: "vault_default", Audience: []string{"vault.io"}}
+
+	cases := []struct {
+		name           string
+		add            []*WorkloadIdentity
+		wantIdentity   *WorkloadIdentity
+		wantIdentities []*WorkloadIdentity
+	}{
+		{
+			name:         "unnamed alone",
+			add:          []*WorkloadIdentity{unnamed},
+			wantIdentity: unnamed,
+		},
+		{
+			name:         "named default alone",
+			add:          []*WorkloadIdentity{namedDefault},
+			wantIdentity: namedDefault,
+		},
+		{
+			name:           "unnamed then named default",
+			add:            []*WorkloadIdentity{unnamed, namedDefault},
+			wantIdentity:   unnamed,
+			wantIdentities: []*WorkloadIdentity{namedDefault},
+		},
+		{
+			name:           "named",
+			add:            []*WorkloadIdentity{named},
+			wantIdentities: []*WorkloadIdentity{named},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			task := NewTask("t", "exec")
+			for _, id := range tc.add {
+				task.AddIdentity(id)
+			}
+			must.Eq(t, tc.wantIdentity, task.Identity)
+			must.Eq(t, tc.wantIdentities, task.Identities)
+		})
+	}
+}
+
 func TestTask_SetConfig(t *testing.T) {
 	testutil.Parallel(t)
 

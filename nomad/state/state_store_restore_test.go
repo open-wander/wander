@@ -253,6 +253,44 @@ func TestStateStore_RestoreAlloc(t *testing.T) {
 	must.False(t, watchFired(ws))
 }
 
+// TestStateStore_RestoreAlloc_SigningKeyIDs restores an alloc as a 0.1.x
+// snapshot holds it, with a signed default token and no SigningKeyIDs, and one
+// that records a key no stored token names. The first gets its key from the
+// token's kid, so the key counts as in use; the second keeps its recorded key.
+func TestStateStore_RestoreAlloc_SigningKeyIDs(t *testing.T) {
+	ci.Parallel(t)
+
+	state := testStateStore(t)
+	alloc := mock.Alloc()
+	alloc.SignedIdentities = map[string]string{"web": testIdentityToken(t, "key-a")}
+	alloc.SigningKeyIDs = nil
+
+	restore, err := state.Restore()
+	must.NoError(t, err)
+	must.NoError(t, restore.AllocRestore(alloc))
+	must.NoError(t, restore.Commit())
+
+	out, err := state.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Eq(t, []string{"key-a"}, out.SigningKeyIDs)
+
+	inUse, err := state.IsRootKeyMetaInUse("key-a")
+	must.NoError(t, err)
+	must.True(t, inUse)
+
+	recorded := mock.Alloc()
+	recorded.SignedIdentities = map[string]string{"web": testIdentityToken(t, "key-a")}
+	recorded.SigningKeyIDs = []string{"key-b"}
+	restore, err = state.Restore()
+	must.NoError(t, err)
+	must.NoError(t, restore.AllocRestore(recorded))
+	must.NoError(t, restore.Commit())
+
+	out, err = state.AllocByID(nil, recorded.ID)
+	must.NoError(t, err)
+	must.Eq(t, []string{"key-a", "key-b"}, out.SigningKeyIDs)
+}
+
 func TestStateStore_RestoreVaultAccessor(t *testing.T) {
 	ci.Parallel(t)
 

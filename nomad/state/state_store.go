@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -3978,6 +3979,9 @@ func (s *StateStore) upsertAllocsImpl(index uint64, allocs []*structs.Allocation
 			if alloc.Job == nil {
 				alloc.Job = exist.Job
 			}
+
+			// Keep tokens renewed after the scheduler copied this alloc
+			keepSignedIdentities(alloc, exist)
 		}
 
 		// OPTIMIZATION:
@@ -4046,6 +4050,36 @@ func (s *StateStore) upsertAllocsImpl(index uint64, allocs []*structs.Allocation
 	return nil
 }
 
+// keepSignedIdentities keeps exist's identity tokens on alloc where they expire
+// later, adds the tokens only alloc holds, and lists the keys of every token
+// along with the keys exist records for tokens the client keeps.
+func keepSignedIdentities(alloc, exist *structs.Allocation) {
+	if len(exist.SignedIdentities) == 0 && len(exist.SignedNamedIdentities) == 0 {
+		return
+	}
+	alloc.SignedIdentities = keepTokens(exist.SignedIdentities, alloc.SignedIdentities)
+	if len(exist.SignedNamedIdentities) > 0 {
+		named := make(map[string]map[string]string, len(exist.SignedNamedIdentities))
+		maps.Copy(named, alloc.SignedNamedIdentities)
+		for task, tokens := range exist.SignedNamedIdentities {
+			named[task] = keepTokens(tokens, named[task])
+		}
+		alloc.SignedNamedIdentities = named
+	}
+	keyIDs := alloc.IdentityKeyIDs()
+	alloc.SigningKeyIDs = exist.SigningKeyIDs
+	alloc.AddSigningKeyIDs(keyIDs...)
+}
+
+// keepTokens returns a new map holding kept's tokens plus the ones only other
+// holds.
+func keepTokens(kept, other map[string]string) map[string]string {
+	merged := make(map[string]string, len(kept)+len(other))
+	maps.Copy(merged, other)
+	maps.Copy(merged, kept)
+	return merged
+}
+
 // UpdateAllocsDesiredTransitions is used to update a set of allocations
 // desired transitions.
 func (s *StateStore) UpdateAllocsDesiredTransitions(msgType structs.MessageType, index uint64, allocs map[string]*structs.DesiredTransition,
@@ -4075,39 +4109,55 @@ func (s *StateStore) UpdateAllocsDesiredTransitions(msgType structs.MessageType,
 	return txn.Commit()
 }
 
+// AddAllocSigningKeys records keys that signed an alloc's renewed identity
+// tokens, which the client keeps. The alloc's stored tokens are not changed.
+func (s *StateStore) AddAllocSigningKeys(msgType structs.MessageType, index uint64, allocID string, keyIDs []string) error {
+	txn := s.db.WriteTxnMsgT(msgType, index)
+	defer txn.Abort()
+
+	err := s.updateAllocTxn(txn, index, allocID, func(alloc *structs.Allocation) {
+		alloc.AddSigningKeyIDs(keyIDs...)
+	})
+	if err != nil {
+		return err
+	}
+
+	if err := txn.Insert("index", &IndexEntry{"allocs", index}); err != nil {
+		return fmt.Errorf("index update failed: %v", err)
+	}
+	return txn.Commit()
+}
+
 // UpdateAllocDesiredTransitionTxn is used to nest an update of an
 // allocations desired transition
 func (s *StateStore) UpdateAllocDesiredTransitionTxn(
 	txn *txn, index uint64, allocID string,
 	transition *structs.DesiredTransition) error {
 
-	// Look for existing alloc
+	return s.updateAllocTxn(txn, index, allocID, func(alloc *structs.Allocation) {
+		alloc.DesiredTransition.Merge(transition)
+	})
+}
+
+// updateAllocTxn copies a stored alloc, applies mutate to the copy, bumps its
+// modify indexes and stores it in the transaction. A missing alloc is left alone.
+func (s *StateStore) updateAllocTxn(txn *txn, index uint64, allocID string, mutate func(*structs.Allocation)) error {
 	existing, err := txn.First("allocs", "id", allocID)
 	if err != nil {
 		return fmt.Errorf("alloc lookup failed: %v", err)
 	}
-
-	// Nothing to do if this does not exist
 	if existing == nil {
 		return nil
 	}
-	exist := existing.(*structs.Allocation)
 
-	// Copy everything from the existing allocation
-	copyAlloc := exist.Copy()
-
-	// Merge the desired transitions
-	copyAlloc.DesiredTransition.Merge(transition)
-
-	// Update the modify indexes
+	copyAlloc := existing.(*structs.Allocation).Copy()
+	mutate(copyAlloc)
 	copyAlloc.ModifyIndex = index
 	copyAlloc.AllocModifyIndex = index
 
-	// Update the allocation
 	if err := txn.Insert("allocs", copyAlloc); err != nil {
 		return fmt.Errorf("alloc insert failed: %v", err)
 	}
-
 	return nil
 }
 
@@ -7252,6 +7302,11 @@ func (s *StateStore) UpsertRootKeyMeta(index uint64, rootKeyMeta *structs.RootKe
 					key.SetRekeying()
 				} else {
 					key.SetInactive()
+					// The replaced key signs nothing after the new key's activation, taken from the log entry
+					key.InactiveTime = rootKeyMeta.ActivateTime
+					if key.InactiveTime == 0 {
+						key.InactiveTime = rootKeyMeta.CreateTime
+					}
 				}
 				modified = true
 			case structs.RootKeyStateRekeying, structs.RootKeyStateDeprecated:
@@ -7351,6 +7406,26 @@ func (s *StateStore) GetActiveRootKeyMeta(ws memdb.WatchSet) (*structs.RootKeyMe
 		}
 		key := raw.(*structs.RootKeyMeta)
 		if key.Active() {
+			return key, nil
+		}
+	}
+	return nil, nil
+}
+
+// GetPrepublishedRootKeyMeta returns the metadata of the key that is published
+// ahead of its activation, or nil when no key is prepublished.
+func (s *StateStore) GetPrepublishedRootKeyMeta(ws memdb.WatchSet) (*structs.RootKeyMeta, error) {
+	txn := s.db.ReadTxn()
+
+	iter, err := txn.Get(TableRootKeyMeta, indexID)
+	if err != nil {
+		return nil, err
+	}
+	ws.Add(iter.WatchCh())
+
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
+		key := raw.(*structs.RootKeyMeta)
+		if key.Prepublished() {
 			return key, nil
 		}
 	}

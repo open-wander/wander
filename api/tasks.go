@@ -725,6 +725,7 @@ type Task struct {
 	Kind            string                 `hcl:"kind,optional"`
 	ScalingPolicies []*ScalingPolicy       `hcl:"scaling,block"`
 	Identity        *WorkloadIdentity      `hcl:"identity,block"`
+	Identities      []*WorkloadIdentity
 }
 
 func (t *Task) Canonicalize(tg *TaskGroup, job *Job) {
@@ -1146,6 +1147,28 @@ func (t *TaskCSIPluginConfig) Canonicalize() {
 // WorkloadIdentity is the jobspec block which determines if and how a workload
 // identity is exposed to tasks.
 type WorkloadIdentity struct {
-	Env  bool `hcl:"env,optional"`
-	File bool `hcl:"file,optional"`
+	Name         string        `hcl:"name,optional"`
+	Audience     []string      `mapstructure:"aud" hcl:"aud,optional"`
+	ChangeMode   string        `mapstructure:"change_mode" hcl:"change_mode,optional"`
+	ChangeSignal string        `mapstructure:"change_signal" hcl:"change_signal,optional"`
+	Env          bool          `hcl:"env,optional"`
+	File         bool          `hcl:"file,optional"`
+	Filepath     string        `hcl:"filepath,optional"`
+	TTL          time.Duration `mapstructure:"ttl" hcl:"ttl,optional"`
+}
+
+// WorkloadIdentityDefaultName is the name of the identity that authenticates a
+// task to the API, given to an unnamed identity block.
+const WorkloadIdentityDefaultName = "default"
+
+// AddIdentity adds a parsed identity block to the task. The first unnamed or
+// default-named block is the default identity, and every other block joins
+// Identities in order.
+func (t *Task) AddIdentity(id *WorkloadIdentity) {
+	isDefault := id.Name == "" || id.Name == WorkloadIdentityDefaultName
+	if isDefault && t.Identity == nil {
+		t.Identity = id
+		return
+	}
+	t.Identities = append(t.Identities, id)
 }

@@ -478,6 +478,41 @@ func TestParse(t *testing.T) {
 		},
 
 		{
+			// The unnamed identity is the default and the named ones are listed in order.
+			"identities.hcl",
+			&api.Job{
+				ID:   stringToPtr("identities"),
+				Name: stringToPtr("identities"),
+				TaskGroups: []*api.TaskGroup{{
+					Name: stringToPtr("g"),
+					Tasks: []*api.Task{{
+						Name:     "t",
+						Identity: &api.WorkloadIdentity{Env: true, File: true},
+						Identities: []*api.WorkloadIdentity{
+							{
+								Name:       "vault_default",
+								Audience:   []string{"vault.io"},
+								TTL:        time.Hour,
+								Env:        true,
+								ChangeMode: "restart",
+							},
+							{
+								Name:         "reporter",
+								Audience:     []string{"reporter.example", "audit.example"},
+								TTL:          10 * time.Minute,
+								File:         true,
+								Filepath:     "local/reporter.jwt",
+								ChangeMode:   "signal",
+								ChangeSignal: "SIGHUP",
+							},
+						},
+					}},
+				}},
+			},
+			false,
+		},
+
+		{
 			"version-constraint.hcl",
 			&api.Job{
 				ID:   stringToPtr("foo"),

@@ -120,7 +120,9 @@ $ curl \
 
 ## Delete Key
 
-This endpoint deletes a root key in the `inactive` state.
+This endpoint deletes a root key in the `inactive` state. A key that still
+encrypts variables, or that signed workload identities held by live
+allocations, is only deleted with `force`.
 
 | Method   | Path                               | Produces           |
 |----------|------------------------------------|--------------------|
@@ -132,6 +134,12 @@ The table below shows this endpoint's support for [blocking queries] and
 | Blocking Queries | ACL Required |
 |------------------|--------------|
 | `NO`             | `management` |
+
+### Parameters
+
+- `force` `(bool: false)` - Delete the key even while it encrypts variables or
+  signed workload identities that live allocations still hold. Those variables
+  can no longer be read and those identities no longer verify.
 
 ### Sample Request
 

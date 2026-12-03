@@ -5,6 +5,7 @@ package scheduler
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -1197,6 +1198,65 @@ func TestTasksUpdated_Identity(t *testing.T) {
 	j1.TaskGroups[0].Tasks[0].Identity = &structs.WorkloadIdentity{}
 
 	must.True(t, tasksUpdated(j1, j2, name).modified)
+}
+
+// TestTasksUpdated_NamedIdentities compares a job that has a named identity
+// with copies changed one way each. An unchanged copy must not count as an
+// update, and every named identity change must, so allocs get new tokens.
+func TestTasksUpdated_NamedIdentities(t *testing.T) {
+	ci.Parallel(t)
+
+	base := mock.Job()
+	name := base.TaskGroups[0].Name
+	base.TaskGroups[0].Tasks[0].Identities = []*structs.WorkloadIdentity{
+		{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+		{Name: "reporter", Audience: []string{"reporter.example"}, TTL: time.Hour},
+	}
+
+	cases := []struct {
+		name   string
+		change func(*structs.Task)
+		want   bool
+	}{
+		{
+			name:   "unchanged",
+			change: func(*structs.Task) {},
+		},
+		{
+			name:   "reordered",
+			change: func(t *structs.Task) { slices.Reverse(t.Identities) },
+		},
+		{
+			name:   "audience",
+			change: func(t *structs.Task) { t.Identities[0].Audience = []string{"other.io"} },
+			want:   true,
+		},
+		{
+			name:   "ttl",
+			change: func(t *structs.Task) { t.Identities[0].TTL = time.Minute },
+			want:   true,
+		},
+		{
+			name: "added",
+			change: func(t *structs.Task) {
+				t.Identities = append(t.Identities, &structs.WorkloadIdentity{Name: "extra", Audience: []string{"x"}, TTL: time.Hour})
+			},
+			want: true,
+		},
+		{
+			name:   "removed",
+			change: func(t *structs.Task) { t.Identities = nil },
+			want:   true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			changed := base.Copy()
+			tc.change(changed.TaskGroups[0].Tasks[0])
+			must.Eq(t, tc.want, tasksUpdated(base, changed, name).modified)
+		})
+	}
 }
 
 func TestTaskGroupConstraints(t *testing.T) {

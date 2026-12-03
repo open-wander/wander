@@ -36,6 +36,10 @@ type RPCer interface {
 	RPC(method string, args interface{}, reply interface{}) error
 }
 
+// RenewIdentitiesFn asks the servers to re-sign named identity tokens for tasks
+// of an allocation and returns the new tokens.
+type RenewIdentitiesFn func(alloc *structs.Allocation, refs []*structs.WorkloadIdentityRef) ([]*structs.SignedWorkloadIdentity, error)
+
 // AllocRunnerConfig holds the configuration for creating an allocation runner.
 type AllocRunnerConfig struct {
 	// Logger is the logger for the allocation runner.
@@ -106,6 +110,8 @@ type AllocRunnerConfig struct {
 	// RPCClient is the RPC Client that should be used by the allocrunner and its
 	// hooks to communicate with Nomad Servers.
 	RPCClient RPCer
+
+	RenewIdentities RenewIdentitiesFn
 
 	// ServiceRegWrapper is the handler wrapper that is used by service hooks
 	// to perform service and check registration and deregistration.

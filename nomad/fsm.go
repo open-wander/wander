@@ -128,8 +128,15 @@ type nomadSnapshot struct {
 type snapshotHeader struct {
 }
 
+// FSMKeyring drops the key material of root keys that Raft deletes.
+type FSMKeyring interface {
+	RemoveKey(keyID string) error
+}
+
 // FSMConfig is used to configure the FSM
 type FSMConfig struct {
+	Keyring FSMKeyring
+
 	// EvalBroker is the evaluation broker evaluations should be added to
 	EvalBroker *EvalBroker
 
@@ -367,6 +374,8 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 		return n.applyDynamicHostVolumeRemove(buf[1:], log.Index)
 	case structs.DynamicHostVolumeClaimDeleteRequestType:
 		return n.applyDynamicHostVolumeClaimDelete(buf[1:], log.Index)
+	case structs.AllocSigningKeysRequestType:
+		return n.applyAllocSigningKeys(msgType, buf[1:], log.Index)
 	}
 
 	// Check enterprise only message types.
@@ -1117,6 +1126,22 @@ func (n *nomadFSM) applyAllocUpdateDesiredTransition(msgType structs.MessageType
 	}
 
 	n.handleUpsertedEvals(req.Evals)
+	return nil
+}
+
+// applyAllocSigningKeys records the keys that signed an alloc's renewed
+// identity tokens. The tokens themselves stay with the client.
+func (n *nomadFSM) applyAllocSigningKeys(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+	defer metrics.MeasureSince([]string{"nomad", "fsm", "alloc_signing_keys"}, time.Now())
+	var req structs.AllocSigningKeysRequest
+	if err := structs.Decode(buf, &req); err != nil {
+		panic(fmt.Errorf("failed to decode request: %v", err))
+	}
+
+	if err := n.state.AddAllocSigningKeys(msgType, index, req.AllocID, req.KeyIDs); err != nil {
+		n.logger.Error("AddAllocSigningKeys failed", "error", err)
+		return err
+	}
 	return nil
 }
 
@@ -2443,6 +2468,12 @@ func (n *nomadFSM) applyRootKeyMetaDelete(msgType structs.MessageType, buf []byt
 	if err := n.state.DeleteRootKeyMeta(index, req.KeyID); err != nil {
 		n.logger.Error("DeleteRootKeyMeta failed", "error", err)
 		return err
+	}
+
+	if n.config.Keyring != nil {
+		if err := n.config.Keyring.RemoveKey(req.KeyID); err != nil {
+			n.logger.Warn("failed to remove deleted root key", "key_id", req.KeyID, "error", err)
+		}
 	}
 
 	return nil

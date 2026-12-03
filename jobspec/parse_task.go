@@ -288,13 +288,11 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 		}
 	}
 
-	// Parse identity
+	// Parse identities
 	if o := listVal.Filter("identity"); len(o.Items) > 0 {
-		v := &api.WorkloadIdentity{}
-		if err := parseIdentity(v, o); err != nil {
+		if err := parseIdentities(&t, o); err != nil {
 			return nil, multierror.Prefix(err, "identity ->")
 		}
-		t.Identity = v
 	}
 
 	// Parse templates
@@ -760,39 +758,39 @@ func parseVolumeMounts(out *[]*api.VolumeMount, list *ast.ObjectList) error {
 	return nil
 }
 
-func parseIdentity(out *api.WorkloadIdentity, list *ast.ObjectList) error {
-	list = list.Elem()
-	if len(list.Items) == 0 {
-		return nil
-	}
-	if len(list.Items) > 1 {
-		return fmt.Errorf("only one 'identity' block allowed per task")
-	}
-
-	o := list.Items[0]
-	var listVal *ast.ObjectList
-	if ot, ok := o.Val.(*ast.ObjectType); ok {
-		listVal = ot.List
-	} else {
-		return fmt.Errorf("identity: should be an object")
-	}
-
+// parseIdentities decodes every identity block of a task in order and adds
+// each through the task's routing of default and named identities.
+func parseIdentities(t *api.Task, list *ast.ObjectList) error {
 	valid := []string{
+		"name",
+		"aud",
+		"change_mode",
+		"change_signal",
 		"env",
 		"file",
+		"filepath",
+		"ttl",
 	}
 
-	if err := checkHCLKeys(listVal, valid); err != nil {
-		return multierror.Prefix(err, "identity ->")
-	}
+	for _, o := range list.Elem().Items {
+		ot, ok := o.Val.(*ast.ObjectType)
+		if !ok {
+			return fmt.Errorf("identity: should be an object")
+		}
+		if err := checkHCLKeys(ot.List, valid); err != nil {
+			return err
+		}
 
-	var m map[string]interface{}
-	if err := hcl.DecodeObject(&m, o.Val); err != nil {
-		return err
-	}
+		var m map[string]interface{}
+		if err := hcl.DecodeObject(&m, o.Val); err != nil {
+			return err
+		}
 
-	if err := mapstructure.WeakDecode(m, out); err != nil {
-		return err
+		var id api.WorkloadIdentity
+		if err := decodeWithDurations(m, &id); err != nil {
+			return err
+		}
+		t.AddIdentity(&id)
 	}
 
 	return nil

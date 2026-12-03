@@ -66,6 +66,8 @@ each client, which the entrypoint writes inside the container.
 | `TestConsul_Template` | a template renders a Consul KV key and the `consul` service exactly as Consul's API reports them, and renders again when the key changes |
 | `TestVault_ClientsFingerprint` | every client reports `vault.accessible = true` |
 | `TestVault_TaskToken` | a task renders a KV v2 secret with its derived token; the token has the job's policy, the `wander-cluster` role and a TTL, and is revoked when the alloc stops |
+| `TestWorkloadIdentity_VaultLogin` | Vault's JWT auth, reading the servers' JWKS, logs in a task's named identity (`aud = vault.io`, 30s TTL) with the role's policy, and logs in again with the token the client renews it to |
+| `TestWorkloadIdentity_Discovery` | a server serves the OIDC discovery document for its `oidc_issuer`, naming the issuer, its JWKS URL and `EdDSA` |
 | `TestHostVolumes_PluginCreateDelete` | the mkdir plugin creates the directory on the chosen client, the node advertises it, and delete removes directory, record and advertisement |
 | `TestHostVolumes_Register` | a hand-made directory is registered, becomes ready and keeps its marker |
 | `TestHostVolumes_JobWritesThenReads` | an exec task writes through the mount, the data outlives it, and a later read-only job reads it and cannot write |

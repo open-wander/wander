@@ -8321,6 +8321,12 @@ func TestTaskDiff(t *testing.T) {
 								Old:  "",
 								New:  "false",
 							},
+							{
+								Type: DiffTypeAdded,
+								Name: "TTL",
+								Old:  "",
+								New:  "0",
+							},
 						},
 					},
 				},
@@ -8351,9 +8357,127 @@ func TestTaskDiff(t *testing.T) {
 								Name: "File",
 								Old:  "false",
 							},
+							{
+								Type: DiffTypeDeleted,
+								Name: "TTL",
+								Old:  "0",
+							},
 						},
 					},
 				},
+			},
+		},
+		{
+			Name: "Named identity added",
+			Old:  &Task{},
+			New: &Task{
+				Identities: []*WorkloadIdentity{
+					{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+				},
+			},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{
+					{
+						Type: DiffTypeAdded,
+						Name: "Identity",
+						Fields: []*FieldDiff{
+							{Type: DiffTypeAdded, Name: "Env", Old: "", New: "false"},
+							{Type: DiffTypeAdded, Name: "File", Old: "", New: "false"},
+							{Type: DiffTypeAdded, Name: "Name", Old: "", New: "vault_default"},
+							{Type: DiffTypeAdded, Name: "TTL", Old: "", New: "3600000000000"},
+						},
+						Objects: []*ObjectDiff{
+							{
+								Type:   DiffTypeAdded,
+								Name:   "Audience",
+								Fields: []*FieldDiff{{Type: DiffTypeAdded, Name: "Audience", Old: "", New: "vault.io"}},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "Named identity removed",
+			Old: &Task{
+				Identities: []*WorkloadIdentity{
+					{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+				},
+			},
+			New: &Task{},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{
+					{
+						Type: DiffTypeDeleted,
+						Name: "Identity",
+						Fields: []*FieldDiff{
+							{Type: DiffTypeDeleted, Name: "Env", Old: "false", New: ""},
+							{Type: DiffTypeDeleted, Name: "File", Old: "false", New: ""},
+							{Type: DiffTypeDeleted, Name: "Name", Old: "vault_default", New: ""},
+							{Type: DiffTypeDeleted, Name: "TTL", Old: "3600000000000", New: ""},
+						},
+						Objects: []*ObjectDiff{
+							{
+								Type:   DiffTypeDeleted,
+								Name:   "Audience",
+								Fields: []*FieldDiff{{Type: DiffTypeDeleted, Name: "Audience", Old: "vault.io", New: ""}},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			Name: "Named identity edited",
+			Old: &Task{
+				Identities: []*WorkloadIdentity{
+					{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+				},
+			},
+			New: &Task{
+				Identities: []*WorkloadIdentity{
+					{Name: "vault_default", Audience: []string{"vault.io", "other.io"}, TTL: 10 * time.Minute},
+				},
+			},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{
+					{
+						Type: DiffTypeEdited,
+						Name: "Identity",
+						Fields: []*FieldDiff{
+							{Type: DiffTypeEdited, Name: "TTL", Old: "3600000000000", New: "600000000000"},
+						},
+						Objects: []*ObjectDiff{
+							{
+								Type:   DiffTypeAdded,
+								Name:   "Audience",
+								Fields: []*FieldDiff{{Type: DiffTypeAdded, Name: "Audience", Old: "", New: "other.io"}},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			// Named identities match by name, so a reorder diffs no identity
+			Name: "Named identities reordered",
+			Old: &Task{
+				Identities: []*WorkloadIdentity{
+					{Name: "a", Audience: []string{"x"}, TTL: time.Hour},
+					{Name: "b", Audience: []string{"y"}, TTL: time.Hour},
+				},
+			},
+			New: &Task{
+				Identities: []*WorkloadIdentity{
+					{Name: "b", Audience: []string{"y"}, TTL: time.Hour},
+					{Name: "a", Audience: []string{"x"}, TTL: time.Hour},
+				},
+			},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
 			},
 		},
 		{

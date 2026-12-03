@@ -139,6 +139,7 @@ func TestConfig_Merge(t *testing.T) {
 		Server: &ServerConfig{
 			Enabled:                false,
 			AuthoritativeRegion:    "global",
+			OIDCIssuer:             "https://one.example.invalid",
 			BootstrapExpect:        1,
 			DataDir:                "/tmp/data1",
 			ProtocolVersion:        1,
@@ -345,6 +346,7 @@ func TestConfig_Merge(t *testing.T) {
 		Server: &ServerConfig{
 			Enabled:                true,
 			AuthoritativeRegion:    "global2",
+			OIDCIssuer:             "https://two.example.invalid",
 			BootstrapExpect:        2,
 			DataDir:                "/tmp/data2",
 			ProtocolVersion:        2,

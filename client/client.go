@@ -1311,6 +1311,7 @@ func (c *Client) restoreState() error {
 			ServiceRegWrapper:   c.serviceRegWrapper,
 			CheckStore:          c.checkStore,
 			RPCClient:           c,
+			RenewIdentities:     c.renewIdentities,
 			Getter:              c.getter,
 		}
 
@@ -2822,6 +2823,7 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 		ServiceRegWrapper:   c.serviceRegWrapper,
 		CheckStore:          c.checkStore,
 		RPCClient:           c,
+		RenewIdentities:     c.renewIdentities,
 		Getter:              c.getter,
 	}
 
@@ -2914,9 +2916,9 @@ func (c *Client) deriveToken(alloc *structs.Allocation, taskNames []string, vcli
 	// Derive the tokens
 	// namespace is handled via nomad/vault
 	var resp structs.DeriveVaultTokenResponse
-	if err := c.RPC("Node.DeriveVaultToken", &req, &resp); err != nil {
+	if err := c.callAllocTokenRPC("Node.DeriveVaultToken", &req, &resp); err != nil {
 		vlogger.Error("error making derive token RPC", "error", err)
-		return nil, fmt.Errorf("DeriveVaultToken RPC failed: %v", err)
+		return nil, err
 	}
 	if resp.Error != nil {
 		vlogger.Error("error deriving vault tokens", "error", resp.Error)
@@ -2993,9 +2995,9 @@ func (c *Client) deriveSIToken(alloc *structs.Allocation, taskNames []string) (m
 
 	// Nicely ask Nomad Server for the tokens.
 	var resp structs.DeriveSITokenResponse
-	if err := c.RPC("Node.DeriveSIToken", &req, &resp); err != nil {
+	if err := c.callAllocTokenRPC("Node.DeriveSIToken", &req, &resp); err != nil {
 		c.logger.Error("error making derive token RPC", "error", err)
-		return nil, fmt.Errorf("DeriveSIToken RPC failed: %v", err)
+		return nil, err
 	}
 	if err := resp.Error; err != nil {
 		c.logger.Error("error deriving SI tokens", "error", err)
@@ -3017,6 +3019,39 @@ func (c *Client) deriveSIToken(alloc *structs.Allocation, taskNames []string) (m
 
 	m := maps.Clone(resp.Tokens)
 	return m, nil
+}
+
+// renewIdentities asks the servers to re-sign the named identity tokens refs
+// lists for tasks of alloc, and returns the new tokens.
+func (c *Client) renewIdentities(alloc *structs.Allocation, refs []*structs.WorkloadIdentityRef) ([]*structs.SignedWorkloadIdentity, error) {
+	req := &structs.RenewWorkloadIdentitiesRequest{
+		NodeID:     c.NodeID(),
+		SecretID:   c.secretNodeID(),
+		AllocID:    alloc.ID,
+		Identities: refs,
+		WriteRequest: structs.WriteRequest{
+			Region:    c.Region(),
+			AuthToken: c.secretNodeID(),
+		},
+	}
+
+	var resp structs.RenewWorkloadIdentitiesResponse
+	if err := c.callAllocTokenRPC("Node.RenewWorkloadIdentities", req, &resp); err != nil {
+		return nil, err
+	}
+	if resp.Error != nil {
+		return nil, structs.NewWrappedServerError(resp.Error)
+	}
+	return resp.Tokens, nil
+}
+
+// callAllocTokenRPC makes a token RPC on behalf of an allocation. Failing to
+// reach a server is recoverable so task hooks retry instead of killing the task.
+func (c *Client) callAllocTokenRPC(method string, args, reply any) error {
+	if err := c.RPC(method, args, reply); err != nil {
+		return structs.NewRecoverableError(fmt.Errorf("%s RPC failed: %v", method, err), true)
+	}
+	return nil
 }
 
 // verifiedTasks asserts each task in taskNames actually exists in the given alloc,

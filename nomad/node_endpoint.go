@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,7 +21,6 @@ import (
 	vapi "github.com/hashicorp/vault/api"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/hashicorp/raft"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/state"
@@ -1827,59 +1827,20 @@ func (n *Node) DeriveVaultToken(args *structs.DeriveVaultTokenRequest, reply *st
 	defer metrics.MeasureSince([]string{"nomad", "client", "derive_vault_token"}, time.Now())
 
 	// Verify the arguments
-	if args.NodeID == "" {
-		setError(fmt.Errorf("missing node ID"), false)
-		return nil
-	}
-	if args.SecretID == "" {
-		setError(fmt.Errorf("missing node SecretID"), false)
-		return nil
-	}
-	if args.AllocID == "" {
-		setError(fmt.Errorf("missing allocation ID"), false)
-		return nil
-	}
 	if len(args.Tasks) == 0 {
 		setError(fmt.Errorf("no tasks specified"), false)
 		return nil
 	}
 
-	// Verify the following:
-	// * The Node exists and has the correct SecretID
-	// * The Allocation exists on the specified Node
-	// * The Allocation contains the given tasks and they each require Vault
-	//   tokens
+	// Verify the node and allocation, then that the given tasks require Vault tokens
 	snap, err := n.srv.fsm.State().Snapshot()
 	if err != nil {
 		setError(err, false)
 		return nil
 	}
-	ws := memdb.NewWatchSet()
-	node, err := snap.NodeByID(ws, args.NodeID)
+	alloc, err := validateNodeAllocRequest(snap, args.NodeID, args.SecretID, args.AllocID)
 	if err != nil {
 		setError(err, false)
-		return nil
-	}
-	if node == nil {
-		setError(fmt.Errorf("Node %q does not exist", args.NodeID), false)
-		return nil
-	}
-	if node.SecretID != args.SecretID {
-		setError(fmt.Errorf("SecretID mismatch"), false)
-		return nil
-	}
-
-	alloc, err := snap.AllocByID(ws, args.AllocID)
-	if err != nil {
-		setError(err, false)
-		return nil
-	}
-	if alloc == nil {
-		setError(fmt.Errorf("Allocation %q does not exist", args.AllocID), false)
-		return nil
-	}
-	if alloc.NodeID != args.NodeID {
-		setError(fmt.Errorf("Allocation %q not running on Node %q", args.AllocID, args.NodeID), false)
 		return nil
 	}
 	if alloc.ClientTerminalStatus() {
@@ -2007,15 +1968,7 @@ func (n *Node) DeriveVaultToken(args *structs.DeriveVaultTokenRequest, reply *st
 	_, index, err := n.srv.raftApply(structs.VaultAccessorRegisterRequestType, &req)
 	if err != nil {
 		n.logger.Error("registering Vault accessors for alloc failed", "alloc_id", alloc.ID, "error", err)
-
-		// Determine if we can recover from the error
-		retry := false
-		switch err {
-		case raft.ErrNotLeader, raft.ErrLeadershipLost, raft.ErrRaftShutdown, raft.ErrEnqueueTimeout:
-			retry = true
-		}
-
-		setError(err, retry)
+		setError(err, isRaftRetryable(err))
 		return nil
 	}
 
@@ -2068,42 +2021,15 @@ func (n *Node) DeriveSIToken(args *structs.DeriveSITokenRequest, reply *structs.
 		return nil
 	}
 
-	// Verify the following:
-	// * The Node exists and has the correct SecretID.
-	// * The Allocation exists on the specified Node.
-	// * The Allocation contains the given tasks, and each task requires a
-	//   SI token.
-
+	// Verify the node and allocation, then that each given task requires a SI token
 	snap, err := n.srv.fsm.State().Snapshot()
 	if err != nil {
 		setError(err, false)
 		return nil
 	}
-	node, err := snap.NodeByID(nil, args.NodeID)
+	alloc, err := validateNodeAllocRequest(snap, args.NodeID, args.SecretID, args.AllocID)
 	if err != nil {
 		setError(err, false)
-		return nil
-	}
-	if node == nil {
-		setError(fmt.Errorf("Node %q does not exist", args.NodeID), false)
-		return nil
-	}
-	if node.SecretID != args.SecretID {
-		setError(errors.New("SecretID mismatch"), false)
-		return nil
-	}
-
-	alloc, err := snap.AllocByID(nil, args.AllocID)
-	if err != nil {
-		setError(err, false)
-		return nil
-	}
-	if alloc == nil {
-		setError(fmt.Errorf("Allocation %q does not exist", args.AllocID), false)
-		return nil
-	}
-	if alloc.NodeID != args.NodeID {
-		setError(fmt.Errorf("Allocation %q not running on node %q", args.AllocID, args.NodeID), false)
 		return nil
 	}
 	if alloc.TerminalStatus() {
@@ -2129,6 +2055,7 @@ func (n *Node) DeriveSIToken(args *structs.DeriveSITokenRequest, reply *structs.
 			"Requested Consul Service Identity tokens for tasks that are not Connect enabled: %v",
 			strings.Join(notConnect, ", "),
 		), false)
+		return nil
 	}
 
 	// At this point the request is valid and we should contact Consul for tokens.
@@ -2227,14 +2154,7 @@ func (n *Node) DeriveSIToken(args *structs.DeriveSITokenRequest, reply *structs.
 	_, index, err := n.srv.raftApply(structs.ServiceIdentityAccessorRegisterRequestType, &requested)
 	if err != nil {
 		n.logger.Error("registering Service Identity token accessors for alloc failed", "alloc_id", alloc.ID, "error", err)
-
-		// Determine if we can recover from the error
-		retry := false
-		switch err {
-		case raft.ErrNotLeader, raft.ErrLeadershipLost, raft.ErrRaftShutdown, raft.ErrEnqueueTimeout:
-			retry = true
-		}
-		setError(err, retry)
+		setError(err, isRaftRetryable(err))
 		return nil
 	}
 
@@ -2268,6 +2188,125 @@ func taskUsesConnect(task *structs.Task) bool {
 		return false
 	}
 	return task.UsesConnect()
+}
+
+// RenewWorkloadIdentities re-signs named identity tokens for tasks of an
+// allocation on the requesting node and returns them for the client to keep. It
+// writes to Raft only to record a signing key the alloc does not list yet.
+func (n *Node) RenewWorkloadIdentities(args *structs.RenewWorkloadIdentitiesRequest, reply *structs.RenewWorkloadIdentitiesResponse) error {
+	authErr := n.srv.Authenticate(n.ctx, args)
+
+	setError := func(err error, recoverable bool) {
+		re, ok := err.(*structs.RecoverableError)
+		if !ok {
+			re = structs.NewRecoverableError(err, recoverable).(*structs.RecoverableError)
+		}
+		reply.Error = re
+		n.logger.Error("RenewWorkloadIdentities failed", "recoverable", re.IsRecoverable(), "error", err)
+	}
+
+	if done, err := n.srv.forward("Node.RenewWorkloadIdentities", args, args, reply); done {
+		if err != nil {
+			setError(err, structs.IsRecoverable(err) || err == structs.ErrNoLeader)
+		}
+		return nil
+	}
+	n.srv.MeasureRPCRate("node", structs.RateMetricWrite, args)
+	if authErr != nil {
+		return structs.ErrPermissionDenied
+	}
+	defer metrics.MeasureSince([]string{"nomad", "client", "renew_workload_identities"}, time.Now())
+
+	snap, err := n.srv.fsm.State().Snapshot()
+	if err != nil {
+		setError(err, false)
+		return nil
+	}
+	alloc, err := validateNodeAllocRequest(snap, args.NodeID, args.SecretID, args.AllocID)
+	if err != nil {
+		setError(err, false)
+		return nil
+	}
+	if alloc.ClientTerminalStatus() {
+		setError(errors.New("Cannot renew identities for terminal allocation"), false)
+		return nil
+	}
+	if len(args.Identities) == 0 {
+		setError(errors.New("no identities to renew"), false)
+		return nil
+	}
+
+	seen := make(map[structs.WorkloadIdentityRef]bool, len(args.Identities))
+	signed := make([]*structs.SignedWorkloadIdentity, 0, len(args.Identities))
+	var newKeys []string
+	for _, ref := range args.Identities {
+		wi, err := renewableIdentity(alloc, ref)
+		if err != nil {
+			setError(err, false)
+			return nil
+		}
+		// Distinct names bound the request by the identities the job defines
+		if seen[*ref] {
+			setError(fmt.Errorf("renewal request names identity %q of task %q more than once",
+				ref.IdentityName, ref.TaskName), false)
+			return nil
+		}
+		seen[*ref] = true
+		claims := alloc.ToWorkloadIdentityClaims(alloc.Job, ref.TaskName, wi, n.srv.config.OIDCIssuer)
+		token, keyID, err := n.srv.encrypter.SignClaims(claims)
+		if err != nil {
+			setError(err, true)
+			return nil
+		}
+		if !slices.Contains(alloc.SigningKeyIDs, keyID) && !slices.Contains(newKeys, keyID) {
+			newKeys = append(newKeys, keyID)
+		}
+		signed = append(signed, &structs.SignedWorkloadIdentity{WorkloadIdentityRef: *ref, Token: token})
+	}
+
+	// The client keeps renewed tokens, so Raft only learns of a key the alloc does not list yet
+	index := alloc.ModifyIndex
+	if len(newKeys) > 0 {
+		if err := n.srv.checkWorkloadIdentityVersion(); err != nil {
+			setError(err, true)
+			return nil
+		}
+		req := structs.AllocSigningKeysRequest{AllocID: alloc.ID, KeyIDs: newKeys}
+		if _, index, err = n.srv.raftApply(structs.AllocSigningKeysRequestType, &req); err != nil {
+			setError(err, isRaftRetryable(err))
+			return nil
+		}
+	}
+
+	reply.Tokens = signed
+	reply.Index = index
+	return nil
+}
+
+// renewableIdentity looks up the named identity a renewal asks for on the
+// alloc's task and checks that it has a TTL to renew.
+func renewableIdentity(alloc *structs.Allocation, ref *structs.WorkloadIdentityRef) (*structs.WorkloadIdentity, error) {
+	if ref == nil {
+		return nil, errors.New("renewal request names an empty identity")
+	}
+	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
+	if tg == nil {
+		return nil, fmt.Errorf("Allocation %q does not contain TaskGroup %q", alloc.ID, alloc.TaskGroup)
+	}
+	task := tg.LookupTask(ref.TaskName)
+	if task == nil {
+		return nil, fmt.Errorf("Allocation %q does not contain task %q", alloc.ID, ref.TaskName)
+	}
+	for _, wi := range task.Identities {
+		if wi.Name != ref.IdentityName {
+			continue
+		}
+		if wi.TTL <= 0 {
+			return nil, fmt.Errorf("Identity %q of task %q has no TTL to renew", ref.IdentityName, ref.TaskName)
+		}
+		return wi, nil
+	}
+	return nil, fmt.Errorf("Task %q has no identity %q", ref.TaskName, ref.IdentityName)
 }
 
 func (n *Node) EmitEvents(args *structs.EmitNodeEventsRequest, reply *structs.EmitNodeEventsResponse) error {

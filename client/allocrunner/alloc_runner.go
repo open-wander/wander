@@ -195,6 +195,8 @@ type allocRunner struct {
 	// hooks to communicate with Nomad Servers.
 	rpcClient config.RPCer
 
+	renewIdentities config.RenewIdentitiesFn
+
 	// serviceRegWrapper is the handler wrapper that is used by service hooks
 	// to perform service and check registration and deregistration.
 	serviceRegWrapper *wrapper.HandlerWrapper
@@ -244,6 +246,7 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 		driverManager:            config.DriverManager,
 		serversContactedCh:       config.ServersContactedCh,
 		rpcClient:                config.RPCClient,
+		renewIdentities:          config.RenewIdentities,
 		serviceRegWrapper:        config.ServiceRegWrapper,
 		checkStore:               config.CheckStore,
 		getter:                   config.Getter,
@@ -294,6 +297,7 @@ func (ar *allocRunner) initTaskRunners(tasks []*structs.Task) error {
 			ConsulProxies:       ar.consulProxiesClient,
 			ConsulSI:            ar.sidsClient,
 			Vault:               ar.vaultClient,
+			RenewIdentities:     ar.renewIdentities,
 			DeviceStatsReporter: ar.deviceStatsReporter,
 			CSIManager:          ar.csiManager,
 			DeviceManager:       ar.devicemanager,

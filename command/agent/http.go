@@ -476,6 +476,10 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.HandleFunc("/v1/agent/schedulers/config", s.wrap(s.AgentSchedulerWorkerConfigRequest))
 	s.mux.HandleFunc("/v1/agent/keyring/", s.wrap(s.KeyringOperationRequest))
 	s.mux.HandleFunc("/v1/agent/health", s.wrap(s.HealthRequest))
+
+	// Standard well-known paths that identity verifiers look up
+	s.mux.HandleFunc("/.well-known/jwks.json", s.wrapNonJSON(s.JWKSRequest))
+	s.mux.HandleFunc("/.well-known/openid-configuration", s.wrapNonJSON(s.OIDCDiscoveryRequest))
 	s.mux.HandleFunc("/v1/agent/host", s.wrap(s.AgentHostRequest))
 
 	// Register our service registration handlers.

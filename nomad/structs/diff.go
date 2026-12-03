@@ -560,6 +560,11 @@ func (t *Task) Diff(other *Task, contextual bool) (*TaskDiff, error) {
 		diff.Objects = append(diff.Objects, idDiffs)
 	}
 
+	// Named identity diffs, matched by name
+	diff.Objects = append(diff.Objects, keyedObjectDiffs(t.Identities, other.Identities,
+		func(wi *WorkloadIdentity) string { return wi.Name },
+		func(o, n *WorkloadIdentity) *ObjectDiff { return idDiff(o, n, contextual) })...)
+
 	return diff, nil
 }
 
@@ -2455,9 +2460,11 @@ func idDiff(oldWI, newWI *WorkloadIdentity, contextual bool) *ObjectDiff {
 	if reflect.DeepEqual(oldWI, newWI) {
 		return nil
 	} else if oldWI == nil {
+		oldWI = &WorkloadIdentity{}
 		diff.Type = DiffTypeAdded
 		newPrimitiveFlat = flatmap.Flatten(newWI, nil, true)
 	} else if newWI == nil {
+		newWI = &WorkloadIdentity{}
 		diff.Type = DiffTypeDeleted
 		oldPrimitiveFlat = flatmap.Flatten(oldWI, nil, true)
 	} else {
@@ -2469,7 +2476,44 @@ func idDiff(oldWI, newWI *WorkloadIdentity, contextual bool) *ObjectDiff {
 	// Diff the primitive fields.
 	diff.Fields = fieldDiffs(oldPrimitiveFlat, newPrimitiveFlat, contextual)
 
+	if setDiff := stringSetDiff(oldWI.Audience, newWI.Audience, "Audience", contextual); setDiff != nil {
+		diff.Objects = append(diff.Objects, setDiff)
+	}
+
 	return diff
+}
+
+// keyedObjectDiffs diffs two lists whose entries are matched by key, so a
+// reordered list is not a change. Diffs come back sorted by key, and keys whose
+// entries are unchanged are left out.
+func keyedObjectDiffs[T any](old, new []T, key func(T) string, diffOne func(old, new T) *ObjectDiff) []*ObjectDiff {
+	oldByKey := make(map[string]T, len(old))
+	for _, o := range old {
+		oldByKey[key(o)] = o
+	}
+	newByKey := make(map[string]T, len(new))
+	for _, n := range new {
+		newByKey[key(n)] = n
+	}
+
+	keys := make([]string, 0, len(oldByKey)+len(newByKey))
+	for k := range oldByKey {
+		keys = append(keys, k)
+	}
+	for k := range newByKey {
+		if _, ok := oldByKey[k]; !ok {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+
+	var diffs []*ObjectDiff
+	for _, k := range keys {
+		if d := diffOne(oldByKey[k], newByKey[k]); d != nil {
+			diffs = append(diffs, d)
+		}
+	}
+	return diffs
 }
 
 // ObjectDiff contains the diff of two generic objects.

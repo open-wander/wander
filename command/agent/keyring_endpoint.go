@@ -87,6 +87,11 @@ func (s *HTTPServer) keyringDeleteRequest(resp http.ResponseWriter, req *http.Re
 
 	args := structs.KeyringDeleteRootKeyRequest{KeyID: keyID}
 	s.parseWriteRequest(req, &args.WriteRequest)
+	force, err := parseBool(req, "force")
+	if err != nil {
+		return nil, err
+	}
+	args.Force = force != nil && *force
 
 	var out structs.KeyringDeleteRootKeyResponse
 	if err := s.agent.RPC("Keyring.Delete", &args, &out); err != nil {

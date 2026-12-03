@@ -9,7 +9,8 @@ description: |
 
 The `operator root keyring remove` command removes an encryption key from the
 cluster. This operation may only be performed on keys that are not the active
-key.
+key. A key that still encrypts variables, or that signed workload identities
+held by live allocations, is only removed with `-force`.
 
 If ACLs are enabled, this command requires a management token.
 
@@ -22,6 +23,13 @@ nomad operator root keyring remove [options] <key ID>
 ## General Options
 
 @include 'general_options.mdx'
+
+## Remove Options
+
+- `-force`: Remove the key even while it encrypts variables or signed workload
+    identities that live allocations still hold. Those variables can no longer
+    be read and those identities no longer verify. Rotate with `-full` first to
+    move variables to the new key.
 
 ## Examples
 

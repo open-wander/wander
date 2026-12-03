@@ -6,8 +6,11 @@ package nomad
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
+
+	jwt "github.com/golang-jwt/jwt/v5"
 
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/raft"
@@ -440,7 +443,7 @@ func TestPlanApply_signAllocIdentities(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 
-			err := signAllocIdentities(tc.signer, job, allocs)
+			err := signAllocIdentities(tc.signer, job, allocs, "")
 
 			if tc.expectErr != nil {
 				must.Error(t, err)
@@ -451,7 +454,7 @@ func TestPlanApply_signAllocIdentities(t *testing.T) {
 				must.MapLen(t, 1, allocs[0].SignedIdentities)
 				// we should always keep the first signing
 				must.Eq(t, "first-token", allocs[0].SignedIdentities[taskName])
-				must.Eq(t, "first-key", allocs[0].SigningKeyID)
+				must.Eq(t, []string{"first-key"}, allocs[0].SigningKeyIDs)
 			}
 
 			must.Len(t, tc.callNum, tc.signer.calls, must.Sprint("unexpected call count"))
@@ -466,6 +469,88 @@ func TestPlanApply_signAllocIdentities(t *testing.T) {
 
 		})
 	}
+}
+
+// TestPlanApply_signAllocIdentities_MissingGroup signs identities for an alloc
+// whose task group is not in its job. Signing must return an error naming the
+// group and sign nothing.
+func TestPlanApply_signAllocIdentities_MissingGroup(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mockAlloc()
+	alloc.TaskGroup = "not-in-job"
+	signer := &mockSigner{nextToken: "token", nextKeyID: "key"}
+
+	err := signAllocIdentities(signer, alloc.Job, []*structs.Allocation{alloc}, "")
+	must.ErrorContains(t, err, "not-in-job")
+	must.SliceEmpty(t, signer.calls)
+}
+
+// TestPlanApply_signAllocIdentities_Named signs an alloc whose task has a default
+// and two named identities, with an issuer configured. The default token must
+// land in SignedIdentities and each named token in SignedNamedIdentities, each
+// signed claim must carry its identity's subject and audience and the issuer, and
+// signing again must sign nothing.
+func TestPlanApply_signAllocIdentities_Named(t *testing.T) {
+	ci.Parallel(t)
+
+	const issuer = "https://wander.example.invalid"
+	alloc := mockAlloc()
+	job := alloc.Job
+	task := job.TaskGroups[0].Tasks[0]
+	task.Identity = &structs.WorkloadIdentity{Name: "default", Audience: []string{"nomadproject.io"}}
+	task.Identities = []*structs.WorkloadIdentity{
+		{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+		{Name: "reporter", Audience: []string{"reporter.example"}, TTL: 10 * time.Minute},
+	}
+	signer := &mockSigner{nextToken: "token", nextKeyID: "key"}
+
+	must.NoError(t, signAllocIdentities(signer, job, []*structs.Allocation{alloc}, issuer))
+	must.Eq(t, "token", alloc.SignedIdentities[task.Name])
+	must.Eq(t, map[string]map[string]string{
+		task.Name: {"vault_default": "token", "reporter": "token"},
+	}, alloc.SignedNamedIdentities)
+
+	subjectPrefix := strings.Join([]string{job.Region, alloc.Namespace, alloc.JobID, alloc.TaskGroup, task.Name, ""}, ":")
+	audiences := map[string]jwt.ClaimStrings{}
+	for _, claims := range signer.calls {
+		must.Eq(t, issuer, claims.Issuer)
+		must.StrHasPrefix(t, subjectPrefix, claims.Subject)
+		audiences[strings.TrimPrefix(claims.Subject, subjectPrefix)] = claims.Audience
+	}
+	must.Eq(t, map[string]jwt.ClaimStrings{
+		"default":       {"nomadproject.io"},
+		"vault_default": {"vault.io"},
+		"reporter":      {"reporter.example"},
+	}, audiences)
+
+	signer.calls = nil
+	must.NoError(t, signAllocIdentities(signer, job, []*structs.Allocation{alloc}, issuer))
+	must.SliceEmpty(t, signer.calls)
+}
+
+// TestPlanApply_signAllocIdentities_SigningKeyIDs signs an alloc with key A, then
+// adds a named identity signed with key B and another signed with key A. The
+// alloc must list keys A and B once each, in signing order.
+func TestPlanApply_signAllocIdentities_SigningKeyIDs(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mockAlloc()
+	job := alloc.Job
+	task := job.TaskGroups[0].Tasks[0]
+	allocs := []*structs.Allocation{alloc}
+	signer := &mockSigner{nextToken: "token-a", nextKeyID: "key-a"}
+	must.NoError(t, signAllocIdentities(signer, job, allocs, ""))
+
+	task.Identities = []*structs.WorkloadIdentity{{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour}}
+	signer.nextToken, signer.nextKeyID = "token-b", "key-b"
+	must.NoError(t, signAllocIdentities(signer, job, allocs, ""))
+
+	task.Identities = append(task.Identities, &structs.WorkloadIdentity{Name: "reporter", Audience: []string{"x"}, TTL: time.Hour})
+	signer.nextToken, signer.nextKeyID = "token-c", "key-a"
+	must.NoError(t, signAllocIdentities(signer, job, allocs, ""))
+
+	must.Eq(t, []string{"key-a", "key-b"}, alloc.SigningKeyIDs)
 }
 
 func TestPlanApply_EvalPlan_Simple(t *testing.T) {

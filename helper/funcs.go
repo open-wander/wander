@@ -492,3 +492,28 @@ func Merge[T comparable](a, b T) T {
 	}
 	return a
 }
+
+// RenewalTime returns how long to wait before renewing a credential with the
+// given lease left: half of it, varied by up to 10 seconds either way through
+// dice, such as rand.Intn, once that half is 30 seconds or more.
+func RenewalTime(dice func(int) int, lease time.Duration) time.Duration {
+	renew := lease / 2
+	if renew < 30*time.Second {
+		return renew
+	}
+	const jitter = 10
+	return renew - jitter*time.Second + time.Duration(dice(jitter*2))*time.Second
+}
+
+// ExponentialBackoff returns how long to wait before retry number attempt,
+// counting from zero: baseline times four to the attempt, capped at limit.
+func ExponentialBackoff(baseline, limit time.Duration, attempt int) time.Duration {
+	backoff := baseline
+	for range attempt {
+		if backoff >= limit/4 {
+			return limit
+		}
+		backoff *= 4
+	}
+	return min(backoff, limit)
+}

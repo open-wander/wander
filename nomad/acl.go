@@ -4,6 +4,7 @@
 package nomad
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net"
@@ -248,6 +249,11 @@ func (s *Server) VerifyClaim(token string) (*structs.IdentityClaims, error) {
 	// the claims for terminal allocs are always treated as expired
 	if alloc.ClientTerminalStatus() {
 		return nil, fmt.Errorf("allocation is terminal")
+	}
+
+	// Only the default identity token the alloc holds authenticates
+	if subtle.ConstantTimeCompare([]byte(alloc.SignedIdentities[claims.TaskName]), []byte(token)) != 1 {
+		return nil, fmt.Errorf("token is not the allocation's default identity")
 	}
 
 	return claims, nil

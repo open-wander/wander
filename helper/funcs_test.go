@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/go-set"
 	"github.com/shoenig/test/must"
@@ -482,4 +483,61 @@ func Test_SliceSetEq(t *testing.T) {
 		b := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 		must.True(t, SliceSetEq(a, b))
 	})
+}
+
+// TestRenewalTime_Long renews leases whose half is 30 seconds or more with the
+// dice at both ends. The wait must be half the lease, varied by the dice within
+// 10 seconds either way.
+func TestRenewalTime_Long(t *testing.T) {
+	highRoller := func(n int) int { return n - 1 }
+	lowRoller := func(int) int { return 0 }
+
+	must.Eq(t, 39*time.Second, RenewalTime(highRoller, time.Minute))
+	must.Eq(t, 20*time.Second, RenewalTime(lowRoller, time.Minute))
+
+	must.Eq(t, 309*time.Second, RenewalTime(highRoller, 10*time.Minute))
+	must.Eq(t, 290*time.Second, RenewalTime(lowRoller, 10*time.Minute))
+
+	const days3 = 72 * time.Hour
+	must.Eq(t, days3/2+9*time.Second, RenewalTime(highRoller, days3))
+	must.Eq(t, days3/2-10*time.Second, RenewalTime(lowRoller, days3))
+}
+
+// TestRenewalTime_Short renews leases whose half is under 30 seconds, down to
+// under a second. The wait must be exactly half the lease, without rolling the
+// dice.
+func TestRenewalTime_Short(t *testing.T) {
+	dice := func(int) int {
+		t.Fatal("dice should not have been called")
+		return 0
+	}
+
+	must.Eq(t, 29*time.Second, RenewalTime(dice, 58*time.Second))
+	must.Eq(t, 15*time.Second, RenewalTime(dice, 30*time.Second))
+	must.Eq(t, time.Second, RenewalTime(dice, 2*time.Second))
+	must.Eq(t, 950*time.Millisecond, RenewalTime(dice, 1900*time.Millisecond))
+}
+
+// TestExponentialBackoff computes the wait before each retry with a 5 second
+// baseline and a 3 minute limit. Each wait must be four times the last until it
+// reaches the limit, and stay at the limit however many retries follow.
+func TestExponentialBackoff(t *testing.T) {
+	cases := []struct {
+		attempt int
+		want    time.Duration
+	}{
+		{attempt: 0, want: 5 * time.Second},
+		{attempt: 1, want: 20 * time.Second},
+		{attempt: 2, want: 80 * time.Second},
+		{attempt: 3, want: 3 * time.Minute},
+		{attempt: 16, want: 3 * time.Minute},
+		{attempt: 17, want: 3 * time.Minute},
+		{attempt: 32, want: 3 * time.Minute},
+		{attempt: 100, want: 3 * time.Minute},
+	}
+	for _, tc := range cases {
+		t.Run(fmt.Sprint(tc.attempt), func(t *testing.T) {
+			must.Eq(t, tc.want, ExponentialBackoff(5*time.Second, 3*time.Minute, tc.attempt))
+		})
+	}
 }

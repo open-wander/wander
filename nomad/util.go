@@ -4,6 +4,7 @@
 package nomad
 
 import (
+	"errors"
 	"fmt"
 	"math/rand"
 	"net"
@@ -13,6 +14,7 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 	version "github.com/hashicorp/go-version"
+	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
@@ -316,6 +318,50 @@ func getAlloc(state AllocGetter, allocID string) (*structs.Allocation, error) {
 	}
 
 	return alloc, nil
+}
+
+// validateNodeAllocRequest checks a request a client node makes for one of its
+// allocations: the IDs are set, the node exists with a matching secret, and the
+// allocation exists on that node. It returns the allocation.
+func validateNodeAllocRequest(snap *state.StateSnapshot, nodeID, secretID, allocID string) (*structs.Allocation, error) {
+	switch {
+	case nodeID == "":
+		return nil, fmt.Errorf("missing node ID")
+	case secretID == "":
+		return nil, fmt.Errorf("missing node SecretID")
+	case allocID == "":
+		return nil, fmt.Errorf("missing allocation ID")
+	}
+
+	node, err := snap.NodeByID(nil, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	if node == nil {
+		return nil, fmt.Errorf("Node %q does not exist", nodeID)
+	}
+	if node.SecretID != secretID {
+		return nil, fmt.Errorf("SecretID mismatch")
+	}
+
+	alloc, err := snap.AllocByID(nil, allocID)
+	if err != nil {
+		return nil, err
+	}
+	if alloc == nil {
+		return nil, fmt.Errorf("Allocation %q does not exist", allocID)
+	}
+	if alloc.NodeID != nodeID {
+		return nil, fmt.Errorf("Allocation %q not running on Node %q", allocID, nodeID)
+	}
+	return alloc, nil
+}
+
+// isRaftRetryable reports whether a Raft apply failed for a reason a client can
+// retry past: lost leadership, a shutting down server or a full apply queue.
+func isRaftRetryable(err error) bool {
+	return errors.Is(err, raft.ErrNotLeader) || errors.Is(err, raft.ErrLeadershipLost) ||
+		errors.Is(err, raft.ErrRaftShutdown) || errors.Is(err, raft.ErrEnqueueTimeout)
 }
 
 // tlsCertificateLevel represents a role level for mTLS certificates.

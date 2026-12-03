@@ -4,6 +4,7 @@
 package client
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -2158,4 +2159,77 @@ func TestClient_AllocPrerunErrorDuringRestore(t *testing.T) {
 	}
 	must.Eq(t, expectEvents, actual)
 	test.StrContains(t, ts.Events[3].DisplayMessage, allocrunner.ErrFailHookError.Error())
+}
+
+// failingTokenRPC passes every RPC to the server except the token calls, which
+// fail the way they do when no server answers.
+type failingTokenRPC struct {
+	srv config.RPCHandler
+}
+
+// RPC fails the Vault and SI token derive calls and the identity renewal call,
+// and forwards everything else. The failure carries no server error, like a
+// broken connection.
+func (f failingTokenRPC) RPC(method string, args, reply any) error {
+	switch method {
+	case "Node.DeriveVaultToken", "Node.DeriveSIToken", "Node.RenewWorkloadIdentities":
+		return errors.New("synthetic: no server answered")
+	}
+	return f.srv.RPC(method, args, reply)
+}
+
+// TestClient_TokenRPCs_FailureRecoverable derives Vault and SI tokens and renews
+// identities while the token RPCs fail as if no server answered. Each call must
+// return a recoverable error, so the task hooks retry instead of killing the
+// task.
+func TestClient_TokenRPCs_FailureRecoverable(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, _, cleanupS1 := testServer(t, nil)
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+
+	c1, cleanupC1 := TestClient(t, func(c *config.Config) {
+		c.RPCHandler = failingTokenRPC{srv: s1}
+	})
+	defer cleanupC1()
+
+	alloc := mock.Alloc()
+	task := alloc.Job.TaskGroups[0].Tasks[0].Name
+
+	_, err := c1.deriveToken(alloc, []string{task}, nil)
+	must.Error(t, err)
+	must.True(t, structs.IsRecoverable(err), must.Sprintf("vault derive error not recoverable: %v", err))
+
+	_, err = c1.deriveSIToken(alloc, []string{task})
+	must.Error(t, err)
+	must.True(t, structs.IsRecoverable(err), must.Sprintf("SI derive error not recoverable: %v", err))
+
+	_, err = c1.renewIdentities(alloc, []*structs.WorkloadIdentityRef{{TaskName: task, IdentityName: "vault_default"}})
+	must.Error(t, err)
+	must.True(t, structs.IsRecoverable(err), must.Sprintf("identity renewal error not recoverable: %v", err))
+}
+
+// TestClient_RenewIdentities_ServerError renews an identity of an alloc the
+// servers don't have, from a registered client. The call must return the
+// server's not recoverable error naming the alloc, which also shows the request
+// carried the node's ID and secret.
+func TestClient_RenewIdentities_ServerError(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, _, cleanupS1 := testServer(t, nil)
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+
+	c1, cleanupC1 := TestClient(t, func(c *config.Config) {
+		c.RPCHandler = s1
+	})
+	defer cleanupC1()
+	testutil.WaitForClient(t, s1.RPC, c1.NodeID(), c1.Region())
+
+	alloc := mock.Alloc()
+	refs := []*structs.WorkloadIdentityRef{{TaskName: alloc.Job.TaskGroups[0].Tasks[0].Name, IdentityName: "vault_default"}}
+	_, err := c1.renewIdentities(alloc, refs)
+	must.ErrorContains(t, err, fmt.Sprintf("Allocation %q does not exist", alloc.ID))
+	must.False(t, structs.IsRecoverable(err))
 }

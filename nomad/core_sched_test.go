@@ -2529,6 +2529,323 @@ func TestCoreScheduler_CSIBadState_ClaimGC(t *testing.T) {
 
 }
 
+// TestCoreScheduler_RootKeyRotate_DefaultThreshold makes the active root key 31
+// days old under the default 720h rotation threshold and runs the rotation
+// core job. The job must rotate: a new key becomes active.
+func TestCoreScheduler_RootKeyRotate_DefaultThreshold(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+	must.Eq(t, 720*time.Hour, srv.config.RootKeyRotationThreshold)
+
+	store := srv.fsm.State()
+	old := structs.NewRootKeyMeta()
+	old.CreateTime = time.Now().Add(-31 * 24 * time.Hour).UTC().UnixNano()
+	old.SetActive()
+	must.NoError(t, store.UpsertRootKeyMeta(1000, old, false))
+
+	snap, err := store.Snapshot()
+	must.NoError(t, err)
+	c := NewCoreScheduler(srv, snap).(*CoreScheduler)
+	eval := srv.coreJobEval(structs.CoreJobRootKeyRotateOrGC, 2000)
+
+	rotated, err := c.rootKeyRotate(eval)
+	must.NoError(t, err)
+	must.True(t, rotated)
+
+	active, err := store.GetActiveRootKeyMeta(nil)
+	must.NoError(t, err)
+	must.NotEq(t, old.KeyID, active.KeyID)
+}
+
+// TestCoreScheduler_RootKeyRotate_PromotedKeyAge promotes a prepublished key
+// created 20 days ago, under the default 720h threshold, and runs the rotation
+// core job. The job must neither rotate nor prepublish, because the key has
+// only just become active.
+func TestCoreScheduler_RootKeyRotate_PromotedKeyAge(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+	store := srv.fsm.State()
+
+	published, err := structs.NewRootKey(structs.EncryptionAlgorithmAES256GCM)
+	must.NoError(t, err)
+	published.Meta.SetPrepublished()
+	published.Meta.CreateTime = time.Now().Add(-20 * 24 * time.Hour).UTC().UnixNano()
+	must.NoError(t, srv.encrypter.AddKey(published))
+	must.NoError(t, store.UpsertRootKeyMeta(1000, published.Meta, false))
+	_, _, err = srv.promoteRootKey(published.Meta, false, structs.WriteRequest{})
+	must.NoError(t, err)
+
+	snap, err := store.Snapshot()
+	must.NoError(t, err)
+	c := NewCoreScheduler(srv, snap).(*CoreScheduler)
+	eval := srv.coreJobEval(structs.CoreJobRootKeyRotateOrGC, 2000)
+
+	rotated, err := c.rootKeyRotate(eval)
+	must.NoError(t, err)
+	must.False(t, rotated)
+
+	next, err := store.GetPrepublishedRootKeyMeta(nil)
+	must.NoError(t, err)
+	must.Nil(t, next)
+}
+
+// TestCoreScheduler_RootKeyRotate_Prepublish runs the rotation core job against
+// active keys of different ages under the default 720h threshold. Past half the
+// threshold the job must leave one prepublished key and keep the active key;
+// past the full threshold it must promote the prepublished key to active.
+func TestCoreScheduler_RootKeyRotate_Prepublish(t *testing.T) {
+	ci.Parallel(t)
+
+	const day = 24 * time.Hour
+	cases := []struct {
+		name            string
+		activeAge       time.Duration
+		prepublished    bool
+		expectRotated   bool
+		expectPublished bool
+		expectPromoted  bool
+	}{
+		{name: "young key", activeAge: 10 * day},
+		{name: "past half", activeAge: 16 * day, expectPublished: true},
+		{name: "past half already published", activeAge: 16 * day, prepublished: true,
+			expectPublished: true},
+		{name: "past threshold", activeAge: 31 * day, prepublished: true,
+			expectRotated: true, expectPromoted: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, cleanup := TestServer(t, nil)
+			defer cleanup()
+			testutil.WaitForLeader(t, srv.RPC)
+
+			store := srv.fsm.State()
+			active := structs.NewRootKeyMeta()
+			active.CreateTime = time.Now().Add(-tc.activeAge).UTC().UnixNano()
+			active.SetActive()
+			must.NoError(t, store.UpsertRootKeyMeta(1000, active, false))
+
+			var published *structs.RootKeyMeta
+			if tc.prepublished {
+				var err error
+				published, _, err = srv.createRootKey(structs.EncryptionAlgorithmAES256GCM,
+					structs.RootKeyStatePrepublished, false, structs.WriteRequest{})
+				must.NoError(t, err)
+			}
+
+			snap, err := store.Snapshot()
+			must.NoError(t, err)
+			c := NewCoreScheduler(srv, snap).(*CoreScheduler)
+			eval := srv.coreJobEval(structs.CoreJobRootKeyRotateOrGC, 2000)
+
+			rotated, err := c.rootKeyRotate(eval)
+			must.NoError(t, err)
+			must.Eq(t, tc.expectRotated, rotated)
+
+			nowActive, err := store.GetActiveRootKeyMeta(nil)
+			must.NoError(t, err)
+			nowPublished, err := store.GetPrepublishedRootKeyMeta(nil)
+			must.NoError(t, err)
+
+			if tc.expectPromoted {
+				must.Eq(t, published.KeyID, nowActive.KeyID)
+				must.Nil(t, nowPublished)
+				old, err := store.RootKeyMetaByID(nil, active.KeyID)
+				must.NoError(t, err)
+				must.True(t, old.Inactive())
+				return
+			}
+			must.Eq(t, active.KeyID, nowActive.KeyID)
+			must.Eq(t, tc.expectPublished, nowPublished != nil)
+			if published != nil {
+				must.Eq(t, published.KeyID, nowPublished.KeyID)
+			}
+		})
+	}
+}
+
+// TestCoreScheduler_RootKeyGC_KeepsPrepublished inserts an old, unused
+// prepublished key and runs root key GC. The key must survive, since verifiers
+// already hold it and it becomes active at the next rotation.
+func TestCoreScheduler_RootKeyGC_KeepsPrepublished(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+
+	// reset the time table
+	srv.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
+
+	store := srv.fsm.State()
+	published := structs.NewRootKeyMeta()
+	published.SetPrepublished()
+	must.NoError(t, store.UpsertRootKeyMeta(600, published, false))
+
+	tt := srv.fsm.TimeTable()
+	tt.Witness(1000, time.Now().UTC().Add(-1*srv.config.RootKeyGCThreshold))
+
+	snap, err := store.Snapshot()
+	must.NoError(t, err)
+	c := NewCoreScheduler(srv, snap).(*CoreScheduler)
+	eval := srv.coreJobEval(structs.CoreJobRootKeyRotateOrGC, 2000)
+	must.NoError(t, c.rootKeyGC(eval))
+
+	key, err := store.RootKeyMetaByID(nil, published.KeyID)
+	must.NoError(t, err)
+	must.NotNil(t, key)
+}
+
+// TestCoreScheduler_RootKeyGC_HoldsForTTL runs root key GC beside an alloc with
+// a one-hour named identity. A key that stopped signing ten minutes ago stays,
+// since a replaced token it signed may still be valid; keys that stopped two
+// hours ago, or have no recorded stop, are deleted.
+func TestCoreScheduler_RootKeyGC_HoldsForTTL(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+	srv.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
+
+	store := srv.fsm.State()
+	now := time.Now().UTC()
+
+	alloc := mock.Alloc()
+	alloc.ClientStatus = structs.AllocClientStatusRunning
+	alloc.Job.TaskGroups[0].Tasks[0].Identities = []*structs.WorkloadIdentity{
+		{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+	}
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 500, []*structs.Allocation{alloc}))
+
+	recent := structs.NewRootKeyMeta()
+	recent.InactiveTime = now.Add(-10 * time.Minute).UnixNano()
+	must.NoError(t, store.UpsertRootKeyMeta(600, recent, false))
+
+	old := structs.NewRootKeyMeta()
+	old.InactiveTime = now.Add(-2 * time.Hour).UnixNano()
+	must.NoError(t, store.UpsertRootKeyMeta(700, old, false))
+
+	untimed := structs.NewRootKeyMeta()
+	must.NoError(t, store.UpsertRootKeyMeta(800, untimed, false))
+
+	srv.fsm.TimeTable().Witness(1000, now.Add(-1*srv.config.RootKeyGCThreshold))
+
+	snap, err := store.Snapshot()
+	must.NoError(t, err)
+	c := NewCoreScheduler(srv, snap).(*CoreScheduler)
+	must.NoError(t, c.rootKeyGC(srv.coreJobEval(structs.CoreJobRootKeyRotateOrGC, 2000)))
+
+	got, err := store.RootKeyMetaByID(nil, recent.KeyID)
+	must.NoError(t, err)
+	must.NotNil(t, got)
+	got, err = store.RootKeyMetaByID(nil, old.KeyID)
+	must.NoError(t, err)
+	must.Nil(t, got)
+	got, err = store.RootKeyMetaByID(nil, untimed.KeyID)
+	must.NoError(t, err)
+	must.Nil(t, got)
+}
+
+// TestCoreScheduler_RootKeyGC_RotateAndRenew signs an alloc's default token and
+// one-hour named token with key A, rotates to key B and renews the named token,
+// which B signs. GC keeps A in the JWKS while that TTL has not passed since A
+// stopped signing, keeps it after that while the running alloc holds a default
+// token A signed, and deletes it once the alloc has stopped.
+func TestCoreScheduler_RootKeyGC_RotateAndRenew(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+	codec := rpcClient(t, srv)
+	store := srv.fsm.State()
+
+	var keyA *structs.RootKeyMeta
+	testutil.WaitForResult(func() (bool, error) {
+		var err error
+		keyA, err = store.GetActiveRootKeyMeta(nil)
+		return keyA != nil, err
+	}, func(err error) {
+		t.Fatalf("keyring was not initialized: %v", err)
+	})
+
+	node := mock.Node()
+	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 100, node))
+	alloc := mock.Alloc()
+	alloc.NodeID = node.ID
+	alloc.ClientStatus = structs.AllocClientStatusRunning
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Identity = &structs.WorkloadIdentity{Name: structs.WorkloadIdentityDefaultName}
+	task.Identities = []*structs.WorkloadIdentity{{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour}}
+	must.NoError(t, signAllocIdentities(srv.encrypter, alloc.Job, []*structs.Allocation{alloc}, ""))
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 101, []*structs.Allocation{alloc}))
+
+	keyB, _, err := srv.createRootKey(structs.EncryptionAlgorithmAES256GCM, structs.RootKeyStateActive, false, structs.WriteRequest{})
+	must.NoError(t, err)
+	renew := &structs.RenewWorkloadIdentitiesRequest{
+		NodeID:       node.ID,
+		SecretID:     node.SecretID,
+		AllocID:      alloc.ID,
+		Identities:   []*structs.WorkloadIdentityRef{{TaskName: task.Name, IdentityName: "vault_default"}},
+		WriteRequest: structs.WriteRequest{Region: "global"},
+	}
+	var renewResp structs.RenewWorkloadIdentitiesResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", renew, &renewResp))
+	must.Nil(t, renewResp.Error)
+
+	runGC := func() {
+		t.Helper()
+		index, err := store.LatestIndex()
+		must.NoError(t, err)
+		srv.fsm.timetable.table = make([]TimeTableEntry, 1, 10)
+		srv.fsm.TimeTable().Witness(index, time.Now().UTC().Add(-1*srv.config.RootKeyGCThreshold))
+		snap, err := store.Snapshot()
+		must.NoError(t, err)
+		c := NewCoreScheduler(srv, snap).(*CoreScheduler)
+		must.NoError(t, c.rootKeyGC(srv.coreJobEval(structs.CoreJobRootKeyRotateOrGC, index+1)))
+	}
+	published := func() bool {
+		t.Helper()
+		meta, err := store.RootKeyMetaByID(nil, keyA.KeyID)
+		must.NoError(t, err)
+		return meta != nil
+	}
+
+	stored, err := store.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.SliceContainsAll(t, []string{keyA.KeyID, keyB.KeyID}, stored.SigningKeyIDs)
+	runGC()
+	must.True(t, published(), must.Sprint("key A was deleted before the renewed token's TTL passed"))
+
+	retired, err := store.RootKeyMetaByID(nil, keyA.KeyID)
+	must.NoError(t, err)
+	retired = retired.Copy()
+	retired.InactiveTime = time.Now().Add(-2 * time.Hour).UnixNano()
+	index, err := store.LatestIndex()
+	must.NoError(t, err)
+	must.NoError(t, store.UpsertRootKeyMeta(index+1, retired, false))
+	runGC()
+	must.True(t, published(), must.Sprint("key A was deleted while a running alloc holds a default token it signed"))
+
+	stopped := stored.Copy()
+	stopped.DesiredStatus = structs.AllocDesiredStatusStop
+	index, err = store.LatestIndex()
+	must.NoError(t, err)
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, index+1, []*structs.Allocation{stopped}))
+	stopped = stopped.Copy()
+	stopped.ClientStatus = structs.AllocClientStatusComplete
+	must.NoError(t, store.UpdateAllocsFromClient(structs.MsgTypeTestSetup, index+2, []*structs.Allocation{stopped}))
+	runGC()
+	must.False(t, published(), must.Sprint("key A outlived its last alloc and the TTL"))
+}
+
 // TestCoreScheduler_RootKeyGC exercises root key GC
 func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	ci.Parallel(t)
@@ -2573,7 +2890,7 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	// insert the allocation using key3
 	alloc := mock.Alloc()
 	alloc.ClientStatus = structs.AllocClientStatusRunning
-	alloc.SigningKeyID = key3.KeyID
+	alloc.SigningKeyIDs = []string{key3.KeyID}
 	require.NoError(t, store.UpsertAllocs(
 		structs.MsgTypeTestSetup, 850, []*structs.Allocation{alloc}))
 
@@ -2586,7 +2903,7 @@ func TestCoreScheduler_RootKeyGC(t *testing.T) {
 	alloc2 := mock.Alloc()
 	alloc2.ClientStatus = structs.AllocClientStatusFailed
 	alloc2.DesiredStatus = structs.AllocDesiredStatusStop
-	alloc2.SigningKeyID = key4.KeyID
+	alloc2.SigningKeyIDs = []string{key4.KeyID}
 	require.NoError(t, store.UpsertAllocs(
 		structs.MsgTypeTestSetup, 950, []*structs.Allocation{alloc2}))
 

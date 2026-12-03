@@ -32,13 +32,7 @@ const (
 // does not touch the volumes table. An index of zero means the table has never
 // been written; it is reported as 1 so that blocking clients do not spin.
 func (v *HostVolume) replySetClaimsIndex(reply *structs.QueryMeta) error {
-	if err := v.srv.replySetIndex(state.TableDynamicHostVolumeClaims, reply); err != nil {
-		return err
-	}
-	if reply.Index < 1 {
-		reply.Index = 1
-	}
-	return nil
+	return v.srv.replySetIndexFloor(state.TableDynamicHostVolumeClaims, reply)
 }
 
 // ListClaims returns the sticky claims the token may read. Reading requires

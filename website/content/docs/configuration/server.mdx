@@ -158,6 +158,13 @@ server {
   disallow this server from making any scheduling decisions. This defaults to
   the number of CPU cores.
 
+- `oidc_issuer` `(string: "")` - Specifies the issuer URL that workload identity
+  tokens carry in their `iss` claim, and turns on the
+  `/.well-known/openid-configuration` discovery endpoint. Each server signs
+  with its own setting, so it must be identical on every server in the region;
+  otherwise tokens carry a different issuer depending on which server signed
+  them, and verifiers that check the issuer reject some of them.
+
 - `license_path` `(string: "")` - Specifies the path to load a Nomad Enterprise
   license from. This must be an absolute path
   (ex. `/etc/nomad.d/license.hclic`). The license can also be set by setting

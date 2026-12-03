@@ -31,3 +31,16 @@ func TestWriteFileFor_FallbackIsNotWorldWritable(t *testing.T) {
 	must.NoError(t, err)
 	must.Eq(t, os.FileMode(0o644), stat.Mode().Perm())
 }
+
+// TestWriteFileFor_ReportsBothErrors writes for a user that does not exist to
+// a path whose parent is a regular file, so the owned write and the fallback
+// both fail. The error must name the failed user lookup as well as the failed
+// fallback write.
+func TestWriteFileFor_ReportsBothErrors(t *testing.T) {
+	parent := filepath.Join(t.TempDir(), "file")
+	must.NoError(t, os.WriteFile(parent, nil, 0o600))
+
+	err := WriteFileFor(filepath.Join(parent, "token"), []byte("token"), "doesnotexist")
+	must.ErrorContains(t, err, "unknown user doesnotexist")
+	must.ErrorContains(t, err, "not a directory")
+}

@@ -101,6 +101,7 @@ var basicConfig = &Config{
 	Server: &ServerConfig{
 		Enabled:                   true,
 		AuthoritativeRegion:       "foobar",
+		OIDCIssuer:                "https://wander.example.invalid",
 		BootstrapExpect:           5,
 		DataDir:                   "/tmp/data",
 		RaftProtocol:              3,

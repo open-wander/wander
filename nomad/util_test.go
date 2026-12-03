@@ -4,14 +4,18 @@
 package nomad
 
 import (
+	"errors"
+	"fmt"
 	"net"
 	"reflect"
 	"testing"
 
 	version "github.com/hashicorp/go-version"
+	"github.com/hashicorp/raft"
 	"github.com/hashicorp/serf/serf"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper/uuid"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -296,5 +300,30 @@ func TestMaxUint64(t *testing.T) {
 	}
 	if maxUint64(2, 1) != 2 {
 		t.Fatalf("bad")
+	}
+}
+
+// TestIsRaftRetryable classifies Raft apply errors. Lost leadership, shutdown
+// and a full queue, bare or wrapped, must be retryable, and any other error must
+// not.
+func TestIsRaftRetryable(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "not leader", err: raft.ErrNotLeader, want: true},
+		{name: "leadership lost", err: raft.ErrLeadershipLost, want: true},
+		{name: "shutdown", err: raft.ErrRaftShutdown, want: true},
+		{name: "enqueue timeout", err: raft.ErrEnqueueTimeout, want: true},
+		{name: "wrapped", err: fmt.Errorf("apply: %w", raft.ErrNotLeader), want: true},
+		{name: "other", err: errors.New("encode failed"), want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			must.Eq(t, tc.want, isRaftRetryable(tc.err))
+		})
 	}
 }

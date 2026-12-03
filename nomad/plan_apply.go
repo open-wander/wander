@@ -278,7 +278,7 @@ func (p *planner) applyPlan(plan *structs.Plan, result *structs.PlanResult, snap
 		// to approximate the scheduling time.
 		updateAllocTimestamps(req.AllocsUpdated, now)
 
-		err := signAllocIdentities(p.srv.encrypter, plan.Job, req.AllocsUpdated)
+		err := signAllocIdentities(p.srv.encrypter, plan.Job, req.AllocsUpdated, p.srv.config.OIDCIssuer)
 		if err != nil {
 			return nil, err
 		}
@@ -424,27 +424,63 @@ func updateAllocTimestamps(allocations []*structs.Allocation, timestamp int64) {
 	}
 }
 
-func signAllocIdentities(signer claimSigner, job *structs.Job, allocations []*structs.Allocation) error {
+func signAllocIdentities(signer claimSigner, job *structs.Job, allocations []*structs.Allocation, issuer string) error {
 	for _, alloc := range allocations {
 		if alloc.SignedIdentities == nil {
 			alloc.SignedIdentities = map[string]string{}
 		}
 		tg := job.LookupTaskGroup(alloc.TaskGroup)
+		if tg == nil {
+			return fmt.Errorf("allocation %s names task group %q, which job %s does not have",
+				alloc.ID, alloc.TaskGroup, job.ID)
+		}
 		for _, task := range tg.Tasks {
-			// skip tasks that already have an identity
-			if _, ok := alloc.SignedIdentities[task.Name]; ok {
-				continue
-			}
-			claims := alloc.ToTaskIdentityClaims(job, task.Name)
-			token, keyID, err := signer.SignClaims(claims)
-			if err != nil {
+			if err := signTaskIdentities(signer, job, alloc, task, issuer); err != nil {
 				return err
 			}
-			alloc.SignedIdentities[task.Name] = token
-			alloc.SigningKeyID = keyID
 		}
 	}
 	return nil
+}
+
+// signTaskIdentities signs each identity of one task in an alloc that has no
+// token yet, storing the default token and each named token on the alloc.
+func signTaskIdentities(signer claimSigner, job *structs.Job, alloc *structs.Allocation, task *structs.Task, issuer string) error {
+	if _, ok := alloc.SignedIdentities[task.Name]; !ok {
+		token, keyID, err := signer.SignClaims(alloc.ToWorkloadIdentityClaims(job, task.Name, task.Identity, issuer))
+		if err != nil {
+			return err
+		}
+		alloc.SignedIdentities[task.Name] = token
+		recordSigningKey(alloc, keyID)
+	}
+
+	for _, wi := range task.Identities {
+		if _, ok := alloc.SignedNamedIdentities[task.Name][wi.Name]; ok {
+			continue
+		}
+		token, keyID, err := signer.SignClaims(alloc.ToWorkloadIdentityClaims(job, task.Name, wi, issuer))
+		if err != nil {
+			return err
+		}
+		if alloc.SignedNamedIdentities == nil {
+			alloc.SignedNamedIdentities = make(map[string]map[string]string)
+		}
+		if alloc.SignedNamedIdentities[task.Name] == nil {
+			alloc.SignedNamedIdentities[task.Name] = make(map[string]string, len(task.Identities))
+		}
+		alloc.SignedNamedIdentities[task.Name][wi.Name] = token
+		recordSigningKey(alloc, keyID)
+	}
+	return nil
+}
+
+// recordSigningKey adds keyID to the keys that signed the alloc's identity
+// tokens, once, so key GC keeps it while the alloc is live.
+func recordSigningKey(alloc *structs.Allocation, keyID string) {
+	if !slices.Contains(alloc.SigningKeyIDs, keyID) {
+		alloc.SigningKeyIDs = append(alloc.SigningKeyIDs, keyID)
+	}
 }
 
 // asyncPlanWait is used to apply and respond to a plan async. On successful

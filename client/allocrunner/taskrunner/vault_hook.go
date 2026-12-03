@@ -12,12 +12,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hashicorp/consul-template/signals"
 	log "github.com/hashicorp/go-hclog"
 
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
+	"github.com/open-wander/wander/client/allocrunner/taskrunner/changemode"
 	ti "github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
 	"github.com/open-wander/wander/client/vaultclient"
+	"github.com/open-wander/wander/helper"
+	"github.com/open-wander/wander/lib/file"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -223,10 +225,7 @@ OUTER:
 			if err := h.writeToken(token); err != nil {
 				errorString := "failed to write Vault token to disk"
 				h.logger.Error(errorString, "error", err)
-				_ = h.lifecycle.Kill(h.ctx,
-					structs.NewTaskEvent(structs.TaskKilling).
-						SetFailsTask().
-						SetDisplayMessage(fmt.Sprintf("Vault %v", errorString)))
+				changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault %v", errorString))
 				return
 			}
 		}
@@ -254,36 +253,8 @@ OUTER:
 		h.future.Set(token)
 
 		if updatedToken {
-			switch h.vaultBlock.ChangeMode {
-			case structs.VaultChangeModeSignal:
-				s, err := signals.Parse(h.vaultBlock.ChangeSignal)
-				if err != nil {
-					h.logger.Error("failed to parse signal", "error", err)
-					_ = h.lifecycle.Kill(h.ctx,
-						structs.NewTaskEvent(structs.TaskKilling).
-							SetFailsTask().
-							SetDisplayMessage(fmt.Sprintf("Vault: failed to parse signal: %v", err)))
-					return
-				}
-
-				event := structs.NewTaskEvent(structs.TaskSignaling).SetTaskSignal(s).SetDisplayMessage("Vault: new Vault token acquired")
-				if err := h.lifecycle.Signal(event, h.vaultBlock.ChangeSignal); err != nil {
-					h.logger.Error("failed to send signal", "error", err)
-					_ = h.lifecycle.Kill(h.ctx,
-						structs.NewTaskEvent(structs.TaskKilling).
-							SetFailsTask().
-							SetDisplayMessage(fmt.Sprintf("Vault: failed to send signal: %v", err)))
-					return
-				}
-			case structs.VaultChangeModeRestart:
-				const noFailure = false
-				_ = h.lifecycle.Restart(h.ctx,
-					structs.NewTaskEvent(structs.TaskRestartSignal).
-						SetDisplayMessage("Vault: new Vault token acquired"), false)
-			case structs.VaultChangeModeNoop:
-				fallthrough
-			default:
-				h.logger.Error("invalid Vault change mode", "mode", h.vaultBlock.ChangeMode)
+			if err := changemode.Apply(h.ctx, h.lifecycle, h.logger, vaultChange(h.vaultBlock)); err != nil {
+				return
 			}
 
 			// We have handled it
@@ -321,28 +292,19 @@ func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 		// Check if this is a server side error
 		if structs.IsServerSide(err) {
 			h.logger.Error("failed to derive Vault token", "error", err, "server_side", true)
-			_ = h.lifecycle.Kill(h.ctx,
-				structs.NewTaskEvent(structs.TaskKilling).
-					SetFailsTask().
-					SetDisplayMessage(fmt.Sprintf("Vault: server failed to derive vault token: %v", err)))
+			changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault: server failed to derive vault token: %v", err))
 			return "", true
 		}
 
 		// Check if we can't recover from the error
 		if !structs.IsRecoverable(err) {
 			h.logger.Error("failed to derive Vault token", "error", err, "recoverable", false)
-			_ = h.lifecycle.Kill(h.ctx,
-				structs.NewTaskEvent(structs.TaskKilling).
-					SetFailsTask().
-					SetDisplayMessage(fmt.Sprintf("Vault: failed to derive vault token: %v", err)))
+			changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault: failed to derive vault token: %v", err))
 			return "", true
 		}
 
 		// Handle the retry case
-		backoff := (1 << (2 * uint64(attempts))) * vaultBackoffBaseline
-		if backoff > vaultBackoffLimit {
-			backoff = vaultBackoffLimit
-		}
+		backoff := helper.ExponentialBackoff(vaultBackoffBaseline, vaultBackoffLimit, attempts)
 		h.logger.Error("failed to derive Vault token", "error", err, "recoverable", true, "backoff", backoff)
 
 		attempts++
@@ -356,6 +318,19 @@ func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 	}
 }
 
+// vaultChange maps the task's Vault change_mode to what happens to the task when
+// its token is replaced. Noop maps to no change at all.
+func vaultChange(v *structs.Vault) changemode.Change {
+	c := changemode.Change{Source: "Vault", Message: "Vault: new Vault token acquired"}
+	switch v.ChangeMode {
+	case structs.VaultChangeModeRestart:
+		c.Restart = true
+	case structs.VaultChangeModeSignal:
+		c.Signals = []string{v.ChangeSignal}
+	}
+	return c
+}
+
 // writeToken writes the given token to disk
 func (h *vaultHook) writeToken(token string) error {
 	// Handle upgrade path by first checking if the tasks private directory
@@ -363,17 +338,17 @@ func (h *vaultHook) writeToken(token string) error {
 	// private directory was introduced, so keep using the secret directory to
 	// prevent unnecessary errors during task recovery.
 	if _, err := os.Stat(path.Dir(h.privateDirTokenPath)); os.IsNotExist(err) {
-		if err := os.WriteFile(h.secretsDirTokenPath, []byte(token), 0666); err != nil { // #nosec G306 -- the token in the secrets dir is 0666 (before umask) so the task user can read it
+		if err := file.WriteAtomicWithPerms(h.secretsDirTokenPath, []byte(token), 0o700, 0o666); err != nil {
 			return fmt.Errorf("failed to write vault token to secrets dir: %v", err)
 		}
 		return nil
 	}
 
-	if err := os.WriteFile(h.privateDirTokenPath, []byte(token), 0600); err != nil {
+	if err := file.WriteAtomicWithPerms(h.privateDirTokenPath, []byte(token), 0o700, 0o600); err != nil {
 		return fmt.Errorf("failed to write vault token: %v", err)
 	}
 	if !h.vaultBlock.DisableFile {
-		if err := os.WriteFile(h.secretsDirTokenPath, []byte(token), 0666); err != nil { // #nosec G306 -- the token in the secrets dir is 0666 (before umask) so the task user can read it; the private dir copy is 0600
+		if err := file.WriteAtomicWithPerms(h.secretsDirTokenPath, []byte(token), 0o700, 0o666); err != nil {
 			return fmt.Errorf("failed to write vault token to secrets dir: %v", err)
 		}
 	}

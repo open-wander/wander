@@ -59,11 +59,6 @@ func TestVariablesEndpoint_auth(t *testing.T) {
 	alloc4.Job.Namespace = ns
 	alloc4.Namespace = ns
 
-	store := srv.fsm.State()
-	must.NoError(t, store.UpsertNamespaces(1000, []*structs.Namespace{{Name: ns}}))
-	must.NoError(t, store.UpsertAllocs(
-		structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc1, alloc2, alloc3, alloc4}))
-
 	claims1 := alloc1.ToTaskIdentityClaims(nil, "web")
 	idToken, _, err := srv.encrypter.SignClaims(claims1)
 	must.NoError(t, err)
@@ -89,6 +84,16 @@ func TestVariablesEndpoint_auth(t *testing.T) {
 	claims4 := alloc4.ToTaskIdentityClaims(alloc4.Job, "web")
 	wiOnlyToken, _, err := srv.encrypter.SignClaims(claims4)
 	must.NoError(t, err)
+
+	// A workload token authenticates only as the default token its alloc holds
+	alloc1.SignedIdentities = map[string]string{"web": idToken}
+	alloc2.SignedIdentities = map[string]string{"web": noPermissionsToken}
+	alloc3.SignedIdentities = map[string]string{"web": idDispatchToken}
+	alloc4.SignedIdentities = map[string]string{"web": wiOnlyToken}
+	store := srv.fsm.State()
+	must.NoError(t, store.UpsertNamespaces(1000, []*structs.Namespace{{Name: ns}}))
+	must.NoError(t, store.UpsertAllocs(
+		structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc1, alloc2, alloc3, alloc4}))
 
 	policy := mock.ACLPolicy()
 	policy.Rules = fmt.Sprintf(`namespace "nondefault-namespace" {
@@ -599,15 +604,17 @@ func TestVariablesEndpoint_ListFiltering(t *testing.T) {
 	alloc.Job.Namespace = ns
 	alloc.Namespace = ns
 
+	claims := alloc.ToTaskIdentityClaims(alloc.Job, "web")
+	token, _, err := srv.encrypter.SignClaims(claims)
+	must.NoError(t, err)
+
+	// A workload token authenticates only as the default token its alloc holds
+	alloc.SignedIdentities = map[string]string{"web": token}
 	store := srv.fsm.State()
 	must.NoError(t, store.UpsertNamespaces(idx, []*structs.Namespace{{Name: ns}}))
 	idx++
 	must.NoError(t, store.UpsertAllocs(
 		structs.MsgTypeTestSetup, idx, []*structs.Allocation{alloc}))
-
-	claims := alloc.ToTaskIdentityClaims(alloc.Job, "web")
-	token, _, err := srv.encrypter.SignClaims(claims)
-	must.NoError(t, err)
 
 	writeVar := func(ns, path string) {
 		idx++

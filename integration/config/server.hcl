@@ -25,9 +25,11 @@ advertise {
   serf = "{{ GetInterfaceIP \"eth0\" }}"
 }
 
+# --- tokens name server 1 as issuer, which serves discovery and the JWKS ---
 server {
   enabled          = true
   bootstrap_expect = 3
+  oidc_issuer      = "http://10.77.0.31:4646"
 }
 
 # --- TestMain bootstraps the management token after the stack is up ---

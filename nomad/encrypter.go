@@ -9,6 +9,7 @@ import (
 	"crypto/cipher"
 	"crypto/ed25519"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -171,16 +172,13 @@ func (e *Encrypter) SignClaims(claim *structs.IdentityClaims) (string, string, e
 	if err != nil {
 		ctx, cancel := context.WithTimeout(e.srv.shutdownCtx, 5*time.Second)
 		defer cancel()
-		for {
+		for err != nil {
 			select {
 			case <-ctx.Done():
 				return "", "", err
 			default:
 				time.Sleep(50 * time.Millisecond)
 				keyset, err = e.activeKeySet()
-				if keyset != nil {
-					break
-				}
 			}
 		}
 	}
@@ -321,11 +319,22 @@ func (e *Encrypter) keysetByIDLocked(keyID string) (*keyset, error) {
 	return keyset, nil
 }
 
-// RemoveKey removes a key by ID from the keyring
+// RemoveKey removes a key by ID from the keyring and deletes its keystore file,
+// so that a restart cannot load it back. A file that is already gone is not an
+// error.
 func (e *Encrypter) RemoveKey(keyID string) error {
+	if !helper.IsUUID(keyID) {
+		return fmt.Errorf("root key ID %q is not a UUID", keyID)
+	}
+
 	e.lock.Lock()
 	defer e.lock.Unlock()
 	delete(e.keyring, keyID)
+
+	path := filepath.Join(e.keystorePath, keyID+nomadKeystoreExtension)
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("could not remove key file %s: %w", path, err)
+	}
 	return nil
 }
 

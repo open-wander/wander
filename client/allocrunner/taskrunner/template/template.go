@@ -7,8 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,7 +21,8 @@ import (
 	"github.com/hashicorp/consul-template/manager"
 	"github.com/hashicorp/consul-template/signals"
 	envparse "github.com/hashicorp/go-envparse"
-	multierror "github.com/hashicorp/go-multierror"
+	"github.com/hashicorp/go-hclog"
+	"github.com/open-wander/wander/client/allocrunner/taskrunner/changemode"
 	"github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
 	"github.com/open-wander/wander/client/config"
 	"github.com/open-wander/wander/client/taskenv"
@@ -232,10 +235,8 @@ func (tm *TaskTemplateManager) run() {
 	// Read environment variables from env templates before we unblock
 	envMap, err := loadTemplateEnv(tm.config.Templates, tm.config.EnvBuilder.Build())
 	if err != nil {
-		_ = tm.config.Lifecycle.Kill(context.Background(),
-			structs.NewTaskEvent(structs.TaskKilling).
-				SetFailsTask().
-				SetDisplayMessage(fmt.Sprintf("Template failed to read environment variables: %v", err)))
+		changemode.KillFailed(context.Background(), tm.config.Lifecycle,
+			fmt.Sprintf("Template failed to read environment variables: %v", err))
 		return
 	}
 	tm.config.EnvBuilder.SetTemplateEnv(envMap)
@@ -279,10 +280,8 @@ WAIT:
 				continue
 			}
 
-			_ = tm.config.Lifecycle.Kill(context.Background(),
-				structs.NewTaskEvent(structs.TaskKilling).
-					SetFailsTask().
-					SetDisplayMessage(fmt.Sprintf("Template failed: %v", err)))
+			changemode.KillFailed(context.Background(), tm.config.Lifecycle,
+				fmt.Sprintf("Template failed: %v", err))
 		case <-tm.runner.TemplateRenderedCh():
 			// A template has been rendered, figure out what to do
 			events := tm.runner.RenderEvents()
@@ -393,10 +392,8 @@ func (tm *TaskTemplateManager) handleTemplateRerenders(allRenderedTime time.Time
 				continue
 			}
 
-			_ = tm.config.Lifecycle.Kill(context.Background(),
-				structs.NewTaskEvent(structs.TaskKilling).
-					SetFailsTask().
-					SetDisplayMessage(fmt.Sprintf("Template failed: %v", err)))
+			changemode.KillFailed(context.Background(), tm.config.Lifecycle,
+				fmt.Sprintf("Template failed: %v", err))
 		case <-tm.runner.TemplateRenderedCh():
 			tm.onTemplateRendered(handledRenders, allRenderedTime)
 		}
@@ -428,20 +425,16 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 		// Lookup the template and determine what to do
 		tmpls, ok := tm.lookup[id]
 		if !ok {
-			_ = tm.config.Lifecycle.Kill(context.Background(),
-				structs.NewTaskEvent(structs.TaskKilling).
-					SetFailsTask().
-					SetDisplayMessage(fmt.Sprintf("Template runner returned unknown template id %q", id)))
+			changemode.KillFailed(context.Background(), tm.config.Lifecycle,
+				fmt.Sprintf("Template runner returned unknown template id %q", id))
 			return
 		}
 
 		// Read environment variables from templates
 		envMap, err := loadTemplateEnv(tm.config.Templates, tm.config.EnvBuilder.Build())
 		if err != nil {
-			_ = tm.config.Lifecycle.Kill(context.Background(),
-				structs.NewTaskEvent(structs.TaskKilling).
-					SetFailsTask().
-					SetDisplayMessage(fmt.Sprintf("Template failed to read environment variables: %v", err)))
+			changemode.KillFailed(context.Background(), tm.config.Lifecycle,
+				fmt.Sprintf("Template failed to read environment variables: %v", err))
 			return
 		}
 		tm.config.EnvBuilder.SetTemplateEnv(envMap)
@@ -490,9 +483,8 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 	}
 
 	if restart {
-		_ = tm.config.Lifecycle.Restart(context.Background(),
-			structs.NewTaskEvent(structs.TaskRestartSignal).
-				SetDisplayMessage("Template with change_mode restart re-rendered"), false)
+		_ = changemode.Apply(context.Background(), tm.config.Lifecycle, hclog.NewNullLogger(),
+			changemode.Change{Source: "Template", Message: "Template with change_mode restart re-rendered", Restart: true})
 	} else {
 		// Handle signals and scripts since the task may have multiple
 		// templates with mixed change_mode values.
@@ -501,27 +493,11 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 	}
 }
 
+// handleChangeModeSignal sends each re-rendered template's change signal to the
+// task, and kills the task as failed when a signal cannot be sent.
 func (tm *TaskTemplateManager) handleChangeModeSignal(signals map[string]struct{}) {
-	var mErr multierror.Error
-	for signal := range signals {
-		s := tm.signals[signal]
-		event := structs.NewTaskEvent(structs.TaskSignaling).SetTaskSignal(s).SetDisplayMessage("Template re-rendered")
-		if err := tm.config.Lifecycle.Signal(event, signal); err != nil {
-			_ = multierror.Append(&mErr, err)
-		}
-	}
-
-	if err := mErr.ErrorOrNil(); err != nil {
-		flat := make([]os.Signal, 0, len(signals))
-		for signal := range signals {
-			flat = append(flat, tm.signals[signal])
-		}
-
-		_ = tm.config.Lifecycle.Kill(context.Background(),
-			structs.NewTaskEvent(structs.TaskKilling).
-				SetFailsTask().
-				SetDisplayMessage(fmt.Sprintf("Template failed to send signals %v: %v", flat, err)))
-	}
+	_ = changemode.Apply(context.Background(), tm.config.Lifecycle, hclog.NewNullLogger(),
+		changemode.Change{Source: "Template", Message: "Template re-rendered", Signals: slices.Sorted(maps.Keys(signals))})
 }
 
 func (tm *TaskTemplateManager) handleChangeModeScript(scripts []*structs.ChangeScript) {
@@ -541,10 +517,8 @@ func (tm *TaskTemplateManager) handleScriptError(script *structs.ChangeScript, m
 	tm.config.Events.EmitEvent(ev)
 
 	if script.FailOnError {
-		_ = tm.config.Lifecycle.Kill(context.Background(),
-			structs.NewTaskEvent(structs.TaskKilling).
-				SetFailsTask().
-				SetDisplayMessage("Template script failed, task is being killed"))
+		changemode.KillFailed(context.Background(), tm.config.Lifecycle,
+			"Template script failed, task is being killed")
 	}
 }
 

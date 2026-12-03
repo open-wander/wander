@@ -4,7 +4,9 @@
 package nomad
 
 import (
+	"crypto/ed25519"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -51,35 +53,46 @@ func (k *Keyring) Rotate(args *structs.KeyringRotateRootKeyRequest, reply *struc
 		args.Algorithm = structs.EncryptionAlgorithmAES256GCM
 	}
 
-	rootKey, err := structs.NewRootKey(args.Algorithm)
+	published, err := k.srv.fsm.State().GetPrepublishedRootKeyMeta(nil)
 	if err != nil {
 		return err
 	}
+	promotable := published != nil
+	if promotable {
+		_, keyErr := k.encrypter.GetKey(published.KeyID)
+		promotable = keyErr == nil
+	}
 
-	rootKey.Meta.SetActive()
-
-	// make sure it's been added to the local keystore before we write
-	// it to raft, so that followers don't try to Get a key that
-	// hasn't yet been written to disk
-	err = k.encrypter.AddKey(rootKey)
+	var meta *structs.RootKeyMeta
+	var index uint64
+	switch {
+	case args.Prepublish && published != nil:
+		reply.Key = published
+		reply.Index = published.ModifyIndex
+		return nil // one prepublished key at a time
+	case args.Prepublish:
+		meta, index, err = k.srv.createRootKey(args.Algorithm,
+			structs.RootKeyStatePrepublished, false, args.WriteRequest)
+	case args.Promote && promotable:
+		meta, index, err = k.srv.promoteRootKey(published, args.Full, args.WriteRequest)
+	default:
+		// A new key replaces a prepublished one that shares a possibly leaked
+		// keystore or never reached this server, so that key is retired first
+		if published != nil {
+			err = k.srv.retireRootKey(published, args.WriteRequest)
+		}
+		if err == nil {
+			meta, index, err = k.srv.createRootKey(args.Algorithm,
+				structs.RootKeyStateActive, args.Full, args.WriteRequest)
+		}
+	}
 	if err != nil {
 		return err
 	}
-
-	// Update metadata via Raft so followers can retrieve this key
-	req := structs.KeyringUpdateRootKeyMetaRequest{
-		RootKeyMeta:  rootKey.Meta,
-		Rekey:        args.Full,
-		WriteRequest: args.WriteRequest,
-	}
-	_, index, err := k.srv.raftApply(structs.RootKeyMetaUpsertRequestType, req)
-	if err != nil {
-		return err
-	}
-	reply.Key = rootKey.Meta
+	reply.Key = meta
 	reply.Index = index
 
-	if args.Full {
+	if args.Full && !args.Prepublish {
 		// like most core jobs, we don't commit this to raft b/c it's not
 		// going to be periodically recreated and the ACL is from this leader
 		eval := &structs.Evaluation{
@@ -96,6 +109,109 @@ func (k *Keyring) Rotate(args *structs.KeyringRotateRootKeyRequest, reply *struc
 		k.srv.evalBroker.Enqueue(eval)
 	}
 
+	return nil
+}
+
+// createRootKey makes a new root key in the given state, adds it to the local
+// keystore and records its metadata through Raft, returning the metadata and
+// its Raft index. The keystore comes first so that followers never ask for a
+// key the leader cannot serve yet.
+func (s *Server) createRootKey(algorithm structs.EncryptionAlgorithm, state structs.RootKeyState,
+	rekey bool, wr structs.WriteRequest) (*structs.RootKeyMeta, uint64, error) {
+
+	rootKey, err := structs.NewRootKey(algorithm)
+	if err != nil {
+		return nil, 0, err
+	}
+	rootKey.Meta.State = state
+	if rootKey.Meta.Active() {
+		rootKey.Meta.ActivateTime = rootKey.Meta.CreateTime
+	}
+
+	if err := s.encrypter.AddKey(rootKey); err != nil {
+		return nil, 0, err
+	}
+
+	req := structs.KeyringUpdateRootKeyMetaRequest{
+		RootKeyMeta:  rootKey.Meta,
+		Rekey:        rekey,
+		WriteRequest: wr,
+	}
+	_, index, err := s.raftApply(structs.RootKeyMetaUpsertRequestType, req)
+	if err != nil {
+		return nil, 0, err
+	}
+	return rootKey.Meta, index, nil
+}
+
+// promoteRootKey makes a prepublished key active through Raft. The upsert
+// counts it as a rotation, so the previous active key goes inactive, or
+// rekeying when rekey is set, in the same transaction.
+func (s *Server) promoteRootKey(published *structs.RootKeyMeta, rekey bool,
+	wr structs.WriteRequest) (*structs.RootKeyMeta, uint64, error) {
+
+	// A key that has not reached this server yet could not sign or encrypt
+	if _, err := s.encrypter.GetKey(published.KeyID); err != nil {
+		return nil, 0, fmt.Errorf("prepublished key %s is not in the local keyring: %w",
+			published.KeyID, err)
+	}
+
+	meta := published.Copy()
+	meta.SetActive()
+	meta.ActivateTime = time.Now().UTC().UnixNano()
+	req := structs.KeyringUpdateRootKeyMetaRequest{
+		RootKeyMeta:  meta,
+		Rekey:        rekey,
+		WriteRequest: wr,
+	}
+	_, index, err := s.raftApply(structs.RootKeyMetaUpsertRequestType, req)
+	if err != nil {
+		return nil, 0, err
+	}
+	return meta, index, nil
+}
+
+// retireRootKey makes a prepublished key inactive through Raft, so it is never
+// promoted and key GC can remove it.
+func (s *Server) retireRootKey(published *structs.RootKeyMeta, wr structs.WriteRequest) error {
+	meta := published.Copy()
+	meta.SetInactive()
+	req := structs.KeyringUpdateRootKeyMetaRequest{
+		RootKeyMeta:  meta,
+		WriteRequest: wr,
+	}
+	_, _, err := s.raftApply(structs.RootKeyMetaUpsertRequestType, req)
+	return err
+}
+
+// backfillRootKeyPublicKeys stores the public key of every root key whose
+// metadata has none, deriving it from the key material, so keys made by 0.1.x
+// reach the JWKS. A key this server holds no material for is logged and skipped.
+func (s *Server) backfillRootKeyPublicKeys() error {
+	iter, err := s.fsm.State().RootKeyMetas(nil)
+	if err != nil {
+		return err
+	}
+	var missing []*structs.RootKeyMeta
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
+		if meta := raw.(*structs.RootKeyMeta); len(meta.PublicKey) == 0 {
+			missing = append(missing, meta)
+		}
+	}
+
+	for _, meta := range missing {
+		key, err := s.encrypter.GetKey(meta.KeyID)
+		if err != nil {
+			s.logger.Named("keyring").Warn("cannot publish root key without its material", "key_id", meta.KeyID, "error", err)
+			continue
+		}
+		update := meta.Copy()
+		update.PublicKey = ed25519.NewKeyFromSeed(key).Public().(ed25519.PublicKey)
+		req := structs.KeyringUpdateRootKeyMetaRequest{RootKeyMeta: update}
+		if _, _, err := s.raftApply(structs.RootKeyMetaUpsertRequestType, req); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -151,6 +267,48 @@ func (k *Keyring) List(args *structs.KeyringListRootKeyMetaRequest, reply *struc
 			}
 			reply.Keys = keys
 			return k.srv.replySetIndex(state.TableRootKeyMeta, &reply.QueryMeta)
+		},
+	}
+	return k.srv.blockingRPC(&opts)
+}
+
+// ListPublic returns the public signing key of every root key in Raft. It
+// needs no authorization, so identity verifiers can fetch keys through any agent.
+func (k *Keyring) ListPublic(args *structs.KeyringListPublicRequest, reply *structs.KeyringListPublicResponse) error {
+
+	// Authentication only feeds the rate metrics; public keys need no ACL
+	_ = k.srv.Authenticate(k.ctx, args)
+	if done, err := k.srv.forward("Keyring.ListPublic", args, args, reply); done {
+		return err
+	}
+	k.srv.MeasureRPCRate("keyring", structs.RateMetricList, args)
+	defer metrics.MeasureSince([]string{"nomad", "keyring", "list_public"}, time.Now())
+
+	opts := blockingOptions{
+		queryOpts: &args.QueryOptions,
+		queryMeta: &reply.QueryMeta,
+		run: func(ws memdb.WatchSet, store *state.StateStore) error {
+			iter, err := store.RootKeyMetas(ws)
+			if err != nil {
+				return err
+			}
+
+			keys := []*structs.KeyringPublicKey{}
+			for raw := iter.Next(); raw != nil; raw = iter.Next() {
+				meta := raw.(*structs.RootKeyMeta)
+				if len(meta.PublicKey) == 0 {
+					continue
+				}
+				keys = append(keys, &structs.KeyringPublicKey{
+					KeyID:      meta.KeyID,
+					Algorithm:  structs.PublicKeyAlgorithmEdDSA,
+					PublicKey:  slices.Clone(meta.PublicKey),
+					CreateTime: meta.CreateTime,
+				})
+			}
+			reply.PublicKeys = keys
+			reply.Issuer = k.srv.config.OIDCIssuer
+			return k.srv.replySetIndexFloor(state.TableRootKeyMeta, &reply.QueryMeta)
 		},
 	}
 	return k.srv.blockingRPC(&opts)
@@ -288,21 +446,7 @@ func (k *Keyring) Get(args *structs.KeyringGetRootKeyRequest, reply *structs.Key
 				Key:  key,
 			}
 			reply.Key = rootKey
-
-			// Use the last index that affected the policy table
-			index, err := s.Index(state.TableRootKeyMeta)
-			if err != nil {
-				return err
-			}
-
-			// Ensure we never set the index to zero, otherwise a blocking query
-			// cannot be used.  We floor the index at one, since realistically
-			// the first write must have a higher index.
-			if index == 0 {
-				index = 1
-			}
-			reply.Index = index
-			return nil
+			return k.srv.replySetIndexFloor(state.TableRootKeyMeta, &reply.QueryMeta)
 		},
 	}
 	return k.srv.blockingRPC(&opts)
@@ -347,17 +491,20 @@ func (k *Keyring) Delete(args *structs.KeyringDeleteRootKeyRequest, reply *struc
 	if keyMeta.Active() {
 		return fmt.Errorf("active root key cannot be deleted - call rotate first")
 	}
+	if !args.Force {
+		inUse, err := snap.IsRootKeyMetaInUse(args.KeyID)
+		if err != nil {
+			return err
+		}
+		if inUse {
+			return fmt.Errorf("root key is in use by variables or live workload identities - rotate with full rekey, or force the delete")
+		}
+	}
 
 	// update via Raft
 	_, index, err := k.srv.raftApply(structs.RootKeyMetaDeleteRequestType, args)
 	if err != nil {
 		return err
-	}
-
-	// remove the key from the keyring too
-	if err := k.encrypter.RemoveKey(args.KeyID); err != nil {
-		// the raft delete has already been applied, so the RPC still succeeds
-		k.logger.Warn("failed to remove key from keyring", "key_id", args.KeyID, "error", err)
 	}
 
 	reply.Index = index

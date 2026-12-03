@@ -36,13 +36,7 @@ func NewHostVolumeEndpoint(srv *Server, ctx *RPCContext) *HostVolume {
 // has never been written; it is reported as 1 so that blocking clients do not
 // spin on an index of zero.
 func (v *HostVolume) replySetIndex(reply *structs.QueryMeta) error {
-	if err := v.srv.replySetIndex(state.TableDynamicHostVolumes, reply); err != nil {
-		return err
-	}
-	if reply.Index < 1 {
-		reply.Index = 1
-	}
-	return nil
+	return v.srv.replySetIndexFloor(state.TableDynamicHostVolumes, reply)
 }
 
 // hostVolumeStateErr maps a rejected key to a fixed coded error. Errors never

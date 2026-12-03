@@ -6,8 +6,11 @@ package nomad
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/open-wander/wander/ci"
+	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
@@ -392,4 +396,111 @@ func TestEncrypter_SignVerify(t *testing.T) {
 	require.Equal(t, alloc.ID, got.AllocationID)
 	require.Equal(t, alloc.JobID, got.JobID)
 	require.Equal(t, "web", got.TaskName)
+}
+
+// TestEncrypter_VerifyClaim_TamperedAllocID signs a token for one alloc, then
+// rewrites its payload to name another alloc while keeping the signature. The
+// original verifies, and the rewritten token fails verification.
+func TestEncrypter_VerifyClaim_TamperedAllocID(t *testing.T) {
+	ci.Parallel(t)
+	srv, shutdown := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+
+	alloc := mock.Alloc()
+	var token string
+	testutil.WaitForResult(func() (bool, error) {
+		var err error
+		token, _, err = srv.encrypter.SignClaims(alloc.ToTaskIdentityClaims(nil, "web"))
+		return err == nil, err
+	}, func(err error) {
+		must.NoError(t, err)
+	})
+	_, err := srv.encrypter.VerifyClaim(token)
+	must.NoError(t, err)
+
+	parts := strings.Split(token, ".")
+	must.Len(t, 3, parts)
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	must.NoError(t, err)
+	payload := map[string]any{}
+	must.NoError(t, json.Unmarshal(raw, &payload))
+	payload["nomad_allocation_id"] = uuid.Generate()
+	raw, err = json.Marshal(payload)
+	must.NoError(t, err)
+	tampered := parts[0] + "." + base64.RawURLEncoding.EncodeToString(raw) + "." + parts[2]
+
+	_, err = srv.encrypter.VerifyClaim(tampered)
+	must.Error(t, err)
+}
+
+// TestEncrypter_SignClaims_KeyArrivesDuringRetry removes the active key from
+// the keyring and adds it back 200ms later, while SignClaims is retrying.
+// SignClaims must return a valid token signed with that key in under 2s.
+func TestEncrypter_SignClaims_KeyArrivesDuringRetry(t *testing.T) {
+	ci.Parallel(t)
+	srv, shutdown := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0 // Prevent automatic dequeue
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+
+	e := srv.encrypter
+	var active *keyset
+	testutil.WaitForResult(func() (bool, error) {
+		var err error
+		active, err = e.activeKeySet()
+		return err == nil, err
+	}, func(err error) {
+		t.Fatalf("keyring was not initialized: %v", err)
+	})
+
+	// Leave the key's metadata in Raft but remove its material, as when the
+	// key has not reached this server yet.
+	keyID := active.rootKey.Meta.KeyID
+	must.NoError(t, e.RemoveKey(keyID))
+
+	added := make(chan error, 1)
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		added <- e.AddKey(active.rootKey)
+	}()
+
+	start := time.Now()
+	token, gotKeyID, err := e.SignClaims(mock.Alloc().ToTaskIdentityClaims(nil, "web"))
+	elapsed := time.Since(start)
+	must.NoError(t, <-added)
+
+	must.NoError(t, err)
+	must.NotEq(t, "", token)
+	must.Eq(t, keyID, gotKeyID)
+	must.Less(t, 2*time.Second, elapsed)
+
+	_, err = e.VerifyClaim(token)
+	must.NoError(t, err)
+}
+
+// TestEncrypter_RemoveKey_DeletesKeystoreFile adds a key to the keyring and
+// removes it again. The key must be gone from memory and its keystore file
+// deleted, so a restart cannot load it back.
+func TestEncrypter_RemoveKey_DeletesKeystoreFile(t *testing.T) {
+	ci.Parallel(t)
+
+	tmpDir := t.TempDir()
+	encrypter, err := NewEncrypter(&Server{shutdownCtx: context.Background()}, tmpDir)
+	must.NoError(t, err)
+
+	key, err := structs.NewRootKey(structs.EncryptionAlgorithmAES256GCM)
+	must.NoError(t, err)
+	must.NoError(t, encrypter.AddKey(key))
+
+	path := filepath.Join(tmpDir, key.Meta.KeyID+nomadKeystoreExtension)
+	must.FileExists(t, path)
+
+	must.NoError(t, encrypter.RemoveKey(key.Meta.KeyID))
+	_, err = encrypter.GetKey(key.Meta.KeyID)
+	must.Error(t, err)
+	must.FileNotExists(t, path)
 }
