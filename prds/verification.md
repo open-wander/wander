@@ -61,6 +61,15 @@ No requirement is unimplemented. The PARTIAL verdicts come from the defects and 
 - **T5.** No recorded mutation run for the Raft version gate and readiness negative tests (FR-35). The progress log also records three breaks of test-first work (`progress.md:1393, 1475, 1747`), each followed by a mutation run.
 - **T6.** The private-name scan in the provenance review (`docs/compatibility/dynamic-host-volumes-provenance.md:2116-2133`) chose files by path words and skipped fixtures in `command/volume_host*_test.go`, `client/allocrunner/taskrunner/volume_hook*_test.go` and `command/agent/testdata/basic.hcl`. Sampled values are synthetic.
 
+## Invariant sweep
+
+57 invariants from four areas (client volume manager and built-in plugin, server state and Raft gate, scheduling and claims, access control) were broken one at a time with `go test -overlay`, without touching the working tree. A deliberate break of the capacity check was confirmed to fail `TestDynamicHostVolumeCapacityValidation` before the sweep started.
+
+swept 57: 55 guarded, 1 confirmed unguarded, 1 refuted, 0 could-not-break or stale
+
+- **Confirmed, low.** Disabling the `os.SameFile` comparison in `CreateBuiltin` (`client/hostvolume/builtin.go:264`) leaves every test green. The symlink and FIFO swap tests are refused earlier by `O_NOFOLLOW|O_DIRECTORY`, so only a swap of one real directory for another reaches the check, and no test does that. Reaching it needs write access to the root-owned managed directory. Task V.20.
+- **Refuted.** A plan writing a sticky claim for a job that no longer exists is guarded by `TestStateStore_UpsertPlanResults_ClaimOfDeletedJobSkipped`.
+
 ## Raw results
 
-The per-lens verdicts and evidence for every criterion are in the workflow journal of run `wf_0fc78dc4-5c9`; this file keeps the reconciled outcome.
+The per-lens verdicts and evidence for every criterion are in the workflow journals of runs `wf_0fc78dc4-5c9` (verify) and `wf_a1906f62-236` (sweep); this file keeps the reconciled outcome.
