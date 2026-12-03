@@ -14,6 +14,7 @@ import (
 	"math/rand"
 	"net"
 	"net/rpc"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -411,6 +412,14 @@ func (r *rpcHandler) handleMultiplex(ctx context.Context, conn net.Conn, rpcCtx 
 // handleNomadConn is used to service a single Nomad RPC connection
 func (r *rpcHandler) handleNomadConn(ctx context.Context, conn net.Conn, server *rpc.Server) {
 	defer conn.Close()
+	// A panic in an RPC handler closes this connection instead of stopping
+	// the server process.
+	defer func() {
+		if p := recover(); p != nil {
+			r.logger.Error("RPC handler panicked", "panic", p, "connection", conn, "stack", string(debug.Stack()))
+			metrics.IncrCounter([]string{"nomad", "rpc", "request_error"}, 1)
+		}
+	}()
 	rpcCodec := pool.NewServerCodec(conn)
 	for {
 		select {
