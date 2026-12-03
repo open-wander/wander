@@ -1,0 +1,3 @@
+```release-note:bug
+client: A configuration reload (SIGHUP) rescans the host volume plugin directory at once instead of waiting for the next periodic pass.
+```
