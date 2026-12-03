@@ -1,0 +1,3 @@
+```release-note:security
+server: Validate the key ID header of identity tokens.
+```
