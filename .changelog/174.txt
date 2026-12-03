@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Actions are shown according to the same namespace rule resolution as the server: an exact rule or a deny is no longer overridden by a broader glob rule.
+```
