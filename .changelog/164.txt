@@ -1,3 +1,3 @@
 ```release-note:bug
-server: The plan applier counts a single-node-writer host volume allocation that the server stopped but that still runs on its client. Versions 0.1.2 to 0.1.4 could place a second writer next to it when the scheduler worked from an older snapshot.
+server: The plan applier counts a `single-node-single-writer` host volume allocation that the server stopped but that still runs on its client. Versions 0.1.2 to 0.1.4 could place a second writer next to it when the scheduler worked from an older snapshot.
 ```
