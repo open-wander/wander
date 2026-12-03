@@ -230,7 +230,10 @@ test.describe('dynamic host volume write workflows', () => {
     expect((await recordedCalls(request)).length).toBe(callsBefore);
 
     await fillCreate(page, { name: 'new-vol', namespace: '*' });
+    // A minimum without a maximum is valid (#130); a minimum above the
+    // maximum is not.
     await page.locator('#hv-capacity_min').fill('1 GiB');
+    await page.locator('#hv-capacity_max').fill('512 MiB');
     await page.getByRole('button', { name: 'Review' }).click();
     await expect(page.locator('#hv-error-namespace')).toHaveText('Choose one namespace; the wildcard is not allowed');
     await expect(page.locator('#hv-error-capacity_max')).toHaveText('Minimum capacity must not exceed the maximum');

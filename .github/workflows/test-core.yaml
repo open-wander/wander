@@ -133,7 +133,7 @@ jobs:
         working-directory: ui/tests/e2e
         env:
           WANDER_UI_E2E: '1'
-        run: go test -run '^Test(E2E|ACLMutations|TLSTransports)$' -count=1 -v
+        run: go test -run '^Test(E2E|ACLMutations|TLSTransports|HostVolumeBrowserStates)$' -count=1 -v
   checks:
     uses: ./.github/workflows/checks.yaml
     needs: [mods]
