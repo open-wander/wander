@@ -458,10 +458,18 @@ func TestHostVolumeCreate_Validation(t *testing.T) {
 		{"no plugin", func(v *structs.DynamicHostVolume) { v.PluginID = "" }, "invalid volume: PluginID: required"},
 		{"no name", func(v *structs.DynamicHostVolume) { v.Name = "" }, "invalid volume: Name: required"},
 		{"wrong type", func(v *structs.DynamicHostVolume) { v.Type = "csi" }, "invalid volume: Type: unsupported"},
-		{"bad capability and constraint carry no values", func(v *structs.DynamicHostVolume) {
-			v.RequestedCapabilities[0].AccessMode = "secret-mode-value"
+		{"a constraint carries no values", func(v *structs.DynamicHostVolume) {
 			v.Constraints = []*structs.Constraint{{LTarget: "secret-ltarget", Operand: "bogus-operand", RTarget: "secret-rtarget"}}
-		}, "invalid volume: Constraints: invalid, RequestedCapabilities: unsupported"},
+		}, "invalid volume: Constraints: invalid"},
+		{"an unsupported access mode is named", func(v *structs.DynamicHostVolume) {
+			v.RequestedCapabilities[0].AccessMode = "multi-node-writer"
+		}, `invalid volume: RequestedCapabilities: AccessMode: unsupported ("multi-node-writer")`},
+		{"an unsupported attachment mode is named", func(v *structs.DynamicHostVolume) {
+			v.RequestedCapabilities[0].AttachmentMode = "block-device"
+		}, `invalid volume: RequestedCapabilities: AttachmentMode: unsupported ("block-device")`},
+		{"a long or unprintable mode is bounded and quoted", func(v *structs.DynamicHostVolume) {
+			v.RequestedCapabilities[0].AccessMode = structs.DynamicHostVolumeAccessMode("x\x1b[31m" + strings.Repeat("y", 64))
+		}, `invalid volume: RequestedCapabilities: AccessMode: unsupported ("x\x1b[31myyyyyyyyyyyyyyyyyyyyyyyyyy...")`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

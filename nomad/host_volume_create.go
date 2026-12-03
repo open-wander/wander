@@ -251,7 +251,9 @@ func hostVolumeStateError(code int, prefix string, st structs.DynamicHostVolumeS
 
 // hostVolumeValidationError reports the failing fields and their codes. The
 // messages of the validators can quote request values, so only the field name
-// and the code are kept.
+// and the code are kept, except for an unsupported attachment or access mode:
+// its field and bounded, quoted value are named, because the caller needs them
+// and a mode is not a secret.
 func hostVolumeValidationError(err error) error {
 	errs := []error{err}
 	var merr *multierror.Error
@@ -271,6 +273,11 @@ func hostVolumeValidationError(err error) error {
 	for _, e := range errs {
 		field, _, _ := strings.Cut(e.Error(), ":")
 		part := field
+		var mode *structs.DynamicHostVolumeModeError
+		if errors.As(e, &mode) {
+			parts = append(parts, field+": "+mode.Error())
+			continue
+		}
 		for _, code := range codes {
 			if errors.Is(e, code.err) {
 				part = field + ": " + code.name

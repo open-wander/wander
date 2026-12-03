@@ -1224,7 +1224,11 @@ Rules shared by the fields, each pinned by the tests above:
   `HostPath` is also dropped on create, before validation, and set from the
   plugin's reply.
 - Validation texts have the form `invalid volume: <Field>: required|invalid|unsupported`,
-  with the fields sorted and joined by `, `. Create needs `PluginID`; register
+  with the fields sorted and joined by `, `. An unsupported attachment or access
+  mode also names the inner field and the value, cut to 32 bytes and quoted as
+  ASCII, for example `invalid volume: RequestedCapabilities: AccessMode:
+  unsupported ("multi-node-writer")`; no other field carries a request value
+  (`TestHostVolumeCreate_Validation`). Create needs `PluginID`; register
   needs `NodeID` and an absolute `HostPath` without a NUL; the name, the
   capabilities and the capability modes are always checked; a constraint that
   does not validate is `Constraints: invalid`. A maximum of 0, or an omitted
