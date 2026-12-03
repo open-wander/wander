@@ -1,0 +1,3 @@
+```release-note:bug
+server: A host volume that the client reports as unavailable when it is created or registered is stored as `unavailable`, or `ready` when its node already advertises it, instead of always `ready`. This takes effect once every server runs this version.
+```
