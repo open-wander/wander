@@ -34,9 +34,10 @@ var dynamicHostVolumeTransitions = map[structs.DynamicHostVolumeState]map[struct
 		structs.DynamicHostVolumeStateDeleting: true,
 	},
 	structs.DynamicHostVolumeStatePending: {
-		structs.DynamicHostVolumeStateReady:    true,
-		structs.DynamicHostVolumeStateFailed:   true,
-		structs.DynamicHostVolumeStateDeleting: true,
+		structs.DynamicHostVolumeStateReady:       true,
+		structs.DynamicHostVolumeStateUnavailable: true,
+		structs.DynamicHostVolumeStateFailed:      true,
+		structs.DynamicHostVolumeStateDeleting:    true,
 	},
 	structs.DynamicHostVolumeStateReady: {
 		structs.DynamicHostVolumeStateReady:       true,
@@ -223,8 +224,12 @@ func boundDynamicHostVolumeDiagnostic(diagnostic string) string {
 }
 
 // RecordDynamicHostVolumeOutcome records the result of the client call: ready
-// (from pending only, with the host path and capacity) or failed (from requested
-// or pending, with a diagnostic). It also stores the reason a removal is still
+// (from pending only, with the host path and capacity), unavailable (as ready,
+// for a client that holds the volume but cannot serve it now) or failed (from
+// requested or pending, with a diagnostic). An unavailable outcome takes the
+// state the node shows in the same transaction: ready when the node is up and
+// already advertises the volume, unavailable otherwise, as the node derivation
+// would decide. It also stores the reason a removal is still
 // waiting: deleting, from deleting only, changes just the status description.
 // Repeating the recorded outcome is a no-op.
 func (s *StateStore) RecordDynamicHostVolumeOutcome(index uint64, req *structs.DynamicHostVolumeOutcomeRequest) error {
@@ -233,7 +238,7 @@ func (s *StateStore) RecordDynamicHostVolumeOutcome(index uint64, req *structs.D
 	}
 	diagnostic := boundDynamicHostVolumeDiagnostic(req.Diagnostic)
 	switch req.State {
-	case structs.DynamicHostVolumeStateReady:
+	case structs.DynamicHostVolumeStateReady, structs.DynamicHostVolumeStateUnavailable:
 		if req.HostPath == "" || !filepath.IsAbs(req.HostPath) || strings.ContainsRune(req.HostPath, 0) || req.CapacityBytes < 0 {
 			return ErrDynamicHostVolumeStateInvalid
 		}
@@ -266,8 +271,25 @@ func (s *StateStore) RecordDynamicHostVolumeOutcome(index uint64, req *structs.D
 			volume.StatusDescription = diagnostic
 			return insertDynamicHostVolumeTxn(tx, index, volume)
 		}
-		if existing.State == req.State {
-			if req.State == structs.DynamicHostVolumeStateReady && existing.HostPath == req.HostPath && existing.CapacityBytes == req.CapacityBytes {
+		state := req.State
+		if state == structs.DynamicHostVolumeStateUnavailable {
+			// A repeat finds the volume in the state the first apply chose.
+			if (existing.State == structs.DynamicHostVolumeStateReady || existing.State == structs.DynamicHostVolumeStateUnavailable) &&
+				existing.HostPath == req.HostPath && existing.CapacityBytes == req.CapacityBytes {
+				return nil
+			}
+			if existing.State == structs.DynamicHostVolumeStatePending {
+				up, err := dynamicHostVolumeAdvertisedTxn(tx, existing.NodeID, existing.ID)
+				if err != nil {
+					return err
+				}
+				if up {
+					state = structs.DynamicHostVolumeStateReady
+				}
+			}
+		}
+		if existing.State == state {
+			if state == structs.DynamicHostVolumeStateReady && existing.HostPath == req.HostPath && existing.CapacityBytes == req.CapacityBytes {
 				return nil
 			}
 			if req.State == structs.DynamicHostVolumeStateFailed && existing.StatusDescription == diagnostic {
@@ -278,13 +300,13 @@ func (s *StateStore) RecordDynamicHostVolumeOutcome(index uint64, req *structs.D
 		// The outcome of a client call only ever follows a pending volume. The
 		// table also lets ready repeat itself (the update command) and lets an
 		// unavailable volume return to ready (derived from node updates).
-		if req.State == structs.DynamicHostVolumeStateReady && existing.State != structs.DynamicHostVolumeStatePending ||
-			!dynamicHostVolumeTransitionAllowed(existing.State, req.State) {
+		if req.State != structs.DynamicHostVolumeStateFailed && existing.State != structs.DynamicHostVolumeStatePending ||
+			!dynamicHostVolumeTransitionAllowed(existing.State, state) {
 			return dynamicHostVolumeTransitionError(existing.State)
 		}
 		volume := existing.Copy()
-		volume.State, volume.ModifyTime = req.State, req.ModifyTime
-		if req.State == structs.DynamicHostVolumeStateReady {
+		volume.State, volume.ModifyTime = state, req.ModifyTime
+		if state != structs.DynamicHostVolumeStateFailed {
 			volume.HostPath, volume.CapacityBytes, volume.StatusDescription = req.HostPath, req.CapacityBytes, ""
 		} else {
 			volume.StatusDescription = diagnostic
@@ -447,4 +469,27 @@ func dynamicHostVolumeUnclaimed(tx *txn, vol *structs.DynamicHostVolume) error {
 		return ErrDynamicHostVolumeStateClaimed
 	}
 	return nil
+}
+
+// dynamicHostVolumeAdvertisedTxn reports whether the node exists, is not down
+// and advertises the volume, the condition under which the node derivation
+// holds a volume ready.
+func dynamicHostVolumeAdvertisedTxn(tx *txn, nodeID, volumeID string) (bool, error) {
+	raw, err := tx.First("nodes", "id", nodeID)
+	if err != nil {
+		return false, ErrDynamicHostVolumeStateStorage
+	}
+	if raw == nil {
+		return false, nil
+	}
+	node := raw.(*structs.Node)
+	if node.UnresponsiveStatus() {
+		return false, nil
+	}
+	for _, config := range node.HostVolumes {
+		if config != nil && config.ID == volumeID {
+			return true, nil
+		}
+	}
+	return false, nil
 }

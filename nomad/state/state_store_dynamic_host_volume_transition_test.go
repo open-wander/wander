@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/stretchr/testify/require"
 )
@@ -100,7 +101,7 @@ func TestStateStore_DynamicHostVolumeTransitionTable(t *testing.T) {
 	for _, pair := range [][2]structs.DynamicHostVolumeState{
 		{"", "requested"}, {"", "pending"},
 		{"requested", "pending"}, {"requested", "failed"}, {"requested", "deleting"},
-		{"pending", "ready"}, {"pending", "failed"}, {"pending", "deleting"},
+		{"pending", "ready"}, {"pending", "unavailable"}, {"pending", "failed"}, {"pending", "deleting"},
 		{"ready", "ready"}, {"ready", "unavailable"}, {"ready", "deleting"},
 		{"unavailable", "ready"}, {"unavailable", "deleting"},
 		{"failed", "deleting"},
@@ -358,7 +359,7 @@ func TestStateStore_DynamicHostVolumeOutcomeRules(t *testing.T) {
 		require.True(t, strings.HasPrefix(long, got))
 		require.NotEmpty(t, got)
 	})
-	t.Run("only ready and failed are outcomes", func(t *testing.T) {
+	t.Run("only ready, unavailable and failed are outcomes", func(t *testing.T) {
 		store := TestStateStore(t)
 		transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStatePending)
 		bad := outcomeReady("volume-a")
@@ -813,4 +814,95 @@ func TestStateStore_DynamicHostVolumeClaimedRead(t *testing.T) {
 	claimed, err = store.DynamicHostVolumeClaimed(vol)
 	require.NoError(t, err)
 	require.True(t, claimed)
+}
+
+func outcomeUnavailable(id string) *structs.DynamicHostVolumeOutcomeRequest {
+	o := outcomeReady(id)
+	o.State = structs.DynamicHostVolumeStateUnavailable
+	return o
+}
+
+// seedTransitionNode stores the node of transitionPending volumes, with the
+// given status, advertising the listed volume IDs.
+func seedTransitionNode(t *testing.T, store *StateStore, status string, advertised ...string) {
+	t.Helper()
+	node := mock.Node()
+	node.ID = transitionNode
+	node.Status = status
+	node.HostVolumes = map[string]*structs.ClientHostVolumeConfig{}
+	for _, id := range advertised {
+		node.HostVolumes["data-"+id] = &structs.ClientHostVolumeConfig{Name: "data-" + id, Path: "/srv/wander-synthetic/" + id, ID: id}
+	}
+	require.NoError(t, store.UpsertNode(structs.NodeRegisterRequestType, 5, node))
+}
+
+// A client that reports the volume it made as unavailable leaves it
+// unavailable, unless the node already advertises it: the node write that
+// carried the advertisement came while the volume was pending and moved
+// nothing, so the outcome takes the state the node shows.
+func TestStateStore_DynamicHostVolumeOutcomeUnavailable(t *testing.T) {
+	cases := []struct {
+		name       string
+		node       bool
+		status     string
+		advertised []string
+		want       structs.DynamicHostVolumeState
+	}{
+		{"node does not advertise it", true, structs.NodeStatusReady, nil, structs.DynamicHostVolumeStateUnavailable},
+		{"node advertises another volume", true, structs.NodeStatusReady, []string{"volume-b"}, structs.DynamicHostVolumeStateUnavailable},
+		{"node advertises it", true, structs.NodeStatusReady, []string{"volume-a"}, structs.DynamicHostVolumeStateReady},
+		{"node is down", true, structs.NodeStatusDown, []string{"volume-a"}, structs.DynamicHostVolumeStateUnavailable},
+		{"node is gone", false, "", nil, structs.DynamicHostVolumeStateUnavailable},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store := TestStateStore(t)
+			if tc.node {
+				seedTransitionNode(t, store, tc.status, tc.advertised...)
+			}
+			transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStatePending)
+			require.NoError(t, store.RecordDynamicHostVolumeOutcome(20, outcomeUnavailable("volume-a")))
+			got := transitionGet(t, store, "volume-a")
+			require.Equal(t, tc.want, got.State)
+			require.Equal(t, "/srv/wander-synthetic/volume-a", got.HostPath)
+			require.Equal(t, int64(50), got.CapacityBytes)
+			require.Equal(t, uint64(20), got.ModifyIndex)
+			require.Empty(t, got.StatusDescription)
+
+			// A repeat of the same outcome is a no-op.
+			require.NoError(t, store.RecordDynamicHostVolumeOutcome(21, outcomeUnavailable("volume-a")))
+			require.Equal(t, uint64(20), transitionGet(t, store, "volume-a").ModifyIndex)
+		})
+	}
+
+	t.Run("a later advertisement makes it ready", func(t *testing.T) {
+		store := TestStateStore(t)
+		seedTransitionNode(t, store, structs.NodeStatusReady)
+		transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStatePending)
+		require.NoError(t, store.RecordDynamicHostVolumeOutcome(20, outcomeUnavailable("volume-a")))
+		node, err := store.NodeByID(nil, transitionNode)
+		require.NoError(t, err)
+		node = node.Copy()
+		node.HostVolumes["data-volume-a"] = &structs.ClientHostVolumeConfig{Name: "data-volume-a", Path: "/srv/wander-synthetic/volume-a", ID: "volume-a"}
+		require.NoError(t, store.UpsertNode(structs.NodeRegisterRequestType, 30, node))
+		require.Equal(t, structs.DynamicHostVolumeStateReady, transitionGet(t, store, "volume-a").State)
+	})
+
+	t.Run("unavailable needs a path and a capacity", func(t *testing.T) {
+		store := TestStateStore(t)
+		transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStatePending)
+		noPath := outcomeUnavailable("volume-a")
+		noPath.HostPath = ""
+		require.ErrorIs(t, store.RecordDynamicHostVolumeOutcome(20, noPath), ErrDynamicHostVolumeStateInvalid)
+		negative := outcomeUnavailable("volume-a")
+		negative.CapacityBytes = -1
+		require.ErrorIs(t, store.RecordDynamicHostVolumeOutcome(20, negative), ErrDynamicHostVolumeStateInvalid)
+		require.Equal(t, structs.DynamicHostVolumeStatePending, transitionGet(t, store, "volume-a").State)
+	})
+
+	t.Run("only a pending volume takes it", func(t *testing.T) {
+		store := TestStateStore(t)
+		transitionSeed(t, store, "volume-a", structs.DynamicHostVolumeStateFailed)
+		requireTransitionRefused(t, store.RecordDynamicHostVolumeOutcome(20, outcomeUnavailable("volume-a")), structs.DynamicHostVolumeStateFailed)
+	})
 }

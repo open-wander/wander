@@ -46,7 +46,9 @@ func (c *VolumeCreateCommand) hostCreate(client *api.Client, input *ast.File, de
 }
 
 // hostMonitor prints each state change of the volume until it is ready or
-// failed. A reply that is ready or failed already needs no query. The query is
+// failed. A reply that is ready or failed already needs no query. A reply that
+// is unavailable is printed at once: the client holds the volume but cannot
+// serve it yet, and the command waits for the node to make it ready. The query is
 // for the namespace of the volume, because the namespace of the client may
 // differ, and blocks on the index of the last reply.
 func (c *VolumeCreateCommand) hostMonitor(client *api.Client, vol *api.HostVolume, verbose bool) int {
@@ -56,7 +58,7 @@ func (c *VolumeCreateCommand) hostMonitor(client *api.Client, vol *api.HostVolum
 
 	for {
 		terminal := vol.State == api.HostVolumeStateReady || vol.State == api.HostVolumeStateFailed
-		if vol.State != last && (terminal || started) {
+		if vol.State != last && (terminal || started || vol.State == api.HostVolumeStateUnavailable) {
 			c.Ui.Output(fmt.Sprintf("Volume %s is %s", id, vol.State))
 			if verbose {
 				c.Ui.Output(c.formatHostVolume(vol, true, false))
