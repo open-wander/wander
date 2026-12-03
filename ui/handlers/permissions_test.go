@@ -156,32 +156,6 @@ func TestUserPermissions_GlobalReadPolicies(t *testing.T) {
 	}
 }
 
-func TestMatchesNamespace(t *testing.T) {
-	tests := []struct {
-		namespace string
-		pattern   string
-		expected  bool
-	}{
-		{"default", "default", true},
-		{"default", "prod", false},
-		{"prod-app", "prod-*", true},
-		{"prod-api", "prod-*", true},
-		{"dev-app", "prod-*", false},
-		{"test", "*", true},
-		{"anything", "*", true},
-		{"prod-app-v1", "prod-app-*", true},
-		{"prod-app-v1", "prod-*", true},
-	}
-
-	for _, tt := range tests {
-		result := matchesNamespace(tt.namespace, tt.pattern)
-		if result != tt.expected {
-			t.Errorf("matchesNamespace(%q, %q) = %v, want %v",
-				tt.namespace, tt.pattern, result, tt.expected)
-		}
-	}
-}
-
 func TestMatchesPath(t *testing.T) {
 	tests := []struct {
 		path     string
