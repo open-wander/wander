@@ -7,14 +7,14 @@
 ## Files Changed
 
 ### Created Files
-1. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/permissions.go` - Core permissions implementation
-2. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/permissions_test.go` - Unit tests
-3. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/permissions_example_test.go` - Example usage
-4. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/PERMISSIONS.md` - Documentation
+1. `ui/handlers/permissions.go` - Core permissions implementation
+2. `ui/handlers/permissions_test.go` - Unit tests
+3. `ui/handlers/permissions_example_test.go` - Example usage
+4. `ui/handlers/PERMISSIONS.md` - Documentation
 
 ### Modified Files
-1. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/auth.go` - Added UserPermissions creation in TokenValidationMiddleware
-2. `/Users/stokvis/dev/wander/wander/ui-htmx/handlers/context.go` - Added convenience helper for getting permissions from request
+1. `ui/handlers/auth.go` - Added UserPermissions creation in TokenValidationMiddleware
+2. `ui/handlers/context.go` - Added convenience helper for getting permissions from request
 
 ## Implementation Summary
 
