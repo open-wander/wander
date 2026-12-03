@@ -65,21 +65,21 @@ must follow the clean-room and private-data rules in the linked PRD and
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| B.1 | Write a PRD for block-device dynamic host volumes | — | TODO | Owner decision 2026-11-29: Wander keeps rejecting `block-device` at job validation for now (DHV-B-174); block-device support is a roadmap item. Scope: plugins that create and attach block devices, raw device mounts in the drivers, scheduler support for the attachment mode. Whether it lands before or after 1.0 is open question 8 of the 1.0 PRD |
+| B.1 | Write a PRD for block-device dynamic host volumes | [prd-block-device-host-volumes.md](backlog/prd-block-device-host-volumes.md) | DONE (2026-12-03) | PRD merged in #138. Owner decision 2026-11-29: Wander keeps rejecting `block-device` at job validation for now (DHV-B-174); block-device support is a roadmap item. Scope: plugins that create and attach block devices, raw device mounts in the drivers, scheduler support for the attachment mode. Whether it lands before or after 1.0 is open question 8 of the 1.0 PRD |
 
 ## Follow-up: found during the release gate
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| R.1 | Investigate `wander alloc exec` failing with "plugin is shut down" after a client agent restart | — | TODO | Seen while writing the runbook rehearsal on the integration cluster (2026-12-01): exec into an allocation that kept running across a client restart fails; allocations themselves are reattached (TestUpgrade_Rolling). Not investigated; check whether 1.6.5 behaves the same before treating it as a Wander bug |
-| R.2 | Refuse malformed node IDs in orphan lookups | — | TODO | `orphanNode` checks only the length of a node ID, so a 36-character non-hex ID still reaches the UUID index (same class as the #130 fix) |
-| R.3 | Decide whether Job.Plan and Job.Validate should check volume mount ACLs | — | TODO | Inherited from 1.6.5: only Job.Register checks mount-readonly and mount-readwrite (recorded in the contract, #129) |
+| R.1 | Investigate `wander alloc exec` failing with "plugin is shut down" after a client agent restart | — | DONE (2026-12-02) | Fixed in #142: the executor process sends its log output to its own file before the plugin handshake, so it no longer dies when the agent that started it exits. Seen while writing the runbook rehearsal on the integration cluster (2026-12-01): exec into an allocation that kept running across a client restart fails; allocations themselves are reattached (TestUpgrade_Rolling). Not investigated; check whether 1.6.5 behaves the same before treating it as a Wander bug |
+| R.2 | Refuse malformed node IDs in orphan lookups | — | DONE (2026-12-02) | Fixed in #137: a non-UUID node ID is treated as an unknown node. `orphanNode` checks only the length of a node ID, so a 36-character non-hex ID still reaches the UUID index (same class as the #130 fix) |
+| R.3 | Decide whether Job.Plan and Job.Validate should check volume mount ACLs | — | DONE (2026-12-02) | Owner decision: check in both. #139 applies the Register check to Plan and Validate (breaking change in the changelog). Inherited from 1.6.5: only Job.Register checks mount-readonly and mount-readwrite (recorded in the contract, #129) |
 
 ## Follow-up: UI write protection
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| U.1 | Protect the existing UI write forms against cross-site requests | — | TODO | Found in the 5.4 review (2026-11-28). The UI has no CSRF token. The variables, jobs and ACL forms rely on the SameSite=Strict token cookie, which protects nothing when ACLs are disabled and no token is needed. Apply the host volume rule (refuse Sec-Fetch-Site cross-site; accept htmx, same-origin or an Origin naming this host) to every POST, PUT and DELETE route, with tests through the router |
+| U.1 | Protect the existing UI write forms against cross-site requests | — | DONE (2026-12-02) | Fixed in #140: every UI write route refuses cross-site requests through `CrossSiteWriteMiddleware`. Found in the 5.4 review (2026-11-28). The UI has no CSRF token. The variables, jobs and ACL forms rely on the SameSite=Strict token cookie, which protects nothing when ACLs are disabled and no token is needed. Apply the host volume rule (refuse Sec-Fetch-Site cross-site; accept htmx, same-origin or an Origin naming this host) to every POST, PUT and DELETE route, with tests through the router |
 
 ## Follow-up: gosec cleanup (after dynamic host volumes)
 
@@ -87,5 +87,16 @@ Owner decision 2026-11-28: CI fails on gosec findings on changed lines (`ci/chec
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| G.1 | Resolve gosec findings on Wander-written lines | — | TODO | 42 findings (2 HIGH, 10 MEDIUM, 30 LOW). Dynamic host volume lines first (client/hostvolume/builtin.go G301 and G104, client/hostvolume/plugin.go G204, nomad/fsm.go G104 x4), before the release that ships dynamic host volumes. Fix real issues; mark a confirmed false positive with `#nosec <rule> -- <reason>` |
-| G.2 | Triage gosec findings in inherited Nomad 1.6.5 code | — | TODO | 838 findings (171 HIGH, 189 MEDIUM, 478 LOW). HIGH and MEDIUM first; most G115, G304 and G101 hits are expected false positives. Then gate the whole repository instead of changed lines only |
+| G.1 | Resolve gosec findings on Wander-written lines | — | DONE (2026-12-02) | Fixed in #141. 42 findings (2 HIGH, 10 MEDIUM, 30 LOW). Dynamic host volume lines first (client/hostvolume/builtin.go G301 and G104, client/hostvolume/plugin.go G204, nomad/fsm.go G104 x4), before the release that ships dynamic host volumes. Fix real issues; mark a confirmed false positive with `#nosec <rule> -- <reason>` |
+| G.2 | Triage gosec findings in inherited Nomad 1.6.5 code | — | DONE (2026-12-03) | Owner decision: everything, then gate the whole repository. Findings resolved or suppressed with a reason in #143 to #146; the whole-repository gate `ci/gosec.sh` replaced the changed-lines gate in #154. 838 findings (171 HIGH, 189 MEDIUM, 478 LOW). HIGH and MEDIUM first; most G115, G304 and G101 hits are expected false positives. Then gate the whole repository instead of changed lines only |
+
+## Follow-up: security fixes
+
+Owner decision 2026-12-02: private repository security advisories, published after the patched release is out.
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| S.1 | Refuse a client node secret as an ACL token on server endpoints | — | DONE (2026-12-01) | Fixed in 2768122d01, released in 0.1.2, GHSA-5pv7-663p-fvqj |
+| S.2 | Keep migrated allocation data inside the allocation directory | — | DONE (2026-12-02) | Fixed in #147, released in 0.1.3, GHSA-28f6-56rw-9g28 |
+| S.3 | Keep the Docker driver `load` archive inside the task `local` directory | — | DONE (2026-12-02) | Owner decision: refuse paths outside `local/`. Fixed in #148, released in 0.1.3, GHSA-4qgx-ffcx-fjgr |
+| D.1 | Update moby/moby/v2 and docker/cli past their reported vulnerabilities | — | DONE (2026-12-03) | #152, on main for 0.2.0. Not reachable from Wander code, so not in 0.1.3 |
