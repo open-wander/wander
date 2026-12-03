@@ -428,11 +428,17 @@ writes nothing.
 
 ```shell
 wander volume status -type host
+wander volume status -node NODE_ID
+wander volume status -node-pool POOL
 wander volume status -type host -verbose VOLUME_ID
 ```
 
+`-node` takes a full node ID and `-node-pool` a pool name. Both filter the
+list on the server and imply `-type host`.
+
 ```shell
 curl --header "X-Nomad-Token: $WANDER_TOKEN" "$WANDER_ADDR/v1/volumes?type=host"
+curl --header "X-Nomad-Token: $WANDER_TOKEN" "$WANDER_ADDR/v1/volumes?type=host&node_id=NODE_ID&node_pool=POOL"
 curl --header "X-Nomad-Token: $WANDER_TOKEN" "$WANDER_ADDR/v1/volume/host/VOLUME_ID"
 ```
 
