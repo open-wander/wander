@@ -130,6 +130,67 @@ func TestVolumeStatus_Host_NoPluginFlag(t *testing.T) {
 	must.SliceEmpty(t, f.calls)
 }
 
+// -node and -node-pool filter the host volume list on the server. Either one
+// alone lists host volumes only.
+func TestVolumeStatus_Host_NodeFilters(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name     string
+		args     []string
+		query    map[string]string
+		shown    []string
+		notShown []string
+	}{
+		{"node", []string{"-node", "node-1111"}, map[string]string{"node_id": "node-1111"},
+			[]string{"data-a"}, []string{"data-b"}},
+		{"node pool", []string{"-node-pool", "pool-b"}, map[string]string{"node_pool": "pool-b"},
+			[]string{"data-b"}, []string{"data-a"}},
+		{"both", []string{"-type", "host", "-node", "node-1111", "-node-pool", "pool-b"},
+			map[string]string{"node_id": "node-1111", "node_pool": "pool-b"}, nil, []string{"data-a", "data-b"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakeHostOps(t)
+			f.csi = []*api.CSIVolumeListStub{{ID: "csi-vol-1", Name: "csi-a", Namespace: "default", PluginID: "p"}}
+			code, ui := runStatus(t, f, tc.args...)
+			must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
+			out := ui.OutputWriter.String()
+			for _, s := range tc.shown {
+				must.StrContains(t, out, s)
+			}
+			for _, s := range tc.notShown {
+				must.StrNotContains(t, out, s)
+			}
+			must.StrNotContains(t, out, "csi-vol-1", must.Sprint("a filter lists host volumes only"))
+			reads := f.reads("/v1/volumes")
+			must.Len(t, 1, reads)
+			must.Eq(t, "host", reads[0].Query.Get("type"))
+			for k, v := range tc.query {
+				must.Eq(t, v, reads[0].Query.Get(k))
+			}
+		})
+	}
+}
+
+// The filters apply to the host volume list only.
+func TestVolumeStatus_Host_NodeFiltersRefused(t *testing.T) {
+	ci.Parallel(t)
+
+	for name, args := range map[string][]string{
+		"with csi":   {"-type", "csi", "-node", "node-1111"},
+		"with an id": {"-node-pool", "pool-a", hostIDPlugin},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeHostOps(t)
+			code, ui := runStatus(t, f, args...)
+			must.Eq(t, 1, code)
+			must.StrContains(t, ui.ErrorWriter.String(), "-node and -node-pool filter the host volume list")
+			must.SliceEmpty(t, f.calls)
+		})
+	}
+}
+
 func TestVolumeStatus_Host_JSONAndTemplate(t *testing.T) {
 	ci.Parallel(t)
 
