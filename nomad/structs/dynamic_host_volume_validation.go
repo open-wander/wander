@@ -195,5 +195,20 @@ func dynamicHostVolumeModeError(field, value string, supported ...string) error 
 	if len(value) > limit {
 		value = value[:limit] + "..."
 	}
-	return fmt.Errorf("%s: %w (%s)", field, ErrDynamicHostVolumeUnsupported, strconv.QuoteToASCII(value))
+	return &DynamicHostVolumeModeError{Field: field, Value: strconv.QuoteToASCII(value)}
 }
+
+// DynamicHostVolumeModeError is an unsupported attachment or access mode.
+// Value is the requested mode, cut to 32 bytes and quoted as ASCII, so it is
+// safe to return to the caller. A mode is not a secret, and the caller needs
+// the value to see which one was refused.
+type DynamicHostVolumeModeError struct {
+	Field string
+	Value string
+}
+
+func (e *DynamicHostVolumeModeError) Error() string {
+	return fmt.Sprintf("%s: %s (%s)", e.Field, ErrDynamicHostVolumeUnsupported, e.Value)
+}
+
+func (e *DynamicHostVolumeModeError) Unwrap() error { return ErrDynamicHostVolumeUnsupported }

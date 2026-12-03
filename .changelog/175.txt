@@ -1,0 +1,3 @@
+```release-note:improvement
+host volumes: The error for an unsupported attachment or access mode names the mode field and the requested value.
+```
