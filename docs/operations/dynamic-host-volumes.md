@@ -395,6 +395,12 @@ curl --request PUT \
 The node must exist, be ready, eligible and not draining. The capacity of a
 registered volume is 0, because the size is not known.
 
+The client refuses a `host_path` that deleting another volume would remove,
+with reason `invalid_path`: the `host_volumes_dir` itself, a directory inside
+`host_volumes_dir` other than `<host_volumes_dir>/<volume ID>` of the volume
+being registered, or a path inside the directory of a volume a plugin created.
+Symlinks are resolved before the check.
+
 ## Update
 
 An update is a create or register whose specification holds the ID of a ready
@@ -439,7 +445,11 @@ disconnected or no longer advertises it, and ready again when the node returns.
 
 A volume that a plugin created is deleted. A volume that was registered is
 deregistered. Each call refuses the other kind with 400, so a registered
-directory cannot be removed by mistake.
+directory cannot be removed by mistake. A delete, or a create with the
+built-in plugin, is also refused with reason `invalid_path` while a registered
+volume lies inside the volume's directory. Versions 0.1.2 to 0.1.4 accepted
+such registrations; deregister the registered volume, or move its data,
+before deleting the other volume.
 
 | Call | Volume | Effect on disk |
 | --- | --- | --- |
