@@ -170,6 +170,15 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return structs.ErrJobRegistrationDisabled
 	}
 
+	// A server older than Wander 0.1.2 drops the Sticky field of a volume
+	// request when it applies the job, and its job state would then differ
+	// from the leader's. A job that uses it waits until every server runs a
+	// version that knows the field.
+	if jobUsesStickyVolumes(args.Job) &&
+		!ServersMeetMinimumWanderVersion(j.srv.serf.Members(), j.srv.Region(), minWanderVersionDynamicHostVolumes) {
+		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, jobErrStickyVersionGate)
+	}
+
 	// Lookup the job
 	snap, err := j.srv.State().Snapshot()
 	if err != nil {

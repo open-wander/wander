@@ -72,9 +72,11 @@ applies. Two points are specific to dynamic host volumes.
    the region, alive or failed, runs an older version, every create, register,
    update, delete and deregister is refused with HTTP 503 and the text
    `dynamic host volumes need every server to run Wander 0.1.2 or later`. No
-   record is left behind. Reads work. Upgrade the followers first, then the
-   leader, and check that every server reports the `wander_version` serf tag
-   before the first write.
+   record is left behind. Reads work. A job with a `sticky = true` volume
+   request is refused in the same way, with the text `sticky volumes need
+   every server to run Wander 0.1.2 or later`; other jobs register as before.
+   Upgrade the followers first, then the leader, and check that every server
+   reports the `wander_version` serf tag before the first write.
 
 Other points of the order:
 
