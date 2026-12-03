@@ -1634,17 +1634,36 @@ func TestPlanApply_EvalNodePlan_DynamicHostVolumeWriter(t *testing.T) {
 			fit: true,
 		},
 		{
-			// Wander policy: the applier counts only allocations that are not
-			// terminal, so a holder that is desired stop is not counted here
-			// even while it still runs on the client. This is safe because the
-			// scheduler counts such a holder, from any snapshot, and refuses
-			// the placement; the applier only has to catch two placements
-			// that are both proposed.
-			name: "writer next to a desired-stop writer that still runs is left to the scheduler",
+			// A writer that the server stopped after the scheduler's snapshot
+			// was taken still has the volume mounted until its client reports
+			// it stopped. The scheduler never saw it, so the applier counts it.
+			name: "writer next to a desired-stop writer that still runs",
 			run: func(f *dynamicWriterPlanFixture) *structs.Plan {
 				old := f.alloc()
 				old.DesiredStatus = structs.AllocDesiredStatusStop
 				old.ClientStatus = structs.AllocClientStatusRunning
+				f.upsertAllocs(old)
+				return &structs.Plan{Job: f.job, NodeAllocation: map[string][]*structs.Allocation{f.node.ID: {f.planAlloc()}}}
+			},
+			reason: reasonConflict,
+		},
+		{
+			name: "writer next to an evicted writer that still runs",
+			run: func(f *dynamicWriterPlanFixture) *structs.Plan {
+				old := f.alloc()
+				old.DesiredStatus = structs.AllocDesiredStatusEvict
+				old.ClientStatus = structs.AllocClientStatusPending
+				f.upsertAllocs(old)
+				return &structs.Plan{Job: f.job, NodeAllocation: map[string][]*structs.Allocation{f.node.ID: {f.planAlloc()}}}
+			},
+			reason: reasonConflict,
+		},
+		{
+			name: "writer next to a desired-stop writer its client reports complete",
+			run: func(f *dynamicWriterPlanFixture) *structs.Plan {
+				old := f.alloc()
+				old.DesiredStatus = structs.AllocDesiredStatusStop
+				old.ClientStatus = structs.AllocClientStatusComplete
 				f.upsertAllocs(old)
 				return &structs.Plan{Job: f.job, NodeAllocation: map[string][]*structs.Allocation{f.node.ID: {f.planAlloc()}}}
 			},
