@@ -101,3 +101,29 @@ Owner decision 2026-12-02: private repository security advisories, published aft
 | S.3 | Keep the Docker driver `load` archive inside the task `local` directory | — | DONE (2026-12-02) | Owner decision: refuse paths outside `local/`. Fixed in #148, released in 0.1.3, GHSA-4qgx-ffcx-fjgr |
 | S.4 | Refuse a token with a non-string key ID header instead of stopping the server | — | DONE (2026-12-03) | Found in the #153 review, inherited from 1.6.5. Fixed in #156, backported in #157, released in 0.1.4, GHSA-4gq7-wp5h-hv75 |
 | D.1 | Update moby/moby/v2 and docker/cli past their reported vulnerabilities | — | DONE (2026-12-03) | #152, on main for 0.2.0. Not reachable from Wander code, so not in 0.1.3 |
+
+## Follow-up: dynamic host volume verification
+
+`norman verify` (adversarial) on 2026-12-03 found no unimplemented requirement and 9 of 18 stories PARTIAL; see [verification.md](verification.md). Owner decisions 2026-12-03: every defect and test gap becomes a task; G10 and G11 are fixed rather than accepted as policy; D1 and D2 go through private security advisories with a 0.1.5 release; the invariant sweep runs now.
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| V.1 | Fix security defect D1 in client host volume registration | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Private advisory; neutral wording until published. Fix on main, backport to release/0.1.x |
+| V.2 | Fix security defect D2 in plan apply writer accounting | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Private advisory; neutral wording until published. Fix on main, backport to release/0.1.x |
+| V.3 | Let a token with only `host-volume-delete` delete and deregister host volumes from the CLI | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D3, US-014. The CLI must not need List and Info with read; add a delete-only CLI ACL test |
+| V.4 | Fix the stale host volume browser test and run it in CI | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D4, US-015. `ui/tests/e2e/specs/host-volumes.spec.ts:236` predates #130; add `TestHostVolumeBrowserStates` to the CI browser job |
+| V.5 | Version-gate the `Sticky` volume request field for mixed-version clusters | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D5, US-017. An older follower drops it on `Job.Register`; update provenance line 692 |
+| V.6 | Do not store an unavailable create reply as ready | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D6, US-006. `nomad/host_volume_create.go:562-566` |
+| V.7 | Redact parameter values in their escaped forms in plugin output | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D7, US-006. `client/hostvolume/operation.go:451` |
+| V.8 | Rescan host volume plugins when the client configuration is reloaded | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D8, US-004. Make the plugin fingerprinter reloadable |
+| V.9 | Let an exact or deny rule win over a glob in UI capability checks | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D9, US-015. `ui/handlers/permissions.go:189-212`; match the server's ACL resolution |
+| V.10 | Name the unsupported attachment or access mode value and field in the API error | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | G10, US-001. Owner decision 2026-12-03: fix rather than keep the value-free error; keep values that could be secrets out |
+| V.11 | Add node and node pool filters to `wander volume status -type host` | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | G11, US-013. Owner decision 2026-12-03: fix; the API already supports `node_id` and `node_pool` |
+| V.12 | Test a host volume name conflict on a second node | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T1, US-003 |
+| V.13 | Test sticky group scaling on a single-writer volume | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T2, US-010 |
+| V.14 | Test reading a volume record by ID after a leader change and a server restart | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T3, US-002 |
+| V.15 | Add integration scenarios for a Docker task on a dynamic volume and a server snapshot restore | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T4, US-017, section 7 |
+| V.16 | Record a mutation run for the Raft version gate and readiness tests | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T5, FR-35 |
+| V.17 | Rerun the private-name scan over all committed fixtures | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T6, US-018. Include `command/volume_host*_test.go`, `client/allocrunner/taskrunner/volume_hook*_test.go`, `command/agent/testdata/basic.hcl` |
+| V.18 | Release 0.1.5 with V.1 and V.2 and publish their advisories | — | TODO | Needs: V.1, V.2. Changelog entries under `## UNRELEASED` before the release workflow |
+| V.19 | Run the invariant sweep over the passing stories | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | ACTIVE | Owner decision 2026-12-03; surviving mutations become tasks |
