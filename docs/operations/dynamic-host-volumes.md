@@ -582,7 +582,7 @@ The five capabilities are namespace capabilities:
 | Capability or shorthand | Grants |
 | --- | --- |
 | `host-volume-read` | Itself only. |
-| `host-volume-delete` | Itself only. Needed for delete, deregister and orphan removal. |
+| `host-volume-delete` | Itself only. Needed for delete, deregister and orphan removal. With this capability alone, `wander volume delete` and `deregister` take the full volume ID and show no volume details. |
 | `host-volume-create` | Itself and `host-volume-read`. |
 | `host-volume-register` | Itself, `host-volume-create` and `host-volume-read`. |
 | `host-volume-write` | All five. Needed to delete a claim. |

@@ -106,17 +106,12 @@ func formatHostStubs(stubs []*api.HostVolumeStub, length int) string {
 	return formatList(rows)
 }
 
-// resolveHostVolume turns an ID or ID prefix into one volume. The server does
-// the prefix match, in the namespace of the client or in every namespace for
-// the wildcard. As for CSI volumes, one match, or exactly one match whose ID
-// equals the argument, selects the volume. Anything else prints the matches
-// and selects nothing, so no caller mutates on an ambiguous prefix.
-func resolveHostVolume(ui cli.Ui, client *api.Client, id string) (*api.HostVolumeStub, int) {
-	stubs, _, err := client.HostVolumes().List(nil, &api.QueryOptions{Prefix: id})
-	if err != nil {
-		ui.Error(fmt.Sprintf("Error querying volumes: %s", err))
-		return nil, 1
-	}
+// pickHostVolume selects one volume from the server's prefix matches, made
+// in the namespace of the client or in every namespace for the wildcard. As
+// for CSI volumes, one match, or exactly one match whose ID equals the
+// argument, selects the volume. Anything else prints the matches and selects
+// nothing, so no caller mutates on an ambiguous prefix.
+func pickHostVolume(ui cli.Ui, stubs []*api.HostVolumeStub, id string) (*api.HostVolumeStub, int) {
 	if len(stubs) == 0 {
 		ui.Error(fmt.Sprintf("No volumes(s) with prefix or ID %q found", id))
 		return nil, 1
