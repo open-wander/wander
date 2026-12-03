@@ -1,5 +1,10 @@
 ## UNRELEASED
 
+BUG FIXES:
+
+* client: Refuse to register a host volume path that lies inside another volume's directory or is `host_volumes_dir` itself, and refuse to delete a volume while a registered volume lies inside its directory. Versions 0.1.2 to 0.1.4 removed the registered data when the other volume was deleted. [[GH-163](https://github.com/open-wander/wander/pull/163)]
+* server: The plan applier counts a `single-node-single-writer` host volume allocation that the server stopped but that still runs on its client. Versions 0.1.2 to 0.1.4 could place a second writer next to it when the scheduler worked from an older snapshot. [[GH-164](https://github.com/open-wander/wander/pull/164)]
+
 ## 0.1.4 (December 03, 2026)
 
 SECURITY:
