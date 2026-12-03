@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -447,12 +448,20 @@ func parsePluginError(stdout []byte, truncated bool, params map[string]string) s
 	return sanitize([]byte(redact(msg, params)))
 }
 
-// redact replaces every non-empty parameter value in s, longest first.
+// redact replaces every non-empty parameter value in s, longest first, in
+// its raw form and in the escaped forms a plugin may echo it in.
 func redact(s string, params map[string]string) string {
 	vals := make([]string, 0, len(params))
+	seen := make(map[string]bool)
 	for _, v := range params {
-		if v != "" {
-			vals = append(vals, v)
+		if v == "" {
+			continue
+		}
+		for _, f := range escapedForms(v) {
+			if f != "" && !seen[f] {
+				seen[f] = true
+				vals = append(vals, f)
+			}
 		}
 	}
 	// longest first, so a value that contains another is replaced whole
@@ -465,6 +474,57 @@ func redact(s string, params map[string]string) string {
 		s = strings.ReplaceAll(s, v, redacted)
 	}
 	return s
+}
+
+// escapedForms returns v and the forms it takes inside a quoted string when a
+// plugin prints it as JSON (with and without HTML escaping, and with every
+// non-ASCII character escaped, as Python's json.dumps does by default) or as
+// Go's %q and %+q do. The surrounding quotes are not part of a form.
+func escapedForms(v string) []string {
+	forms := []string{v}
+	for _, html := range []bool{false, true} {
+		var b bytes.Buffer
+		enc := json.NewEncoder(&b)
+		enc.SetEscapeHTML(html)
+		if enc.Encode(v) == nil {
+			forms = append(forms, unquote(strings.TrimSuffix(b.String(), "\n")))
+		}
+	}
+	forms = append(forms, unquote(jsonASCII(v)), unquote(strconv.Quote(v)), unquote(strconv.QuoteToASCII(v)))
+	return forms
+}
+
+// jsonASCII is the JSON string for v with every character outside printable
+// ASCII written as \uXXXX, using surrogate pairs above U+FFFF.
+func jsonASCII(v string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range v {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r >= 0x20 && r < 0x7f:
+			b.WriteRune(r)
+		case r > 0xffff:
+			r1, r2 := utf16.EncodeRune(r)
+			fmt.Fprintf(&b, `\u%04x\u%04x`, r1, r2)
+		default:
+			fmt.Fprintf(&b, `\u%04x`, r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+func unquote(q string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(q, `"`), `"`)
 }
 
 // validatePath checks a path returned by create or passed to delete: not
