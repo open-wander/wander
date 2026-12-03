@@ -208,7 +208,10 @@ func (e *Encrypter) VerifyClaim(tokenString string) (*structs.IdentityClaims, er
 		if raw == nil {
 			return nil, fmt.Errorf("missing key ID header")
 		}
-		keyID := raw.(string)
+		keyID, ok := raw.(string)
+		if !ok {
+			return nil, fmt.Errorf("invalid key ID header")
+		}
 
 		e.lock.RLock()
 		defer e.lock.RUnlock()
