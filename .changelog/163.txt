@@ -1,0 +1,3 @@
+```release-note:bug
+client: Refuse to register a host volume path that lies inside another volume's directory or is `host_volumes_dir` itself, and refuse to delete a volume while a registered volume lies inside its directory. Versions 0.1.2 to 0.1.4 removed the registered data when the other volume was deleted.
+```
