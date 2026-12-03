@@ -99,4 +99,5 @@ Owner decision 2026-12-02: private repository security advisories, published aft
 | S.1 | Refuse a client node secret as an ACL token on server endpoints | — | DONE (2026-12-01) | Fixed in 2768122d01, released in 0.1.2, GHSA-5pv7-663p-fvqj |
 | S.2 | Keep migrated allocation data inside the allocation directory | — | DONE (2026-12-02) | Fixed in #147, released in 0.1.3, GHSA-28f6-56rw-9g28 |
 | S.3 | Keep the Docker driver `load` archive inside the task `local` directory | — | DONE (2026-12-02) | Owner decision: refuse paths outside `local/`. Fixed in #148, released in 0.1.3, GHSA-4qgx-ffcx-fjgr |
+| S.4 | Refuse a token with a non-string key ID header instead of stopping the server | — | DONE (2026-12-03) | Found in the #153 review, inherited from 1.6.5. Fixed in #156, backported in #157, released in 0.1.4, GHSA-4gq7-wp5h-hv75 |
 | D.1 | Update moby/moby/v2 and docker/cli past their reported vulnerabilities | — | DONE (2026-12-03) | #152, on main for 0.2.0. Not reachable from Wander code, so not in 0.1.3 |
