@@ -22,9 +22,9 @@ No requirement is unimplemented. The PARTIAL verdicts come from the defects and 
 | US-004 | PARTIAL | PARTIAL / PARTIAL / PARTIAL | Reload does not rescan plugins (D8) |
 | US-005 | PASS | PASS / PASS / PASS | |
 | US-006 | PASS | PASS / PASS / PARTIAL | Unavailable reply stored as ready (D6); escaped values not redacted (D7) |
-| US-007 | PARTIAL | PASS / PASS / PARTIAL, critic | Security defect under private advisory (D1) |
+| US-007 | PARTIAL | PASS / PASS / PARTIAL, critic | Registered path inside a managed volume directory is deleted with it (D1) |
 | US-008 | PASS | PASS / PASS / PASS | |
-| US-009 | PARTIAL | PASS / PASS / PARTIAL, critic | Security defect under private advisory (D2) |
+| US-009 | PARTIAL | PASS / PASS / PARTIAL, critic | Applier misses a stopped writer still running on its client (D2) |
 | US-010 | PARTIAL | PASS / PARTIAL / PARTIAL | Sticky scaling on a single-writer volume untested (T2); canary can take a second claim (known gap) |
 | US-011 | PASS | PASS / PASS / PASS | |
 | US-012 | PASS | PASS / PASS / PASS | |
@@ -37,8 +37,8 @@ No requirement is unimplemented. The PARTIAL verdicts come from the defects and 
 
 ## Defects
 
-- **D1 (security).** A defect in host volume registration on the client. Handled through a private security advisory; details will be added after the fix is released.
-- **D2 (security).** A defect in writer accounting when plans are applied. Handled through a private security advisory; details will be added after the fix is released.
+- **D1 (data loss).** `Manager.AddRegistered` (`client/hostvolume/manager.go:1168-1230`) does not refuse a path at or under another built-in volume's directory (`host_volumes_dir/<id>`). Registering vol-a at `<root>/vol-b` and then deleting built-in vol-b removes vol-a's data through `root.RemoveAll`. DHV-B-110 promises a registered path is never removed; it is tested only for the registered volume's own ID. Confirmed with an overlay probe.
+- **D2 (two writers).** The plan applier counts only non-terminal allocations (`nomad/plan_apply.go:759`). A writer placed and stopped by the server after the scheduler's snapshot, but still running on its client, is seen by neither the scheduler nor the applier, so a second single-node-writer can commit. `plan_apply_test.go:1636-1650` pins this as allowed, on the assumption that the scheduler catches it.
 - **D3 (ACL, CLI).** `wander volume delete` and `volume deregister` for host volumes call List (`command/volume_host_common.go:115`) and Info (`command/volume_delete_host.go:36`) first, which need `host-volume-read`. A token with only `host-volume-delete` gets 403, although the API accepts it and the help text (`command/volume_delete.go:45`) says delete is enough. No CLI test uses a delete-only token.
 - **D4 (stale test).** `ui/tests/e2e/specs/host-volumes.spec.ts:236` expects "Minimum capacity must not exceed the maximum" for a minimum without a maximum, which #130 made valid. It fails locally. `TestHostVolumeBrowserStates` is not in the CI browser job (`test-core.yaml:136`), so CI did not notice.
 - **D5 (mixed versions).** `Job.Register` is not version-gated, so an older follower's FSM drops the new `Sticky` field (`nomad/structs/volumes.go:121`) and its job state diverges from the leader's. Provenance line 692 records a related known gap as stale.

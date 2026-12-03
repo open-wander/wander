@@ -104,12 +104,12 @@ Owner decision 2026-12-02: private repository security advisories, published aft
 
 ## Follow-up: dynamic host volume verification
 
-`norman verify` (adversarial) on 2026-12-03 found no unimplemented requirement and 9 of 18 stories PARTIAL; see [verification.md](verification.md). Owner decisions 2026-12-03: every defect and test gap becomes a task; G10 and G11 are fixed rather than accepted as policy; D1 and D2 go through private security advisories with a 0.1.5 release; the invariant sweep runs now.
+`norman verify` (adversarial) on 2026-12-03 found no unimplemented requirement and 9 of 18 stories PARTIAL; see [verification.md](verification.md). Owner decisions 2026-12-03: every defect and test gap becomes a task; G10 and G11 are fixed rather than accepted as policy; the invariant sweep runs now. D1 and D2 were first set for private advisories, then changed the same day to ordinary public fixes in 0.1.5, because neither gives a caller access they do not already have.
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| V.1 | Fix security defect D1 in client host volume registration | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Private advisory; neutral wording until published. Fix on main, backport to release/0.1.x |
-| V.2 | Fix security defect D2 in plan apply writer accounting | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Private advisory; neutral wording until published. Fix on main, backport to release/0.1.x |
+| V.1 | Refuse a registered host volume path inside a managed volume directory (D1) | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Fix on main, backport to release/0.1.x |
+| V.2 | Count stopped writers still running on their client in plan apply (D2) | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Fix on main, backport to release/0.1.x |
 | V.3 | Let a token with only `host-volume-delete` delete and deregister host volumes from the CLI | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D3, US-014. The CLI must not need List and Info with read; add a delete-only CLI ACL test |
 | V.4 | Fix the stale host volume browser test and run it in CI | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D4, US-015. `ui/tests/e2e/specs/host-volumes.spec.ts:236` predates #130; add `TestHostVolumeBrowserStates` to the CI browser job |
 | V.5 | Version-gate the `Sticky` volume request field for mixed-version clusters | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | D5, US-017. An older follower drops it on `Job.Register`; update provenance line 692 |
@@ -125,6 +125,6 @@ Owner decision 2026-12-02: private repository security advisories, published aft
 | V.15 | Add integration scenarios for a Docker task on a dynamic volume and a server snapshot restore | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T4, US-017, section 7 |
 | V.16 | Record a mutation run for the Raft version gate and readiness tests | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T5, FR-35 |
 | V.17 | Rerun the private-name scan over all committed fixtures | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | T6, US-018. Include `command/volume_host*_test.go`, `client/allocrunner/taskrunner/volume_hook*_test.go`, `command/agent/testdata/basic.hcl` |
-| V.18 | Release 0.1.5 with V.1 and V.2 and publish their advisories | — | TODO | Needs: V.1, V.2. Changelog entries under `## UNRELEASED` before the release workflow |
+| V.18 | Release 0.1.5 with V.1 and V.2 | — | TODO | Needs: V.1, V.2. Changelog entries under `## UNRELEASED` before the release workflow |
 | V.19 | Run the invariant sweep over the passing stories | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | DONE (2026-12-03) | 57 invariants broken by `go test -overlay`: 55 guarded, 1 claimed gap refuted (a test exists), 1 confirmed gap, now V.20. See verification.md |
 | V.20 | Test that the built-in plugin refuses a volume directory swapped for another directory after inspection | [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md) | TODO | Sweep gap, low. Disabling the `os.SameFile` check at `client/hostvolume/builtin.go:264` leaves every test green; the symlink and FIFO tests are caught earlier by `O_NOFOLLOW`. Model on `TestBuiltin_FifoSwappedInAfterInspection` |
