@@ -616,6 +616,39 @@ func TestRedact_LongestValueFirst(t *testing.T) {
 	}
 }
 
+// A plugin may echo a value in an escaped form: JSON-escaped, as when it
+// prints its own request, or quoted as Go's %q does. Each form is redacted.
+func TestRedact_EscapedForms(t *testing.T) {
+	ci.Parallel(t)
+	params := map[string]string{"token": "s3\"cr\x01t\n\\x", "plain": "abc"}
+	cases := map[string]string{
+		"raw":    "bad s3\"cr\x01t\n\\x here",
+		"json":   `bad s3\"cr\u0001t\n\\x here`,
+		"go":     `bad s3\"cr\x01t\n\\x here`,
+		"nested": `bad {"token":"s3\"cr\u0001t\n\\x"} here`,
+	}
+	for name, msg := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := redact(msg, params)
+			must.StrNotContains(t, got, "s3")
+			must.StrContains(t, got, redacted)
+		})
+	}
+	// A value without anything to escape has one form only.
+	must.Eq(t, "x [redacted] y", redact("x abc y", params))
+
+	// Non-ASCII written as \u escapes, including a surrogate pair.
+	uni := map[string]string{"k": "p\u00e4ss-\U0001F512"}
+	must.Eq(t, "bad [redacted]", redact(`bad p\u00e4ss-\ud83d\udd12`, uni))
+	must.Eq(t, "bad [redacted]", redact(`bad p\u00e4ss-\U0001f512`, uni))
+
+	// The whole path: a plugin error that echoes the JSON-escaped value.
+	out := []byte(`{"error":"bad token s3\\\"cr\\u0001t\\n\\\\x"}`)
+	got := parsePluginError(out, false, params)
+	must.StrNotContains(t, got, "s3")
+	must.StrContains(t, got, redacted)
+}
+
 // Every other test sets Ops.Timeout. The zero value, which the client uses,
 // must select the recorded sixty seconds for both operations.
 func TestOps_DefaultTimeout(t *testing.T) {

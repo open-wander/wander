@@ -1,0 +1,3 @@
+```release-note:bug
+client: Host volume plugin error text redacts parameter values also when the plugin echoes them JSON-escaped or Go-quoted.
+```
