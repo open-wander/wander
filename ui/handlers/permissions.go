@@ -186,53 +186,22 @@ func (p *UserPermissions) HasCapability(namespace, capability string) bool {
 		return false
 	}
 
-	// Check if capability exists in the namespace
-	if nsCaps, ok := p.namespaceCapabilities[namespace]; ok {
-		if nsCaps[capability] {
-			return true
-		}
+	// The all-namespaces wildcard is granted only by a rule for "*" itself.
+	// The server allows it when any namespace does and then filters the
+	// results, but the UI uses the answer to offer actions on every
+	// namespace, so a token scoped to one namespace must not get it.
+	if namespace == acl.AllNamespacesSentinel {
+		caps := p.namespaceCapabilities[acl.AllNamespacesSentinel]
+		return caps[capability] && !caps[acl.NamespaceCapabilityDeny]
 	}
 
-	// Check wildcard namespaces
-	for nsPattern, nsCaps := range p.namespaceCapabilities {
-		if matchesNamespace(namespace, nsPattern) {
-			if nsCaps[capability] {
-				return true
-			}
-		}
-	}
-
-	// Check if deny capability is set (denies override everything)
-	if nsCaps, ok := p.namespaceCapabilities[namespace]; ok {
-		if nsCaps[acl.NamespaceCapabilityDeny] {
-			return false
-		}
-	}
-
-	return false
-}
-
-// matchesNamespace checks if a namespace matches a pattern (supporting wildcards).
-// Implements the same matching logic as the old Ember UI.
-func matchesNamespace(namespace, pattern string) bool {
-	// Exact match
-	if namespace == pattern {
-		return true
-	}
-
-	// No wildcard in pattern
-	if !strings.Contains(pattern, "*") {
+	// The policies are compiled into the ACL the server uses, so an exact
+	// rule is used alone, otherwise the closest glob, and deny wins within the
+	// rule, exactly as the server decides. A nil ACL would allow everything.
+	if p.globalACL == nil {
 		return false
 	}
-
-	// Convert wildcard pattern to regex
-	regexPattern := "^" + strings.ReplaceAll(regexp.QuoteMeta(pattern), "\\*", ".*") + "$"
-	matched, err := regexp.MatchString(regexPattern, namespace)
-	if err != nil {
-		return false
-	}
-
-	return matched
+	return p.globalACL.AllowNamespaceOperation(namespace, capability)
 }
 
 // HasVariableCapability checks if the user has a specific capability for a variable path.
