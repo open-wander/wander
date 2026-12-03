@@ -939,7 +939,16 @@ func evaluateDynamicHostVolumesWith(snap *state.StateSnapshot, plan *structs.Pla
 				continue
 			}
 			if !holdersBuilt {
-				holders = structs.DynamicHostVolumeWriterHolders(existing, plan, node.ID)
+				// existing leaves out allocations the server has stopped, but
+				// one of those may still run on its client with the volume
+				// mounted, and may have been stopped after the scheduler's
+				// snapshot. The holders are built from every allocation of
+				// the node, as the scheduler builds them.
+				stored, err := snap.AllocsByNode(nil, node.ID)
+				if err != nil {
+					return false, "", fmt.Errorf("failed to get allocations for '%s': %v", node.ID, err)
+				}
+				holders = structs.DynamicHostVolumeWriterHolders(stored, plan, node.ID)
 				holdersBuilt = true
 			}
 			for _, req := range requests {
