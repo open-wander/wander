@@ -2,6 +2,10 @@
 
 ## 0.1.4 (December 03, 2026)
 
+SECURITY:
+
+* server: Refuse an authentication token whose key ID header is not a string. With ACLs enabled, versions up to 0.1.3 stopped the server process when such a token reached it over RPC, including requests forwarded by a client agent. See [GHSA-4gq7-wp5h-hv75](https://github.com/open-wander/wander/security/advisories/GHSA-4gq7-wp5h-hv75). [[GH-156](https://github.com/open-wander/wander/pull/156)]
+
 ## 0.1.3 (December 02, 2026)
 
 SECURITY:
