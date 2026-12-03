@@ -64,9 +64,9 @@ func makeDf(path string) (*df, error) {
 }
 
 func (d *df) total() uint64 {
-	return d.s.Blocks * uint64(d.s.Bsize)
+	return d.s.Blocks * uint64(d.s.Bsize) // #nosec G115 -- the statfs block size is a positive size reported by the kernel
 }
 
 func (d *df) available() uint64 {
-	return d.s.Bavail * uint64(d.s.Bsize)
+	return d.s.Bavail * uint64(d.s.Bsize) // #nosec G115 -- the statfs block size is a positive size reported by the kernel
 }
