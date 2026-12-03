@@ -560,10 +560,17 @@ func (v *HostVolume) clientCall(register bool, vol *structs.DynamicHostVolume) (
 			outcome.Diagnostic = reason + ": " + message
 		}
 	case status == "ready" || status == "unavailable":
-		// The stored state of a volume the client reports as unavailable
-		// follows from the node, not from this reply.
 		outcome.State = structs.DynamicHostVolumeStateReady
 		outcome.HostPath, outcome.CapacityBytes = hostPath, capacity
+		// An unavailable reply is stored as unavailable, and the state store
+		// makes it ready if the node already advertises the volume. A server
+		// older than minWanderVersionUnavailableOutcome refuses that outcome
+		// in its FSM, so until every server is upgraded the reply is stored
+		// as ready and the next node update moves it.
+		if status == "unavailable" &&
+			ServersMeetMinimumWanderVersion(v.srv.serf.Members(), v.srv.Region(), minWanderVersionUnavailableOutcome) {
+			outcome.State = structs.DynamicHostVolumeStateUnavailable
+		}
 	default:
 		return nil, errHostVolumeClientReply
 	}
