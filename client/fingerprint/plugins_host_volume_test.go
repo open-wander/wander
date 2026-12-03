@@ -257,3 +257,17 @@ func TestPluginsHostVolumeFingerprint_HealthGauges(t *testing.T) {
 	}
 	must.Eq(t, map[string]float32{"healthy": 1, "unhealthy": 1}, got)
 }
+
+var _ ReloadableFingerprint = &PluginsHostVolumeFingerprint{}
+
+// After a reload, a plugin that is still excluded is logged again.
+func TestPluginsHostVolumeFingerprint_ReloadForgetsDiagnostics(t *testing.T) {
+	ci.Parallel(t)
+	dir := t.TempDir()
+	hvPlugin(t, dir, "failing", "exit 1", 0o755)
+	f := newHVFingerprinter(t)
+	runHV(t, f, dir, nil)
+	must.MapLen(t, 1, f.lastDiag)
+	f.Reload()
+	must.MapLen(t, 0, f.lastDiag)
+}

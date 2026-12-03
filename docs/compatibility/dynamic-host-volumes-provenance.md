@@ -1734,7 +1734,9 @@ applies to says so in the row and cites the test of the rule it follows.
   value that equals the other directory's derived default. Two different paths
   that reach one directory through a symbolic link are not detected by either.
 - A reload never applies changed directories to a running client; they take
-  effect after a restart. When the merged directories of a reload resolve to
+  effect after a restart. It does rescan the configured plugin directory at
+  once, because the plugin fingerprinter is reloadable
+  (`TestFingerprintManager_ReloadRescansHostVolumePlugins`). When the merged directories of a reload resolve to
   the same path, the conversion fails and the agent logs the error and skips
   the whole client reload, TLS included. Only the conversion error is asserted
   (`TestAgent_ClientConfig_HostVolumeDirsDiffer`); neither the log line nor the
