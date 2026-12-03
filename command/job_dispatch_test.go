@@ -96,10 +96,14 @@ func TestJobDispatchCommand_ACL(t *testing.T) {
 	ci.Parallel(t)
 
 	// Start server with ACL enabled.
-	srv, _, url := testServer(t, true, func(c *agent.Config) {
+	srv, client, url := testServer(t, true, func(c *agent.Config) {
 		c.ACL.Enabled = true
 	})
 	defer srv.Shutdown()
+
+	// Wait for the client node, so the evaluations can place allocations.
+	client.SetSecretID(srv.RootToken.SecretID)
+	waitForNodes(t, client)
 
 	// Create a parameterized job.
 	job := mock.MinJob()
