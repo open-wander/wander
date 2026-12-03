@@ -509,6 +509,38 @@ func TestBuiltin_FifoSwappedInAfterInspection(t *testing.T) {
 	must.Eq(t, 0, e.ops.locks.len())
 }
 
+// A real directory swapped in for the inspected one passes the no-follow open,
+// so only the identity comparison of the two refuses it. The swapped-in
+// directory keeps its mode and contents.
+func TestBuiltin_DirectorySwappedInAfterInspection(t *testing.T) {
+	old := inspectVolume
+	defer func() { inspectVolume = old }()
+
+	e := newOpEnv(t)
+	v := filepath.Join(e.volumes, "v")
+	inspectVolume = func(root *os.Root, name string) (os.FileInfo, error) {
+		fi, err := old(root, name)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.Rename(v, filepath.Join(e.volumes, "inspected")); err != nil {
+			return nil, err
+		}
+		if err := os.Mkdir(v, 0o700); err != nil {
+			return nil, err
+		}
+		return fi, os.WriteFile(filepath.Join(v, "marker"), []byte("keep"), 0o600)
+	}
+
+	_, err := e.ops.CreateBuiltin(context.Background(), bReq("v", map[string]string{"mode": "0755"}))
+	asOpError(t, err, "create", ReasonInvalidPath)
+	must.Eq(t, os.ModeDir|0o700, modeOf(t, v))
+	b, err := os.ReadFile(filepath.Join(v, "marker"))
+	must.NoError(t, err)
+	must.Eq(t, "keep", string(b))
+	must.Eq(t, 0, e.ops.locks.len())
+}
+
 func TestBuiltin_DeleteNeverFollowsSymlinks(t *testing.T) {
 	t.Run("inside the volume", func(t *testing.T) {
 		e := newOpEnv(t)

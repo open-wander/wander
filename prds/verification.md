@@ -70,6 +70,30 @@ swept 57: 55 guarded, 1 confirmed unguarded, 1 refuted, 0 could-not-break or sta
 - **Confirmed, low.** Disabling the `os.SameFile` comparison in `CreateBuiltin` (`client/hostvolume/builtin.go:264`) leaves every test green. The symlink and FIFO swap tests are refused earlier by `O_NOFOLLOW|O_DIRECTORY`, so only a swap of one real directory for another reaches the check, and no test does that. Reaching it needs write access to the root-owned managed directory. Task V.20.
 - **Refuted.** A plan writing a sticky claim for a job that no longer exists is guarded by `TestStateStore_UpsertPlanResults_ClaimOfDeletedJobSkipped`.
 
+## Follow-up: test gaps closed
+
+Recorded 2026-12-03 on branch `test/dhv-coverage-gaps`.
+
+- **T1 (V.12).** `TestHostVolumeCreate_NameConflict/the_same_name_on_another_node_is_free` creates and registers names that a record on another node holds. Removing the node comparison at `nomad/host_volume_create.go:510` now fails it.
+- **T2 (V.13).** `TestServiceSched_DynamicHostVolume_StickyScaleSingleWriter` scales a sticky group on `single-node-single-writer` volumes: the new allocation takes the other node's volume, and one with no free volume is reported. Disabling the scheduler's writer check fails it; the existing scale test, on `single-node-writer`, did not.
+- **T3 (V.14).** `TestHostVolume_ReadAfterLeaderChange` and `TestHostVolume_ReadAfterRestart` read a ready record by ID, unchanged, from the remaining servers after the leader leaves and after a restart from the data directory.
+- **T5 (V.16).** Mutation run over the Raft version gate and node readiness refusals, each break applied with `go test -overlay` and run against `go test ./nomad/ -run 'HostVolume|DynamicHostVolume|ServersMeetMinimumWanderVersion|VersionGate'`. 13 of 13 caught:
+
+| Mutant | Caught by |
+|---|---|
+| Untagged or older server passes the gate | `TestHostVolume_VersionGate`, `TestHostVolumeRemove_VersionGate` and 7 more |
+| A failed server is ignored | `TestServersMeetMinimumWanderVersion` |
+| No server at all passes | `TestServersMeetMinimumWanderVersion` |
+| Gate removed at Raft submission | `TestServer_DynamicHostVolumeRaftApplyGate` and 8 more |
+| Other message types pass the gate | `TestHostVolumeRemoveOrphan_Refusals` |
+| Register: node not ready, draining, ineligible, pool mismatch accepted (4) | `TestHostVolumeRegister_NodeChecks`, `TestRegisterHostVolumeNode_Draining` |
+| Create: node not ready, ineligible, draining, unhealthy plugin selected (4) | `TestSelectDynamicHostVolumeNode`, `TestHostVolumeCreate_NoEligibleNode` |
+
+- **T6 (V.17).** Scans rerun. Private names, e-mail addresses and the author names of `git log wander-v0.1.1..HEAD` over the whole tracked tree; versions, URLs and addresses over the host volume file set, now including `command/volume_host*_test.go`, `client/allocrunner/taskrunner/volume_hook*_test.go` and `command/agent/testdata/basic.hcl`. No hit in any host volume file. The three files the first scan skipped hold only inherited synthetic addresses and synthetic paths. The private-name list used was assembled for this run, because the list of the first scan is not available; it is kept outside the repository. Hits outside the host volume work were reported to the owner.
+- **Sweep gap (V.20).** `TestBuiltin_DirectorySwappedInAfterInspection` swaps a real directory in after inspection; only the identity comparison refuses it. Disabling `os.SameFile` at `client/hostvolume/builtin.go:264` now fails it.
+
+T4 (V.15, integration scenarios) is not covered here.
+
 ## Raw results
 
 The per-lens verdicts and evidence for every criterion are in the workflow journals of runs `wf_0fc78dc4-5c9` (verify) and `wf_a1906f62-236` (sweep); this file keeps the reconciled outcome.

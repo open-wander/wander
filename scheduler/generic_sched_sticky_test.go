@@ -326,3 +326,34 @@ func TestServiceSched_DynamicHostVolume_StickyScaleAndFresh(t *testing.T) {
 		}
 	})
 }
+
+// Scaling a sticky group whose volumes allow one writer each: the claimed
+// volume is in use by the running allocation, so a new allocation takes the
+// other node's volume, and one that finds no free volume is not placed.
+func TestServiceSched_DynamicHostVolume_StickyScaleSingleWriter(t *testing.T) {
+	ci.Parallel(t)
+
+	t.Run("scale 1 to 2 uses the other volume", func(t *testing.T) {
+		for range stickyRepeats {
+			s := newStickySched(t, structs.DynamicHostVolumeAccessModeSingleNodeSingleWriter, 2)
+			s.claim(0)
+			s.alloc(0, 0, structs.AllocDesiredStatusRun, structs.AllocClientStatusRunning)
+			s.process()
+			must.Eq(t, map[string]int{s.nodes[1].ID: 1}, s.placedOn())
+			must.MapLen(t, 0, s.h.Evals[0].FailedTGAllocs)
+		}
+	})
+
+	t.Run("scale 1 to 3 places one and reports one", func(t *testing.T) {
+		for range stickyRepeats {
+			s := newStickySched(t, structs.DynamicHostVolumeAccessModeSingleNodeSingleWriter, 3)
+			s.claim(0)
+			s.alloc(0, 0, structs.AllocDesiredStatusRun, structs.AllocClientStatusRunning)
+			s.process()
+			must.Eq(t, map[string]int{s.nodes[1].ID: 1}, s.placedOn())
+			metrics := s.h.Evals[len(s.h.Evals)-1].FailedTGAllocs[s.job.TaskGroups[0].Name]
+			must.NotNil(t, metrics)
+			must.Eq(t, 1, metrics.CoalescedFailures+1)
+		}
+	})
+}
