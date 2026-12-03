@@ -355,8 +355,8 @@ func getPortMapping(alloc *structs.Allocation, ignoreHostIP bool) []cni.PortMapp
 				}
 				for _, proto := range []string{"tcp", "udp"} {
 					ports = append(ports, cni.PortMapping{
-						HostPort:      int32(port.Value),
-						ContainerPort: int32(port.To),
+						HostPort:      int32(port.Value), // #nosec G115 -- ports are validated to 0-65535 when the job is submitted
+						ContainerPort: int32(port.To),    // #nosec G115 -- ports are validated to 0-65535 when the job is submitted
 						Protocol:      proto,
 					})
 				}
@@ -369,8 +369,8 @@ func getPortMapping(alloc *structs.Allocation, ignoreHostIP bool) []cni.PortMapp
 			}
 			for _, proto := range []string{"tcp", "udp"} {
 				portMapping := cni.PortMapping{
-					HostPort:      int32(port.Value),
-					ContainerPort: int32(port.To),
+					HostPort:      int32(port.Value), // #nosec G115 -- ports are validated to 0-65535 when the job is submitted
+					ContainerPort: int32(port.To),    // #nosec G115 -- ports are validated to 0-65535 when the job is submitted
 					Protocol:      proto,
 				}
 				if !ignoreHostIP {

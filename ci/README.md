@@ -22,17 +22,21 @@ checked against a pinned SHA-256 digest before use. The rehearsal itself is
 1.6.5 archive as arguments, so the same check can be run against local release
 artifacts.
 
-## gosec on changed lines
+## gosec
 
-The security job runs `ci/check_gosec_changed.py` with gosec `v2.30.0`. It
-runs gosec on the packages that hold Go files changed since the base commit (the
-PR base, or the previous head for a push) and fails only for findings on added
-or changed lines. Test files are skipped, as gosec skips them by default.
-Findings in inherited code are triaged separately. A confirmed false positive is
-marked in the source with `#nosec <rule> -- <reason>`. Run it locally with:
+The security job runs `ci/gosec.sh` with gosec `v2.30.0`. It scans the root,
+`api` and `tools` modules and fails on any finding of any severity, and on any
+package gosec could not load. Test files are skipped, as gosec skips them by
+default, so the `integration` module, which holds only tests, is not scanned.
+Release builds copy third-party source into `pkg/*/.release-notices`; that
+directory is excluded.
+
+A confirmed false positive is marked in the source with
+`#nosec <rule> -- <reason>`. A suppression without a rule or a reason fails the
+gate. Run it locally, after `make templ-generate`, with:
 
 ```sh
-python3 ci/check_gosec_changed.py origin/main
+bash ci/gosec.sh
 ```
 
 ## License boundary check
