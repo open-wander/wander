@@ -893,6 +893,11 @@ func (m *Manager) Create(ctx context.Context, pluginID string, req OpRequest) (V
 		if !BuiltinSupported() {
 			return VolumeStatus{}, opErr(op, hvstate.ReasonPluginUnavailable, "the built-in plugin is not supported on this platform")
 		}
+		// The built-in plugin reuses an existing directory, which would
+		// share a registered volume's data with this one.
+		if m.registeredInside(req.VolumeID, filepath.Join(m.cfg.Ops.VolumesDir, req.VolumeID)) {
+			return VolumeStatus{}, opErr(op, ReasonInvalidPath, "a registered volume lies inside this volume's directory")
+		}
 		res, err = m.cfg.Ops.CreateBuiltin(ctx, req)
 	} else {
 		cand, lerr := m.cfg.Lookup(ctx, pluginID)
@@ -1068,6 +1073,9 @@ func (m *Manager) Delete(ctx context.Context, req DeleteRequest) error {
 	if err := m.refuseInUse(op, rec); err != nil {
 		return err
 	}
+	if m.registeredInside(rec.VolumeID, rec.Path) {
+		return opErr(op, ReasonInvalidPath, "a registered volume lies inside this volume's directory")
+	}
 	if err := m.putTombstone(req.VolumeID); err != nil {
 		return err
 	}
@@ -1157,7 +1165,9 @@ func (m *Manager) dropRecord(volumeID string) error {
 // Checks run in this order and the first failure decides the reason code:
 // field validation (invalid_input, invalid_path), the node (node_mismatch),
 // the rules for an existing record with the same ID, the name
-// (name_conflict) and last that the path exists (missing_path). Repeating a
+// (name_conflict), that the path exists (missing_path) and last that the path
+// lies where no other volume's delete can remove it (invalid_path; see
+// registeredOverlap). Repeating a
 // registration with the same ID and the same namespace, name and path
 // succeeds at once, returns the current status and writes and publishes
 // nothing, even if the path has since disappeared. A repeat that differs
@@ -1220,6 +1230,9 @@ func (m *Manager) AddRegistered(ctx context.Context, req RegisterRequest) (Volum
 	}
 	if res := statPath(rec.Path); res.status != hvstate.StatusReady {
 		return VolumeStatus{}, opErr(op, res.reason, res.message)
+	}
+	if msg := m.registeredOverlap(rec.VolumeID, rec.Path); msg != "" {
+		return VolumeStatus{}, opErr(op, ReasonInvalidPath, msg)
 	}
 
 	rec.CheckedAt = m.cfg.Clock()
