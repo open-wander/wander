@@ -53,6 +53,9 @@ client {
   dynamic host volumes are unavailable on that client. A dev agent has no
   `data_dir`, so set the keys to use volumes with it.
 - A change takes effect after an agent restart. A reload does not apply it.
+  A reload (SIGHUP) does rescan the plugin directory at once, so a plugin
+  added, removed or fixed there is advertised or withdrawn without waiting for
+  the next periodic pass, which runs every 60 seconds.
 - The built-in `mkdir` plugin is advertised only when the volumes directory is
   set. Clients on Windows advertise no plugin at all.
 - The `integration/config/client-host-volumes.hcl` file in the repository is a
@@ -72,9 +75,11 @@ applies. Two points are specific to dynamic host volumes.
    the region, alive or failed, runs an older version, every create, register,
    update, delete and deregister is refused with HTTP 503 and the text
    `dynamic host volumes need every server to run Wander 0.1.2 or later`. No
-   record is left behind. Reads work. Upgrade the followers first, then the
-   leader, and check that every server reports the `wander_version` serf tag
-   before the first write.
+   record is left behind. Reads work. A job with a `sticky = true` volume
+   request is refused in the same way, with the text `sticky volumes need
+   every server to run Wander 0.1.2 or later`; other jobs register as before.
+   Upgrade the followers first, then the leader, and check that every server
+   reports the `wander_version` serf tag before the first write.
 
 Other points of the order:
 
@@ -428,11 +433,17 @@ writes nothing.
 
 ```shell
 wander volume status -type host
+wander volume status -node NODE_ID
+wander volume status -node-pool POOL
 wander volume status -type host -verbose VOLUME_ID
 ```
 
+`-node` takes a full node ID and `-node-pool` a pool name. Both filter the
+list on the server and imply `-type host`.
+
 ```shell
 curl --header "X-Nomad-Token: $WANDER_TOKEN" "$WANDER_ADDR/v1/volumes?type=host"
+curl --header "X-Nomad-Token: $WANDER_TOKEN" "$WANDER_ADDR/v1/volumes?type=host&node_id=NODE_ID&node_pool=POOL"
 curl --header "X-Nomad-Token: $WANDER_TOKEN" "$WANDER_ADDR/v1/volume/host/VOLUME_ID"
 ```
 

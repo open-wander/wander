@@ -36,12 +36,13 @@ func hostQueryOptional(err error) bool {
 }
 
 // hostList lists the dynamic host volumes of the namespace of the client, or
-// of every namespace for the wildcard. The API has no plugin filter for host
-// volumes and the command offers none. When optional is set, which is when no
+// of every namespace for the wildcard, filtered on the server by -node and
+// -node-pool. The API has no plugin filter for host volumes and the command
+// offers none. When optional is set, which is when no
 // type was asked for, a refusal or a missing endpoint prints nothing, not even
 // the banner.
 func (c *VolumeStatusCommand) hostList(client *api.Client, optional bool) int {
-	stubs, _, err := client.HostVolumes().List(nil, nil)
+	stubs, _, err := client.HostVolumes().List(&api.HostVolumeListRequest{NodeID: c.nodeID, NodePool: c.nodePool}, nil)
 	if err != nil && optional && hostQueryOptional(err) {
 		return 0
 	}

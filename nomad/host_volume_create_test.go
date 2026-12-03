@@ -640,6 +640,24 @@ func TestHostVolumeCreate_NameConflict(t *testing.T) {
 		mustCoded(t, err, 400, "name_conflict")
 		must.Len(t, 1, e.records())
 	})
+
+	// A name is unique per node: a volume of the same name on another node
+	// does not hold it, for a create or a register.
+	t.Run("the same name on another node is free", func(t *testing.T) {
+		e := newDHVEnv(t, false)
+		other := uuid.Generate()
+		e.seedVolumes(
+			dhvSeedVolume("seed-plugin", "data", other, structs.DynamicHostVolumeStateReady, structs.DynamicHostVolumeOriginPluginCreated),
+			dhvSeedVolume("seed-registered", "ext", other, structs.DynamicHostVolumeStateReady, structs.DynamicHostVolumeOriginRegistered),
+		)
+		vol, _, err := e.create(dhvReqVolume("data"))
+		must.NoError(t, err)
+		must.Eq(t, e.nodeID, vol.NodeID)
+		reg, _, err := e.register(dhvRegVolume("ext", e.nodeID, "/synthetic/ext"))
+		must.NoError(t, err)
+		must.Eq(t, e.nodeID, reg.NodeID)
+		must.Len(t, 4, e.records())
+	})
 }
 
 func TestHostVolumeCreate_ClientOutcomes(t *testing.T) {
@@ -682,7 +700,25 @@ func TestHostVolumeCreate_ClientOutcomes(t *testing.T) {
 		})
 		vol, _, err := e.create(dhvReqVolume("data"))
 		must.NoError(t, err)
-		must.True(t, usable(vol.State))
+		// The node does not advertise the volume, so it stays unavailable
+		// until a node update says otherwise.
+		must.Eq(t, structs.DynamicHostVolumeStateUnavailable, vol.State)
+		must.Eq(t, "/synthetic/u", vol.HostPath)
+	})
+
+	t.Run("unavailable is stored as ready while a server is older than 0.2.0", func(t *testing.T) {
+		e := newDHVEnv(t, false)
+		e.mock.set(func(m *mockClientHostVolume) {
+			m.createReply = func(r *cstructs.HostVolumeCreateRequest) cstructs.HostVolumeCreateResponse {
+				return cstructs.HostVolumeCreateResponse{VolumeID: r.VolumeID, HostPath: "/synthetic/u", Status: "unavailable"}
+			}
+		})
+		// A 0.1.x server refuses an unavailable outcome in its FSM, so the
+		// leader keeps the earlier behaviour until every server is upgraded.
+		advertiseWanderVersion(t, e.s, "0.1.4")
+		vol, _, err := e.create(dhvReqVolume("data"))
+		must.NoError(t, err)
+		must.Eq(t, structs.DynamicHostVolumeStateReady, vol.State)
 		must.Eq(t, "/synthetic/u", vol.HostPath)
 	})
 

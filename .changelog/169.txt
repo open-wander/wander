@@ -1,0 +1,3 @@
+```release-note:bug
+server: A job with a `sticky = true` host volume request is refused with 503 while any server of the region runs a Wander version older than 0.1.2. An older server dropped the field and its job state differed from the leader's.
+```

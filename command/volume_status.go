@@ -18,6 +18,10 @@ type VolumeStatusCommand struct {
 	verbose  bool
 	json     bool
 	template string
+
+	// nodeID and nodePool filter the host volume list on the server.
+	nodeID   string
+	nodePool string
 }
 
 func (c *VolumeStatusCommand) Help() string {
@@ -45,6 +49,13 @@ Status Options:
     listed. With -json or -t and no -type, a list shows CSI volumes only, so
     that the output is one document; use -type host for host volumes.
 
+  -node <node id>
+    List only the host volumes on the node with this full ID. Implies
+    -type host.
+
+  -node-pool <name>
+    List only the host volumes in this node pool. Implies -type host.
+
   -short
     Display short output. Used only when a single volume is being
     queried, and drops verbose information about allocations.
@@ -68,11 +79,13 @@ func (c *VolumeStatusCommand) Synopsis() string {
 func (c *VolumeStatusCommand) AutocompleteFlags() complete.Flags {
 	return mergeAutocompleteFlags(c.Meta.AutocompleteFlags(FlagSetClient),
 		complete.Flags{
-			"-type":    predictVolumeTypes,
-			"-short":   complete.PredictNothing,
-			"-verbose": complete.PredictNothing,
-			"-json":    complete.PredictNothing,
-			"-t":       complete.PredictAnything,
+			"-type":      predictVolumeTypes,
+			"-node":      complete.PredictAnything,
+			"-node-pool": complete.PredictAnything,
+			"-short":     complete.PredictNothing,
+			"-verbose":   complete.PredictNothing,
+			"-json":      complete.PredictNothing,
+			"-t":         complete.PredictAnything,
 		})
 }
 
@@ -103,6 +116,8 @@ func (c *VolumeStatusCommand) Run(args []string) int {
 	flags.BoolVar(&c.verbose, "verbose", false, "")
 	flags.BoolVar(&c.json, "json", false, "")
 	flags.StringVar(&c.template, "t", "", "")
+	flags.StringVar(&c.nodeID, "node", "", "")
+	flags.StringVar(&c.nodePool, "node-pool", "", "")
 
 	if err := flags.Parse(args); err != nil {
 		c.Ui.Error(fmt.Sprintf("Error parsing arguments %s", err))
@@ -121,6 +136,15 @@ func (c *VolumeStatusCommand) Run(args []string) int {
 	if !ok {
 		c.Ui.Error(errVolumeType)
 		return 1
+	}
+
+	// The node filters exist for host volumes only, and only for a list.
+	if c.nodeID != "" || c.nodePool != "" {
+		if volType == volumeTypeCSI || len(args) == 1 {
+			c.Ui.Error("-node and -node-pool filter the host volume list; they take no volume ID and no -type csi")
+			return 1
+		}
+		volType = volumeTypeHost
 	}
 
 	// Truncate alloc and node IDs unless full length is requested

@@ -475,6 +475,22 @@ func TestVolumeCreate_Host_PrintsEachStateChange(t *testing.T) {
 	must.Eq(t, "Created host volume vol-1\nVolume vol-1 is pending\nVolume vol-1 is ready\n", ui.OutputWriter.String())
 }
 
+// A volume the client reports as unavailable is shown at once, and the
+// command waits for the node to make it ready.
+func TestVolumeCreate_Host_UnavailableReplyIsShown(t *testing.T) {
+	ci.Parallel(t)
+
+	f := newFakeHostVolumeServer(t)
+	f.createVolume.State = api.HostVolumeStateUnavailable
+	f.states = []*api.HostVolume{
+		hostVol(api.HostVolumeStateReady, ""),
+	}
+	code, ui := runCreate(t, f, writeSpec(t, hostSpecHCL))
+	must.Eq(t, 0, code)
+	must.Eq(t, "Created host volume vol-1\nVolume vol-1 is unavailable\nVolume vol-1 is ready\n", ui.OutputWriter.String())
+	must.Len(t, 1, f.infoQueries)
+}
+
 func TestVolumeCreate_Host_ReadyReplyNeedsNoQuery(t *testing.T) {
 	ci.Parallel(t)
 

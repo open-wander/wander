@@ -51,6 +51,16 @@ func NewPluginsHostVolumeFingerprint(logger hclog.Logger) Fingerprint {
 	}
 }
 
+// Reload makes a client configuration reload rescan the plugin directory at
+// once, instead of on the next periodic pass. The remembered diagnostics are
+// cleared, so a plugin that is still excluded after the reload is logged at
+// warning level again.
+func (f *PluginsHostVolumeFingerprint) Reload() {
+	f.mu.Lock()
+	f.lastDiag = map[string]string{}
+	f.mu.Unlock()
+}
+
 // Periodic makes plugin health changes visible on the next pass.
 func (f *PluginsHostVolumeFingerprint) Periodic() (bool, time.Duration) {
 	return true, hostVolumePluginPeriod
