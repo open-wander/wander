@@ -43,7 +43,9 @@ Usage: nomad volume delete [options] <vol id>
   When ACLs are enabled, this command requires a token with the
   'csi-write-volume' and 'csi-read-volume' capabilities for the volume's
   namespace. For a host volume it requires 'host-volume-delete' or
-  'host-volume-write'.
+  'host-volume-write'. Without 'host-volume-read' the argument must be the
+  full volume ID, the volume is looked up in the namespace of the command and
+  its details are not shown.
 
 General Options:
 
