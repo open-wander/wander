@@ -45,7 +45,8 @@ tokens, public key endpoints or Vault login.
   **Decision:** the legacy token workflow stays. It gets a deprecation notice
   but no removal date in this PRD.
 - Keys rotate with no outage. A key is published before it signs, and stays
-  published until the last token it signed has expired.
+  published while any running allocation or unexpired named token may still
+  use it.
 
 ## 3. Clean-room boundary
 
@@ -72,11 +73,14 @@ clean-room under `docs/plans/license-safe-parity-method.md`:
 that the task gets tokens for the audiences it needs.
 
 **Acceptance Criteria:**
-- [ ] A task with `identity { env = true }` and no name gets the default
+- [ ] **Decision (owner, 2026-12-04):** an identity is named with a `name`
+  attribute, not a block label, matching the public job specification. A
+  block label on `identity` fails to parse.
+- [ ] A task with `identity { env = true }` and no `name` gets the default
   identity, as in 1.6.5. A job file valid on 1.6.5 parses and runs unchanged.
-- [ ] A task with `identity "vault_default" { aud = ["vault.io"] ttl = "1h"
-  file = true }` writes `secrets/nomad_vault_default.jwt` with `aud`
-  `["vault.io"]` and `exp` one hour after `iat`.
+- [ ] A task with `identity { name = "vault_default" aud = ["vault.io"]
+  ttl = "1h" file = true }` writes `secrets/nomad_vault_default.jwt` with
+  `aud` `["vault.io"]` and `exp` one hour after `iat`.
 - [ ] Two identity blocks with the same name on one task fail job validation
   with `identity "<name>" is declared more than once`.
 - [ ] `change_mode` accepts `noop`, `restart` and `signal`. `signal` without
@@ -133,8 +137,17 @@ verify them across a key rotation.
   support for them is out of scope.
 - [ ] A rotated key is published in the JWKS at least one renewal interval
   before it becomes the signing key.
-- [ ] A retired key stays in the JWKS until the longest TTL in use has
-  passed since its last signature.
+- [ ] **Decision (owner, 2026-12-04):** a key that no longer signs is
+  deleted from the keyring and the JWKS only when both hold:
+  - no running allocation holds a token signed with it (the allocation's
+    `SigningKeyID`, as in 1.6.5). This protects default identities, which
+    have no `exp`, so no timer can cover them.
+  - the longest named-identity TTL in use has passed since the key stopped
+    signing. This protects a named token that was replaced on renewal by one
+    signed with the new key but has not yet expired.
+- [ ] A test rotates the key, renews a named identity, and checks that the
+  old key stays in the JWKS until the TTL has passed, and stays while a
+  running allocation still holds a default token signed with it.
 - [ ] Each token's `kid` header names its key, and the JWKS lists that key
   as `kty: OKP`, `crv: Ed25519`, with the matching `kid`, `alg: EdDSA` and
   `use: sig`.
@@ -225,8 +238,8 @@ documented path.
 
 ## 5. Functional requirements
 
-- FR-1: Identity blocks may be named. An unnamed block is the default
-  identity. Fields: `aud`, `ttl`, `env`, `file`, `change_mode`,
+- FR-1: An identity block may set `name`. A block without `name` is the
+  default identity. Fields: `aud`, `ttl`, `env`, `file`, `change_mode`,
   `change_signal`.
 - FR-2: Tokens carry the standard registered claims, plus the existing
   Wander claims unchanged.
@@ -234,8 +247,9 @@ documented path.
   renewed by the client.
 - FR-4: Identity tokens are signed with the keyring's Ed25519 keys
   (`EdDSA`). Wander adds no other signing algorithm.
-- FR-5: Keys are published before use and kept after retirement for the
-  longest TTL.
+- FR-5: Keys are published before use. A key that no longer signs is
+  deleted only when no running allocation holds a token it signed and the
+  longest named-identity TTL has passed since it stopped signing.
 - FR-6: `/.well-known/jwks.json` and `/.well-known/openid-configuration`
   are served without a token.
 - FR-7: The client logs in to Vault or OpenBao through the JWT auth method,
