@@ -209,7 +209,9 @@ agents have something to ask.
 **Acceptance Criteria:**
 
 - [ ] `POST https://updates.open-wander.org/v1/check` answers the v1 request
-  format with the latest release, its notes URL and a security flag.
+  format with the latest release, its notes URL and the security advisories
+  with their affected and fixed versions, loaded from a `releases.json` that
+  the release workflow publishes.
 - [ ] The service code lives in its own public repository with its own tests
   and deployment notes.
 - [ ] The service stores only the fields listed in `prd-update-check-v1.md`.
