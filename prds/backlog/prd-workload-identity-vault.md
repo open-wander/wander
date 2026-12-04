@@ -45,7 +45,8 @@ tokens, public key endpoints or Vault login.
   **Decision:** the legacy token workflow stays. It gets a deprecation notice
   but no removal date in this PRD.
 - Keys rotate with no outage. A key is published before it signs, and stays
-  published until the last token it signed has expired.
+  published while any running allocation or unexpired named token may still
+  use it.
 
 ## 3. Clean-room boundary
 
@@ -72,11 +73,14 @@ clean-room under `docs/plans/license-safe-parity-method.md`:
 that the task gets tokens for the audiences it needs.
 
 **Acceptance Criteria:**
-- [ ] A task with `identity { env = true }` and no name gets the default
+- [ ] **Decision (owner, 2026-12-04):** an identity is named with a `name`
+  attribute, not a block label, matching the public job specification. A
+  block label on `identity` fails to parse.
+- [ ] A task with `identity { env = true }` and no `name` gets the default
   identity, as in 1.6.5. A job file valid on 1.6.5 parses and runs unchanged.
-- [ ] A task with `identity "vault_default" { aud = ["vault.io"] ttl = "1h"
-  file = true }` writes `secrets/nomad_vault_default.jwt` with `aud`
-  `["vault.io"]` and `exp` one hour after `iat`.
+- [ ] A task with `identity { name = "vault_default" aud = ["vault.io"]
+  ttl = "1h" file = true }` writes `secrets/nomad_vault_default.jwt` with
+  `aud` `["vault.io"]` and `exp` one hour after `iat`.
 - [ ] Two identity blocks with the same name on one task fail job validation
   with `identity "<name>" is declared more than once`.
 - [ ] `change_mode` accepts `noop`, `restart` and `signal`. `signal` without
@@ -106,8 +110,16 @@ auth method can bind roles to them.
 that a leaked token is useful for a bounded time.
 
 **Acceptance Criteria:**
-- [ ] A named identity with a `ttl` is signed when the client asks for it,
-  through a new RPC that the server authorises against the allocation's node.
+- [ ] **Decision (owner, 2026-12-04):** the leader signs every identity of
+  an allocation, default and named, when it applies the plan, and stores the
+  tokens on the allocation, as 1.6.5 does for the default identity. The HTTP
+  API never returns them. A task starts with no extra call to the servers, and
+  a restarted client finds its first tokens on the allocation.
+- [ ] The client renews a named identity through a new RPC that the server
+  authorises against the allocation's node. Renewed tokens are kept in the
+  client's state database and are not written to Raft. A renewal writes to
+  Raft only when the new token is signed with a key the allocation does not
+  yet record, to add that key ID.
 - [ ] The client renews an identity once more than half its TTL has passed.
   A test with a 2m TTL sees a new token, with a later `exp`, before the first
   one expires.
@@ -133,8 +145,17 @@ verify them across a key rotation.
   support for them is out of scope.
 - [ ] A rotated key is published in the JWKS at least one renewal interval
   before it becomes the signing key.
-- [ ] A retired key stays in the JWKS until the longest TTL in use has
-  passed since its last signature.
+- [ ] **Decision (owner, 2026-12-04):** a key that no longer signs is
+  deleted from the keyring and the JWKS only when both hold:
+  - no running allocation records it among the keys that signed its tokens
+    (`SigningKeyID` in 1.6.5, extended to every key used). This protects
+    default identities, which have no `exp`, so no timer can cover them.
+  - the longest named-identity TTL in use has passed since the key stopped
+    signing. This protects a named token that was replaced on renewal by one
+    signed with the new key but has not yet expired.
+- [ ] A test rotates the key, renews a named identity, and checks that the
+  old key stays in the JWKS until the TTL has passed, and stays while a
+  running allocation still holds a default token signed with it.
 - [ ] Each token's `kid` header names its key, and the JWKS lists that key
   as `kty: OKP`, `crv: Ed25519`, with the matching `kid`, `alg: EdDSA` and
   `use: sig`.
@@ -200,15 +221,19 @@ without a server token.
 be useless against Wander itself.
 
 **Acceptance Criteria:**
-- [ ] **Decision:** the Wander API refuses a workload identity whose `aud`
-  is set and does not include Wander's own audience. A token with
-  `aud ["vault.io"]` sent to `/v1/variables` is refused with 403.
-- [ ] The default identity from 1.6.5 carries no `aud` claim. It keeps
-  working for Task API and variables access exactly as before. A test signs a
-  token with no `aud` and reads a variable with it.
-- [ ] Wander's own audience value is fixed in this PRD's compatibility matrix
-  before implementation, from public documentation or as a Wander
-  requirement.
+- [ ] **Decision (owner, 2026-12-04):** the Wander API accepts a workload
+  identity only when it is the default identity token stored on its
+  allocation. Every named identity is refused with 403, whatever its `aud`,
+  so a token sent to Vault or any other service cannot be replayed against
+  Wander. A named token with `aud ["vault.io", "nomadproject.io"]` sent to
+  `/v1/variables` is refused with 403.
+- [ ] Newly signed default identities carry `aud ["nomadproject.io"]`. The
+  value is recorded in this PRD's compatibility matrix from public
+  documentation before implementation.
+- [ ] A default token signed before the upgrade, with no `aud` and no `exp`,
+  keeps working for Task API and variables access while its allocation runs.
+  A test restores such an allocation from a synthetic 0.1.x snapshot and
+  reads a variable with its token.
 
 ### US-009: Documentation and migration
 **Description:** As an operator moving from the legacy workflow, I want a
@@ -225,17 +250,19 @@ documented path.
 
 ## 5. Functional requirements
 
-- FR-1: Identity blocks may be named. An unnamed block is the default
-  identity. Fields: `aud`, `ttl`, `env`, `file`, `change_mode`,
+- FR-1: An identity block may set `name`. A block without `name` is the
+  default identity. Fields: `aud`, `ttl`, `env`, `file`, `change_mode`,
   `change_signal`.
 - FR-2: Tokens carry the standard registered claims, plus the existing
   Wander claims unchanged.
-- FR-3: Identities with a TTL are signed on request by the servers and
-  renewed by the client.
+- FR-3: The leader signs every identity when it applies the plan and stores
+  the tokens on the allocation. Identities with a TTL are renewed by the
+  client through a server RPC; renewed tokens are not written to Raft.
 - FR-4: Identity tokens are signed with the keyring's Ed25519 keys
   (`EdDSA`). Wander adds no other signing algorithm.
-- FR-5: Keys are published before use and kept after retirement for the
-  longest TTL.
+- FR-5: Keys are published before use. A key that no longer signs is
+  deleted only when no running allocation holds a token it signed and the
+  longest named-identity TTL has passed since it stopped signing.
 - FR-6: `/.well-known/jwks.json` and `/.well-known/openid-configuration`
   are served without a token.
 - FR-7: The client logs in to Vault or OpenBao through the JWT auth method,
@@ -243,8 +270,10 @@ documented path.
 - FR-8: The server `vault` block accepts `default_identity` and
   `jwt_auth_backend_path`, and needs no token for the workload-identity path.
 - FR-9: The legacy token workflow is unchanged and remains supported.
-- FR-10: The Wander API refuses identity tokens whose audience is set and is
-  not Wander's own. Tokens with no audience, as signed by 1.6.5, keep working.
+- FR-10: The Wander API accepts only the default identity token stored on
+  its allocation and refuses every named identity. New default identities
+  carry `aud ["nomadproject.io"]`; default tokens signed before the upgrade,
+  with no audience, keep working.
 - FR-11: Errors, events and logs never contain a JWT, a Vault token or key
   material.
 
@@ -270,7 +299,8 @@ documented path.
   then.
 - **Clients:** the Vault hook in the task runner exists for the legacy flow.
   The new login path sits beside it, chosen per task.
-- **Determinism:** signing happens in RPC handlers, never in the FSM apply.
+- **Determinism:** signing happens in RPC handlers or in the leader's plan
+  applier before the Raft write, never in the FSM apply.
 - **Security review:** this is security-sensitive. Before merge it needs:
   - `norman secure`
   - a threat model covering token replay, audience confusion, key rotation
