@@ -198,7 +198,7 @@ repository. Detailed design: `prds/research/prd-update-check-v1.md`.
 
 - [ ] The acceptance criteria of `prd-update-check-v1.md` are met.
 - [ ] With `disable_update_check = true` or `WANDER_DISABLE_UPDATE_CHECK=1`, an
-  agent makes no request to `updates.open-wander.org`, shown by a test with a
+  agent makes no request to `updates.openwander.org`, shown by a test with a
   recording HTTP server.
 
 ### US-010: Run the update service
@@ -208,12 +208,16 @@ agents have something to ask.
 
 **Acceptance Criteria:**
 
-- [ ] `POST https://updates.open-wander.org/v1/check` answers the v1 request
+- [ ] `POST https://updates.openwander.org/v1/check` answers the v1 request
   format with the latest release, its notes URL and the security advisories
-  with their affected and fixed versions, loaded from a `releases.json` that
-  the release workflow publishes.
-- [ ] The service code lives in its own public repository with its own tests
-  and deployment notes.
+  with their affected and fixed versions, from the `wander` product file.
+- [ ] `GET https://updates.openwander.org/v1/<product>/latest.json` serves the
+  static product file for each Open Wander product, counting nothing. Ramble
+  uses it for its CLI and server (owner decision 2026-12-04).
+- [ ] The service, the product file generator and a shared Go client package
+  live in the public repository `open-wander/updates`, with their own tests
+  and deployment notes. The generator builds each product file from that
+  product's published GitHub releases and security advisories.
 - [ ] The service stores only the fields listed in `prd-update-check-v1.md`.
 
 ### US-011: Publish a Terraform/OpenTofu provider
@@ -418,8 +422,9 @@ something goes wrong.
 
 ## 9. Open questions
 
-1. Which domain hosts the documentation site and the update service:
-   `open-wander.org`, `openwander.org`, or both?
+1. Resolved 2026-12-04: `openwander.org` hosts the documentation site and
+   the update service. `open-wander.org` is not registered and must not be
+   used.
 2. Where do the apt and yum repositories live, and who holds the signing key?
 3. Linux arm (32-bit): self-hosted runner on real hardware, or an emulated
    runner?
