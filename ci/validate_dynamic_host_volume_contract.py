@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 MATRIX = ROOT / "docs/compatibility/dynamic-host-volumes.json"
-PRD = Path("prds/active/prd-dynamic-host-volumes.md")
+PRD = Path("prds/done/prd-dynamic-host-volumes.md")
 SURFACES = {"http_api", "go_client", "cli", "client_config", "plugin_contract",
             "builtin_plugin", "job_fields", "acls", "claims", "scheduling_lifecycle", "ui"}
 FACETS = {"contract", "inputs_defaults", "outputs", "errors", "auth", "concurrency", "lifecycle"}

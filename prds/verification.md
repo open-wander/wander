@@ -1,6 +1,6 @@
 # Verification: dynamic host volumes
 
-PRD: [prd-dynamic-host-volumes.md](active/prd-dynamic-host-volumes.md)
+PRD: [prd-dynamic-host-volumes.md](done/prd-dynamic-host-volumes.md)
 Date: 2026-12-03, main at 455eab0d75 (after the 0.1.4 release).
 Rigor: adversarial. Three verifiers per user story (implementation exists, tests exercise it, edge cases), majority vote, then one completeness critic over all verdicts. 55 agents, read-only, narrow test runs on macOS. Linux-only and integration tests were read, not run. Critic downgrades were applied; nothing was upgraded.
 

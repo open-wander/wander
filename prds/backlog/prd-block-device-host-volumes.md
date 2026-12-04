@@ -54,7 +54,7 @@ is listed in section 8 rather than decided here.
 ### Clean-room boundary
 
 This feature follows `docs/plans/license-safe-parity-method.md` and the same
-boundary as the dynamic host volume PRD (`prds/active/prd-dynamic-host-volumes.md`):
+boundary as the dynamic host volume PRD (`prds/done/prd-dynamic-host-volumes.md`):
 
 - Code in this repository (Nomad 1.6.5-derived and Wander's own) may be read
   and reused.
@@ -950,7 +950,7 @@ path check and driver refusal tests pass.
 
 Repository material read for this PRD:
 
-- `prds/active/prd-dynamic-host-volumes.md`
+- `prds/done/prd-dynamic-host-volumes.md`
 - `docs/operations/dynamic-host-volumes.md`
 - `docs/compatibility/dynamic-host-volumes.json` (rows DHV-B-129, DHV-B-174)
   and `docs/compatibility/dynamic-host-volumes-provenance.md`
