@@ -1843,7 +1843,14 @@ node update on every server.
 - PATTERN: process - merge, confirm the squash commit on origin/main,
   then delete the branch; never chain cleanup after a merge command.
 
+## 2026-12-04 - Dynamic host volumes PRD closed
+
+- Every task of the dynamic host volume PRD, including the verification
+  follow-ups V.1 to V.20, is done; the fixes shipped in 0.1.5.
+- The PRD moved to `prds/done/`; its phase tables moved to
+  TASKS-archive.md. The contract validator reads the new path.
+
 ## Resume point
 
-- Phases 1 to 6 are done. Next: the 0.1.2 release (owner), then the
-  advisory, then the follow-ups and the next PRDs.
+- The dynamic host volume PRD is done. Next: the backlog PRDs
+  (block-device host volumes, workload identity with Vault, Wander 1.0).
