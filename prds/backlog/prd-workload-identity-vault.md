@@ -32,8 +32,8 @@ Wander already has the start of this from 1.6.5:
 - the claims `nomad_namespace`, `nomad_job_id`, `nomad_allocation_id` and
   `nomad_task`
 
-It has no audience, expiry, named identities, RSA keys, public key endpoints
-or Vault login.
+It has no audience, expiry, named identities, key rotation for identity
+tokens, public key endpoints or Vault login.
 
 ## 2. Goals
 
@@ -120,21 +120,24 @@ that a leaked token is useful for a bounded time.
 - [ ] The default identity with no `ttl` behaves as in 1.6.5, with no `exp`
   and no renewal.
 
-### US-004: RSA signing keys and rotation
-**Description:** As an operator, I want RSA keys so that common verifiers
-accept Wander's tokens.
+### US-004: Ed25519 signing keys and rotation
+**Description:** As an operator, I want identity tokens signed with the
+keyring's Ed25519 keys and rotated safely so that Vault and OpenBao can
+verify them across a key rotation.
 
 **Acceptance Criteria:**
-- [ ] **Decision:** new keyring keys get an RSA 2048-bit signing key and sign
-  with RS256. Existing Ed25519 keys stay published and verifiable until every
-  token they signed has expired. They no longer sign new tokens once an RSA
-  key is active.
+- [ ] **Decision (owner, 2026-12-04):** identity tokens are signed with
+  Ed25519 (JWS `alg` `EdDSA`), as in 1.6.5. Wander adds no RSA keys. Vault
+  and OpenBao both accept EdDSA tokens through the JWT auth method.
+  Verifiers that accept only RS256 or ES256 cannot verify these tokens;
+  support for them is out of scope.
 - [ ] A rotated key is published in the JWKS at least one renewal interval
   before it becomes the signing key.
 - [ ] A retired key stays in the JWKS until the longest TTL in use has
   passed since its last signature.
 - [ ] Each token's `kid` header names its key, and the JWKS lists that key
-  with the matching `kid`, `alg` and `use: sig`.
+  as `kty: OKP`, `crv: Ed25519`, with the matching `kid`, `alg: EdDSA` and
+  `use: sig`.
 - [ ] A keyring snapshot from 0.1.x restores on this version with its Ed25519
   keys intact. A test restores a synthetic 0.1.x snapshot.
 
@@ -152,7 +155,7 @@ JWT auth method can find Wander's keys.
 - [ ] Both endpoints are served on the HTTP listener of every server and
   forwarded by clients.
 - [ ] Neither endpoint ever returns private key material. A test checks the
-  JSON for `d`, `p` and `q`.
+  JSON for the private parameter `d`.
 
 ### US-006: Vault and OpenBao login on the client
 **Description:** As a job author, I want my task to receive a Vault token for
@@ -229,8 +232,8 @@ documented path.
   Wander claims unchanged.
 - FR-3: Identities with a TTL are signed on request by the servers and
   renewed by the client.
-- FR-4: The keyring holds RSA signing keys. RS256 is used for new
-  signatures, and Ed25519 keys stay verifiable until their tokens expire.
+- FR-4: Identity tokens are signed with the keyring's Ed25519 keys
+  (`EdDSA`). Wander adds no other signing algorithm.
 - FR-5: Keys are published before use and kept after retirement for the
   longest TTL.
 - FR-6: `/.well-known/jwks.json` and `/.well-known/openid-configuration`
@@ -254,14 +257,14 @@ documented path.
 - Wander acting as a full OIDC provider. There is no authorization endpoint
   and no user login.
 - Hardware security modules or external KMS for signing keys.
+- RSA or ECDSA signing keys, and verifiers that accept only RS256 or ES256.
 
 ## 7. Technical considerations
 
-- **Keyring:** keys are derived from root keys today. Adding RSA changes the
-  keyring format, so it needs a Raft-safe upgrade:
-  - servers older than this release must not receive RSA key material they
-    cannot use
-  - use the same minimum-version gate pattern as dynamic host volumes
+- **Keyring:** keys are derived from root keys today, and identity tokens
+  keep using those Ed25519 keys, so the keyring format does not change. Any
+  new keyring metadata, such as the time a key was first published, needs
+  the same minimum-version gate pattern as dynamic host volumes.
 - **Mixed versions:** the new sign RPC and named identities need every server
   on the new version. Jobs that use them are refused with a fixed error until
   then.
@@ -291,8 +294,7 @@ documented path.
 
 1. Should `oidc_issuer` default to the server's advertised HTTP address, or
    stay unset?
-2. Is RSA 2048 enough, or should operators be able to choose 3072 or 4096?
-3. Should the legacy path log a deprecation warning at server start when a
+2. Should the legacy path log a deprecation warning at server start when a
    Vault `token` is configured?
-4. Does the Task API need a way to fetch a named identity on demand, or are
+3. Does the Task API need a way to fetch a named identity on demand, or are
    file and env enough for this release?
