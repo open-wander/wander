@@ -15,6 +15,10 @@ const (
 	DefaultVaultConnectRetryIntv = 30 * time.Second
 )
 
+// DefaultVaultJWTAuthBackendPath is the mount path of the JWT auth method that
+// clients log in to with workload identities when the config sets none.
+const DefaultVaultJWTAuthBackendPath = "jwt-nomad"
+
 // VaultConfig contains the configuration information necessary to
 // communicate with Vault in order to:
 //
@@ -23,6 +27,9 @@ const (
 // - Pass a token for the Nomad Server to derive sub-tokens.
 //
 // - Create child tokens with policy subsets of the Server's token.
+//
+// DefaultIdentity is the identity servers add to tasks that have a vault block,
+// and JWTAuthBackendPath is the JWT auth mount clients log in to with it.
 type VaultConfig struct {
 
 	// Enabled enables or disables Vault support.
@@ -81,6 +88,9 @@ type VaultConfig struct {
 
 	// TLSServerName, if set, is used to set the SNI host when connecting via TLS.
 	TLSServerName string `hcl:"tls_server_name"`
+
+	DefaultIdentity    *WorkloadIdentityConfig `hcl:"default_identity"`
+	JWTAuthBackendPath string                  `hcl:"jwt_auth_backend_path"`
 }
 
 // DefaultVaultConfig returns the canonical defaults for the Nomad
@@ -90,6 +100,7 @@ func DefaultVaultConfig() *VaultConfig {
 		Addr:                 "https://vault.service.consul:8200",
 		ConnectionRetryIntv:  DefaultVaultConnectRetryIntv,
 		AllowUnauthenticated: new(true),
+		JWTAuthBackendPath:   DefaultVaultJWTAuthBackendPath,
 	}
 }
 
@@ -150,6 +161,10 @@ func (c *VaultConfig) Merge(b *VaultConfig) *VaultConfig {
 	if b.TLSServerName != "" {
 		result.TLSServerName = b.TLSServerName
 	}
+	if b.JWTAuthBackendPath != "" {
+		result.JWTAuthBackendPath = b.JWTAuthBackendPath
+	}
+	result.DefaultIdentity = c.DefaultIdentity.Merge(b.DefaultIdentity)
 
 	return &result
 }
@@ -187,6 +202,7 @@ func (c *VaultConfig) Copy() *VaultConfig {
 
 	nc := new(VaultConfig)
 	*nc = *c
+	nc.DefaultIdentity = c.DefaultIdentity.Copy()
 	return nc
 }
 
@@ -257,6 +273,12 @@ func (c *VaultConfig) Equal(b *VaultConfig) bool {
 	}
 
 	if c.TLSServerName != b.TLSServerName {
+		return false
+	}
+	if c.JWTAuthBackendPath != b.JWTAuthBackendPath {
+		return false
+	}
+	if !c.DefaultIdentity.Equal(b.DefaultIdentity) {
 		return false
 	}
 

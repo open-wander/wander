@@ -531,6 +531,70 @@ func TestWarnIgnoredConfig(t *testing.T) {
 	}
 }
 
+// TestAgent_ServerConfig_VaultDefaultIdentity converts agent configs with
+// different vault.default_identity blocks. A valid block reaches the server
+// config, and one that breaks identity rules is refused at startup.
+func TestAgent_ServerConfig_VaultDefaultIdentity(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name   string
+		ident  *config.WorkloadIdentityConfig
+		expErr string
+	}{
+		{name: "unset"},
+		{name: "valid", ident: &config.WorkloadIdentityConfig{Audience: []string{"vault.io"}, TTL: time.Hour}},
+		{
+			name:   "ttl too short",
+			ident:  &config.WorkloadIdentityConfig{Audience: []string{"vault.io"}, TTL: 30 * time.Second},
+			expErr: "vault.default_identity: 1 error occurred:\n\t* ttl must be at least 1m0s",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			conf := DevConfig(nil)
+			must.NoError(t, conf.normalizeAddrs())
+			conf.Vault.DefaultIdentity = tc.ident
+
+			serverConfig, err := convertServerConfig(conf)
+			if tc.expErr != "" {
+				must.ErrorContains(t, err, tc.expErr)
+				return
+			}
+			must.NoError(t, err)
+			must.Eq(t, tc.ident, serverConfig.VaultConfig.DefaultIdentity)
+		})
+	}
+}
+
+// TestSharedVaultRole decides whether a client's create_from_role is also the
+// servers' token role. It is only when the agent is also a server; not for a
+// client-only agent, even one with a Vault token, nor without a role or with
+// Vault disabled.
+func TestSharedVaultRole(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name   string
+		vault  *config.VaultConfig
+		server bool
+		want   bool
+	}{
+		{name: "also a server", vault: &config.VaultConfig{Enabled: new(true), Role: "nomad-cluster"}, server: true, want: true},
+		{name: "client only", vault: &config.VaultConfig{Enabled: new(true), Role: "web"}},
+		{name: "client with a token", vault: &config.VaultConfig{Enabled: new(true), Role: "web", Token: "token"}},
+		{name: "no role", vault: &config.VaultConfig{Enabled: new(true), Token: "token"}, server: true},
+		{name: "vault disabled", vault: &config.VaultConfig{Role: "nomad-cluster", Token: "token"}, server: true},
+		{name: "no vault block", server: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			must.Eq(t, tc.want, sharedVaultRole(tc.vault, tc.server))
+		})
+	}
+}
+
 func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 	ci.Parallel(t)
 

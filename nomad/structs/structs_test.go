@@ -6125,11 +6125,10 @@ func TestVault_Validate(t *testing.T) {
 	v := &Vault{
 		Env:        true,
 		ChangeMode: VaultChangeModeNoop,
+		Role:       "workloads",
 	}
 
-	if err := v.Validate(); err == nil || !strings.Contains(err.Error(), "Policy list") {
-		t.Fatalf("Expected policy list empty error")
-	}
+	must.NoError(t, v.Validate())
 
 	v.Policies = []string{"foo", "root"}
 	v.ChangeMode = VaultChangeModeSignal
@@ -6167,6 +6166,19 @@ func TestVault_Copy(t *testing.T) {
 	require.NotEqual(t, v, vc)
 }
 
+// TestVault_Copy_PoliciesNotShared copies a Vault block and changes a policy in
+// the copy. The original keeps its policy, so the two share no backing array.
+func TestVault_Copy_PoliciesNotShared(t *testing.T) {
+	ci.Parallel(t)
+
+	v := &Vault{Policies: []string{"policy1", "policy2"}}
+
+	vc := v.Copy()
+	vc.Policies[0] = "policy0"
+
+	must.Eq(t, []string{"policy1", "policy2"}, v.Policies)
+}
+
 func TestVault_Canonicalize(t *testing.T) {
 	v := &Vault{
 		ChangeSignal: "sighup",
@@ -6174,6 +6186,7 @@ func TestVault_Canonicalize(t *testing.T) {
 	v.Canonicalize()
 	require.Equal(t, "SIGHUP", v.ChangeSignal)
 	require.Equal(t, VaultChangeModeRestart, v.ChangeMode)
+	must.Eq(t, VaultDefaultCluster, v.Cluster)
 }
 
 func TestParameterizedJobConfig_Validate(t *testing.T) {
@@ -7694,6 +7707,15 @@ func TestVault_Equal(t *testing.T) {
 	}, {
 		Field: "ChangeSignal",
 		Apply: func(v *Vault) { v.ChangeSignal = "SIGTERM" },
+	}, {
+		Field: "Role",
+		Apply: func(v *Vault) { v.Role = "workloads" },
+	}, {
+		Field: "Cluster",
+		Apply: func(v *Vault) { v.Cluster = "other" },
+	}, {
+		Field: "AllowTokenExpiration",
+		Apply: func(v *Vault) { v.AllowTokenExpiration = true },
 	}})
 }
 

@@ -21,6 +21,7 @@ import (
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
+	"github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
@@ -1510,7 +1511,7 @@ func TestJobEndpoint_Register_Vault_Disabled(t *testing.T) {
 	// Fetch the response
 	var resp structs.JobRegisterResponse
 	err := msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)
-	if err == nil || !strings.Contains(err.Error(), "Vault not enabled") {
+	if err == nil || !strings.Contains(err.Error(), `Vault "default" not enabled but used in the job`) {
 		t.Fatalf("expected Vault not enabled error: %v", err)
 	}
 }
@@ -1518,6 +1519,136 @@ func TestJobEndpoint_Register_Vault_Disabled(t *testing.T) {
 // TestJobEndpoint_Register_Vault_AllowUnauthenticated asserts submitting a job
 // with a Vault policy but without a Vault token is *succeeds* if
 // allow_unauthenticated=true.
+// TestJobEndpoint_Register_Vault_DefaultIdentity registers a job whose task has
+// a vault block with a role, on a server with vault.default_identity set. The
+// stored job carries the vault_default identity built from the server config.
+func TestJobEndpoint_Register_Vault_DefaultIdentity(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	s1.config.VaultConfig.Enabled = new(true)
+	s1.config.VaultConfig.DefaultIdentity = &config.WorkloadIdentityConfig{
+		Audience: []string{"vault.io"},
+		TTL:      time.Hour,
+	}
+	s1.vault = &TestVaultClient{}
+
+	job := mock.Job()
+	job.TaskGroups[0].Tasks[0].Vault = &structs.Vault{Role: "workloads"}
+	req := &structs.JobRegisterRequest{
+		Job:    job,
+		Region: "global", Namespace: job.Namespace,
+	}
+	var resp structs.JobRegisterResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
+
+	out, err := s1.fsm.State().JobByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.Eq(t, &structs.WorkloadIdentity{
+		Name:     "vault_default",
+		Audience: []string{"vault.io"},
+		TTL:      time.Hour,
+	}, out.TaskGroups[0].Tasks[0].GetIdentity("vault_default"))
+}
+
+// TestJobEndpoint_Register_Vault_MixedWorkflows registers jobs on a server with
+// both a Vault token, with allow_unauthenticated off, and a default identity. A
+// task with a role logs in without a submitter token, a task with policies
+// keeps the token workflow and its submitter-token check, and a task that logs
+// in may not set policies.
+func TestJobEndpoint_Register_Vault_MixedWorkflows(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	s1.config.VaultConfig.Enabled = new(true)
+	s1.config.VaultConfig.Token = "server-token"
+	s1.config.VaultConfig.AllowUnauthenticated = new(false)
+	s1.config.VaultConfig.DefaultIdentity = &config.WorkloadIdentityConfig{
+		Audience: []string{"vault.io"},
+		TTL:      time.Hour,
+	}
+	tvc := &TestVaultClient{}
+	s1.vault = tvc
+	submitterToken := uuid.Generate()
+	tvc.SetLookupTokenAllowedPolicies(submitterToken, []string{"foo"})
+
+	own := &structs.WorkloadIdentity{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour}
+
+	cases := []struct {
+		name       string
+		vault      *structs.Vault
+		identities []*structs.WorkloadIdentity
+		vaultToken string
+		err        string
+		logsIn     bool
+	}{
+		{
+			name:   "role logs in without a submitter token",
+			vault:  &structs.Vault{Role: "workloads"},
+			logsIn: true,
+		},
+		{
+			name:  "policies need a submitter token",
+			vault: &structs.Vault{Policies: []string{"foo"}},
+			err:   "Vault used in the job but missing Vault token",
+		},
+		{
+			name:       "policies with a submitter token keep the token workflow",
+			vault:      &structs.Vault{Policies: []string{"foo"}},
+			vaultToken: submitterToken,
+		},
+		{
+			name:  "policies with a role",
+			vault: &structs.Vault{Policies: []string{"foo"}, Role: "workloads"},
+			err:   `Task "web" logs in with its vault_default identity, so it cannot set Vault policies`,
+		},
+		{
+			name:       "policies with the job's own identity",
+			vault:      &structs.Vault{Policies: []string{"foo"}},
+			identities: []*structs.WorkloadIdentity{own},
+			err:        `Task "web" logs in with its vault_default identity, so it cannot set Vault policies`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			job := mock.Job()
+			job.VaultToken = tc.vaultToken
+			task := job.TaskGroups[0].Tasks[0]
+			task.Vault = tc.vault
+			task.Identities = tc.identities
+			req := &structs.JobRegisterRequest{
+				Job:    job,
+				Region: "global", Namespace: job.Namespace,
+			}
+
+			var resp structs.JobRegisterResponse
+			err := msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)
+			if tc.err != "" {
+				must.ErrorContains(t, err, tc.err)
+				return
+			}
+			must.NoError(t, err)
+
+			out, err := s1.fsm.State().JobByID(nil, job.Namespace, job.ID)
+			must.NoError(t, err)
+			must.Eq(t, tc.logsIn, out.TaskGroups[0].Tasks[0].GetIdentity("vault_default") != nil)
+		})
+	}
+}
+
 func TestJobEndpoint_Register_Vault_AllowUnauthenticated(t *testing.T) {
 	ci.Parallel(t)
 
@@ -1531,6 +1662,7 @@ func TestJobEndpoint_Register_Vault_AllowUnauthenticated(t *testing.T) {
 	// Enable vault and allow authenticated
 	tr := true
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &tr
 
 	// Replace the Vault Client on the server
@@ -1586,6 +1718,7 @@ func TestJobEndpoint_Register_Vault_OverrideConstraint(t *testing.T) {
 	// Enable vault and allow authenticated
 	tr := true
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &tr
 
 	// Replace the Vault Client on the server
@@ -1641,6 +1774,7 @@ func TestJobEndpoint_Register_Vault_NoToken(t *testing.T) {
 	// Enable vault
 	tr, f := true, false
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &f
 
 	// Replace the Vault Client on the server
@@ -1680,6 +1814,7 @@ func TestJobEndpoint_Register_Vault_Policies(t *testing.T) {
 	// Enable vault
 	tr, f := true, false
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &f
 
 	// Replace the Vault Client on the server
@@ -1816,6 +1951,7 @@ func TestJobEndpoint_Register_Vault_MultiNamespaces(t *testing.T) {
 	// Enable vault
 	tr, f := true, false
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &f
 
 	// Replace the Vault Client on the server
@@ -2569,6 +2705,7 @@ func TestJobEndpoint_Revert_Vault_NoToken(t *testing.T) {
 	// Enable vault
 	tr, f := true, false
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &f
 
 	// Replace the Vault Client on the server
@@ -2661,6 +2798,7 @@ func TestJobEndpoint_Revert_Vault_Policies(t *testing.T) {
 	// Enable vault
 	tr, f := true, false
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &f
 
 	// Replace the Vault Client on the server
@@ -6191,6 +6329,7 @@ func TestJobEndpoint_ImplicitConstraints_Vault(t *testing.T) {
 	// Enable vault
 	tr, f := true, false
 	s1.config.VaultConfig.Enabled = &tr
+	s1.config.VaultConfig.Token = "server-token"
 	s1.config.VaultConfig.AllowUnauthenticated = &f
 
 	// Replace the Vault Client on the server

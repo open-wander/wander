@@ -209,6 +209,9 @@ type TaskRunner struct {
 	nomadToken     string
 	nomadTokenLock sync.Mutex
 
+	identityTokens     map[string]string
+	identityTokensLock sync.Mutex
+
 	// baseLabels are used when emitting tagged metrics. All task runner metrics
 	// will have these tags, and optionally more.
 	baseLabels []metrics.Label

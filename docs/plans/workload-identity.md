@@ -53,6 +53,41 @@ Documented behavior this work follows:
 - A replacement root key is prepublished in the JWKS at half of
   `root_key_rotation_threshold`, and becomes active at the full threshold.
 
+Accessed 2026-12-03, for the Vault login:
+
+- https://developer.hashicorp.com/nomad/docs/job-specification/vault
+- https://developer.hashicorp.com/nomad/docs/v1.8.x/job-specification/vault
+- https://developer.hashicorp.com/nomad/docs/configuration/vault
+- https://developer.hashicorp.com/nomad/docs/v1.8.x/configuration/vault
+- https://developer.hashicorp.com/nomad/docs/v1.8.x/job-specification/identity
+- https://developer.hashicorp.com/nomad/docs/secure/vault/acl
+- https://developer.hashicorp.com/nomad/docs/v1.8.x/integrations/vault/acl
+
+Documented behavior the Vault login follows:
+
+- `vault.role` names the JWT auth role the task logs in with. When it is
+  empty the client uses its own `create_from_role`, and after that the auth
+  method's `default_role`.
+- `vault.cluster` defaults to `default`.
+- `allow_token_expiration` stops renewal. The client also stops renewing a
+  token that cannot be renewed.
+- `env`, `disable_file`, `change_mode` and `change_signal` keep their meaning.
+  `policies` belongs to the token workflow only.
+- Servers add `vault.default_identity` (`aud`, `env`, `file`, `ttl`) to every
+  task that has a `vault` block and no identity named `vault_<cluster>`, under
+  that name. An identity of that name in the job wins. A task that sets
+  `policies` and no `role` gets none and keeps the token workflow.
+- Clients log in at `vault.jwt_auth_backend_path`, which defaults to
+  `jwt-nomad`.
+- `create_from_role` is a server setting in the token workflow and a client
+  setting for the login.
+- When renewal fails, the client logs in again. If that works, it rewrites
+  the token and applies `change_mode`.
+- On the Vault side, the documented setup is a JWT auth method with
+  `jwks_url` and `jwt_supported_algs` including `EdDSA`, and a role with
+  `bound_audiences`, `user_claim`, `claim_mappings`, `token_period` and a
+  service token type.
+
 ## Black-box evidence
 
 - Baseline: the official `hashicorp/nomad:2.0.7` container image,
@@ -153,6 +188,80 @@ like the default one.
 
 Warnings print with an `Identity[<name>]` prefix.
 
+### Vault login
+
+- Baseline: the same `hashicorp/nomad:2.0.7` image as one server and client
+  with a data directory, under a restart loop, beside
+  `hashicorp/vault:2.2.2@sha256:dfa48c2fa2b0099ccb47681ec5c4804bf5aec9d6879ecfee07ad4b92a5427ad6`
+  in dev mode with a file audit device, and
+  `openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9`.
+- Setup: JWT auth mounted at `jwt-nomad` with a default role (30-minute
+  period), a role with a 20-second TTL and 60-second max, and a batch role,
+  on an internal Docker network with no published ports and synthetic
+  `raw_exec` jobs.
+- Captured: 2026-12-03.
+
+**Job JSON.**
+
+- The CLI parser leaves `Role` and `Cluster` as `""` and `Namespace` and
+  `AllowTokenExpiration` as `null` when they are unset. The server stores
+  `Cluster: "default"`, `ChangeSignal: "SIGHUP"`, `Namespace: ""` and
+  `AllowTokenExpiration: false`.
+- `policies` still parses, and the server stores `Policies: null` without a
+  warning.
+
+**The added identity.**
+
+- `default_identity` becomes `{Name: "vault_default", Audience, TTL, Env,
+  File, ChangeMode: "", ExtraClaims: null}` in `Task.Identities`.
+- A job's own `vault_default` (here with `aud = ["custom.example"]` and a
+  two-minute `ttl`) is stored as written, and nothing is added.
+- Every job given the identity with `env = true` gets the warning
+  `Identity[vault_default] using env=true without change_mode="restart" may
+  result in task not getting updated identity`.
+
+**Delivery and claims.**
+
+- The identity reaches the task as `NOMAD_TOKEN_vault_default` and
+  `secrets/nomad_vault_default.jwt`.
+- `secrets/vault_token` is mode `0644`, owned by root. The task environment
+  has `VAULT_TOKEN` only: no `VAULT_ADDR`, and no `VAULT_NAMESPACE` when no
+  namespace is set.
+- The token carries the named-identity claims, plus `vault_role` only when
+  the job sets `role`.
+
+**Login and renewal.**
+
+- The client writes `auth/jwt-nomad/login` with the keys `jwt` and `role`.
+  `role` is sent as `""` when neither the job nor the client sets one, and
+  Vault then uses `default_role`.
+- Renew-self is called with `increment: 0` at about half the remaining TTL.
+  Batch tokens and `allow_token_expiration` tokens are never renewed.
+- At the token's max TTL, renewal fails with 403 and the task is killed with
+  `Vault: failed to renew vault token`, with or without a template and with
+  `change_mode = "noop"`.
+- After an agent restart, a recovered service token is renewed, a recovered
+  batch token is renewed, refused with 403 and its task killed, and a
+  recovered `allow_token_expiration` token is left alone.
+- At task stop the client sends Vault nothing, and the token stays valid until
+  its TTL runs out.
+
+**Errors.**
+
+- A role that does not exist (400 `role "nope" could not be found`) or a wrong
+  audience (400 `invalid audience (aud) claim`) fails the task hook, and the
+  task is not restarted: `Error was unrecoverable`.
+- `cluster = "other"` fails registration with 500: `Vault "other" not enabled
+  but used in the job` and `Task t uses Vault cluster other but does not have
+  an identity named vault_other and no default identity is provided in agent
+  configuration`.
+- A server with no `vault` block rejects every job with a `vault` block, even
+  one that has its own `vault_default`: `Vault "default" not enabled but used
+  in the job`.
+
+**OpenBao.** It reports `version: "2.7.3"` with no prefix, so the client's
+Vault fingerprint and the implied version constraint work as they are.
+
 ## Implementation boundary
 
 Wander deliberately differs from the reference here:
@@ -210,6 +319,69 @@ Wander deliberately differs from the reference here:
   its own setting.
 - The legacy Vault token workflow stays alongside the new login.
 
+For the Vault login, Wander deliberately differs from the reference here:
+
+- **Which flow a task uses.** A task logs in when, after admission, it has an
+  identity named `vault_default`, either its own or one the servers added from
+  `default_identity`. The servers add none to a task that sets `policies` and
+  no `role`, so jobs written for the token workflow keep it while the servers
+  have both a token and `default_identity`; the reference has no token
+  workflow and moves every task to the login. Any other task with a `vault`
+  block uses the token workflow, which needs `policies` and the servers' Vault
+  token, whatever `allow_unauthenticated` says. A `role` on such a task is an
+  admission error that points at `vault_default` and `default_identity`.
+  `policies` on a task that logs in is an admission error; the reference drops
+  it silently.
+- **`allow_unauthenticated` covers the token workflow only.** A task that logs
+  in needs no submitter Vault token; the role's `bound_claims` decide what it
+  can read.
+- **A failed renewal means a new login, not a kill.** The client logs in again
+  with the task's current identity token, rewrites the token file, and applies
+  `change_mode`. The reference kills the task.
+- **Renewal that cannot start.** When Vault refuses to start renewing a new
+  token, such as a 403 on renew-self, the client tells the task with an event
+  and gets another token after a backoff. After five new tokens in a row, in
+  either flow, it kills the task as failed.
+- **A token that cannot be renewed is replaced before it expires.** A batch or
+  non-renewable token with a lease gets a new login once about half its ttl
+  has passed, with `change_mode`, unless the task sets
+  `allow_token_expiration`.
+- **Restore checks the token.** A recovered token is looked up with
+  lookup-self, then renewed only if it is renewable, has a lease, and the task
+  does not set `allow_token_expiration`. A batch token is kept without
+  renewal, and a token Vault refuses, or whose renewal cannot start, is
+  replaced by a new login, which applies `change_mode` when the task is still
+  running. A lookup that fails for any other reason, such as Vault being
+  unreachable, is retried with backoff and the token kept. In the token
+  workflow, a recovered token whose renewal cannot start is replaced by a newly
+  derived one, with `change_mode` the same way. The reference renews a
+  recovered batch token, gets 403, and kills the task.
+- **Login failures.** A login Vault refuses with a 4xx other than 412 or 429
+  kills the task as failed, as the reference does. Anything else, such as
+  Vault being unreachable or rate limiting, or the client's Vault connection
+  still starting, is retried with backoff. The client logs in only with an
+  identity token that has more than 10 seconds left, so it cannot expire on
+  the way to Vault; while the task waits for one, a task event says so.
+- **One Vault cluster.** A `cluster` other than `default` is refused with the
+  reference's two messages.
+- **Namespace.** Login and renewal use the client's `vault.namespace`. A
+  task's `vault.namespace` keeps its meaning for `VAULT_NAMESPACE` and
+  templates.
+- **Reloads.** A server reload applies the new `vault` block to admission as
+  well as to the server's Vault client, so a removed `token` or a new
+  `default_identity` takes effect for the next registration. Clients read
+  `jwt_auth_backend_path` at startup, so changing it needs a client restart.
+  Stored job versions keep the identity added when they were registered until
+  they are registered again.
+- `extra_claims` on `default_identity` is rejected with its own error, for the
+  same reason as on job identities.
+- A server with no Vault `token` starts without contacting Vault, and the
+  token workflow's calls fail with `no Vault token configured`.
+- `DeriveVaultToken` refuses a task that has a `vault_default` identity, so a
+  node cannot get a server-derived token for a job that logs in.
+- `secrets/vault_token` is written with mode `0644` and the private copy with
+  `0600`. Earlier Wander releases wrote the secrets copy with `0666`.
+
 ## Threat model
 
 **Token replay.** A task sends a named token to the service it names, so that
@@ -266,6 +438,34 @@ have, or a key disappears while tokens it signed are still in use.
   `TestIdentityHook_Prestart_SiblingTaskSymlink`,
   `TestIdentityHook_Renew_SavesTokens`.
 
+**Vault tokens on the login path.**
+
+- The login sends only the identity token and the role. The client clears
+  its own Vault token first, so the agent environment's `VAULT_TOKEN` never
+  travels with a login.
+- Login errors in task events and logs carry the Vault status, URL and error
+  text, never the identity token or a Vault token, because Vault's API errors
+  do not include the request body.
+- The private token copy is `0600`, the secrets copy cannot be written by
+  group or others, and both are replaced atomically.
+- A task that logs in cannot also get a token derived by the servers.
+- A login Vault refuses is not retried, so a misconfigured role does not
+  hammer Vault; only temporary failures back off and retry.
+- Tests: `TestSecretTokenFile_Write`, `TestVaultHook_writeToken_Modes`,
+  `TestVaultHook_writeToken_ReplacesAtomically`,
+  `TestClientEndpoint_DeriveVaultToken_IdentityTask`,
+  `TestVaultClient_LoginWithJWT_NoAgentToken`,
+  `TestVaultClient_LoginWithJWT_Errors`, `TestVaultHook_Identity_LoginRefused`.
+
+**Stale identity tokens.** A Vault token lives at most its role's max TTL,
+and every new login uses the task's current identity token. The client never
+sends an expired identity token; it waits, with a task event, until the
+identity hook renews it.
+
+- Tests: `TestVaultHook_Identity_RenewalFailure`,
+  `TestVaultHook_Identity_WaitsForToken`, and `TestVaultLogin` in the
+  integration suite.
+
 ## Work checklist
 
 ### Pull request 1: verifiable identity tokens
@@ -318,8 +518,29 @@ have, or a key disappears while tokens it signed are still in use.
 
 ### Pull request 2: Vault login
 
-- [ ] `vault { role, cluster, allow_token_expiration }`, the server's
-  `default_identity`, and the client login.
+- [x] Bug fixes, each with a failing test first:
+  - [x] `Vault.Copy` shared the `Policies` slice with the original.
+  - [x] `DeriveVaultToken` wrote its results from several goroutines without a
+    lock.
+  - [x] When renewal of a freshly derived token could not start, the client
+    derived again at once, in a tight loop.
+  - [x] Setting the Vault token read the task without the task lock.
+  - [x] `secrets/vault_token` was written with mode `0666`.
+- [x] Job spec, API, and structs: `vault { role, cluster,
+  allow_token_expiration }` in both parsers, with the server's defaults.
+- [x] Agent configuration: `vault { default_identity, jwt_auth_backend_path }`,
+  checked at startup, and servers that start without a Vault token.
+- [x] Admission: `default_identity` added to tasks without `vault_default`,
+  the flow rules and cluster check above, the `vault_role` claim, and
+  `DeriveVaultToken` refusing tasks that log in.
+- [x] Client: the task's current identity tokens handed to the Vault hook,
+  `LoginWithJWT` and `LookupSelf`, login errors sorted into final and
+  temporary, and the Vault hook's login, renewal, new login after a failed
+  renewal, and restore.
+- [x] Integration: an OpenBao dev server for client 3, and `TestVaultLogin`
+  against Vault and OpenBao beside the token workflow's tests on one cluster.
+- [x] The operations guide, compatibility-boundary names, and the integration
+  README.
 
 ## Verification
 

@@ -17,6 +17,7 @@
     "client/dynamicplugins/...",
     "client/fingerprint/...",
     "client/hostvolume/...",
+    "client/identitytoken/...",
     "client/interfaces/...",
     "client/lib/...",
     "client/logmon/...",

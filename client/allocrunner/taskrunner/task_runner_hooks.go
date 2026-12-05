@@ -89,7 +89,7 @@ func (tr *TaskRunner) initHooks() {
 
 	// If Vault is enabled, add the hook
 	if task.Vault != nil {
-		tr.runnerHooks = append(tr.runnerHooks, newVaultHook(&vaultHookConfig{
+		vaultConfig := &vaultHookConfig{
 			vaultBlock: task.Vault,
 			client:     tr.vaultClient,
 			events:     tr,
@@ -98,7 +98,15 @@ func (tr *TaskRunner) initHooks() {
 			logger:     hookLogger,
 			alloc:      tr.Alloc(),
 			task:       tr.taskName,
-		}))
+		}
+
+		// A task with a Vault identity logs in with it instead of asking the servers for a token
+		if name := structs.VaultIdentityName(task.Vault.Cluster); task.GetIdentity(name) != nil {
+			vaultConfig.identityName = name
+			vaultConfig.identityToken = tr.getIdentityToken
+			vaultConfig.role = vaultLoginRole(task.Vault, tr.clientConfig.VaultConfig)
+		}
+		tr.runnerHooks = append(tr.runnerHooks, newVaultHook(vaultConfig))
 	}
 
 	// Get the consul namespace for the TG of the allocation.
