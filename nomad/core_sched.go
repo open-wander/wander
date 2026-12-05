@@ -922,6 +922,11 @@ func (c *CoreScheduler) rootKeyGC(eval *structs.Evaluation) error {
 	if err != nil {
 		return err
 	}
+	longestTTL, err := maxNamedIdentityTTL(c.snap)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
 
 	for {
 		raw := iter.Next()
@@ -929,11 +934,14 @@ func (c *CoreScheduler) rootKeyGC(eval *structs.Evaluation) error {
 			break
 		}
 		keyMeta := raw.(*structs.RootKeyMeta)
-		if keyMeta.Active() || keyMeta.Rekeying() {
-			continue // never GC the active key or one we're rekeying
+		if keyMeta.Active() || keyMeta.Rekeying() || keyMeta.Prepublished() {
+			continue // never GC the active, rekeying, or prepublished key
 		}
 		if keyMeta.CreateIndex > oldThreshold {
 			continue // don't GC recent keys
+		}
+		if keyMeta.InactiveTime != 0 && now.Before(time.Unix(0, keyMeta.InactiveTime).Add(longestTTL)) {
+			continue // a replaced named token it signed may still be valid
 		}
 
 		inUse, err := c.snap.IsRootKeyMetaInUse(keyMeta.KeyID)
@@ -961,12 +969,38 @@ func (c *CoreScheduler) rootKeyGC(eval *structs.Evaluation) error {
 	return nil
 }
 
-// rootKeyRotate checks if the active key is old enough that we need
-// to kick off a rotation.
-func (c *CoreScheduler) rootKeyRotate(eval *structs.Evaluation) (bool, error) {
+// maxNamedIdentityTTL returns the longest ttl of any named identity on the
+// allocations in state, the longest a token signed by a retired key stays valid.
+func maxNamedIdentityTTL(snap *state.StateSnapshot) (time.Duration, error) {
+	iter, err := snap.Allocs(nil, state.SortDefault)
+	if err != nil {
+		return 0, err
+	}
+	var longest time.Duration
+	for raw := iter.Next(); raw != nil; raw = iter.Next() {
+		alloc := raw.(*structs.Allocation)
+		if alloc.Job == nil {
+			continue
+		}
+		tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
+		if tg == nil {
+			continue
+		}
+		for _, task := range tg.Tasks {
+			for _, wi := range task.Identities {
+				if wi != nil && wi.TTL > longest {
+					longest = wi.TTL
+				}
+			}
+		}
+	}
+	return longest, nil
+}
 
-	rotationThreshold := c.getThreshold(eval, "root key",
-		"root_key_rotation_threshold", c.srv.config.RootKeyRotationThreshold)
+// rootKeyRotate prepublishes the next root key once the active key is past
+// half the rotation threshold, and rotates to it once the active key is past
+// the full threshold. It reports whether the active key changed.
+func (c *CoreScheduler) rootKeyRotate(eval *structs.Evaluation) (bool, error) {
 
 	ws := memdb.NewWatchSet()
 	activeKey, err := c.snap.GetActiveRootKeyMeta(ws)
@@ -976,9 +1010,6 @@ func (c *CoreScheduler) rootKeyRotate(eval *structs.Evaluation) (bool, error) {
 	if activeKey == nil {
 		return false, nil // no active key
 	}
-	if activeKey.CreateIndex >= rotationThreshold {
-		return false, nil // key is too new
-	}
 
 	req := &structs.KeyringRotateRootKeyRequest{
 		WriteRequest: structs.WriteRequest{
@@ -986,13 +1017,37 @@ func (c *CoreScheduler) rootKeyRotate(eval *structs.Evaluation) (bool, error) {
 			AuthToken: eval.LeaderACL,
 		},
 	}
+
+	// Age counts from activation rather than the time table, which only spans 72h
+	activeSince := activeKey.ActivateTime
+	if activeSince == 0 {
+		activeSince = activeKey.CreateTime
+	}
+	threshold := c.srv.config.RootKeyRotationThreshold
+	age := time.Since(time.Unix(0, activeSince))
+	switch {
+	case age >= threshold:
+		req.Promote = true
+	case age >= threshold/2:
+		published, err := c.snap.GetPrepublishedRootKeyMeta(ws)
+		if err != nil {
+			return false, err
+		}
+		if published != nil {
+			return false, nil // the next key is already published
+		}
+		req.Prepublish = true
+	default:
+		return false, nil // key is too new
+	}
+
 	if err := c.srv.RPC("Keyring.Rotate",
 		req, &structs.KeyringRotateRootKeyResponse{}); err != nil {
-		c.logger.Error("root key rotation failed", "error", err)
+		c.logger.Error("root key rotation failed", "error", err, "prepublish", req.Prepublish)
 		return false, err
 	}
 
-	return true, nil
+	return !req.Prepublish, nil
 }
 
 // variablesReKey is optionally run after rotating the active

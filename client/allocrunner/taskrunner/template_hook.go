@@ -10,6 +10,7 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
+	"github.com/open-wander/wander/client/allocrunner/taskrunner/changemode"
 	ti "github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
 	"github.com/open-wander/wander/client/allocrunner/taskrunner/template"
 	"github.com/open-wander/wander/client/config"
@@ -220,10 +221,7 @@ func (h *templateHook) Update(ctx context.Context, req *interfaces.TaskUpdateReq
 	if _, err := h.newManager(); err != nil {
 		err = fmt.Errorf("failed to build template manager: %v", err)
 		h.logger.Error("failed to build template manager", "error", err)
-		_ = h.config.lifecycle.Kill(context.Background(),
-			structs.NewTaskEvent(structs.TaskKilling).
-				SetFailsTask().
-				SetDisplayMessage(fmt.Sprintf("Template update %v", err)))
+		changemode.KillFailed(context.Background(), h.config.lifecycle, fmt.Sprintf("Template update %v", err))
 	}
 
 	return nil

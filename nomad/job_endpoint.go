@@ -80,6 +80,7 @@ func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
 			jobVaultHook{srv: s},
 			jobNamespaceConstraintCheckHook{srv: s},
 			jobNodePoolValidatingHook{srv: s},
+			jobWorkloadIdentityVersionHook{srv: s},
 			&jobValidate{srv: s},
 			&memoryOversubscriptionValidate{srv: s},
 		},

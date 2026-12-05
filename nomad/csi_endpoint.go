@@ -56,6 +56,16 @@ func (s *Server) replySetIndex(table string, reply *structs.QueryMeta) error {
 	return nil
 }
 
+// replySetIndexFloor is replySetIndex for a table that may never have been
+// written. It reports an index of zero as 1, so blocking clients do not spin.
+func (s *Server) replySetIndexFloor(table string, reply *structs.QueryMeta) error {
+	if err := s.replySetIndex(table, reply); err != nil {
+		return err
+	}
+	reply.Index = max(reply.Index, 1)
+	return nil
+}
+
 // List replies with CSIVolumes, filtered by ACL access
 func (v *CSIVolume) List(args *structs.CSIVolumeListRequest, reply *structs.CSIVolumeListResponse) error {
 

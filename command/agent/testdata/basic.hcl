@@ -111,6 +111,7 @@ client {
 server {
   enabled                       = true
   authoritative_region          = "foobar"
+  oidc_issuer                   = "https://wander.example.invalid"
   bootstrap_expect              = 5
   data_dir                      = "/tmp/data"
   raft_protocol                 = 3

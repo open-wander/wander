@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/golang/snappy"
+	"github.com/hashicorp/go-hclog"
 	"github.com/kr/pretty"
 	"github.com/shoenig/test"
 	"github.com/shoenig/test/must"
@@ -2491,6 +2492,64 @@ func TestTaskRunner_VaultManager_Restart(t *testing.T) {
 	})
 }
 
+// TestTaskRunner_VaultManager_Noop fails a task's Vault token renewal with
+// change_mode noop, so the hook derives a new token. The task must get no
+// restart or signal event, and the hook must not log "invalid Vault change
+// mode".
+func TestTaskRunner_VaultManager_Noop(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.BatchAlloc()
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Config = map[string]interface{}{
+		"run_for": "10s",
+	}
+	task.Vault = &structs.Vault{
+		Policies:   []string{"default"},
+		ChangeMode: structs.VaultChangeModeNoop,
+	}
+
+	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
+	defer cleanup()
+	errorLogs := &testlog.Buffer{}
+	logger := testlog.HCLogger(t)
+	logger.RegisterSink(hclog.NewSinkAdapter(&hclog.LoggerOptions{Level: hclog.Error, Output: errorLogs}))
+	conf.Logger = logger
+
+	tr, err := NewTaskRunner(conf)
+	must.NoError(t, err)
+	defer tr.Kill(context.Background(), structs.NewTaskEvent("cleanup"))
+	go tr.Run()
+
+	testWaitForTaskToStart(t, tr)
+
+	tr.vaultTokenLock.Lock()
+	token := tr.vaultToken
+	tr.vaultTokenLock.Unlock()
+	must.NotEq(t, "", token)
+
+	vault := conf.Vault.(*vaultclient.MockVaultClient)
+	renewalCh, ok := vault.RenewTokens()[token]
+	must.True(t, ok, must.Sprint("no renewal channel for token"))
+	renewalCh <- fmt.Errorf("Test killing")
+	close(renewalCh)
+
+	// The hook hands over the new token only after acting on the change mode
+	testutil.WaitForResult(func() (bool, error) {
+		tr.vaultTokenLock.Lock()
+		defer tr.vaultTokenLock.Unlock()
+		return tr.vaultToken != "" && tr.vaultToken != token, fmt.Errorf("no new token yet")
+	}, func(err error) {
+		must.NoError(t, err)
+	})
+
+	for _, e := range tr.TaskState().Events {
+		must.NotEq(t, structs.TaskRestartSignal, e.Type)
+		must.NotEq(t, structs.TaskSignaling, e.Type)
+	}
+	must.StrNotContains(t, errorLogs.String(), "invalid Vault change mode")
+}
+
 // TestTaskRunner_VaultManager_Signal asserts that the alloc is signalled when the alloc
 // derived vault token expires, when task is configured with signal change mode
 func TestTaskRunner_VaultManager_Signal(t *testing.T) {
@@ -2716,4 +2775,34 @@ func TestTaskRunner_IdentityHook_Disabled(t *testing.T) {
 	// Assert the token is built into the task env
 	taskEnv := tr.envBuilder.Build()
 	must.MapNotContainsKey(t, taskEnv.EnvMap, "NOMAD_TOKEN")
+}
+
+// TestTaskRunner_IdentityHook_NoSignedToken runs a task that asks for its
+// identity in its env and file while the alloc carries no signed token. The
+// task must get no NOMAD_TOKEN, no token file, and never the node secret ID.
+func TestTaskRunner_IdentityHook_NoSignedToken(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.BatchAlloc()
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	alloc.SignedIdentities = nil
+	task.Identity = &structs.WorkloadIdentity{
+		Env:  true,
+		File: true,
+	}
+
+	tr, conf, cleanup := runTestTaskRunner(t, alloc, task.Name)
+	defer cleanup()
+
+	testWaitForTaskToDie(t, tr)
+
+	taskEnv := tr.envBuilder.Build()
+	must.MapNotContainsKey(t, taskEnv.EnvMap, "NOMAD_TOKEN")
+	for key, value := range taskEnv.EnvMap {
+		must.NotEq(t, conf.ClientConfig.Node.SecretID, value,
+			must.Sprintf("env %s holds the node secret ID", key))
+	}
+
+	_, err := os.ReadFile(filepath.Join(tr.taskDir.SecretsDir, "nomad_token"))
+	must.Error(t, err)
 }

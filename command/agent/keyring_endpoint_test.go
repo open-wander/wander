@@ -8,9 +8,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 
 	"github.com/open-wander/wander/ci"
+	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -75,5 +77,36 @@ func TestHTTP_Keyring_CRUD(t *testing.T) {
 		require.Equal(t, newID1, listResp[0].KeyID)
 		require.True(t, listResp[0].Active())
 		require.Len(t, listResp, 1)
+	})
+}
+
+// TestHTTP_Keyring_DeleteForce stores a variable encrypted with an inactive
+// root key and deletes that key over HTTP. Without the force parameter the
+// delete must fail; with force=true it must remove the key.
+func TestHTTP_Keyring_DeleteForce(t *testing.T) {
+	ci.Parallel(t)
+
+	httpTest(t, nil, func(s *TestAgent) {
+		store := s.Agent.server.State()
+		key := structs.NewRootKeyMeta()
+		key.SetInactive()
+		must.NoError(t, store.UpsertRootKeyMeta(1000, key, false))
+		variable := mock.VariableEncrypted()
+		variable.KeyID = key.KeyID
+		must.NoError(t, store.VarSet(1001, &structs.VarApplyStateRequest{Op: structs.VarOpSet, Var: variable}).Error)
+
+		req, err := http.NewRequest(http.MethodDelete, "/v1/operator/keyring/key/"+key.KeyID, nil)
+		must.NoError(t, err)
+		_, err = s.Server.KeyringRequest(httptest.NewRecorder(), req)
+		must.ErrorContains(t, err, "root key is in use")
+
+		req, err = http.NewRequest(http.MethodDelete, "/v1/operator/keyring/key/"+key.KeyID+"?force=true", nil)
+		must.NoError(t, err)
+		_, err = s.Server.KeyringRequest(httptest.NewRecorder(), req)
+		must.NoError(t, err)
+
+		gone, err := store.RootKeyMetaByID(nil, key.KeyID)
+		must.NoError(t, err)
+		must.Nil(t, gone)
 	})
 }

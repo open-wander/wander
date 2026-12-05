@@ -86,11 +86,13 @@ func (tr *TaskRunner) getNomadToken() string {
 }
 
 func (tr *TaskRunner) setNomadToken(token string) {
+	id := tr.Task().Identity
+
 	tr.nomadTokenLock.Lock()
 	defer tr.nomadTokenLock.Unlock()
 	tr.nomadToken = token
 
-	if id := tr.task.Identity; id != nil {
+	if id != nil {
 		tr.envBuilder.SetWorkloadToken(token, id.Env)
 	} else {
 		// Default to *not* injecting the workload token into the task's

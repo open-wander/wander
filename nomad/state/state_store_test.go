@@ -5,6 +5,7 @@ package state
 
 import (
 	"context"
+	"crypto/ed25519"
 	"fmt"
 	"reflect"
 	"sort"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	jwt "github.com/golang-jwt/jwt/v5"
 	"github.com/hashicorp/go-memdb"
 	"github.com/kr/pretty"
 	"github.com/open-wander/wander/ci"
@@ -10804,6 +10806,146 @@ func TestStateStore_RootKeyMetaData_CRUD(t *testing.T) {
 		found++
 	}
 	require.Equal(t, 2, found, "expected only 2 keys remaining")
+}
+
+// TestStateStore_IsRootKeyMetaInUse_SigningKeyIDs stores a live alloc that lists
+// two signing keys and a terminal alloc that lists a third. Both keys of the live
+// alloc must be in use, and the terminal alloc's key must not be.
+func TestStateStore_IsRootKeyMetaInUse_SigningKeyIDs(t *testing.T) {
+	ci.Parallel(t)
+
+	store := testStateStore(t)
+	live := mock.Alloc()
+	live.SigningKeyIDs = []string{"key-a", "key-b"}
+	terminal := mock.Alloc()
+	terminal.DesiredStatus = structs.AllocDesiredStatusStop
+	terminal.ClientStatus = structs.AllocClientStatusComplete
+	terminal.SigningKeyIDs = []string{"key-c"}
+	must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, 999, nil, live.Job))
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{live, terminal}))
+
+	for keyID, want := range map[string]bool{"key-a": true, "key-b": true, "key-c": false} {
+		inUse, err := store.IsRootKeyMetaInUse(keyID)
+		must.NoError(t, err)
+		must.Eq(t, want, inUse, must.Sprintf("key %s in use", keyID))
+	}
+}
+
+// TestStateStore_UpsertRootKeyMeta_InactiveTime activates key A and then key
+// B. Key A goes inactive with InactiveTime set to B's ActivateTime, the moment it
+// stopped signing, and key B has none.
+func TestStateStore_UpsertRootKeyMeta_InactiveTime(t *testing.T) {
+	ci.Parallel(t)
+	store := testStateStore(t)
+
+	a := structs.NewRootKeyMeta()
+	a.SetActive()
+	a.ActivateTime = 100
+	must.NoError(t, store.UpsertRootKeyMeta(1000, a, false))
+
+	b := structs.NewRootKeyMeta()
+	b.SetActive()
+	b.ActivateTime = 200
+	must.NoError(t, store.UpsertRootKeyMeta(1001, b, false))
+
+	gotA, err := store.RootKeyMetaByID(nil, a.KeyID)
+	must.NoError(t, err)
+	must.True(t, gotA.Inactive())
+	must.Eq(t, int64(200), gotA.InactiveTime)
+
+	gotB, err := store.RootKeyMetaByID(nil, b.KeyID)
+	must.NoError(t, err)
+	must.True(t, gotB.Active())
+	must.Eq(t, int64(0), gotB.InactiveTime)
+}
+
+// testIdentityToken returns a token signed with a throwaway Ed25519 key that
+// names keyID in its kid header.
+func testIdentityToken(t *testing.T, keyID string) string {
+	t.Helper()
+	_, key, err := ed25519.GenerateKey(nil)
+	must.NoError(t, err)
+	token := jwt.New(jwt.SigningMethodEdDSA)
+	token.Header["kid"] = keyID
+	signed, err := token.SignedString(key)
+	must.NoError(t, err)
+	return signed
+}
+
+// TestStateStore_AddAllocSigningKeys stores an alloc whose tokens were signed
+// under key-a, then records key-b, which signed a renewal the client keeps. The
+// alloc lists both keys once with its tokens unchanged, and carries the write's
+// index; the alloc read before the write is unchanged.
+func TestStateStore_AddAllocSigningKeys(t *testing.T) {
+	ci.Parallel(t)
+
+	defaultToken := testIdentityToken(t, "key-a")
+	vaultToken := testIdentityToken(t, "key-a")
+
+	store := testStateStore(t)
+	alloc := mock.Alloc()
+	alloc.SignedIdentities = map[string]string{"web": defaultToken}
+	alloc.SignedNamedIdentities = map[string]map[string]string{"web": {"vault_default": vaultToken}}
+	alloc.SigningKeyIDs = []string{"key-a"}
+	must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, 999, nil, alloc.Job))
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
+
+	before, err := store.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+
+	must.NoError(t, store.AddAllocSigningKeys(structs.MsgTypeTestSetup, 1001, alloc.ID, []string{"key-b", "key-a"}))
+
+	after, err := store.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Eq(t, []string{"key-a", "key-b"}, after.SigningKeyIDs)
+	must.Eq(t, map[string]string{"web": defaultToken}, after.SignedIdentities)
+	must.Eq(t, map[string]map[string]string{"web": {"vault_default": vaultToken}}, after.SignedNamedIdentities)
+	must.Eq(t, uint64(1001), after.ModifyIndex)
+
+	allocsIndex, err := store.Index("allocs")
+	must.NoError(t, err)
+	must.Eq(t, uint64(1001), allocsIndex)
+
+	inUse, err := store.IsRootKeyMetaInUse("key-b")
+	must.NoError(t, err)
+	must.True(t, inUse)
+
+	must.Eq(t, []string{"key-a"}, before.SigningKeyIDs)
+}
+
+// TestStateStore_UpsertAllocs_KeepsRecordedSigningKeys stores an alloc, records
+// key-b for a renewal, then upserts the copy read before that with one more named
+// token, as an in-place update carries it. The alloc takes the added token and
+// still lists key-b, which no stored token names.
+func TestStateStore_UpsertAllocs_KeepsRecordedSigningKeys(t *testing.T) {
+	ci.Parallel(t)
+
+	defaultToken := testIdentityToken(t, "key-a")
+	vaultToken := testIdentityToken(t, "key-a")
+	reporterToken := testIdentityToken(t, "key-a")
+
+	store := testStateStore(t)
+	alloc := mock.Alloc()
+	alloc.SignedIdentities = map[string]string{"web": defaultToken}
+	alloc.SignedNamedIdentities = map[string]map[string]string{"web": {"vault_default": vaultToken}}
+	alloc.SigningKeyIDs = []string{"key-a"}
+	must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, 999, nil, alloc.Job))
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
+
+	stale, err := store.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.NoError(t, store.AddAllocSigningKeys(structs.MsgTypeTestSetup, 1001, alloc.ID, []string{"key-b"}))
+
+	update := stale.Copy()
+	update.SignedNamedIdentities["web"]["reporter"] = reporterToken
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1002, []*structs.Allocation{update}))
+
+	stored, err := store.AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Eq(t, map[string]map[string]string{
+		"web": {"vault_default": vaultToken, "reporter": reporterToken},
+	}, stored.SignedNamedIdentities)
+	must.Eq(t, []string{"key-a", "key-b"}, stored.SigningKeyIDs)
 }
 
 func TestStateStore_Abandon(t *testing.T) {

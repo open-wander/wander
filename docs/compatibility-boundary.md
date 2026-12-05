@@ -35,7 +35,12 @@ retained so existing 1.6-era clients, jobs, plugins, and state continue to work:
 - existing Go package paths and internal type names where renaming would break
   compatibility or create a high-risk rewrite;
 - the `nomad.version` client fingerprint attribute used by the inherited
-  scheduler compatibility checks.
+  scheduler compatibility checks;
+- the workload identity names that job files, tasks, and Vault or OpenBao roles
+  written for the reference binary depend on: the `NOMAD_TOKEN` and
+  `NOMAD_TOKEN_<name>` environment variables, the `secrets/nomad_token` and
+  `secrets/nomad_<name>.jwt` files, the `nomad_*` token claims, and
+  `nomadproject.io` as the default identity's audience.
 
 These identifiers are compatibility surface, not an indication that Wander
 tracks later Nomad source. New Wander-specific APIs should use Wander names,

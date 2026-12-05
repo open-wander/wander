@@ -333,14 +333,18 @@ func decodeTask(body hcl.Body, ctx *hcl.EvalContext, val interface{}) hcl.Diagno
 	b, remain, moreDiags := body.PartialContent(&hcl.BodySchema{
 		Blocks: []hcl.BlockHeaderSchema{
 			{Type: "scaling", LabelNames: []string{"name"}},
+			{Type: "identity"},
 		},
 	})
 
 	diags = append(diags, moreDiags...)
-	diags = append(diags, decodeTaskScalingPolicies(b.Blocks, ctx, t)...)
+	diags = append(diags, decodeTaskScalingPolicies(b.Blocks.OfType("scaling"), ctx, t)...)
 
 	decoder := newHCLDecoder()
 	diags = append(diags, decoder.DecodeBody(remain, ctx, val)...)
+
+	// Identities decode after the body so the struct decode cannot reset them
+	diags = append(diags, decodeTaskIdentities(b.Blocks.OfType("identity"), ctx, t)...)
 
 	if envAttr != nil {
 		t.Env = envAttr
@@ -476,6 +480,18 @@ func decodeTaskScalingPolicies(blocks hcl.Blocks, ctx *hcl.EvalContext, task *ap
 		task.ScalingPolicies = append(task.ScalingPolicies, &p)
 	}
 
+	return diags
+}
+
+// decodeTaskIdentities decodes every identity block of a task in order and
+// adds each through the task's routing of default and named identities.
+func decodeTaskIdentities(blocks hcl.Blocks, ctx *hcl.EvalContext, task *api.Task) hcl.Diagnostics {
+	var diags hcl.Diagnostics
+	for _, b := range blocks {
+		var id api.WorkloadIdentity
+		diags = append(diags, hclDecoder.DecodeBody(b.Body, ctx, &id)...)
+		task.AddIdentity(&id)
+	}
 	return diags
 }
 

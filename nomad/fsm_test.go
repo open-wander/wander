@@ -4401,3 +4401,54 @@ func TestFSM_Persist_DynamicHostVolumes_TypeWriteFailure(t *testing.T) {
 		})
 	}
 }
+
+// TestFSM_RootKeyMetaDelete_RemovesKey creates a key and applies its deletion
+// straight through Raft, as a follower sees it. The key must be gone from the
+// server's keyring.
+func TestFSM_RootKeyMetaDelete_RemovesKey(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0 // Prevent automatic dequeue
+	})
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+
+	meta, _, err := srv.createRootKey(structs.EncryptionAlgorithmAES256GCM,
+		structs.RootKeyStateInactive, false, structs.WriteRequest{})
+	must.NoError(t, err)
+	_, err = srv.encrypter.GetKey(meta.KeyID)
+	must.NoError(t, err)
+
+	_, _, err = srv.raftApply(structs.RootKeyMetaDeleteRequestType,
+		structs.KeyringDeleteRootKeyRequest{KeyID: meta.KeyID})
+	must.NoError(t, err)
+
+	_, err = srv.encrypter.GetKey(meta.KeyID)
+	must.Error(t, err)
+}
+
+// TestFSM_AllocSigningKeys applies a request recording a renewal's signing key
+// to an FSM holding an alloc. The stored alloc lists the key, and its named
+// token is unchanged.
+func TestFSM_AllocSigningKeys(t *testing.T) {
+	ci.Parallel(t)
+
+	fsm := testFSM(t)
+	alloc := mock.Alloc()
+	alloc.SignedNamedIdentities = map[string]map[string]string{"web": {"vault_default": "placement-token"}}
+	alloc.SigningKeyIDs = []string{"key-a"}
+	must.NoError(t, fsm.State().UpsertAllocs(structs.MsgTypeTestSetup, 10, []*structs.Allocation{alloc}))
+
+	buf, err := structs.Encode(structs.AllocSigningKeysRequestType, structs.AllocSigningKeysRequest{
+		AllocID: alloc.ID,
+		KeyIDs:  []string{"key-b"},
+	})
+	must.NoError(t, err)
+	must.Nil(t, fsm.Apply(makeLog(buf)))
+
+	stored, err := fsm.State().AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Eq(t, []string{"key-a", "key-b"}, stored.SigningKeyIDs)
+	must.Eq(t, "placement-token", stored.SignedNamedIdentities["web"]["vault_default"])
+}

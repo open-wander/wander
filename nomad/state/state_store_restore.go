@@ -71,6 +71,8 @@ func (r *StateRestore) EvalRestore(eval *structs.Evaluation) error {
 
 // AllocRestore is used to restore an allocation
 func (r *StateRestore) AllocRestore(alloc *structs.Allocation) error {
+	// A 0.1.x snapshot has no key list, so the tokens' kid headers are added to what is recorded
+	alloc.AddSigningKeyIDs(alloc.IdentityKeyIDs()...)
 	if err := r.txn.Insert("allocs", alloc); err != nil {
 		return fmt.Errorf("alloc insert failed: %v", err)
 	}

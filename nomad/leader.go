@@ -2680,6 +2680,9 @@ func (s *Server) initializeKeyring(stopCh <-chan struct{}) {
 		return
 	}
 	if keyMeta != nil {
+		if err := s.backfillRootKeyPublicKeys(); err != nil {
+			logger.Error("failed to publish root keys", "error", err)
+		}
 		return
 	}
 
@@ -2702,28 +2705,14 @@ func (s *Server) initializeKeyring(stopCh <-chan struct{}) {
 
 	logger.Trace("initializing keyring")
 
-	rootKey, err := structs.NewRootKey(structs.EncryptionAlgorithmAES256GCM)
-	rootKey.Meta.SetActive()
+	meta, _, err := s.createRootKey(structs.EncryptionAlgorithmAES256GCM,
+		structs.RootKeyStateActive, false, structs.WriteRequest{})
 	if err != nil {
-		logger.Error("could not initialize keyring: %v", err)
+		logger.Error("could not initialize keyring", "error", err)
 		return
 	}
 
-	err = s.encrypter.AddKey(rootKey)
-	if err != nil {
-		logger.Error("could not add initial key to keyring: %v", err)
-		return
-	}
-
-	if _, _, err = s.raftApply(structs.RootKeyMetaUpsertRequestType,
-		structs.KeyringUpdateRootKeyMetaRequest{
-			RootKeyMeta: rootKey.Meta,
-		}); err != nil {
-		logger.Error("could not initialize keyring: %v", err)
-		return
-	}
-
-	logger.Info("initialized keyring", "id", rootKey.Meta.KeyID)
+	logger.Info("initialized keyring", "id", meta.KeyID)
 }
 
 func (s *Server) generateClusterID() (string, error) {

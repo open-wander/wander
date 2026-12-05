@@ -771,16 +771,16 @@ func allocTableSchema() *memdb.TableSchema {
 				},
 			},
 
-			// signing_key index is used to lookup live allocations by signing
-			// key ID
+			// signing_key index is used to lookup live allocations by any key
+			// that signed one of their identity tokens
 			indexSigningKey: {
 				Name:         indexSigningKey,
 				AllowMissing: true, // terminal allocations won't be indexed
 				Unique:       false,
-				Indexer: &memdb.CompoundIndex{
+				Indexer: &memdb.CompoundMultiIndex{
 					Indexes: []memdb.Indexer{
-						&memdb.StringFieldIndex{
-							Field: "SigningKeyID",
+						&memdb.StringSliceFieldIndex{
+							Field: "SigningKeyIDs",
 						},
 						&memdb.ConditionalIndex{
 							Conditional: func(obj interface{}) (bool, error) {

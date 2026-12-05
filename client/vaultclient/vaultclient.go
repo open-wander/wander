@@ -14,6 +14,7 @@ import (
 	metrics "github.com/armon/go-metrics"
 	hclog "github.com/hashicorp/go-hclog"
 	vaultapi "github.com/hashicorp/vault/api"
+	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/useragent"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
@@ -385,7 +386,7 @@ func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
 	}
 
 	// Determine the next renewal time
-	renewalDuration := renewalTime(rand.Intn, leaseDuration)
+	renewalDuration := helper.RenewalTime(rand.Intn, time.Duration(leaseDuration)*time.Second)
 	next := time.Now().Add(renewalDuration)
 
 	fatal := false
@@ -673,32 +674,4 @@ func (h *vaultDataHeapImp) Pop() interface{} {
 	entry.index = -1 // for safety
 	*h = old[0 : n-1]
 	return entry
-}
-
-// randIntn is the function in math/rand needed by renewalTime. A type is used
-// to ease deterministic testing.
-type randIntn func(int) int
-
-// renewalTime returns when a token should be renewed given its leaseDuration
-// and a randomizer to provide jitter.
-//
-// Leases < 1m will be not jitter.
-func renewalTime(dice randIntn, leaseDuration int) time.Duration {
-	// Start trying to renew at half the lease duration to allow ample time
-	// for latency and retries.
-	renew := leaseDuration / 2
-
-	// Don't bother about introducing randomness if the
-	// leaseDuration is too small.
-	const cutoff = 30
-	if renew < cutoff {
-		return time.Duration(renew) * time.Second
-	}
-
-	// jitter is the amount +/- to vary the renewal time
-	const jitter = 10
-	min := renew - jitter
-	renew = min + dice(jitter*2)
-
-	return time.Duration(renew) * time.Second
 }

@@ -195,6 +195,8 @@ type TaskRunner struct {
 	// service identity tokens
 	siClient consul.ServiceIdentityAPI
 
+	renewIdentities config.RenewIdentitiesFn
+
 	// vaultClient is the client to use to derive and renew Vault tokens
 	vaultClient vaultclient.VaultClient
 
@@ -289,6 +291,8 @@ type Config struct {
 
 	// ConsulSI is the client to use for managing Consul SI tokens
 	ConsulSI consul.ServiceIdentityAPI
+
+	RenewIdentities config.RenewIdentitiesFn
 
 	// DynamicRegistry is where dynamic plugins should be registered.
 	DynamicRegistry dynamicplugins.Registry
@@ -389,6 +393,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		consulServiceClient:    config.Consul,
 		consulProxiesClient:    config.ConsulProxies,
 		siClient:               config.ConsulSI,
+		renewIdentities:        config.RenewIdentities,
 		vaultClient:            config.Vault,
 		state:                  tstate,
 		localState:             state.NewLocalState(),
@@ -451,9 +456,8 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		return nil, err
 	}
 
-	// Use the client secret only as the initial value; the identity hook will
-	// update this with a workload identity if one is available
-	tr.setNomadToken(config.ClientConfig.Node.SecretID)
+	// The node secret serves internal callers until a workload identity arrives, never the task env
+	tr.nomadToken = config.ClientConfig.Node.SecretID
 
 	// Initialize the runners hooks. Must come after initDriver so hooks
 	// can use tr.driverCapabilities
@@ -1120,6 +1124,21 @@ func (tr *TaskRunner) persistLocalState() error {
 	defer tr.stateLock.RUnlock()
 
 	return tr.stateDB.PutTaskRunnerLocalState(tr.allocID, tr.taskName, tr.localState)
+}
+
+// setHookData replaces a hook's saved data and persists the local state, for a
+// hook that changes what it saves after Prestart. Its other saved state stays.
+func (tr *TaskRunner) setHookData(name string, data map[string]string) error {
+	tr.stateLock.Lock()
+	hookState := tr.localState.Hooks[name].Copy()
+	if hookState == nil {
+		hookState = &state.HookState{}
+	}
+	hookState.Data = data
+	tr.localState.Hooks[name] = hookState
+	tr.stateLock.Unlock()
+
+	return tr.persistLocalState()
 }
 
 // buildTaskConfig builds a drivers.TaskConfig with an unique ID for the task.

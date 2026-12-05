@@ -211,6 +211,24 @@ func (c comparison) String() string {
 // same indicates no destructive difference between two task groups
 var same = comparison{modified: false}
 
+// namedIdentitiesUpdated reports whether two tasks' named identities differ,
+// matching them by name so a reorder alone does not replace allocs.
+func namedIdentitiesUpdated(a, b []*structs.WorkloadIdentity) bool {
+	if len(a) != len(b) {
+		return true
+	}
+	byName := make(map[string]*structs.WorkloadIdentity, len(a))
+	for _, wi := range a {
+		byName[wi.Name] = wi
+	}
+	for _, wi := range b {
+		if !wi.Equal(byName[wi.Name]) {
+			return true
+		}
+	}
+	return false
+}
+
 // tasksUpdated creates a comparison between task groups to see if the tasks, their
 // drivers, environment variables or config have been modified.
 func tasksUpdated(jobA, jobB *structs.Job, taskGroup string) comparison {
@@ -318,6 +336,9 @@ func tasksUpdated(jobA, jobB *structs.Job, taskGroup string) comparison {
 		// Inspect Identity being exposed
 		if !at.Identity.Equal(bt.Identity) {
 			return difference("task identity", at.Identity, bt.Identity)
+		}
+		if namedIdentitiesUpdated(at.Identities, bt.Identities) {
+			return difference("task identities", at.Identities, bt.Identities)
 		}
 
 		// Most LogConfig updates are in-place but if we change Disabled we need

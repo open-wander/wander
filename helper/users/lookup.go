@@ -13,6 +13,8 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-multierror"
+
+	"github.com/open-wander/wander/lib/file"
 )
 
 var globalCache = newCache()
@@ -72,49 +74,49 @@ func UIDforUser(username string) (int, error) {
 //
 // See SocketFileFor if writing a unix socket file.
 func WriteFileFor(path string, contents []byte, username string) error {
+	return writeFileFor(username, func(uid int, perms os.FileMode) error {
+		return file.WriteAtomicWithOwner(path, contents, 0o700, perms, uid)
+	})
+}
+
+// WriteFileInRootFor is WriteFileFor for name inside root. Every step goes
+// through root, so a symlink along name cannot place the file outside it.
+// Directories it creates are 0o755, so a task user other than the client's
+// can reach the file while the file itself stays readable only by that user.
+func WriteFileInRootFor(root *os.Root, name string, contents []byte, username string) error {
+	return writeFileFor(username, func(uid int, perms os.FileMode) error {
+		return file.WriteAtomicInRoot(root, name, contents, 0o755, perms, uid)
+	})
+}
+
+// writeFileFor runs write owned by username with 0o600 when it can, and
+// otherwise world readable with 0o644 and no change of owner.
+func writeFileFor(username string, write func(uid int, perms os.FileMode) error) error {
 	// Don't even bother trying to chown to an empty username
 	var origErr error
 	if username != "" {
-		origErr := writeFileFor(path, contents, username)
-		if origErr == nil {
-			// Success!
+		uid, err := UIDforUser(username)
+		if err == nil {
+			// A failed chown leaves the file untouched, so the fallback starts from a clean slate
+			err = write(uid, 0o600)
+		}
+		if err == nil {
 			return nil
 		}
+		origErr = err
 	}
 
 	// Fallback to world readable, so the task user can read the file, and
 	// writable only by its owner (owner decision 2026-12-02; 1.6.5 used 0666).
-	if err := os.WriteFile(path, contents, 0o644); err != nil { // #nosec G306 -- the task runs as another user and must read the file; only the owner may write it
+	if err := write(-1, 0o644); err != nil {
 		if origErr != nil {
 			// Return both errors
 			return &multierror.Error{
 				Errors: []error{origErr, err},
 			}
-		} else {
-			return err
 		}
-	}
-
-	return nil
-}
-
-func writeFileFor(path string, contents []byte, username string) error {
-	uid, err := UIDforUser(username)
-	if err != nil {
 		return err
 	}
-
-	if err := os.WriteFile(path, contents, 0o600); err != nil {
-		return err
-	}
-
-	if err := os.Chown(path, uid, -1); err != nil {
-		// Delete the file so that the fallback method properly resets
-		// permissions.
-		_ = os.Remove(path)
-		return err
-	}
-
 	return nil
 }
 

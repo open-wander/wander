@@ -14,7 +14,22 @@ import (
 
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/hcl/hcl/ast"
+	"github.com/mitchellh/mapstructure"
 )
+
+// decodeWithDurations decodes a parsed HCL1 map into out, weakly typed, and
+// accepts duration strings such as "1h" for time.Duration fields.
+func decodeWithDurations(m map[string]interface{}, out interface{}) error {
+	dec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
+		DecodeHook:       mapstructure.StringToTimeDurationHookFunc(),
+		WeaklyTypedInput: true,
+		Result:           out,
+	})
+	if err != nil {
+		return err
+	}
+	return dec.Decode(m)
+}
 
 // stringToPtr returns the pointer to a string
 func stringToPtr(str string) *string {

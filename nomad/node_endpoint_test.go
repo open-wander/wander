@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/rpc"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -4236,6 +4237,46 @@ func TestClientEndpoint_DeriveSIToken(t *testing.T) {
 	r.Greater(accessors[0].CreateIndex, uint64(3))              // more than 3rd
 }
 
+// TestClientEndpoint_DeriveSIToken_NotConnectTask asks for SI tokens for a
+// Connect sidecar and a task that is not Connect enabled. The request must be
+// refused with an error and create no token at all.
+func TestClientEndpoint_DeriveSIToken_NotConnectTask(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	state := s1.fsm.State()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
+
+	node := mock.Node()
+	must.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 2, node))
+
+	alloc := mock.ConnectAlloc()
+	alloc.NodeID = node.ID
+	mutateConnectJob(t, alloc.Job) // appends sidecar task
+	plainTask := alloc.Job.TaskGroups[0].Tasks[0]
+	sidecarTask := alloc.Job.TaskGroups[0].Tasks[1]
+	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
+
+	request := &structs.DeriveSITokenRequest{
+		NodeID:       node.ID,
+		SecretID:     node.SecretID,
+		AllocID:      alloc.ID,
+		Tasks:        []string{sidecarTask.Name, plainTask.Name},
+		QueryOptions: structs.QueryOptions{Region: "global"},
+	}
+	var response structs.DeriveSITokenResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &response))
+	must.NotNil(t, response.Error)
+	must.MapEmpty(t, response.Tokens)
+
+	accessors, err := state.SITokenAccessorsByNode(memdb.NewWatchSet(), node.ID)
+	must.NoError(t, err)
+	must.SliceEmpty(t, accessors)
+}
+
 func TestClientEndpoint_DeriveSIToken_ConsulError(t *testing.T) {
 	ci.Parallel(t)
 	r := require.New(t)
@@ -4282,6 +4323,201 @@ func TestClientEndpoint_DeriveSIToken_ConsulError(t *testing.T) {
 	r.NoError(err)
 	r.NotNil(response.Error)               // error should be set
 	r.True(response.Error.IsRecoverable()) // and is recoverable
+}
+
+// testRenewalAlloc stores a node and an alloc on it whose task has a named
+// identity with a one-hour TTL and one without a TTL, each signed once.
+func testRenewalAlloc(t *testing.T, s *Server) (*structs.Node, *structs.Allocation) {
+	t.Helper()
+	store := s.fsm.State()
+
+	node := mock.Node()
+	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 2, node))
+
+	alloc := mock.Alloc()
+	alloc.NodeID = node.ID
+	alloc.Job.TaskGroups[0].Tasks[0].Identities = []*structs.WorkloadIdentity{
+		{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
+		{Name: "reporter", Audience: []string{"reporter.example"}},
+	}
+	must.NoError(t, signAllocIdentities(s.encrypter, alloc.Job, []*structs.Allocation{alloc}, ""))
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
+	return node, alloc
+}
+
+// TestClientEndpoint_RenewWorkloadIdentities renews the named identity with a
+// one-hour TTL on a stored alloc, signed with the key that signed its first
+// token. The returned token must verify and expire one TTL after it was issued,
+// and nothing is written: the alloc keeps its first tokens and modify index.
+func TestClientEndpoint_RenewWorkloadIdentities(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	node, alloc := testRenewalAlloc(t, s1)
+	ref := structs.WorkloadIdentityRef{TaskName: "web", IdentityName: "vault_default"}
+	req := &structs.RenewWorkloadIdentitiesRequest{
+		NodeID:       node.ID,
+		SecretID:     node.SecretID,
+		AllocID:      alloc.ID,
+		Identities:   []*structs.WorkloadIdentityRef{&ref},
+		WriteRequest: structs.WriteRequest{Region: "global"},
+	}
+
+	var resp structs.RenewWorkloadIdentitiesResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", req, &resp))
+	must.Nil(t, resp.Error)
+	must.Len(t, 1, resp.Tokens)
+	must.Eq(t, ref, resp.Tokens[0].WorkloadIdentityRef)
+
+	renewed := resp.Tokens[0].Token
+	must.NotEq(t, alloc.SignedNamedIdentities["web"]["vault_default"], renewed)
+	claims, err := s1.encrypter.VerifyClaim(renewed)
+	must.NoError(t, err)
+	must.Eq(t, time.Hour, claims.ExpiresAt.Sub(claims.IssuedAt.Time))
+
+	stored, err := s1.fsm.State().AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.Eq(t, alloc.SignedNamedIdentities, stored.SignedNamedIdentities)
+	must.Eq(t, alloc.SignedIdentities, stored.SignedIdentities)
+	must.Eq(t, alloc.SigningKeyIDs, stored.SigningKeyIDs)
+	must.Eq(t, uint64(3), stored.ModifyIndex)
+}
+
+// TestClientEndpoint_RenewWorkloadIdentities_NewKey rotates the root key after
+// an alloc's tokens were signed, then renews its named identity. The renewed
+// token is signed with the new key, which the alloc now records beside the old
+// one, while its stored tokens stay as they were.
+func TestClientEndpoint_RenewWorkloadIdentities_NewKey(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	node, alloc := testRenewalAlloc(t, s1)
+	oldKeys := alloc.SigningKeyIDs
+	newKey, _, err := s1.createRootKey(structs.EncryptionAlgorithmAES256GCM, structs.RootKeyStateActive, false, structs.WriteRequest{})
+	must.NoError(t, err)
+
+	req := &structs.RenewWorkloadIdentitiesRequest{
+		NodeID:       node.ID,
+		SecretID:     node.SecretID,
+		AllocID:      alloc.ID,
+		Identities:   []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+		WriteRequest: structs.WriteRequest{Region: "global"},
+	}
+	var resp structs.RenewWorkloadIdentitiesResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", req, &resp))
+	must.Nil(t, resp.Error)
+	must.Len(t, 1, resp.Tokens)
+
+	stored, err := s1.fsm.State().AllocByID(nil, alloc.ID)
+	must.NoError(t, err)
+	must.SliceContainsAll(t, append(slices.Clone(oldKeys), newKey.KeyID), stored.SigningKeyIDs)
+	must.Eq(t, alloc.SignedNamedIdentities, stored.SignedNamedIdentities)
+	must.Eq(t, stored.ModifyIndex, resp.Index)
+}
+
+// TestClientEndpoint_RenewWorkloadIdentities_Rejected sends renewal requests
+// that each break one rule. Each must fail with its own message, marked not
+// recoverable.
+func TestClientEndpoint_RenewWorkloadIdentities_Rejected(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	node, alloc := testRenewalAlloc(t, s1)
+	otherNode := mock.Node()
+	must.NoError(t, s1.fsm.State().UpsertNode(structs.MsgTypeTestSetup, 4, otherNode))
+	terminal := alloc.Copy()
+	terminal.ID = uuid.Generate()
+	terminal.ClientStatus = structs.AllocClientStatusComplete
+	must.NoError(t, s1.fsm.State().UpsertAllocs(structs.MsgTypeTestSetup, 5, []*structs.Allocation{terminal}))
+
+	cases := []struct {
+		name   string
+		mutate func(*structs.RenewWorkloadIdentitiesRequest)
+		errMsg string
+	}{
+		{
+			name:   "wrong secret",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) { r.SecretID = uuid.Generate() },
+			errMsg: "SecretID mismatch",
+		},
+		{
+			name: "alloc on another node",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
+				r.NodeID, r.SecretID = otherNode.ID, otherNode.SecretID
+			},
+			errMsg: "not running on Node",
+		},
+		{
+			name:   "terminal alloc",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) { r.AllocID = terminal.ID },
+			errMsg: "terminal allocation",
+		},
+		{
+			name:   "no identities",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) { r.Identities = nil },
+			errMsg: "no identities to renew",
+		},
+		{
+			name: "unknown task",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
+				r.Identities = []*structs.WorkloadIdentityRef{{TaskName: "missing", IdentityName: "vault_default"}}
+			},
+			errMsg: `does not contain task "missing"`,
+		},
+		{
+			name: "unknown identity",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
+				r.Identities = []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "missing"}}
+			},
+			errMsg: `has no identity "missing"`,
+		},
+		{
+			name: "identity without ttl",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
+				r.Identities = []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "reporter"}}
+			},
+			errMsg: "has no TTL",
+		},
+		{
+			name: "identity named twice",
+			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
+				ref := &structs.WorkloadIdentityRef{TaskName: "web", IdentityName: "vault_default"}
+				r.Identities = []*structs.WorkloadIdentityRef{ref, ref}
+			},
+			errMsg: `names identity "vault_default" of task "web" more than once`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &structs.RenewWorkloadIdentitiesRequest{
+				NodeID:       node.ID,
+				SecretID:     node.SecretID,
+				AllocID:      alloc.ID,
+				Identities:   []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+				WriteRequest: structs.WriteRequest{Region: "global"},
+			}
+			tc.mutate(req)
+
+			var resp structs.RenewWorkloadIdentitiesResponse
+			must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", req, &resp))
+			must.NotNil(t, resp.Error)
+			must.ErrorContains(t, resp.Error, tc.errMsg)
+			must.False(t, resp.Error.IsRecoverable())
+		})
+	}
 }
 
 func TestClientEndpoint_EmitEvents(t *testing.T) {

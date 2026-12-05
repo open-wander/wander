@@ -9,6 +9,7 @@ import (
 	"io"
 	golog "log"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -162,6 +163,17 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 	}
 
 	return a, nil
+}
+
+// validateOIDCIssuer accepts an http or https URL with a host and no query or
+// fragment, the form an OIDC issuer identifier takes.
+func validateOIDCIssuer(issuer string) error {
+	u, err := url.Parse(issuer)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return fmt.Errorf("oidc_issuer %q must be an http or https URL with a host and no query", issuer)
+	}
+	return nil
 }
 
 // convertServerConfig takes an agent config and log output and returns a Nomad
@@ -484,6 +496,12 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 			return nil, err
 		}
 		conf.RootKeyRotationThreshold = dur
+	}
+	if issuer := agentConfig.Server.OIDCIssuer; issuer != "" {
+		if err := validateOIDCIssuer(issuer); err != nil {
+			return nil, err
+		}
+		conf.OIDCIssuer = issuer
 	}
 
 	if heartbeatGrace := agentConfig.Server.HeartbeatGrace; heartbeatGrace != 0 {

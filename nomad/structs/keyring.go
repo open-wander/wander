@@ -4,7 +4,9 @@
 package structs
 
 import (
+	"crypto/ed25519"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/open-wander/wander/helper"
@@ -34,6 +36,7 @@ func NewRootKey(algorithm EncryptionAlgorithm) (*RootKey, error) {
 			return nil, fmt.Errorf("failed to generate key: %v", err)
 		}
 		rootKey.Key = key
+		meta.PublicKey = ed25519.NewKeyFromSeed(key).Public().(ed25519.PublicKey)
 	}
 
 	return rootKey, nil
@@ -41,22 +44,37 @@ func NewRootKey(algorithm EncryptionAlgorithm) (*RootKey, error) {
 
 // RootKeyMeta is the metadata used to refer to a RootKey. It is
 // stored in raft.
+//
+// PublicKey is the public half of the Ed25519 signing key derived from the
+// root key. It is not secret, so it travels in Raft and every server can
+// publish it to identity verifiers without holding the key material.
+//
+// ActivateTime is when the key became active, which for a prepublished key is
+// later than its CreateTime. Rotation counts the active key's age from it.
+//
+// InactiveTime is when another key replaced it as the active key, the last
+// moment it signed. Root key GC keeps the key published for the longest
+// identity ttl after it.
 type RootKeyMeta struct {
-	KeyID       string // UUID
-	Algorithm   EncryptionAlgorithm
-	CreateTime  int64
-	CreateIndex uint64
-	ModifyIndex uint64
-	State       RootKeyState
+	KeyID        string // UUID
+	Algorithm    EncryptionAlgorithm
+	CreateTime   int64
+	ActivateTime int64
+	InactiveTime int64
+	CreateIndex  uint64
+	ModifyIndex  uint64
+	State        RootKeyState
+	PublicKey    ed25519.PublicKey
 }
 
 // RootKeyState enum describes the lifecycle of a root key.
 type RootKeyState string
 
 const (
-	RootKeyStateInactive RootKeyState = "inactive"
-	RootKeyStateActive                = "active"
-	RootKeyStateRekeying              = "rekeying"
+	RootKeyStateInactive     RootKeyState = "inactive"
+	RootKeyStateActive                    = "active"
+	RootKeyStateRekeying                  = "rekeying"
+	RootKeyStatePrepublished RootKeyState = "prepublished"
 
 	// RootKeyStateDeprecated is, itself, deprecated and is no longer in
 	// use. For backwards compatibility, any existing keys with this state will
@@ -116,6 +134,18 @@ func (rkm *RootKeyMeta) Inactive() bool {
 	return rkm.State == RootKeyStateInactive || rkm.State == RootKeyStateDeprecated
 }
 
+// Prepublished indicates that this key is published to identity verifiers
+// ahead of its activation and is not yet used for any crypto operation.
+func (rkm *RootKeyMeta) Prepublished() bool {
+	return rkm.State == RootKeyStatePrepublished
+}
+
+// SetPrepublished marks the key as published ahead of its activation, so that
+// verifiers can fetch it before any token is signed with it.
+func (rkm *RootKeyMeta) SetPrepublished() {
+	rkm.State = RootKeyStatePrepublished
+}
+
 func (rkm *RootKeyMeta) Stub() *RootKeyMetaStub {
 	if rkm == nil {
 		return nil
@@ -133,6 +163,7 @@ func (rkm *RootKeyMeta) Copy() *RootKeyMeta {
 		return nil
 	}
 	out := *rkm
+	out.PublicKey = slices.Clone(rkm.PublicKey)
 	return &out
 }
 
@@ -148,7 +179,7 @@ func (rkm *RootKeyMeta) Validate() error {
 	}
 	switch rkm.State {
 	case RootKeyStateInactive, RootKeyStateActive,
-		RootKeyStateRekeying, RootKeyStateDeprecated:
+		RootKeyStateRekeying, RootKeyStateDeprecated, RootKeyStatePrepublished:
 	default:
 		return fmt.Errorf("root key state %q is invalid", rkm.State)
 	}
@@ -173,9 +204,17 @@ const (
 )
 
 // KeyringRotateRootKeyRequest is the argument to the Keyring.Rotate RPC
+//
+// Prepublish asks for the next key to be created in the prepublished state
+// instead of a rotation. Promote asks for the prepublished key to become
+// active, or a new key when the leader cannot use it. Without either, a
+// rotation creates a new key and retires any prepublished one. Only the key
+// rotation core job sets the two; the HTTP API does not expose them.
 type KeyringRotateRootKeyRequest struct {
-	Algorithm EncryptionAlgorithm
-	Full      bool
+	Algorithm  EncryptionAlgorithm
+	Full       bool
+	Prepublish bool
+	Promote    bool
 	WriteRequest
 }
 
@@ -193,6 +232,29 @@ type KeyringListRootKeyMetaRequest struct {
 // KeyringListRootKeyMetaRequest is the response value of the List RPC
 type KeyringListRootKeyMetaResponse struct {
 	Keys []*RootKeyMeta
+	QueryMeta
+}
+
+// PublicKeyAlgorithmEdDSA is the JWS algorithm of root key signing keys.
+const PublicKeyAlgorithmEdDSA = "EdDSA"
+
+// KeyringPublicKey is the public half of one root key's signing key.
+type KeyringPublicKey struct {
+	KeyID      string
+	Algorithm  string
+	PublicKey  ed25519.PublicKey
+	CreateTime int64
+}
+
+// KeyringListPublicRequest is the argument to the Keyring.ListPublic RPC.
+type KeyringListPublicRequest struct {
+	QueryOptions
+}
+
+// KeyringListPublicResponse is the response value of the ListPublic RPC.
+type KeyringListPublicResponse struct {
+	PublicKeys []*KeyringPublicKey
+	Issuer     string
 	QueryMeta
 }
 
@@ -235,8 +297,12 @@ type KeyringUpdateRootKeyMetaResponse struct {
 	WriteMeta
 }
 
+// KeyringDeleteRootKeyRequest is the argument to the Keyring.Delete RPC. Force
+// deletes the key even while it encrypts variables or signed identities that
+// live allocations still hold.
 type KeyringDeleteRootKeyRequest struct {
 	KeyID string
+	Force bool
 	WriteRequest
 }
 

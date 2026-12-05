@@ -467,6 +467,43 @@ func TestAgent_ServerConfig_PlanRejectionTracker(t *testing.T) {
 	}
 }
 
+// TestAgent_ServerConfig_OIDCIssuer converts agent configs with different
+// oidc_issuer values. An http or https URL with a host must reach the server
+// config unchanged, and anything else must be refused at startup.
+func TestAgent_ServerConfig_OIDCIssuer(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name   string
+		issuer string
+		expErr bool
+	}{
+		{name: "unset"},
+		{name: "https", issuer: "https://wander.example.invalid"},
+		{name: "http with port", issuer: "http://wander.example.invalid:4646"},
+		{name: "no scheme", issuer: "wander.example.invalid", expErr: true},
+		{name: "other scheme", issuer: "ftp://wander.example.invalid", expErr: true},
+		{name: "no host", issuer: "https://", expErr: true},
+		{name: "query", issuer: "https://wander.example.invalid?x=1", expErr: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			config := DevConfig(nil)
+			must.NoError(t, config.normalizeAddrs())
+			config.Server.OIDCIssuer = tc.issuer
+
+			serverConfig, err := convertServerConfig(config)
+			if tc.expErr {
+				must.ErrorContains(t, err, "oidc_issuer")
+				return
+			}
+			must.NoError(t, err)
+			must.Eq(t, tc.issuer, serverConfig.OIDCIssuer)
+		})
+	}
+}
+
 func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 	ci.Parallel(t)
 

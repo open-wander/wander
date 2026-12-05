@@ -421,6 +421,39 @@ job "example" {
 	must.False(t, vols["data-b"].Sticky)
 }
 
+// TestParse_Identities parses a task with one unnamed and two named identity
+// blocks. The unnamed block must become the task's Identity and the named ones
+// its Identities, in order and with every field.
+func TestParse_Identities(t *testing.T) {
+	ci.Parallel(t)
+
+	body, err := os.ReadFile("../jobspec/test-fixtures/identities.hcl")
+	must.NoError(t, err)
+	job, err := ParseWithConfig(&ParseConfig{Path: "identities.hcl", Body: body})
+	must.NoError(t, err)
+
+	task := job.TaskGroups[0].Tasks[0]
+	must.Eq(t, &api.WorkloadIdentity{Env: true, File: true}, task.Identity)
+	must.Eq(t, []*api.WorkloadIdentity{
+		{
+			Name:       "vault_default",
+			Audience:   []string{"vault.io"},
+			TTL:        time.Hour,
+			Env:        true,
+			ChangeMode: "restart",
+		},
+		{
+			Name:         "reporter",
+			Audience:     []string{"reporter.example", "audit.example"},
+			TTL:          10 * time.Minute,
+			File:         true,
+			Filepath:     "local/reporter.jwt",
+			ChangeMode:   "signal",
+			ChangeSignal: "SIGHUP",
+		},
+	}, task.Identities)
+}
+
 func TestParseDynamic(t *testing.T) {
 	ci.Parallel(t)
 

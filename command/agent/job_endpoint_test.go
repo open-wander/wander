@@ -3765,6 +3765,56 @@ func TestConversion_apiResourcesToStructs(t *testing.T) {
 	}
 }
 
+// TestConversion_ApiJobToStructJob_Identities converts a job whose task has a
+// default identity and two named ones. The server task must carry the default
+// identity and both named identities, in order and with every field.
+func TestConversion_ApiJobToStructJob_Identities(t *testing.T) {
+	ci.Parallel(t)
+
+	job := MockJob()
+	task := job.TaskGroups[0].Tasks[0]
+	task.Identity = &api.WorkloadIdentity{Env: true, File: true}
+	task.Identities = []*api.WorkloadIdentity{
+		{
+			Name:       "vault_default",
+			Audience:   []string{"vault.io"},
+			TTL:        time.Hour,
+			Env:        true,
+			ChangeMode: "restart",
+		},
+		{
+			Name:         "reporter",
+			Audience:     []string{"reporter.example", "audit.example"},
+			TTL:          10 * time.Minute,
+			File:         true,
+			Filepath:     "local/reporter.jwt",
+			ChangeMode:   "signal",
+			ChangeSignal: "SIGHUP",
+		},
+	}
+
+	converted := ApiJobToStructJob(job).TaskGroups[0].Tasks[0]
+	must.Eq(t, &structs.WorkloadIdentity{Env: true, File: true}, converted.Identity)
+	must.Eq(t, []*structs.WorkloadIdentity{
+		{
+			Name:       "vault_default",
+			Audience:   []string{"vault.io"},
+			TTL:        time.Hour,
+			Env:        true,
+			ChangeMode: "restart",
+		},
+		{
+			Name:         "reporter",
+			Audience:     []string{"reporter.example", "audit.example"},
+			TTL:          10 * time.Minute,
+			File:         true,
+			Filepath:     "local/reporter.jwt",
+			ChangeMode:   "signal",
+			ChangeSignal: "SIGHUP",
+		},
+	}, converted.Identities)
+}
+
 func TestConversion_apiJobSubmissionToStructs(t *testing.T) {
 	ci.Parallel(t)
 

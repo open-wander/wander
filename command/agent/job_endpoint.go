@@ -1186,6 +1186,21 @@ func ApiTgToStructsTG(job *structs.Job, taskGroup *api.TaskGroup, tg *structs.Ta
 	}
 }
 
+// apiWorkloadIdentityToStructs converts one identity block from the API type to
+// the server type, field for field.
+func apiWorkloadIdentityToStructs(id *api.WorkloadIdentity) *structs.WorkloadIdentity {
+	return &structs.WorkloadIdentity{
+		Name:         id.Name,
+		Audience:     id.Audience,
+		ChangeMode:   id.ChangeMode,
+		ChangeSignal: id.ChangeSignal,
+		Env:          id.Env,
+		File:         id.File,
+		Filepath:     id.Filepath,
+		TTL:          id.TTL,
+	}
+}
+
 // ApiTaskToStructsTask is a copy and type conversion between the API
 // representation of a task from a struct representation of a task.
 func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
@@ -1207,10 +1222,10 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 	structsTask.CSIPluginConfig = ApiCSIPluginConfigToStructsCSIPluginConfig(apiTask.CSIPluginConfig)
 
 	if apiTask.Identity != nil {
-		structsTask.Identity = &structs.WorkloadIdentity{
-			Env:  apiTask.Identity.Env,
-			File: apiTask.Identity.File,
-		}
+		structsTask.Identity = apiWorkloadIdentityToStructs(apiTask.Identity)
+	}
+	for _, id := range apiTask.Identities {
+		structsTask.Identities = append(structsTask.Identities, apiWorkloadIdentityToStructs(id))
 	}
 
 	if apiTask.RestartPolicy != nil {
