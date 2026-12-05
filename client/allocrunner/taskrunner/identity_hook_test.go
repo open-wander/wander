@@ -342,6 +342,22 @@ func TestIdentityHook_Update_NewerToken(t *testing.T) {
 	}
 }
 
+// TestIdentityHook_PublishesTokens starts a task with a named identity and then
+// updates it with a token that expires later. The task runner hands out each
+// current token by name, so another hook such as Vault's can read it.
+func TestIdentityHook_PublishesTokens(t *testing.T) {
+	ci.Parallel(t)
+
+	hook, _, alloc, _ := testRenewableHook(t, structs.ChangeModeNoop, "")
+	first := alloc.SignedNamedIdentities[hook.taskName]["vault_default"]
+	must.Eq(t, first, hook.tr.getIdentityToken("vault_default"))
+
+	renewed := testExpiringToken(t, time.Now().Add(2*time.Hour))
+	testUpdateToken(t, hook, alloc, renewed)
+	must.Eq(t, renewed, hook.tr.getIdentityToken("vault_default"))
+	must.Eq(t, "", hook.tr.getIdentityToken("unknown"))
+}
+
 // TestIdentityHook_Update_OlderToken updates a running task with a token that
 // expires sooner than its current one. The file and env must keep the current
 // token, and the task must not be signalled.

@@ -1,0 +1,15 @@
+```release-note:feature
+vault: Tasks can log in to Vault or OpenBao with a `vault_default` workload identity through JWT auth, so servers need no Vault token for them. The job `vault` block gains `role`, `cluster` and `allow_token_expiration`, and the agent `vault` block gains `default_identity` and `jwt_auth_backend_path`. See `docs/operations/workload-identity.md`.
+```
+
+```release-note:deprecation
+vault: The token workflow, in which servers derive task tokens from the job's `policies` with their own Vault token, is deprecated in favour of logging in with workload identities. It keeps working alongside the login.
+```
+
+```release-note:bug
+client: Write `secrets/vault_token` with mode 0644. Earlier versions made it writable by every user.
+```
+
+```release-note:bug
+client: Wait before deriving a new Vault token when renewal of a freshly derived one cannot start. Earlier versions derived again at once, in a loop.
+```

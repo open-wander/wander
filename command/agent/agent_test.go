@@ -504,6 +504,43 @@ func TestAgent_ServerConfig_OIDCIssuer(t *testing.T) {
 	}
 }
 
+// TestAgent_ServerConfig_VaultDefaultIdentity converts agent configs with
+// different vault.default_identity blocks. A valid block reaches the server
+// config, and one that breaks identity rules is refused at startup.
+func TestAgent_ServerConfig_VaultDefaultIdentity(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name   string
+		ident  *config.WorkloadIdentityConfig
+		expErr string
+	}{
+		{name: "unset"},
+		{name: "valid", ident: &config.WorkloadIdentityConfig{Audience: []string{"vault.io"}, TTL: time.Hour}},
+		{
+			name:   "ttl too short",
+			ident:  &config.WorkloadIdentityConfig{Audience: []string{"vault.io"}, TTL: 30 * time.Second},
+			expErr: "vault.default_identity: 1 error occurred:\n\t* ttl must be at least 1m0s",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			conf := DevConfig(nil)
+			must.NoError(t, conf.normalizeAddrs())
+			conf.Vault.DefaultIdentity = tc.ident
+
+			serverConfig, err := convertServerConfig(conf)
+			if tc.expErr != "" {
+				must.ErrorContains(t, err, tc.expErr)
+				return
+			}
+			must.NoError(t, err)
+			must.Eq(t, tc.ident, serverConfig.VaultConfig.DefaultIdentity)
+		})
+	}
+}
+
 func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 	ci.Parallel(t)
 

@@ -2786,12 +2786,15 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 							},
 						},
 						Vault: &api.Vault{
-							Namespace:    pointer.Of("ns1"),
-							Policies:     []string{"a", "b", "c"},
-							Env:          pointer.Of(true),
-							DisableFile:  pointer.Of(false),
-							ChangeMode:   pointer.Of("c"),
-							ChangeSignal: pointer.Of("sighup"),
+							Namespace:            pointer.Of("ns1"),
+							Policies:             []string{"a", "b", "c"},
+							Env:                  pointer.Of(true),
+							DisableFile:          pointer.Of(false),
+							ChangeMode:           pointer.Of("c"),
+							ChangeSignal:         pointer.Of("sighup"),
+							Role:                 pointer.Of("workloads"),
+							Cluster:              pointer.Of("default"),
+							AllowTokenExpiration: pointer.Of(true),
 						},
 						Templates: []*api.Template{
 							{
@@ -3209,12 +3212,15 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 							},
 						},
 						Vault: &structs.Vault{
-							Namespace:    "ns1",
-							Policies:     []string{"a", "b", "c"},
-							Env:          true,
-							DisableFile:  false,
-							ChangeMode:   "c",
-							ChangeSignal: "sighup",
+							Namespace:            "ns1",
+							Policies:             []string{"a", "b", "c"},
+							Env:                  true,
+							DisableFile:          false,
+							ChangeMode:           "c",
+							ChangeSignal:         "sighup",
+							Role:                 "workloads",
+							Cluster:              "default",
+							AllowTokenExpiration: true,
 						},
 						Templates: []*structs.Template{
 							{

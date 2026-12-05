@@ -160,3 +160,20 @@ func (t *Task) identityErrors() []error {
 	}
 	return errs
 }
+
+// GetIdentity returns the task's identity with the given name, checking the
+// default identity and then the named ones. It returns nil when there is none.
+func (t *Task) GetIdentity(name string) *WorkloadIdentity {
+	if t == nil {
+		return nil
+	}
+	if t.Identity != nil && t.Identity.Name == name {
+		return t.Identity
+	}
+	for _, wi := range t.Identities {
+		if wi != nil && wi.Name == name {
+			return wi
+		}
+	}
+	return nil
+}

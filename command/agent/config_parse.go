@@ -5,10 +5,13 @@ package agent
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/hcl"
@@ -150,6 +153,11 @@ func ParseConfigFile(path string) (*Config, error) {
 			fmt.Sprintf("audit.sink.%d", i), &sink.RotateDuration, &sink.RotateDurationHCL, nil})
 	}
 
+	// The default identity is nil unless set, since a set block turns injection on
+	if di := c.Vault.DefaultIdentity; di != nil {
+		tds = append(tds, durationConversionMap{"vault.default_identity.ttl", &di.TTL, &di.TTLHCL, nil})
+	}
+
 	// convert strings to time.Durations
 	err = convertDurations(tds)
 	if err != nil {
@@ -259,6 +267,18 @@ func extraKeys(c *Config) error {
 	for _, k := range []string{"datadog_tags"} {
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, k)
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, "telemetry")
+	}
+
+	// JSON leaves the default identity's key behind on the top level
+	if c.Vault.DefaultIdentity != nil {
+		helper.RemoveEqualFold(&c.ExtraKeysHCL, "default_identity")
+	}
+
+	// extra_claims names namespace claims, which Wander does not support yet
+	if di := c.Vault.DefaultIdentity; di != nil && slices.ContainsFunc(di.ExtraKeysHCL, func(k string) bool {
+		return strings.EqualFold(k, "extra_claims")
+	}) {
+		return errors.New("vault.default_identity: extra_claims is not supported")
 	}
 
 	return helper.UnusedKeys(c)

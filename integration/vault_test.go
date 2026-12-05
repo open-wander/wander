@@ -31,8 +31,8 @@ import (
 // change in the cluster.
 const vaultTimeout = time.Minute
 
-// TestVault_ClientsFingerprint proves every client reaches Vault and reports
-// it in the vault.accessible node attribute.
+// TestVault_ClientsFingerprint proves every client reaches its Vault, which is
+// OpenBao on client 3, and reports it in the vault.accessible node attribute.
 func TestVault_ClientsFingerprint(t *testing.T) {
 	client := servers["wander-server-1"]
 	eventually(t, vaultTimeout, func() error {
@@ -79,7 +79,7 @@ func TestVault_TaskToken(t *testing.T) {
 	var token *vaultapi.Secret
 	eventually(t, vaultTimeout, func() error {
 		var err error
-		accessor, token, err = allocToken(allocID)
+		accessor, token, err = allocToken(vaultClient, allocID)
 		return err
 	})
 
@@ -100,7 +100,7 @@ func TestVault_TaskToken(t *testing.T) {
 
 	// The accessor was live above, so its absence from a good list is a revoke.
 	eventually(t, vaultTimeout, func() error {
-		accessors, err := tokenAccessors()
+		accessors, err := tokenAccessors(vaultClient)
 		if err != nil {
 			return err
 		}
@@ -115,33 +115,49 @@ func TestVault_TaskToken(t *testing.T) {
 // HELPERS
 // -------------------------------------------------------------------------
 
-// allocToken looks up every token accessor in Vault and returns the accessor
-// and lookup of the token whose metadata names allocID.
-func allocToken(allocID string) (string, *vaultapi.Secret, error) {
-	accessors, err := tokenAccessors()
+// allocToken looks up every token accessor in vc and returns the accessor and
+// lookup of the first token whose metadata names allocID.
+func allocToken(vc *vaultapi.Client, allocID string) (string, *vaultapi.Secret, error) {
+	accessors, tokens, err := allocTokens(vc, allocID)
 	if err != nil {
 		return "", nil, err
 	}
+	if len(accessors) == 0 {
+		return "", nil, fmt.Errorf("no token for alloc %s", allocID)
+	}
+	return accessors[0], tokens[0], nil
+}
+
+// allocTokens looks up every token accessor in vc and returns the accessors and
+// lookups of the tokens whose metadata names allocID, in the same order.
+func allocTokens(vc *vaultapi.Client, allocID string) ([]string, []*vaultapi.Secret, error) {
+	accessors, err := tokenAccessors(vc)
+	if err != nil {
+		return nil, nil, err
+	}
+	var matched []string
+	var tokens []*vaultapi.Secret
 	for _, acc := range accessors {
-		token, err := vaultClient.Auth().Token().LookupAccessor(acc)
+		token, err := vc.Auth().Token().LookupAccessor(acc)
 		if err != nil {
-			return "", nil, err
+			return nil, nil, err
 		}
 		meta, err := token.TokenMetadata()
 		if err != nil {
-			return "", nil, err
+			return nil, nil, err
 		}
 		if meta["AllocationID"] == allocID {
-			return acc, token, nil
+			matched = append(matched, acc)
+			tokens = append(tokens, token)
 		}
 	}
-	return "", nil, fmt.Errorf("no token for alloc %s among %d accessors", allocID, len(accessors))
+	return matched, tokens, nil
 }
 
-// tokenAccessors lists the accessor of every live token in Vault. An empty
-// list is an error, since the root and server tokens always exist.
-func tokenAccessors() ([]string, error) {
-	secret, err := vaultClient.Logical().List("auth/token/accessors")
+// tokenAccessors lists the accessor of every live token in vc. An empty list
+// is an error, since the root token always exists.
+func tokenAccessors(vc *vaultapi.Client) ([]string, error) {
+	secret, err := vc.Logical().List("auth/token/accessors")
 	if err != nil {
 		return nil, err
 	}

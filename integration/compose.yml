@@ -4,10 +4,11 @@
 # Project: Wander
 #
 # Three Consul servers (10.77.0.11-13), a dev Vault (10.77.0.20) and its
-# one-shot setup (10.77.0.21), three Wander servers (10.77.0.31-33) and three
-# Wander clients (10.77.0.41-43). TestMain builds the node image, sets the
-# image variables and starts this stack through Testcontainers. Tests reach
-# Wander, Consul and Vault on the host ports published for 4646, 8500 and 8200.
+# one-shot setup (10.77.0.21), a dev OpenBao (10.77.0.22), three Wander servers
+# (10.77.0.31-33) and three Wander clients (10.77.0.41-43). Client 3 uses
+# OpenBao in place of Vault. TestMain builds the node image, sets the image
+# variables and starts this stack through Testcontainers. Tests reach Wander,
+# Consul, Vault and OpenBao on the host ports published for 4646, 8500 and 8200.
 # -------------------------------------------------------------------------------
 
 # -------------------------------------------------------------------------
@@ -31,6 +32,7 @@ x-wander: &wander
   depends_on:
     consul-server-1: { condition: service_healthy }
     vault-init:      { condition: service_completed_successfully }
+    openbao:         { condition: service_healthy }
 
 x-wander-server: &wander-server
   <<: *wander
@@ -112,6 +114,22 @@ services:
     depends_on:
       vault: { condition: service_healthy }
 
+  # --- OpenBao, for client 3; the tests configure it with the root token ---
+  openbao:
+    image: ${OPENBAO_IMAGE:?set by TestMain}
+    hostname: openbao
+    cap_add: [IPC_LOCK]
+    ports: ["8200"]
+    environment:
+      BAO_DEV_ROOT_TOKEN_ID: root
+      BAO_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    networks: { it: { ipv4_address: 10.77.0.22 } }
+    healthcheck:
+      test: ["CMD-SHELL", "BAO_ADDR=http://127.0.0.1:8200 bao status"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
   # --- Wander servers ---
   wander-server-1:
     <<: *wander-server
@@ -150,12 +168,14 @@ services:
       - ./config/client.hcl:/etc/wander/agent.hcl:ro
       - client-2-docker:/var/lib/docker
     networks: { it: { ipv4_address: 10.77.0.42 } }
+  # --- openbao.hcl loads after agent.hcl and points the vault block at OpenBao ---
   wander-client-3:
     <<: *wander-client
     hostname: wander-client-3
     environment: *client-env
     volumes:
       - ./config/client.hcl:/etc/wander/agent.hcl:ro
+      - ./config/client-openbao.hcl:/etc/wander/openbao.hcl:ro
       - client-3-docker:/var/lib/docker
     networks: { it: { ipv4_address: 10.77.0.43 } }
 

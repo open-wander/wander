@@ -142,3 +142,46 @@ func TestVaultConfig_Equals(t *testing.T) {
 
 	must.NotEqual(t, c3, c4)
 }
+
+// TestVaultConfig_IdentityFields covers the workload identity settings. The
+// JWT auth path defaults to jwt-nomad, a later file overrides it and merges the
+// default identity field by field, and copies share no identity block.
+func TestVaultConfig_IdentityFields(t *testing.T) {
+	ci.Parallel(t)
+
+	must.Eq(t, DefaultVaultJWTAuthBackendPath, DefaultVaultConfig().JWTAuthBackendPath)
+
+	a := &VaultConfig{
+		JWTAuthBackendPath: "jwt-nomad",
+		DefaultIdentity: &WorkloadIdentityConfig{
+			Audience: []string{"vault.io"},
+			TTL:      time.Hour,
+		},
+	}
+	b := &VaultConfig{
+		JWTAuthBackendPath: "jwt-bao",
+		DefaultIdentity:    &WorkloadIdentityConfig{File: pointer.Of(true)},
+	}
+	merged := a.Merge(b)
+	must.Eq(t, "jwt-bao", merged.JWTAuthBackendPath)
+	must.Eq(t, &WorkloadIdentityConfig{
+		Audience: []string{"vault.io"},
+		File:     pointer.Of(true),
+		TTL:      time.Hour,
+	}, merged.DefaultIdentity)
+
+	c := a.Copy()
+	c.DefaultIdentity.Audience[0] = "other"
+	must.Eq(t, []string{"vault.io"}, a.DefaultIdentity.Audience)
+
+	must.True(t, a.Equal(a.Copy()))
+	c = a.Copy()
+	c.JWTAuthBackendPath = "jwt-bao"
+	must.False(t, a.Equal(c))
+	c = a.Copy()
+	c.DefaultIdentity.TTL = time.Minute
+	must.False(t, a.Equal(c))
+	c = a.Copy()
+	c.DefaultIdentity = nil
+	must.False(t, a.Equal(c))
+}

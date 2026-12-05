@@ -263,6 +263,14 @@ vault {
   tls_server_name       = "foobar"
   tls_skip_verify       = true
   create_from_role      = "test_role"
+  jwt_auth_backend_path = "jwt-test"
+
+  default_identity {
+    aud  = ["vault.io"]
+    env  = true
+    file = false
+    ttl  = "1h"
+  }
 }
 
 tls {

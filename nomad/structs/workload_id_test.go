@@ -5,6 +5,7 @@ package structs
 
 import (
 	"crypto/ed25519"
+	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
@@ -366,6 +367,30 @@ func TestAllocation_ToWorkloadIdentityClaims_UniqueJTI(t *testing.T) {
 	must.MapLen(t, 10000, seen)
 }
 
+// TestAllocation_ToWorkloadIdentityClaims_VaultRole builds claims for a task
+// whose vault block sets a role. Only the vault_default token carries vault_role,
+// and a task without a role leaves the claim out of the JSON.
+func TestAllocation_ToWorkloadIdentityClaims_VaultRole(t *testing.T) {
+	ci.Parallel(t)
+
+	vaultID := &WorkloadIdentity{Name: "vault_default", Audience: []string{"vault.io"}}
+	otherID := &WorkloadIdentity{Name: "reporter", Audience: []string{"reporter.example"}}
+	job := &Job{ID: "web-job", Region: "global", TaskGroups: []*TaskGroup{{
+		Name:  "g",
+		Tasks: []*Task{{Name: "t", Vault: &Vault{Role: "workloads", Cluster: VaultDefaultCluster}}},
+	}}}
+	alloc := &Allocation{ID: uuid.Generate(), Namespace: DefaultNamespace, JobID: "web-job", TaskGroup: "g"}
+
+	must.Eq(t, "workloads", alloc.ToWorkloadIdentityClaims(job, "t", vaultID, "").VaultRole)
+	must.Eq(t, "", alloc.ToWorkloadIdentityClaims(job, "t", otherID, "").VaultRole)
+	must.Eq(t, "", alloc.ToWorkloadIdentityClaims(nil, "t", vaultID, "").VaultRole)
+
+	job.TaskGroups[0].Tasks[0].Vault.Role = ""
+	raw, err := json.Marshal(alloc.ToWorkloadIdentityClaims(job, "t", vaultID, ""))
+	must.NoError(t, err)
+	must.StrNotContains(t, string(raw), "vault_role")
+}
+
 // TestAllocation_Copy_SignedIdentities copies an alloc holding a default and a
 // named token and replaces both tokens on the copy. The original must keep its
 // tokens.
@@ -425,4 +450,19 @@ func TestTask_Copy_Identities(t *testing.T) {
 	copied.Identities[0].Audience[0] = "changed.example"
 
 	must.Eq(t, "reporter.example", orig.Identities[0].Audience[0])
+}
+
+// TestTask_GetIdentity looks identities up by name on a task with a default and
+// a named identity. Both are found, an unknown name or nil task gives nil.
+func TestTask_GetIdentity(t *testing.T) {
+	ci.Parallel(t)
+
+	def := &WorkloadIdentity{Name: WorkloadIdentityDefaultName}
+	vault := &WorkloadIdentity{Name: "vault_default", Audience: []string{"vault.io"}}
+	task := &Task{Identity: def, Identities: []*WorkloadIdentity{nil, vault}}
+
+	must.Eq(t, def, task.GetIdentity(WorkloadIdentityDefaultName))
+	must.Eq(t, vault, task.GetIdentity("vault_default"))
+	must.Nil(t, task.GetIdentity("consul_default"))
+	must.Nil(t, (*Task)(nil).GetIdentity("vault_default"))
 }
