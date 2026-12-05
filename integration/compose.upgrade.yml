@@ -8,7 +8,8 @@
 # client.hcl, so they mount a config without them and carry the keys in a
 # second file the test copies into /etc/wander when it upgrades the client.
 # Servers start on 0.1.1 too, which rejects oidc_issuer, so they mount
-# server-0.1.1.hcl in place of server.hcl.
+# server-0.1.1.hcl in place of server.hcl. Client 3 keeps the openbao.hcl
+# mount from compose.yml; 0.1.1 ignores its jwt_auth_backend_path.
 # -------------------------------------------------------------------------------
 
 services:

@@ -5,8 +5,11 @@ package vaultclient
 
 import (
 	"container/heap"
+	"context"
+	"errors"
 	"fmt"
 	"math/rand"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -25,8 +28,14 @@ import (
 // wrapped tokens will be unwrapped using the vault API client.
 type TokenDeriverFunc func(*structs.Allocation, []string, *vaultapi.Client) (map[string]string, error)
 
+// renewalRetryLease is the lease, in seconds, that a failed renewal with an
+// increment of 0 is retried against, so it does not retry at once.
+const renewalRetryLease = 30
+
 // VaultClient is the interface which nomad client uses to interact with vault and
-// periodically renews the tokens and secrets.
+// periodically renews the tokens and secrets. LoginWithJWT logs in to the JWT
+// auth method with a task's workload identity token and role, and LookupSelf
+// reads a token's own properties, such as whether it can be renewed.
 type VaultClient interface {
 	// Start initiates the renewal loop of tokens and secrets
 	Start()
@@ -49,6 +58,9 @@ type VaultClient interface {
 	// StopRenewToken removes the token from the min-heap, stopping its
 	// renewal.
 	StopRenewToken(string) error
+
+	LoginWithJWT(ctx context.Context, jwt, role string) (*vaultapi.SecretAuth, error)
+	LookupSelf(token string) (*vaultapi.Secret, error)
 }
 
 // Implementation of VaultClient interface to interact with vault and perform
@@ -280,6 +292,69 @@ func (c *vaultClient) GetConsulACL(token, path string) (*vaultapi.Secret, error)
 	return c.client.Logical().Read(path)
 }
 
+// LoginWithJWT logs in to the configured JWT auth mount with a workload
+// identity token and role, and returns the new token's auth data. The role is
+// always sent, empty when unset, so Vault falls back to its default role.
+func (c *vaultClient) LoginWithJWT(ctx context.Context, jwt, role string) (*vaultapi.SecretAuth, error) {
+	if !c.config.IsEnabled() {
+		return nil, fmt.Errorf("vault client not enabled")
+	}
+	if !c.isRunning() {
+		return nil, structs.NewRecoverableError(fmt.Errorf("vault client is not running"), true)
+	}
+	mount := c.config.JWTAuthBackendPath
+	if mount == "" {
+		mount = config.DefaultVaultJWTAuthBackendPath
+	}
+
+	c.lock.Lock()
+	defer c.unlockAndUnset()
+
+	// The agent environment's VAULT_TOKEN must never travel with a login
+	c.client.SetToken("")
+	secret, err := c.client.Logical().WriteWithContext(ctx, "auth/"+mount+"/login", map[string]any{
+		"jwt":  jwt,
+		"role": role,
+	})
+	if err != nil {
+		return nil, loginError(mount, err)
+	}
+	if secret == nil || secret.Auth == nil || secret.Auth.ClientToken == "" {
+		return nil, structs.NewRecoverableError(fmt.Errorf("Vault login at auth/%s returned no token", mount), true)
+	}
+	return secret.Auth, nil
+}
+
+// loginError marks a failed login as recoverable or not. Vault refusing the
+// token or the role is final, because the same login would be refused again;
+// anything else, such as Vault being unreachable or rate limiting, is retried.
+func loginError(mount string, err error) error {
+	err = fmt.Errorf("Vault login at auth/%s failed: %w", mount, err)
+	var resp *vaultapi.ResponseError
+	if errors.As(err, &resp) && resp.StatusCode >= 400 && resp.StatusCode < 500 &&
+		resp.StatusCode != http.StatusTooManyRequests && resp.StatusCode != http.StatusPreconditionFailed {
+		return err
+	}
+	return structs.NewRecoverableError(err, true)
+}
+
+// LookupSelf looks up a token's own properties, such as whether it can be
+// renewed, its remaining ttl and its type, using the token itself.
+func (c *vaultClient) LookupSelf(token string) (*vaultapi.Secret, error) {
+	if !c.config.IsEnabled() {
+		return nil, fmt.Errorf("vault client not enabled")
+	}
+	if token == "" {
+		return nil, fmt.Errorf("missing token")
+	}
+
+	c.lock.Lock()
+	defer c.unlockAndUnset()
+
+	c.client.SetToken(token)
+	return c.client.Auth().Token().LookupSelf()
+}
+
 // RenewToken renews the supplied token for a given duration (in seconds) and
 // adds it to the min-heap so that it is renewed periodically by the renewal
 // loop. Any error returned during renewal will be written to a buffered
@@ -292,8 +367,8 @@ func (c *vaultClient) RenewToken(token string, increment int) (<-chan error, err
 		err := fmt.Errorf("missing token")
 		return nil, err
 	}
-	if increment < 1 {
-		err := fmt.Errorf("increment cannot be less than 1")
+	if increment < 0 {
+		err := fmt.Errorf("increment cannot be negative")
 		return nil, err
 	}
 
@@ -348,13 +423,16 @@ func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
 		close(req.errCh)
 		return fmt.Errorf("missing id in renewal request")
 	}
-	if req.increment < 1 {
+	if req.increment < 0 {
 		close(req.errCh)
-		return fmt.Errorf("increment cannot be less than 1")
+		return fmt.Errorf("increment cannot be negative")
 	}
 
 	var renewalErr error
 	leaseDuration := req.increment
+	if leaseDuration < 1 {
+		leaseDuration = renewalRetryLease
+	}
 	if req.isToken {
 		// Set the token in the API client to the one that needs renewal
 		c.client.SetToken(req.id)

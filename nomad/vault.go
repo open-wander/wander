@@ -106,6 +106,10 @@ var (
 	vaultTokenRoleCreateCapability = []string{"update", "root"}
 )
 
+// errNoVaultToken is returned for token workflow requests on a server that has
+// Vault enabled but no token, where tasks log in with a vault_default identity.
+var errNoVaultToken = errors.New("no Vault token configured: tasks must log in with a vault_default workload identity")
+
 // VaultClient is the Servers interface for interfacing with Vault
 type VaultClient interface {
 	// SetActive activates or de-activates the Vault client. When active, token
@@ -289,7 +293,11 @@ func NewVaultClient(c *config.VaultConfig, logger log.Logger, purgeFn PurgeVault
 		entHandler:         delegate,
 	}
 
-	if v.config.IsEnabled() {
+	if v.config.IsEnabled() && v.config.Token == "" {
+		v.logger.Info("no Vault token set, so the token workflow is off and tasks log in with workload identities")
+	}
+
+	if tokenWorkflow(v.config) {
 		if err := v.buildClient(); err != nil {
 			return nil, err
 		}
@@ -377,8 +385,9 @@ func (v *vaultClient) SetConfig(config *config.VaultConfig) error {
 	v.l.Lock()
 	defer v.l.Unlock()
 
-	// If reloading the same config, no-op
-	if v.config.Equal(config) {
+	// The token workflow never reads the identity settings, so they alone restart nothing
+	if tokenConfigEqual(v.config, config) {
+		v.config = config
 		return nil
 	}
 
@@ -403,7 +412,7 @@ func (v *vaultClient) SetConfig(config *config.VaultConfig) error {
 	v.config = config
 
 	// Check if we should relaunch
-	if v.config.IsEnabled() {
+	if tokenWorkflow(v.config) {
 		// Rebuild the client
 		if err := v.buildClient(); err != nil {
 			return err
@@ -416,6 +425,21 @@ func (v *vaultClient) SetConfig(config *config.VaultConfig) error {
 	}
 
 	return nil
+}
+
+// tokenWorkflow reports whether the config turns on the token workflow, where
+// this server derives task tokens with its own Vault token.
+func tokenWorkflow(c *config.VaultConfig) bool {
+	return c.IsEnabled() && c.Token != ""
+}
+
+// tokenConfigEqual reports whether two configs agree on every setting the token
+// workflow reads. The workload identity settings are left out of the comparison.
+func tokenConfigEqual(a, b *config.VaultConfig) bool {
+	a, b = a.Copy(), b.Copy()
+	a.DefaultIdentity, b.DefaultIdentity = nil, nil
+	a.JWTAuthBackendPath, b.JWTAuthBackendPath = "", ""
+	return a.Equal(b)
 }
 
 // buildClient is used to build a Vault client based on the stored Vault config
@@ -950,11 +974,23 @@ func (v *vaultClient) ConnectionEstablished() (bool, error) {
 	return v.connEstablished, v.connEstablishedErr
 }
 
-// Enabled returns whether the client is active
+// Enabled returns whether the token workflow is on: Vault is enabled and this
+// server has a token to derive task tokens with.
 func (v *vaultClient) Enabled() bool {
 	v.l.Lock()
 	defer v.l.Unlock()
-	return v.config.IsEnabled()
+	return tokenWorkflow(v.config)
+}
+
+// disabledError explains why the token workflow is off: Vault is disabled, or
+// it is enabled with no token for this server to derive task tokens with.
+func (v *vaultClient) disabledError() error {
+	v.l.Lock()
+	defer v.l.Unlock()
+	if v.config.IsEnabled() {
+		return errNoVaultToken
+	}
+	return errors.New("Vault integration disabled")
 }
 
 // Active returns whether the client is active
@@ -967,7 +1003,7 @@ func (v *vaultClient) Active() bool {
 // When the error is recoverable, it will be of type RecoverableError
 func (v *vaultClient) CreateToken(ctx context.Context, a *structs.Allocation, task string) (*vapi.Secret, error) {
 	if !v.Enabled() {
-		return nil, fmt.Errorf("Vault integration disabled")
+		return nil, v.disabledError()
 	}
 	if !v.Active() {
 		return nil, structs.NewRecoverableError(fmt.Errorf("Vault client not active"), true)
@@ -1075,7 +1111,7 @@ func (v *vaultClient) CreateToken(ctx context.Context, a *structs.Allocation, ta
 // rate limited and may be canceled with passed context.
 func (v *vaultClient) LookupToken(ctx context.Context, token string) (*vapi.Secret, error) {
 	if !v.Enabled() {
-		return nil, fmt.Errorf("Vault integration disabled")
+		return nil, v.disabledError()
 	}
 
 	if !v.Active() {

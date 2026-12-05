@@ -2,16 +2,20 @@
 
 Go tests that run against a real multi-node Wander cluster in Docker, for what
 a single `agent -dev` cannot reach: clustering, discovery through Consul,
-replication across servers, the Consul and Vault integrations on real clients,
-and dynamic host volumes end to end.
+replication across servers, the Consul, Vault and OpenBao integrations on real
+clients, and dynamic host volumes end to end.
 
 ```
 consul-server-1..3   10.77.0.11-13   Consul servers
 vault                10.77.0.20      Vault dev server, root token "root"
 vault-init           10.77.0.21      one-shot Vault setup (vault-init.sh)
+openbao              10.77.0.22      OpenBao dev server, root token "root"
 wander-server-1..3   10.77.0.31-33   Wander servers + local Consul agent
 wander-client-1..3   10.77.0.41-43   Wander clients + local Consul agent + own dockerd
 ```
+
+Clients 1 and 2 use Vault, and client 3 uses OpenBao through
+`config/client-openbao.hcl`. The `vault_backend` client meta says which.
 
 Servers and clients are given no join addresses. They find each other through
 Consul, so a cluster that forms at all has exercised the Consul integration.
@@ -46,9 +50,11 @@ run uploads `integration/results/`.
 After the binary is built, `go test -tags integration -count=1 -v ./...` in
 this directory runs the tests alone.
 
-**`TestMain` clears every `NOMAD_*`, `WANDER_*`, `CONSUL_*` and `VAULT_*`
-variable before it starts**, and the API clients are built from explicit
-addresses, so a shell configured for a real cluster cannot reach it from here.
+**`TestMain` clears every `NOMAD_*`, `WANDER_*`, `CONSUL_*`, `VAULT_*` and
+`BAO_*` variable before it starts**, and the API clients are built from
+explicit addresses, so a shell configured for a real cluster cannot reach it
+from here. Because `TestMain` starts the stack before `-run` filters any
+test, a compile check is `go vet -tags integration ./...`, not `go test`.
 
 When a test fails, every container's log is saved under `results/`, along
 with the local Consul agent's log from each Wander node and dockerd's log from
@@ -64,9 +70,10 @@ each client, which the entrypoint writes inside the container.
 | `TestConsul_AgentsRegistered` | the 3 servers (`nomad`, tags http, rpc, serf) and 3 clients (`nomad-client`) are registered in Consul and passing |
 | `TestConsul_JobService` | a job's service registers one passing instance per client with its node's name in meta, and leaves the catalog when the job stops |
 | `TestConsul_Template` | a template renders a Consul KV key and the `consul` service exactly as Consul's API reports them, and renders again when the key changes |
-| `TestVault_ClientsFingerprint` | every client reports `vault.accessible = true` |
-| `TestVault_TaskToken` | a task renders a KV v2 secret with its derived token; the token has the job's policy, the `wander-cluster` role and a TTL, and is revoked when the alloc stops |
-| `TestWorkloadIdentity_VaultLogin` | Vault's JWT auth, reading the servers' JWKS, logs in a task's named identity (`aud = vault.io`, 30s TTL) with the role's policy, and logs in again with the token the client renews it to |
+| `TestVault_ClientsFingerprint` | every client reports `vault.accessible = true`, client 3 against OpenBao |
+| `TestVault_TaskToken` | on a Vault client, a task renders a KV v2 secret with the token the servers derive for it; the token has the job's policy, the `wander-cluster` role and a TTL, and is revoked when the alloc stops |
+| `TestVaultLogin` | for Vault at the default `jwt-nomad` mount and OpenBao at `jwt-openbao`, a task with a `vault_default` identity and `vault { role }` logs in, renders a KV v2 secret with the token, which carries the role's policy and the alloc's ID, and logs in again with its renewed identity once the token reaches the role's 100s max TTL |
+| `TestWorkloadIdentity_VaultLogin` | Vault's JWT auth, reading the servers' JWKS, logs in a task's named identity (`aud = vault.io`, 1m TTL) with the role's policy, and logs in again with the token the client renews it to |
 | `TestWorkloadIdentity_Discovery` | a server serves the OIDC discovery document for its `oidc_issuer`, naming the issuer, its JWKS URL and `EdDSA` |
 | `TestHostVolumes_PluginCreateDelete` | the mkdir plugin creates the directory on the chosen client, the node advertises it, and delete removes directory, record and advertisement |
 | `TestHostVolumes_Register` | a hand-made directory is registered, becomes ready and keeps its marker |
@@ -127,7 +134,8 @@ needs network access to github.com for the release, and about 15 minutes at most
 - **`compose.upgrade.yml`** gives the clients a config without
   `host_volumes_dir` and `host_volume_plugin_dir`, which 0.1.1 rejects as
   unexpected keys. The test copies `config/client-host-volumes.hcl` into
-  `/etc/wander` when it upgrades a client.
+  `/etc/wander` when it upgrades a client. Client 3 keeps the OpenBao file
+  from `compose.yml`; 0.1.1 ignores its `jwt_auth_backend_path`.
 - **The order** is followers, then the leader. While one server is still on
   0.1.1 the test stops it until an upgraded server leads, and starts it again
   before it checks the version gate, because a 0.1.1 server has no host volume
@@ -148,12 +156,19 @@ needs network access to github.com for the release, and about 15 minutes at most
 
 ## Design notes
 
-- **The tests reach Wander, Consul and Vault on published ports**, not on the
-  `10.77.0.0/24` addresses, so they do not depend on the host routing to the
-  Compose network.
-- **Vault uses the token integration**, the only one Wander has.
+- **The tests reach Wander, Consul, Vault and OpenBao on published ports**, not
+  on the `10.77.0.0/24` addresses, so they do not depend on the host routing to
+  the Compose network.
+- **Both Vault integrations run side by side.** For the token integration,
   `vault-init.sh` writes the `wander-server` policy, the `wander-cluster` role
-  and a server token with a fixed ID, so `config/server.hcl` stays static.
+  and a server token with a fixed ID, so `config/server.hcl` stays static. The
+  servers derive those tokens from Vault, so `jobs/vault-secret.wander.hcl` is
+  constrained to `vault_backend = "vault"`. For the login, `TestVaultLogin`
+  sets up JWT auth on each backend with its root token. The servers set no
+  `default_identity`, which would add `vault_default` to every task with a
+  `vault` block and move the token integration's job onto the login; the login
+  job declares the identity itself, and server and agent unit tests cover the
+  injection.
 - **The test jobs use raw_exec** with a script check, so they pull no images.
   Templates render into `local/`, since the fs API refuses to read `secrets/`.
   Jobs that mount a dynamic host volume use **exec** instead: raw_exec cannot
@@ -177,9 +192,9 @@ needs network access to github.com for the release, and about 15 minutes at most
   three voters, a healthy autopilot and three ready clients), so the formation
   tests pass in any order.
 - **The node image is built from the checkout's binary.** The Dockerfile copies
-  `wander` from the build context, and the Consul, Vault and Debian images are
-  pinned by digest. All three digests are multi-architecture indexes, so the
-  same suite runs on amd64 and arm64.
+  `wander` from the build context, and the Consul, Vault, OpenBao and Debian
+  images are pinned by digest. All four digests are multi-architecture indexes,
+  so the same suite runs on amd64 and arm64.
 - **The agent is supervised, not PID 1**, so later failure tests can
   `agentctl stop|kill|start|restart` it without taking the container (and its
   Consul agent and dockerd) with it.

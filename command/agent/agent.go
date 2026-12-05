@@ -526,6 +526,13 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		conf.DefaultSchedulerConfig = *agentConfig.Server.DefaultSchedulerConfig
 	}
 
+	if di := agentConfig.Vault.DefaultIdentity; di != nil {
+		wi := di.WorkloadIdentity(structs.VaultIdentityName(structs.VaultDefaultCluster))
+		if err := wi.Validate(); err != nil {
+			return nil, fmt.Errorf("vault.default_identity: %w", err)
+		}
+	}
+
 	// Add the Consul and Vault configs
 	conf.ConsulConfig = agentConfig.Consul
 	conf.VaultConfig = agentConfig.Vault

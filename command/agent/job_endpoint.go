@@ -1284,12 +1284,15 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 
 	if apiTask.Vault != nil {
 		structsTask.Vault = &structs.Vault{
-			Policies:     apiTask.Vault.Policies,
-			Namespace:    *apiTask.Vault.Namespace,
-			Env:          *apiTask.Vault.Env,
-			DisableFile:  *apiTask.Vault.DisableFile,
-			ChangeMode:   *apiTask.Vault.ChangeMode,
-			ChangeSignal: *apiTask.Vault.ChangeSignal,
+			Policies:             apiTask.Vault.Policies,
+			Namespace:            *apiTask.Vault.Namespace,
+			Env:                  *apiTask.Vault.Env,
+			DisableFile:          *apiTask.Vault.DisableFile,
+			ChangeMode:           *apiTask.Vault.ChangeMode,
+			ChangeSignal:         *apiTask.Vault.ChangeSignal,
+			Role:                 *apiTask.Vault.Role,
+			Cluster:              *apiTask.Vault.Cluster,
+			AllowTokenExpiration: *apiTask.Vault.AllowTokenExpiration,
 		}
 	}
 

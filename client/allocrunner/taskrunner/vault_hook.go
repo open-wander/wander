@@ -6,8 +6,6 @@ package taskrunner
 import (
 	"context"
 	"fmt"
-	"os"
-	"path"
 	"path/filepath"
 	"sync"
 	"time"
@@ -17,10 +15,11 @@ import (
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	"github.com/open-wander/wander/client/allocrunner/taskrunner/changemode"
 	ti "github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
+	"github.com/open-wander/wander/client/identitytoken"
 	"github.com/open-wander/wander/client/vaultclient"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/lib/file"
 	"github.com/open-wander/wander/nomad/structs"
+	sconfig "github.com/open-wander/wander/nomad/structs/config"
 )
 
 const (
@@ -37,6 +36,30 @@ const (
 	vaultTokenFile = "vault_token"
 )
 
+// legacyRenewIncrement is the increment, in seconds, of the first renewal of a
+// token derived by the servers. The client does not know how long the token
+// took to derive, so it takes control of it soon, but not so soon that a
+// Vault under load gets a burst of renewals.
+const legacyRenewIncrement = 30
+
+// identityWaitBaseline and identityWaitLimit bound the backoff while a task
+// waits for a workload identity token it can log in with. The identity hook
+// usually renews the token within seconds, so the wait starts short.
+const (
+	identityWaitBaseline = time.Second
+	identityWaitLimit    = 30 * time.Second
+)
+
+// vaultRenewal says whether the hook renews a Vault token and the increment,
+// in seconds, it asks for on each renewal.
+type vaultRenewal struct {
+	renew     bool
+	increment int
+}
+
+// legacyRenewal is how the hook renews a token derived by the servers.
+var legacyRenewal = vaultRenewal{renew: true, increment: legacyRenewIncrement}
+
 type vaultTokenUpdateHandler interface {
 	updatedVaultToken(token string)
 }
@@ -49,17 +72,27 @@ func (tr *TaskRunner) updatedVaultToken(token string) {
 	tr.triggerUpdateHooks()
 }
 
+// vaultHookConfig configures a Vault hook. A task on the identity flow sets
+// identityName to its Vault identity, identityToken to read that identity's
+// current token, and role to the role it logs in with; a task without
+// identityName gets a token derived by the servers.
 type vaultHookConfig struct {
-	vaultBlock *structs.Vault
-	client     vaultclient.VaultClient
-	events     ti.EventEmitter
-	lifecycle  ti.TaskLifecycle
-	updater    vaultTokenUpdateHandler
-	logger     log.Logger
-	alloc      *structs.Allocation
-	task       string
+	vaultBlock    *structs.Vault
+	client        vaultclient.VaultClient
+	events        ti.EventEmitter
+	lifecycle     ti.TaskLifecycle
+	updater       vaultTokenUpdateHandler
+	logger        log.Logger
+	alloc         *structs.Allocation
+	task          string
+	identityName  string
+	identityToken func(name string) string
+	role          string
 }
 
+// vaultHook gets a Vault token for a task and keeps it valid. With identityName
+// set it logs in with that workload identity's token, read through
+// identityToken, and role; otherwise it asks the servers to derive a token.
 type vaultHook struct {
 	// vaultBlock is the vault block for the task
 	vaultBlock *structs.Vault
@@ -102,22 +135,29 @@ type vaultHook struct {
 
 	// future is used to wait on retrieving a Vault token
 	future *tokenFuture
+
+	identityName  string
+	identityToken func(name string) string
+	role          string
 }
 
 func newVaultHook(config *vaultHookConfig) *vaultHook {
 	ctx, cancel := context.WithCancel(context.Background())
 	h := &vaultHook{
-		vaultBlock:   config.vaultBlock,
-		client:       config.client,
-		eventEmitter: config.events,
-		lifecycle:    config.lifecycle,
-		updater:      config.updater,
-		alloc:        config.alloc,
-		taskName:     config.task,
-		firstRun:     true,
-		ctx:          ctx,
-		cancel:       cancel,
-		future:       newTokenFuture(),
+		vaultBlock:    config.vaultBlock,
+		client:        config.client,
+		eventEmitter:  config.events,
+		lifecycle:     config.lifecycle,
+		updater:       config.updater,
+		alloc:         config.alloc,
+		taskName:      config.task,
+		firstRun:      true,
+		ctx:           ctx,
+		cancel:        cancel,
+		future:        newTokenFuture(),
+		identityName:  config.identityName,
+		identityToken: config.identityToken,
+		role:          config.role,
 	}
 	h.logger = config.logger.Named(h.Name())
 	return h
@@ -136,27 +176,12 @@ func (h *vaultHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartRe
 		return nil
 	}
 
-	// Try to recover a token if it was previously written in the secrets
-	// directory
-	recoveredToken := ""
+	// Recover a token written before a client restart
 	h.privateDirTokenPath = filepath.Join(req.TaskDir.PrivateDir, vaultTokenFile)
 	h.secretsDirTokenPath = filepath.Join(req.TaskDir.SecretsDir, vaultTokenFile)
-
-	// Handle upgrade path by searching for the previous token in all possible
-	// paths where the token may be.
-	for _, path := range []string{h.privateDirTokenPath, h.secretsDirTokenPath} {
-		data, err := os.ReadFile(path) // #nosec G304 -- path is one of the two agent-built token paths in the task private and secrets dirs
-		if err != nil {
-			if !os.IsNotExist(err) {
-				return fmt.Errorf("failed to recover vault token from %s: %v", path, err)
-			}
-
-			// Token file doesn't exist in this path.
-		} else {
-			// Store the recovered token
-			recoveredToken = string(data)
-			break
-		}
+	recoveredToken, err := h.tokenFile().recover()
+	if err != nil {
+		return fmt.Errorf("failed to recover vault token: %w", err)
 	}
 
 	// Launch the token manager
@@ -199,7 +224,9 @@ func (h *vaultHook) run(token string) {
 	// has been retrieved and we need to apply the Vault change mode
 	var updatedToken bool
 
-OUTER:
+	// renewFailures counts fresh tokens in a row whose renewal could not start
+	renewFailures := 0
+
 	for {
 		// Check if we should exit
 		if h.ctx.Err() != nil {
@@ -210,14 +237,13 @@ OUTER:
 		// Clear the token
 		h.future.Clear()
 
-		// Check if there already is a token which can be the case for
-		// restoring the TaskRunner
-		if token == "" {
-			// Get a token
+		// A token recovered when the task runner is restored needs no fetch
+		var renewal vaultRenewal
+		fresh := token == ""
+		if fresh {
 			var exit bool
-			token, exit = h.deriveVaultToken()
+			token, renewal, exit = h.fetchToken()
 			if exit {
-				// Exit the manager
 				return
 			}
 
@@ -228,25 +254,33 @@ OUTER:
 				changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault %v", errorString))
 				return
 			}
+		} else {
+			var ok bool
+			if renewal, ok = h.recoveredRenewal(token); !ok {
+				token = ""
+				continue
+			}
 		}
 
-		// Start the renewal process.
-		//
-		// This is the initial renew of the token which we derived from the
-		// server. The client does not know how long it took for the token to
-		// be generated and derived and also wants to gain control of the
-		// process quickly, but not too quickly. We therefore use a hardcoded
-		// increment value of 30; this value without a suffix is in seconds.
-		//
-		// If Vault is having availability issues or is overloaded, a large
-		// number of initial token renews can exacerbate the problem.
-		renewCh, err := h.client.RenewToken(token, 30)
+		// A nil channel never delivers, so a token that is not renewed is held until the task stops
+		var renewCh <-chan error
+		if renewal.renew {
+			ch, err := h.client.RenewToken(token, renewal.increment)
+			if err != nil {
+				h.logger.Error("failed to start renewal of Vault token", "error", err)
+				token = ""
 
-		// An error returned means the token is not being renewed
-		if err != nil {
-			h.logger.Error("failed to start renewal of Vault token", "error", err)
-			token = ""
-			goto OUTER
+				// A recovered token is replaced at once; a fresh one only after a backoff
+				if fresh {
+					if !h.wait(helper.ExponentialBackoff(vaultBackoffBaseline, vaultBackoffLimit, renewFailures)) {
+						return
+					}
+					renewFailures++
+				}
+				continue
+			}
+			renewFailures = 0
+			renewCh = ch
 		}
 
 		// The Vault token is valid now, so set it
@@ -318,6 +352,117 @@ func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 	}
 }
 
+// fetchToken gets a new Vault token: a login with the task's workload identity
+// on the identity flow, otherwise a token derived by the servers. It returns
+// the token, how to renew it, and whether the hook should exit.
+func (h *vaultHook) fetchToken() (string, vaultRenewal, bool) {
+	if h.identityName == "" {
+		token, exit := h.deriveVaultToken()
+		return token, legacyRenewal, exit
+	}
+	return h.loginWithIdentity()
+}
+
+// loginWithIdentity logs in to Vault with the task's current workload identity
+// token, waiting for a usable one first and retrying while Vault is
+// unavailable. A login Vault refuses kills the task. It returns the token, how
+// to renew it, and whether the hook should exit.
+func (h *vaultHook) loginWithIdentity() (string, vaultRenewal, bool) {
+	current := func() string { return h.identityToken(h.identityName) }
+	waitBackoff := func(attempt int) time.Duration {
+		return helper.ExponentialBackoff(identityWaitBaseline, identityWaitLimit, attempt)
+	}
+	onWait := func(attempt int) {
+		if attempt == 0 {
+			h.eventEmitter.EmitEvent(structs.NewTaskEvent(structs.TaskHookMessage).SetDisplayMessage(
+				fmt.Sprintf("Vault: waiting for a usable %s workload identity token", h.identityName)))
+		}
+		h.logger.Debug("waiting for a usable workload identity token", "identity", h.identityName, "attempt", attempt)
+	}
+
+	for attempt := 0; ; attempt++ {
+		jwt, err := identitytoken.Wait(h.ctx, current, waitBackoff, onWait)
+		if err != nil {
+			return "", vaultRenewal{}, true
+		}
+
+		auth, err := h.client.LoginWithJWT(h.ctx, jwt, h.role)
+		if err == nil {
+			return auth.ClientToken, h.identityRenewal(auth.Renewable, time.Duration(auth.LeaseDuration)*time.Second), false
+		}
+		if h.ctx.Err() != nil {
+			return "", vaultRenewal{}, true
+		}
+		if !structs.IsRecoverable(err) {
+			h.logger.Error("failed to log in to Vault", "error", err, "recoverable", false)
+			changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault: failed to log in with workload identity: %v", err))
+			return "", vaultRenewal{}, true
+		}
+
+		backoff := helper.ExponentialBackoff(vaultBackoffBaseline, vaultBackoffLimit, attempt)
+		h.logger.Error("failed to log in to Vault", "error", err, "recoverable", true, "backoff", backoff)
+		if !h.wait(backoff) {
+			return "", vaultRenewal{}, true
+		}
+	}
+}
+
+// recoveredRenewal decides how to renew a token recovered from disk. On the
+// identity flow it asks Vault about the token, and reports false when Vault
+// cannot vouch for it so the hook logs in again. A derived token is renewed as
+// usual, and the renewal finds out whether it is still valid.
+func (h *vaultHook) recoveredRenewal(token string) (vaultRenewal, bool) {
+	if h.identityName == "" {
+		return legacyRenewal, true
+	}
+
+	secret, err := h.client.LookupSelf(token)
+	if err != nil || secret == nil {
+		h.logger.Warn("failed to look up recovered Vault token, logging in again", "error", err)
+		return vaultRenewal{}, false
+	}
+	renewable, err := secret.TokenIsRenewable()
+	if err != nil {
+		h.logger.Warn("failed to read whether recovered Vault token is renewable, logging in again", "error", err)
+		return vaultRenewal{}, false
+	}
+	ttl, err := secret.TokenTTL()
+	if err != nil {
+		h.logger.Warn("failed to read ttl of recovered Vault token, logging in again", "error", err)
+		return vaultRenewal{}, false
+	}
+	return h.identityRenewal(renewable, ttl), true
+}
+
+// identityRenewal decides whether to renew a token from a workload identity
+// login. It is renewed with an increment of 0, so Vault applies the role's own
+// ttl, unless it cannot be renewed, has no lease, or the task lets it expire.
+func (h *vaultHook) identityRenewal(renewable bool, ttl time.Duration) vaultRenewal {
+	return vaultRenewal{renew: renewable && ttl > 0 && !h.vaultBlock.AllowTokenExpiration}
+}
+
+// wait sleeps for d and reports whether the hook is still running afterwards.
+func (h *vaultHook) wait(d time.Duration) bool {
+	timer, stop := helper.NewSafeTimer(d)
+	defer stop()
+	select {
+	case <-h.ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}
+
+// vaultLoginRole returns the role a task logs in to Vault with: its vault
+// block's role, or else the client's create_from_role. An empty role lets
+// Vault use the auth method's default role.
+func vaultLoginRole(vault *structs.Vault, cfg *sconfig.VaultConfig) string {
+	if vault.Role != "" || cfg == nil {
+		return vault.Role
+	}
+	return cfg.Role
+}
+
 // vaultChange maps the task's Vault change_mode to what happens to the task when
 // its token is replaced. Noop maps to no change at all.
 func vaultChange(v *structs.Vault) changemode.Change {
@@ -331,29 +476,16 @@ func vaultChange(v *structs.Vault) changemode.Change {
 	return c
 }
 
-// writeToken writes the given token to disk
+// tokenFile names the task's two copies of the Vault token. Prestart sets the
+// paths once the task directory is known.
+func (h *vaultHook) tokenFile() secretTokenFile {
+	return secretTokenFile{privatePath: h.privateDirTokenPath, secretsPath: h.secretsDirTokenPath}
+}
+
+// writeToken writes the token to the private directory, and to the secrets
+// directory unless the task's vault block sets disable_file.
 func (h *vaultHook) writeToken(token string) error {
-	// Handle upgrade path by first checking if the tasks private directory
-	// exists. If it doesn't, this allocation probably existed before the
-	// private directory was introduced, so keep using the secret directory to
-	// prevent unnecessary errors during task recovery.
-	if _, err := os.Stat(path.Dir(h.privateDirTokenPath)); os.IsNotExist(err) {
-		if err := file.WriteAtomicWithPerms(h.secretsDirTokenPath, []byte(token), 0o700, 0o666); err != nil {
-			return fmt.Errorf("failed to write vault token to secrets dir: %v", err)
-		}
-		return nil
-	}
-
-	if err := file.WriteAtomicWithPerms(h.privateDirTokenPath, []byte(token), 0o700, 0o600); err != nil {
-		return fmt.Errorf("failed to write vault token: %v", err)
-	}
-	if !h.vaultBlock.DisableFile {
-		if err := file.WriteAtomicWithPerms(h.secretsDirTokenPath, []byte(token), 0o700, 0o666); err != nil {
-			return fmt.Errorf("failed to write vault token to secrets dir: %v", err)
-		}
-	}
-
-	return nil
+	return h.tokenFile().write(token, !h.vaultBlock.DisableFile)
 }
 
 // tokenFuture stores the Vault token and allows consumers to block till a valid

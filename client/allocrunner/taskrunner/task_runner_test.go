@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1683,6 +1684,79 @@ func TestTaskRunner_BlockForVaultToken(t *testing.T) {
 	}, func(err error) {
 		require.Fail(t, err.Error())
 	})
+}
+
+// TestTaskRunner_VaultIdentityLogin runs a task whose vault block has a role and
+// which has a vault_default identity. The task logs in to Vault with the signed
+// vault_default token and that role, never asks the servers to derive a token,
+// and gets the Vault token in its secrets directory and environment.
+func TestTaskRunner_VaultIdentityLogin(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.BatchAlloc()
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Config = map[string]any{"run_for": "0s"}
+	task.Vault = &structs.Vault{Role: "workloads", Cluster: structs.VaultDefaultCluster, Env: true}
+	identityName := structs.VaultIdentityName(structs.VaultDefaultCluster)
+	task.Identities = []*structs.WorkloadIdentity{{Name: identityName, Audience: []string{"vault.io"}, TTL: time.Hour}}
+	jwt := testExpiringToken(t, time.Now().Add(time.Hour))
+	alloc.SignedNamedIdentities = map[string]map[string]string{task.Name: {identityName: jwt}}
+
+	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
+	defer cleanup()
+	vaultClient := conf.Vault.(*vaultclient.MockVaultClient)
+	vaultClient.DeriveTokenFn = func(*structs.Allocation, []string) (map[string]string, error) {
+		t.Error("derived a Vault token for a task with a Vault identity")
+		return nil, errors.New("task has a Vault identity")
+	}
+	logins := testVaultLogins(vaultClient, vaultTestLogin{auth: testVaultAuth("vault-token", true, 60)})
+
+	tr, err := NewTaskRunner(conf)
+	must.NoError(t, err)
+	defer tr.Kill(context.Background(), structs.NewTaskEvent("cleanup"))
+	go tr.Run()
+	testWaitForTaskToDie(t, tr)
+
+	must.False(t, tr.TaskState().Failed)
+	jwts, roles := logins()
+	must.Eq(t, []string{jwt}, jwts)
+	must.Eq(t, []string{"workloads"}, roles)
+	data, err := os.ReadFile(filepath.Join(conf.TaskDir.SecretsDir, vaultTokenFile))
+	must.NoError(t, err)
+	must.Eq(t, "vault-token", string(data))
+	must.Eq(t, "vault-token", tr.envBuilder.Build().EnvMap["VAULT_TOKEN"])
+}
+
+// TestTaskRunner_SetVaultToken_AllocUpdate sets the Vault token while alloc
+// updates replace the task. Under the race detector this catches the token
+// setter reading the task without the task lock.
+func TestTaskRunner_SetVaultToken_AllocUpdate(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mock.BatchAlloc()
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Vault = &structs.Vault{Policies: []string{"default"}, Env: true}
+	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
+	defer cleanup()
+	tr, err := NewTaskRunner(conf)
+	must.NoError(t, err)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for range 100 {
+			tr.setVaultToken("vault-token")
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for range 100 {
+			tr.setAlloc(alloc.Copy(), task.Copy())
+		}
+	}()
+	wg.Wait()
+	must.Eq(t, "vault-token", tr.getVaultToken())
 }
 
 func TestTaskRunner_DisableFileForVaultToken(t *testing.T) {

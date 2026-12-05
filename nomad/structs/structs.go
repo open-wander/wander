@@ -9892,7 +9892,19 @@ const (
 	VaultChangeModeRestart = ChangeModeRestart
 )
 
-// Vault stores the set of permissions a task needs access to from Vault.
+// VaultDefaultCluster is the name of the only Vault cluster Wander supports. A
+// task's Vault identity is named after it, as vault_default.
+const VaultDefaultCluster = "default"
+
+// VaultIdentityName returns the name of the workload identity a task logs in to
+// the given Vault cluster with, such as vault_default.
+func VaultIdentityName(cluster string) string {
+	return "vault_" + cluster
+}
+
+// Vault stores the set of permissions a task needs access to from Vault. Role
+// is the JWT auth role a task logs in with when it has a Vault identity, Cluster
+// names the Vault cluster, and AllowTokenExpiration stops token renewal.
 type Vault struct {
 	// Policies is the set of policies that the task needs access to
 	Policies []string
@@ -9915,6 +9927,10 @@ type Vault struct {
 	// ChangeSignal is the signal sent to the task when a new token is
 	// retrieved. This is only valid when using the signal change mode.
 	ChangeSignal string
+
+	Role                 string
+	Cluster              string
+	AllowTokenExpiration bool
 }
 
 func (v *Vault) Equal(o *Vault) bool {
@@ -9934,6 +9950,12 @@ func (v *Vault) Equal(o *Vault) bool {
 		return false
 	case v.ChangeSignal != o.ChangeSignal:
 		return false
+	case v.Role != o.Role:
+		return false
+	case v.Cluster != o.Cluster:
+		return false
+	case v.AllowTokenExpiration != o.AllowTokenExpiration:
+		return false
 	}
 	return true
 }
@@ -9946,6 +9968,7 @@ func (v *Vault) Copy() *Vault {
 
 	nv := new(Vault)
 	*nv = *v
+	nv.Policies = slices.Clone(v.Policies)
 	return nv
 }
 
@@ -9957,19 +9980,20 @@ func (v *Vault) Canonicalize() {
 	if v.ChangeMode == "" {
 		v.ChangeMode = VaultChangeModeRestart
 	}
+
+	if v.Cluster == "" {
+		v.Cluster = VaultDefaultCluster
+	}
 }
 
-// Validate returns if the Vault block is valid.
+// Validate returns if the Vault block is valid on its own. Rules that depend on
+// the task's identities or the server's Vault config are checked at admission.
 func (v *Vault) Validate() error {
 	if v == nil {
 		return nil
 	}
 
 	var mErr multierror.Error
-	if len(v.Policies) == 0 {
-		_ = multierror.Append(&mErr, fmt.Errorf("Policy list cannot be empty"))
-	}
-
 	for _, p := range v.Policies {
 		if p == "root" {
 			_ = multierror.Append(&mErr, fmt.Errorf("Can not specify \"root\" policy"))
@@ -11312,6 +11336,17 @@ func (a *Allocation) ToWorkloadIdentityClaims(job *Job, taskName string, wi *Wor
 			claims.ExpiresAt = jwt.NewNumericDate(claims.IssuedAt.Add(wi.TTL))
 		}
 	}
+
+	// The Vault identity names the role its vault block logs in with
+	if job == nil {
+		return claims
+	}
+	if tg := job.LookupTaskGroup(a.TaskGroup); tg != nil {
+		if task := tg.LookupTask(taskName); task != nil && task.Vault != nil &&
+			name == VaultIdentityName(task.Vault.Cluster) {
+			claims.VaultRole = task.Vault.Role
+		}
+	}
 	return claims
 }
 
@@ -11354,12 +11389,14 @@ func (a *Allocation) AddSigningKeyIDs(keyIDs ...string) {
 }
 
 // IdentityClaims are the input to a JWT identifying a workload. It
-// should never be serialized to msgpack unsigned.
+// should never be serialized to msgpack unsigned. VaultRole is set only on a
+// task's Vault identity, when its vault block names a role.
 type IdentityClaims struct {
 	Namespace    string `json:"nomad_namespace"`
 	JobID        string `json:"nomad_job_id"`
 	AllocationID string `json:"nomad_allocation_id"`
 	TaskName     string `json:"nomad_task"`
+	VaultRole    string `json:"vault_role,omitempty"`
 
 	jwt.RegisteredClaims
 }
