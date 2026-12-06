@@ -51,9 +51,8 @@ Start with the [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md)
 
 The 0.1.x operator documentation is maintained in this repository, starting
 with the [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md).
-The clean replacement website is being built in [`site/`](site/README.md) and
-is not yet published. The inherited `website/` tree remains reference-only
-while its text undergoes licensing, provenance, and content review.
+The Wander website is built from [`site/`](site/README.md) and published at
+<https://openwander.org/wander/>.
 
 Operators preparing a 0.1.x installation or Nomad 1.6.5 migration should also
 read the [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md).

@@ -6,7 +6,6 @@ on:
       - 'demo/**'
       - 'e2e/terraform/**'
       - 'terraform/**'
-      - 'website/**'
   push:
     branches:
       - 'main'
@@ -15,7 +14,6 @@ on:
       - 'demo/**'
       - 'e2e/terraform/**'
       - 'terraform/**'
-      - 'website/**'
   workflow_call:
 
 jobs:
