@@ -39,7 +39,6 @@ and [docs/plans/license-safe-parity-method.md](docs/plans/license-safe-parity-me
 | `docs/` | Operator docs, compatibility contracts, licence records |
 | `.changelog/` | One release note file per pull request |
 | `prds/` | Planning: PRDs and task state for the norman workflow |
-| `website/` | Inherited documentation site. Do not add new material there |
 
 ## Commands
 

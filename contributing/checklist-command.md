@@ -39,5 +39,4 @@ CLI (command/) -> API Client (api/) -> HTTP API (command/agent) -> RPC (nomad/)
 * [ ] Changelog
 * [ ] API docs https://openwander.org/wander/api
 * [ ] CLI docs https://openwander.org/wander/docs/commands
-* [ ] If adding new docs see [website README](../website/README.md#editing-navigation-sidebars)
 * [ ] Consider if it needs a guide https://openwander.org/wander/guides/index.html

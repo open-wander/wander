@@ -175,8 +175,7 @@ package and type names inherited from the 1.6.5 baseline keep the `nomad` name
 * `command/` contains Wander's CLI code.
 * `nomad/` contains Wander's server agent code.
 * `ui/` contains Wander's UI code (HTMX, Templ, Tailwind CSS).
-* `site/` contains the Wander website.
-* `website/` contains the inherited Nomad website. It is reference-only and is not published.
+* `site/` contains the Wander website published at https://openwander.org/wander/.
 
 The high level control flow for many Wander actions (via the CLI or UI) are:
 

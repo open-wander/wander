@@ -15,7 +15,6 @@ on:
       - 'pkg/**'
       - 'scripts/**'
       - 'terraform/**'
-      - 'website/**'
   push:
     branches:
       - main
@@ -34,7 +33,6 @@ on:
       - 'pkg/**'
       - 'scripts/**'
       - 'terraform/**'
-      - 'website/**'
 
 env:
   VERBOSE: 1

@@ -185,9 +185,6 @@ check: ## Lint the source code
 	@echo "==> Linting hclog statements..."
 	@hclogvet .
 
-	@echo "==> Spell checking website..."
-	@misspell -error -source=text website/pages/
-
 	@echo "==> Checking for breaking changes in protos..."
 	@buf breaking --config tools/buf/buf.yaml --against-config tools/buf/buf.yaml --against .git#tag=$(PROTO_COMPARE_TAG)
 
@@ -258,7 +255,6 @@ hclfmt: ## Format HCL files with hclfmt
 	        -o -name '.git' -prune \
 	        -o -name 'node_modules' -prune \
 	        -o -name '.next' -prune \
-	        -o -path './website/out' -prune \
 	        -o -path './command/testdata' -prune \
 	        -o \( -name '*.nomad' -o -name '*.hcl' -o -name '*.tf' \) \
 	      -print0 | xargs -0 hclfmt -w
