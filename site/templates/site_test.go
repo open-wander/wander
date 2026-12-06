@@ -17,7 +17,7 @@ func TestPagesHaveDocumentLandmarks(t *testing.T) {
 				t.Fatal(err)
 			}
 			html := output.String()
-			for _, required := range []string{"<!doctype html>", "<title>", `<main id="main">`, "<footer"} {
+			for _, required := range []string{"<!doctype html>", "<title>", `<main id="main">`, "<footer", `<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">`} {
 				if !strings.Contains(strings.ToLower(html), strings.ToLower(required)) {
 					t.Errorf("missing %q", required)
 				}
