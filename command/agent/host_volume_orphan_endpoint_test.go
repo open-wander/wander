@@ -5,7 +5,9 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -330,7 +332,7 @@ esac
 		must.NoError(t, err)
 		must.Eq(t, []string{id}, strings.Fields(string(raw)), must.Sprint("the plugin delete did not run exactly once"))
 		_, err = os.Stat(dir)
-		must.True(t, os.IsNotExist(err))
+		must.True(t, errors.Is(err, fs.ErrNotExist))
 
 		// The client record is gone: the node stops advertising the volume.
 		testutil.WaitForResult(func() (bool, error) {

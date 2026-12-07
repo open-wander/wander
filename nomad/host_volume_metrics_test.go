@@ -185,7 +185,7 @@ func TestHostVolumeMetrics_ForwardedCallCountsOnce(t *testing.T) {
 
 	var resp structs.HostVolumeDeleteResponse
 	err := msgpackrpc.CallWithCodec(rpcClient(t, follower), "HostVolume.Delete", &structs.HostVolumeDeleteRequest{
-		VolumeID: "missing", WriteRequest: structs.WriteRequest{Region: "global", Namespace: "default"}}, &resp)
+		VolumeID: "missing", Region: "global", Namespace: "default"}, &resp)
 	must.Error(t, err)
 
 	counters, _ := hostVolumeSeries(t, sink)

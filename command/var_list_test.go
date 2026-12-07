@@ -25,7 +25,7 @@ func TestVarListCommand_Implements(t *testing.T) {
 func TestVarListCommand_Offline(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &VarListCommand{Meta: Meta{Ui: ui}}
+	cmd := &VarListCommand{Ui: ui}
 
 	testCases := []testVarListTestCase{
 		{
@@ -126,7 +126,7 @@ func TestVarListCommand_Online(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &VarListCommand{Meta: Meta{Ui: ui}}
+	cmd := &VarListCommand{Ui: ui}
 
 	nsList := []string{api.DefaultNamespace, "ns1"}
 	pathList := []string{"a/b/c", "a/b/c/d", "z/y", "z/y/x"}
@@ -338,11 +338,11 @@ type testVarListTestCase struct {
 }
 
 type testVarListJSONTest struct {
-	jsonDest  interface{}
+	jsonDest  any
 	expectFns []testVarListJSONTestExpectFn
 }
 
-type testVarListJSONTestExpectFn func(*testing.T, interface{})
+type testVarListJSONTestExpectFn func(*testing.T, any)
 
 type testSVNamespacePath struct {
 	Namespace string

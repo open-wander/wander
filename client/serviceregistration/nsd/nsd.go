@@ -57,7 +57,7 @@ type ServiceRegistrationHandlerCfg struct {
 	// RPCFn is the client RPC function which is used to perform client to
 	// server service registration RPC calls. This RPC function has basic retry
 	// functionality.
-	RPCFn func(method string, args, resp interface{}) error
+	RPCFn func(method string, args, resp any) error
 
 	// CheckWatcher watches checks of services in the Nomad service provider,
 	// and restarts associated tasks in accordance with their check_restart block.
@@ -121,11 +121,9 @@ func (s *ServiceRegistrationHandler) RegisterWorkload(workload *serviceregistrat
 	}
 
 	args := structs.ServiceRegistrationUpsertRequest{
-		Services: registrations,
-		WriteRequest: structs.WriteRequest{
-			Region:    s.cfg.Region,
-			AuthToken: s.cfg.NodeSecret,
-		},
+		Services:  registrations,
+		Region:    s.cfg.Region,
+		AuthToken: s.cfg.NodeSecret,
 	}
 
 	var resp structs.ServiceRegistrationUpsertResponse
@@ -173,12 +171,10 @@ func (s *ServiceRegistrationHandler) removeWorkload(
 	id := serviceregistration.MakeAllocServiceID(workload.AllocInfo.AllocID, workload.Name(), serviceSpec)
 
 	deleteArgs := structs.ServiceRegistrationDeleteByIDRequest{
-		ID: id,
-		WriteRequest: structs.WriteRequest{
-			Region:    s.cfg.Region,
-			Namespace: workload.ProviderNamespace,
-			AuthToken: s.cfg.NodeSecret,
-		},
+		ID:        id,
+		Region:    s.cfg.Region,
+		Namespace: workload.ProviderNamespace,
+		AuthToken: s.cfg.NodeSecret,
 	}
 
 	var deleteResp structs.ServiceRegistrationDeleteByIDResponse

@@ -16,7 +16,6 @@ import (
 	"github.com/shoenig/test/wait"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/drainer"
 	"github.com/open-wander/wander/nomad/mock"
@@ -63,7 +62,7 @@ func allocClientStateSimulator(t *testing.T, errCh chan<- error, ctx context.Con
 				}
 				newAlloc := alloc.Copy()
 				newAlloc.DeploymentStatus = &structs.AllocDeploymentStatus{
-					Healthy:   pointer.Of(true),
+					Healthy:   new(true),
 					Timestamp: now,
 				}
 				updates = append(updates, newAlloc)
@@ -87,8 +86,8 @@ func allocClientStateSimulator(t *testing.T, errCh chan<- error, ctx context.Con
 
 		// Send the update
 		req := &structs.AllocUpdateRequest{
-			Alloc:        updates,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Alloc:  updates,
+			Region: "global",
 		}
 		var resp structs.GenericResponse
 		if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateAlloc", req, &resp); err != nil {
@@ -124,8 +123,8 @@ func getNodeAllocs(ctx context.Context, store *state.StateStore, nodeID string, 
 	return resp.([]*structs.Allocation), index, nil
 }
 
-func getNodeAllocsImpl(nodeID string) func(ws memdb.WatchSet, store *state.StateStore) (interface{}, uint64, error) {
-	return func(ws memdb.WatchSet, store *state.StateStore) (interface{}, uint64, error) {
+func getNodeAllocsImpl(nodeID string) func(ws memdb.WatchSet, store *state.StateStore) (any, uint64, error) {
+	return func(ws memdb.WatchSet, store *state.StateStore) (any, uint64, error) {
 		// Capture all the allocations
 		allocs, err := store.AllocsByNode(ws, nodeID)
 		if err != nil {
@@ -154,8 +153,8 @@ func TestDrainer_Simple_ServiceOnly(t *testing.T) {
 	// Create a node
 	n1 := mock.Node()
 	nodeReg := &structs.NodeRegisterRequest{
-		Node:         n1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n1,
+		Region: "global",
 	}
 	var nodeResp structs.NodeUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -164,11 +163,9 @@ func TestDrainer_Simple_ServiceOnly(t *testing.T) {
 	job := mock.Job()
 	job.TaskGroups[0].Count = 2
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
@@ -180,8 +177,8 @@ func TestDrainer_Simple_ServiceOnly(t *testing.T) {
 	// Create the second node
 	n2 := mock.Node()
 	nodeReg = &structs.NodeRegisterRequest{
-		Node:         n2,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n2,
+		Region: "global",
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
 
@@ -189,19 +186,16 @@ func TestDrainer_Simple_ServiceOnly(t *testing.T) {
 	drainReq := &structs.NodeUpdateDrainRequest{
 		NodeID: n1.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 10 * time.Minute,
-			},
+			Deadline: 10 * time.Minute,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
 
 	// Setup client simulator
 	errCh := make(chan error, 2)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go allocClientStateSimulator(t, errCh, ctx, srv, n1.ID, srv.logger)
 	go allocClientStateSimulator(t, errCh, ctx, srv, n2.ID, srv.logger)
 
@@ -225,8 +219,8 @@ func TestDrainer_Simple_ServiceOnly_Deadline(t *testing.T) {
 	// Create a node
 	n1 := mock.Node()
 	nodeReg := &structs.NodeRegisterRequest{
-		Node:         n1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n1,
+		Region: "global",
 	}
 	var nodeResp structs.NodeUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -237,11 +231,9 @@ func TestDrainer_Simple_ServiceOnly_Deadline(t *testing.T) {
 	job.Update.Stagger = 30 * time.Second
 	job.TaskGroups[0].Count = 2
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
@@ -254,11 +246,9 @@ func TestDrainer_Simple_ServiceOnly_Deadline(t *testing.T) {
 	drainReq := &structs.NodeUpdateDrainRequest{
 		NodeID: n1.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 1 * time.Second,
-			},
+			Deadline: 1 * time.Second,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
@@ -282,8 +272,8 @@ func TestDrainer_DrainEmptyNode(t *testing.T) {
 	// Create an empty node
 	n1 := mock.Node()
 	nodeReg := &structs.NodeRegisterRequest{
-		Node:         n1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n1,
+		Region: "global",
 	}
 	var nodeResp structs.NodeUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -292,11 +282,9 @@ func TestDrainer_DrainEmptyNode(t *testing.T) {
 	drainReq := &structs.NodeUpdateDrainRequest{
 		NodeID: n1.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 10 * time.Minute,
-			},
+			Deadline: 10 * time.Minute,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
@@ -317,8 +305,8 @@ func TestDrainer_AllTypes_Deadline(t *testing.T) {
 	// Create a node
 	n1 := mock.Node()
 	nodeReg := &structs.NodeRegisterRequest{
-		Node:         n1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n1,
+		Region: "global",
 	}
 	var nodeResp structs.NodeUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -327,11 +315,9 @@ func TestDrainer_AllTypes_Deadline(t *testing.T) {
 	job := mock.Job()
 	job.TaskGroups[0].Count = 2
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
@@ -340,11 +326,9 @@ func TestDrainer_AllTypes_Deadline(t *testing.T) {
 	// Create a system job
 	sysjob := mock.SystemJob()
 	req = &structs.JobRegisterRequest{
-		Job: sysjob,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       sysjob,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
 	must.Positive(t, resp.Index)
@@ -353,11 +337,9 @@ func TestDrainer_AllTypes_Deadline(t *testing.T) {
 	bjob := mock.BatchJob()
 	bjob.TaskGroups[0].Count = 2
 	req = &structs.JobRegisterRequest{
-		Job: bjob,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       bjob,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
 	must.Positive(t, resp.Index)
@@ -368,8 +350,8 @@ func TestDrainer_AllTypes_Deadline(t *testing.T) {
 	// Create a second node
 	n2 := mock.Node()
 	nodeReg = &structs.NodeRegisterRequest{
-		Node:         n2,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n2,
+		Region: "global",
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
 
@@ -377,19 +359,16 @@ func TestDrainer_AllTypes_Deadline(t *testing.T) {
 	drainReq := &structs.NodeUpdateDrainRequest{
 		NodeID: n1.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 2 * time.Second,
-			},
+			Deadline: 2 * time.Second,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
 
 	// Setup client simulator
 	errCh := make(chan error, 2)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go allocClientStateSimulator(t, errCh, ctx, srv, n1.ID, srv.logger)
 	go allocClientStateSimulator(t, errCh, ctx, srv, n2.ID, srv.logger)
 
@@ -425,8 +404,8 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 	// Create two nodes, registering the second later
 	n1 := mock.Node()
 	nodeReg := &structs.NodeRegisterRequest{
-		Node:         n1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n1,
+		Region: "global",
 	}
 	var nodeResp structs.NodeUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -435,11 +414,9 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 	job := mock.Job()
 	job.TaskGroups[0].Count = 2
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
@@ -448,11 +425,9 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 	// Create a system job
 	sysjob := mock.SystemJob()
 	req = &structs.JobRegisterRequest{
-		Job: sysjob,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       sysjob,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
 	must.Positive(t, resp.Index)
@@ -461,11 +436,9 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 	bjob := mock.BatchJob()
 	bjob.TaskGroups[0].Count = 2
 	req = &structs.JobRegisterRequest{
-		Job: bjob,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       bjob,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
 	must.Positive(t, resp.Index)
@@ -476,8 +449,8 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 	// Create a second node
 	n2 := mock.Node()
 	nodeReg = &structs.NodeRegisterRequest{
-		Node:         n2,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n2,
+		Region: "global",
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
 
@@ -489,15 +462,14 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 				Deadline: 0 * time.Second, // Infinite
 			},
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
 
 	// Setup client simulator
 	errCh := make(chan error, 2)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go allocClientStateSimulator(t, errCh, ctx, srv, n1.ID, srv.logger)
 	go allocClientStateSimulator(t, errCh, ctx, srv, n2.ID, srv.logger)
 
@@ -531,8 +503,8 @@ func TestDrainer_AllTypes_NoDeadline(t *testing.T) {
 	}
 
 	batchDoneReq := &structs.AllocUpdateRequest{
-		Alloc:        updates,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Alloc:  updates,
+		Region: "global",
 	}
 	err = msgpackrpc.CallWithCodec(codec, "Node.UpdateAlloc", batchDoneReq, &resp)
 	must.NoError(t, err)
@@ -556,8 +528,8 @@ func TestDrainer_AllTypes_Deadline_GarbageCollectedNode(t *testing.T) {
 	// Create a node
 	n1 := mock.Node()
 	nodeReg := &structs.NodeRegisterRequest{
-		Node:         n1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n1,
+		Region: "global",
 	}
 	var nodeResp structs.NodeUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -566,11 +538,9 @@ func TestDrainer_AllTypes_Deadline_GarbageCollectedNode(t *testing.T) {
 	job := mock.Job()
 	job.TaskGroups[0].Count = 2
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
@@ -580,11 +550,9 @@ func TestDrainer_AllTypes_Deadline_GarbageCollectedNode(t *testing.T) {
 	// Create a system job
 	sysjob := mock.SystemJob()
 	req = &structs.JobRegisterRequest{
-		Job: sysjob,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       sysjob,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
 	must.Positive(t, resp.Index)
@@ -594,11 +562,9 @@ func TestDrainer_AllTypes_Deadline_GarbageCollectedNode(t *testing.T) {
 	bjob := mock.BatchJob()
 	bjob.TaskGroups[0].Count = 2
 	req = &structs.JobRegisterRequest{
-		Job: bjob,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       bjob,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
 	must.Positive(t, resp.Index)
@@ -626,8 +592,8 @@ func TestDrainer_AllTypes_Deadline_GarbageCollectedNode(t *testing.T) {
 	// Create the second node
 	n2 := mock.Node()
 	nodeReg = &structs.NodeRegisterRequest{
-		Node:         n2,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n2,
+		Region: "global",
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
 
@@ -635,19 +601,16 @@ func TestDrainer_AllTypes_Deadline_GarbageCollectedNode(t *testing.T) {
 	drainReq := &structs.NodeUpdateDrainRequest{
 		NodeID: n1.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 2 * time.Second,
-			},
+			Deadline: 2 * time.Second,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
 
 	// Setup client simulator
 	errCh := make(chan error, 2)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go allocClientStateSimulator(t, errCh, ctx, srv, n1.ID, srv.logger)
 	go allocClientStateSimulator(t, errCh, ctx, srv, n2.ID, srv.logger)
 
@@ -673,8 +636,8 @@ func TestDrainer_MultipleNSes_ServiceOnly(t *testing.T) {
 	// Create a node
 	n1 := mock.Node()
 	nodeReg := &structs.NodeRegisterRequest{
-		Node:         n1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n1,
+		Region: "global",
 	}
 	var nodeResp structs.NodeUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -682,8 +645,8 @@ func TestDrainer_MultipleNSes_ServiceOnly(t *testing.T) {
 	nsrv, ns2 := mock.Namespace(), mock.Namespace()
 	nses := []*structs.Namespace{nsrv, ns2}
 	nsReg := &structs.NamespaceUpsertRequest{
-		Namespaces:   nses,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: nses,
+		Region:     "global",
 	}
 	var nsResp structs.GenericResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Namespace.UpsertNamespaces", nsReg, &nsResp))
@@ -696,11 +659,9 @@ func TestDrainer_MultipleNSes_ServiceOnly(t *testing.T) {
 		job.Namespace = ns.Name
 		job.TaskGroups[0].Count = 1
 		req := &structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 
 		// Fetch the response
@@ -715,8 +676,8 @@ func TestDrainer_MultipleNSes_ServiceOnly(t *testing.T) {
 	// Create the second node
 	n2 := mock.Node()
 	nodeReg = &structs.NodeRegisterRequest{
-		Node:         n2,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n2,
+		Region: "global",
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
 
@@ -724,19 +685,16 @@ func TestDrainer_MultipleNSes_ServiceOnly(t *testing.T) {
 	drainReq := &structs.NodeUpdateDrainRequest{
 		NodeID: n1.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 10 * time.Minute,
-			},
+			Deadline: 10 * time.Minute,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
 
 	// Setup client simulator
 	errCh := make(chan error, 2)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go allocClientStateSimulator(t, errCh, ctx, srv, n1.ID, srv.logger)
 	go allocClientStateSimulator(t, errCh, ctx, srv, n2.ID, srv.logger)
 
@@ -767,8 +725,8 @@ func TestDrainer_Batch_TransitionToForce(t *testing.T) {
 			// Create a node
 			n1 := mock.Node()
 			nodeReg := &structs.NodeRegisterRequest{
-				Node:         n1,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Node:   n1,
+				Region: "global",
 			}
 			var nodeResp structs.NodeUpdateResponse
 			must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", nodeReg, &nodeResp))
@@ -777,11 +735,9 @@ func TestDrainer_Batch_TransitionToForce(t *testing.T) {
 			bjob := mock.BatchJob()
 			bjob.TaskGroups[0].Count = 2
 			req := &structs.JobRegisterRequest{
-				Job: bjob,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: bjob.Namespace,
-				},
+				Job:       bjob,
+				Region:    "global",
+				Namespace: bjob.Namespace,
 			}
 
 			// Fetch the response
@@ -802,19 +758,16 @@ func TestDrainer_Batch_TransitionToForce(t *testing.T) {
 			drainReq := &structs.NodeUpdateDrainRequest{
 				NodeID: n1.ID,
 				DrainStrategy: &structs.DrainStrategy{
-					DrainSpec: structs.DrainSpec{
-						Deadline: deadline,
-					},
+					Deadline: deadline,
 				},
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Region: "global",
 			}
 			var drainResp structs.NodeDrainUpdateResponse
 			must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", drainReq, &drainResp))
 
 			// Setup client simulator
 			errCh := make(chan error, 1)
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
+			ctx := t.Context()
 			go allocClientStateSimulator(t, errCh, ctx, srv, n1.ID, srv.logger)
 
 			// Make sure the batch job isn't affected
@@ -847,7 +800,7 @@ func TestDrainer_Batch_TransitionToForce(t *testing.T) {
 						Deadline: -1 * time.Second, // Infinite
 					},
 				},
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Region: "global",
 			}
 			must.NoError(t, msgpackrpc.CallWithCodec(
 				codec, "Node.UpdateDrain", drainReq, &drainResp))

@@ -151,7 +151,7 @@ func (s *Server) monitorLeadership() {
 
 func (s *Server) leadershipTransfer() error {
 	retryCount := 3
-	for i := 0; i < retryCount; i++ {
+	for i := range retryCount {
 		err := s.raft.LeadershipTransfer().Error()
 		if err == nil {
 			s.logger.Info("successfully transferred leadership")
@@ -461,10 +461,8 @@ func (s *Server) establishLeadership(stopCh chan struct{}) error {
 // region to this region.
 func (s *Server) replicateNamespaces(stopCh chan struct{}) {
 	req := structs.NamespaceListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     s.config.AuthoritativeRegion,
-			AllowStale: true,
-		},
+		Region:     s.config.AuthoritativeRegion,
+		AllowStale: true,
 	}
 	limiter := rate.NewLimiter(replicationRateLimit, int(replicationRateLimit))
 	s.logger.Debug("starting namespace replication from authoritative region", "region", req.Region)
@@ -508,13 +506,11 @@ START:
 		var fetched []*structs.Namespace
 		if len(update) > 0 {
 			req := structs.NamespaceSetRequest{
-				Namespaces: update,
-				QueryOptions: structs.QueryOptions{
-					Region:        s.config.AuthoritativeRegion,
-					AuthToken:     s.ReplicationToken(),
-					AllowStale:    true,
-					MinQueryIndex: resp.Index - 1,
-				},
+				Namespaces:    update,
+				Region:        s.config.AuthoritativeRegion,
+				AuthToken:     s.ReplicationToken(),
+				AllowStale:    true,
+				MinQueryIndex: resp.Index - 1,
 			}
 			var reply structs.NamespaceSetResponse
 			if err := s.forwardRegion(s.config.AuthoritativeRegion, "Namespace.GetNamespaces", &req, &reply); err != nil {
@@ -611,10 +607,8 @@ func diffNamespaces(state *state.StateStore, minIndex uint64, remoteList []*stru
 // region to this region.
 func (s *Server) replicateNodePools(stopCh chan struct{}) {
 	req := structs.NodePoolListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     s.config.AuthoritativeRegion,
-			AllowStale: true,
-		},
+		Region:     s.config.AuthoritativeRegion,
+		AllowStale: true,
 	}
 	limiter := rate.NewLimiter(replicationRateLimit, int(replicationRateLimit))
 	s.logger.Debug("starting node pool replication from authoritative region", "region", req.Region)
@@ -1243,8 +1237,8 @@ func cancelCancelableEvals(srv *Server) error {
 		}
 
 		update := &structs.EvalUpdateRequest{
-			Evals:        cancelable,
-			WriteRequest: structs.WriteRequest{Region: srv.Region()},
+			Evals:  cancelable,
+			Region: srv.Region(),
 		}
 		_, _, err := srv.raftApply(structs.EvalUpdateRequestType, update)
 		if err != nil {
@@ -1684,10 +1678,8 @@ func (s *Server) removeRaftPeer(m serf.Member, parts *serverParts) error {
 // the authoritative region to this region.
 func (s *Server) replicateACLPolicies(stopCh chan struct{}) {
 	req := structs.ACLPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     s.config.AuthoritativeRegion,
-			AllowStale: true,
-		},
+		Region:     s.config.AuthoritativeRegion,
+		AllowStale: true,
 	}
 	limiter := rate.NewLimiter(replicationRateLimit, int(replicationRateLimit))
 	s.logger.Debug("starting ACL policy replication from authoritative region", "authoritative_region", req.Region)
@@ -1730,13 +1722,11 @@ START:
 			var fetched []*structs.ACLPolicy
 			if len(update) > 0 {
 				req := structs.ACLPolicySetRequest{
-					Names: update,
-					QueryOptions: structs.QueryOptions{
-						Region:        s.config.AuthoritativeRegion,
-						AuthToken:     s.ReplicationToken(),
-						AllowStale:    true,
-						MinQueryIndex: resp.Index - 1,
-					},
+					Names:         update,
+					Region:        s.config.AuthoritativeRegion,
+					AuthToken:     s.ReplicationToken(),
+					AllowStale:    true,
+					MinQueryIndex: resp.Index - 1,
 				}
 				var reply structs.ACLPolicySetResponse
 				if err := s.forwardRegion(s.config.AuthoritativeRegion,
@@ -1826,10 +1816,8 @@ func diffACLPolicies(state *state.StateStore, minIndex uint64, remoteList []*str
 func (s *Server) replicateACLTokens(stopCh chan struct{}) {
 	req := structs.ACLTokenListRequest{
 		GlobalOnly: true,
-		QueryOptions: structs.QueryOptions{
-			Region:     s.config.AuthoritativeRegion,
-			AllowStale: true,
-		},
+		Region:     s.config.AuthoritativeRegion,
+		AllowStale: true,
 	}
 	limiter := rate.NewLimiter(replicationRateLimit, int(replicationRateLimit))
 	s.logger.Debug("starting ACL token replication from authoritative region", "authoritative_region", req.Region)
@@ -1872,13 +1860,11 @@ START:
 			var fetched []*structs.ACLToken
 			if len(update) > 0 {
 				req := structs.ACLTokenSetRequest{
-					AccessorIDS: update,
-					QueryOptions: structs.QueryOptions{
-						Region:        s.config.AuthoritativeRegion,
-						AuthToken:     s.ReplicationToken(),
-						AllowStale:    true,
-						MinQueryIndex: resp.Index - 1,
-					},
+					AccessorIDS:   update,
+					Region:        s.config.AuthoritativeRegion,
+					AuthToken:     s.ReplicationToken(),
+					AllowStale:    true,
+					MinQueryIndex: resp.Index - 1,
 				}
 				var reply structs.ACLTokenSetResponse
 				if err := s.forwardRegion(s.config.AuthoritativeRegion,
@@ -1973,10 +1959,8 @@ func (s *Server) replicateACLRoles(stopCh chan struct{}) {
 	// successful replication loop, so the next query acts as a blocking query
 	// and only returns upon a change in the authoritative region.
 	req := structs.ACLRolesListRequest{
-		QueryOptions: structs.QueryOptions{
-			AllowStale: true,
-			Region:     s.config.AuthoritativeRegion,
-		},
+		AllowStale: true,
+		Region:     s.config.AuthoritativeRegion,
 	}
 
 	// Create our replication rate limiter for ACL roles and log a lovely
@@ -2066,13 +2050,11 @@ func (s *Server) replicateACLRoles(stopCh chan struct{}) {
 			var fetched []*structs.ACLRole
 			if len(toUpdate) > 0 {
 				req := structs.ACLRolesByIDRequest{
-					ACLRoleIDs: toUpdate,
-					QueryOptions: structs.QueryOptions{
-						Region:        s.config.AuthoritativeRegion,
-						AuthToken:     s.ReplicationToken(),
-						AllowStale:    true,
-						MinQueryIndex: resp.Index - 1,
-					},
+					ACLRoleIDs:    toUpdate,
+					Region:        s.config.AuthoritativeRegion,
+					AuthToken:     s.ReplicationToken(),
+					AllowStale:    true,
+					MinQueryIndex: resp.Index - 1,
 				}
 				var reply structs.ACLRolesByIDResponse
 				if err := s.forwardRegion(s.config.AuthoritativeRegion, structs.ACLGetRolesByIDRPCMethod, &req, &reply); err != nil {
@@ -2182,10 +2164,8 @@ func (s *Server) replicateACLAuthMethods(stopCh chan struct{}) {
 	// successful replication loop, so the next query acts as a blocking query
 	// and only returns upon a change in the authoritative region.
 	req := structs.ACLAuthMethodListRequest{
-		QueryOptions: structs.QueryOptions{
-			AllowStale: true,
-			Region:     s.config.AuthoritativeRegion,
-		},
+		AllowStale: true,
+		Region:     s.config.AuthoritativeRegion,
 	}
 
 	// Create our replication rate limiter for ACL auth-methods and log a
@@ -2276,13 +2256,11 @@ func (s *Server) replicateACLAuthMethods(stopCh chan struct{}) {
 			var fetched []*structs.ACLAuthMethod
 			if len(toUpdate) > 0 {
 				req := structs.ACLAuthMethodsGetRequest{
-					Names: toUpdate,
-					QueryOptions: structs.QueryOptions{
-						Region:        s.config.AuthoritativeRegion,
-						AuthToken:     s.ReplicationToken(),
-						AllowStale:    true,
-						MinQueryIndex: resp.Index - 1,
-					},
+					Names:         toUpdate,
+					Region:        s.config.AuthoritativeRegion,
+					AuthToken:     s.ReplicationToken(),
+					AllowStale:    true,
+					MinQueryIndex: resp.Index - 1,
 				}
 				var reply structs.ACLAuthMethodsGetResponse
 				if err := s.forwardRegion(s.config.AuthoritativeRegion, structs.ACLGetAuthMethodsRPCMethod, &req, &reply); err != nil {
@@ -2388,10 +2366,8 @@ func (s *Server) replicateACLBindingRules(stopCh chan struct{}) {
 	// successful replication loop, so the next query acts as a blocking query
 	// and only returns upon a change in the authoritative region.
 	req := structs.ACLBindingRulesListRequest{
-		QueryOptions: structs.QueryOptions{
-			AllowStale: true,
-			Region:     s.config.AuthoritativeRegion,
-		},
+		AllowStale: true,
+		Region:     s.config.AuthoritativeRegion,
 	}
 
 	// Create our replication rate limiter for ACL binding rules and log a
@@ -2483,12 +2459,10 @@ func (s *Server) replicateACLBindingRules(stopCh chan struct{}) {
 			if len(toUpdate) > 0 {
 				req := structs.ACLBindingRulesRequest{
 					ACLBindingRuleIDs: toUpdate,
-					QueryOptions: structs.QueryOptions{
-						Region:        s.config.AuthoritativeRegion,
-						AuthToken:     s.ReplicationToken(),
-						AllowStale:    true,
-						MinQueryIndex: resp.Index - 1,
-					},
+					Region:            s.config.AuthoritativeRegion,
+					AuthToken:         s.ReplicationToken(),
+					AllowStale:        true,
+					MinQueryIndex:     resp.Index - 1,
 				}
 				var reply structs.ACLBindingRulesResponse
 				if err := s.forwardRegion(s.config.AuthoritativeRegion, structs.ACLGetBindingRulesRPCMethod, &req, &reply); err != nil {

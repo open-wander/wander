@@ -31,7 +31,7 @@ func TestClient(t testing.T, cb func(c *config.Config)) (*Client, func() error) 
 	return TestClientWithRPCs(t, cb, nil)
 }
 
-func TestClientWithRPCs(t testing.T, cb func(c *config.Config), rpcs map[string]interface{}) (*Client, func() error) {
+func TestClientWithRPCs(t testing.T, cb func(c *config.Config), rpcs map[string]any) (*Client, func() error) {
 	conf, cleanup := config.TestClientConfig(t)
 
 	// Tighten the fingerprinter timeouts (must be done in client package
@@ -91,7 +91,7 @@ func TestClientWithRPCs(t testing.T, cb func(c *config.Config), rpcs map[string]
 // with the server and then returns mock RPC responses for those interfaces
 // passed in the `rpcs` parameter. Useful for testing client RPCs from the
 // server. Returns the Client, a shutdown function, and any error.
-func TestRPCOnlyClient(t testing.T, srvAddr net.Addr, rpcs map[string]interface{}) (*Client, func() error, error) {
+func TestRPCOnlyClient(t testing.T, srvAddr net.Addr, rpcs map[string]any) (*Client, func() error, error) {
 	var err error
 	conf, cleanup := config.TestClientConfig(t)
 

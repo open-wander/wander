@@ -50,8 +50,8 @@ func TestClientEndpoint_Register(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -135,8 +135,8 @@ func TestClientEndpoint_Register_NodeConn_Forwarded(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -200,8 +200,8 @@ func TestClientEndpoint_Register_SecretMismatch(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -285,8 +285,8 @@ func TestClientEndpoint_Register_NodePool(t *testing.T) {
 			node.NodePool = tc.pool
 
 			req := &structs.NodeRegisterRequest{
-				Node:         node,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Node:   node,
+				Region: "global",
 			}
 			var resp structs.GenericResponse
 			err := msgpackrpc.CallWithCodec(codec, "Node.Register", req, &resp)
@@ -307,8 +307,7 @@ func TestClientEndpoint_Register_NodePool_Multiregion(t *testing.T) {
 	ci.Parallel(t)
 
 	// Helper function to setup client heartbeat.
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	heartbeat := func(ctx context.Context, codec rpc.ClientCodec, req *structs.NodeUpdateStatusRequest) {
 		ticker := time.NewTicker(100 * time.Millisecond)
 		defer ticker.Stop()
@@ -355,8 +354,8 @@ func TestClientEndpoint_Register_NodePool_Multiregion(t *testing.T) {
 
 	// Register node in region-1.
 	req := &structs.NodeRegisterRequest{
-		Node:         node1,
-		WriteRequest: structs.WriteRequest{Region: "region-1"},
+		Node:   node1,
+		Region: "region-1",
 	}
 	var resp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec1, "Node.Register", req, &resp)
@@ -364,9 +363,9 @@ func TestClientEndpoint_Register_NodePool_Multiregion(t *testing.T) {
 
 	// Setup heartbeat for node in region-1.
 	go heartbeat(ctx, rpcClient(t, s1), &structs.NodeUpdateStatusRequest{
-		NodeID:       node1.ID,
-		Status:       structs.NodeStatusReady,
-		WriteRequest: structs.WriteRequest{Region: "region-1"},
+		NodeID: node1.ID,
+		Status: structs.NodeStatusReady,
+		Region: "region-1",
 	})
 
 	// Verify client becomes ready.
@@ -394,17 +393,17 @@ func TestClientEndpoint_Register_NodePool_Multiregion(t *testing.T) {
 
 	// Register node in region-2.
 	req = &structs.NodeRegisterRequest{
-		Node:         node2,
-		WriteRequest: structs.WriteRequest{Region: "region-2"},
+		Node:   node2,
+		Region: "region-2",
 	}
 	err = msgpackrpc.CallWithCodec(codec2, "Node.Register", req, &resp)
 	must.NoError(t, err)
 
 	// Setup heartbeat for node in region-2.
 	go heartbeat(ctx, rpcClient(t, s2), &structs.NodeUpdateStatusRequest{
-		NodeID:       node2.ID,
-		Status:       structs.NodeStatusReady,
-		WriteRequest: structs.WriteRequest{Region: "region-2"},
+		NodeID: node2.ID,
+		Status: structs.NodeStatusReady,
+		Region: "region-2",
 	})
 
 	// Verify client is kept at the initializing status and has a node pool
@@ -461,10 +460,8 @@ func TestClientEndpoint_Register_NodePool_Multiregion(t *testing.T) {
 	// Create node pool for region-2.
 	nodePoolReq := &structs.NodePoolUpsertRequest{
 		NodePools: []*structs.NodePool{{Name: node2.NodePool}},
-		WriteRequest: structs.WriteRequest{
-			Region:    "region-2",
-			AuthToken: rootToken1.SecretID,
-		},
+		Region:    "region-2",
+		AuthToken: rootToken1.SecretID,
 	}
 	var nodePoolResp *structs.GenericResponse
 	err = msgpackrpc.CallWithCodec(codec2, "NodePool.UpsertNodePools", nodePoolReq, &nodePoolResp)
@@ -514,8 +511,8 @@ func TestClientEndpoint_DeregisterOne(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -526,8 +523,8 @@ func TestClientEndpoint_DeregisterOne(t *testing.T) {
 
 	// Deregister
 	dereg := &structs.NodeDeregisterRequest{
-		NodeID:       node.ID,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Region: "global",
 	}
 	var resp2 structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.Deregister", dereg, &resp2); err != nil {
@@ -574,8 +571,8 @@ func TestClientEndpoint_Deregister_ACL(t *testing.T) {
 
 	// Deregister without any token and expect it to fail
 	dereg := &structs.NodeBatchDeregisterRequest{
-		NodeIDs:      []string{node.ID},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeIDs: []string{node.ID},
+		Region:  "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.BatchDeregister", dereg, &resp); err == nil {
@@ -600,8 +597,8 @@ func TestClientEndpoint_Deregister_ACL(t *testing.T) {
 
 	// Deregister with an invalid token.
 	dereg1 := &structs.NodeBatchDeregisterRequest{
-		NodeIDs:      []string{node1.ID},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeIDs: []string{node1.ID},
+		Region:  "global",
 	}
 	dereg1.AuthToken = invalidToken.SecretID
 	if err := msgpackrpc.CallWithCodec(codec, "Node.BatchDeregister", dereg1, &resp); err == nil {
@@ -626,8 +623,8 @@ func TestClientEndpoint_Deregister_Vault(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -650,8 +647,8 @@ func TestClientEndpoint_Deregister_Vault(t *testing.T) {
 
 	// Deregister
 	dereg := &structs.NodeBatchDeregisterRequest{
-		NodeIDs:      []string{node.ID},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeIDs: []string{node.ID},
+		Region:  "global",
 	}
 	var resp2 structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.BatchDeregister", dereg, &resp2); err != nil {
@@ -692,8 +689,8 @@ func TestClientEndpoint_UpdateStatus(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -710,9 +707,9 @@ func TestClientEndpoint_UpdateStatus(t *testing.T) {
 
 	// Update the status
 	dereg := &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusInit,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusInit,
+		Region: "global",
 	}
 	var resp2 structs.NodeUpdateResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", dereg, &resp2); err != nil {
@@ -768,8 +765,8 @@ func TestClientEndpoint_UpdateStatus_Vault(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -798,9 +795,9 @@ func TestClientEndpoint_UpdateStatus_Vault(t *testing.T) {
 
 	// Update the status to be down
 	dereg := &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusDown,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusDown,
+		Region: "global",
 	}
 	var resp2 structs.NodeUpdateResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", dereg, &resp2); err != nil {
@@ -833,8 +830,8 @@ func TestClientEndpoint_UpdateStatus_Reconnect(t *testing.T) {
 	// Register node.
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 	var nodeUpdateResp structs.NodeUpdateResponse
 	err := msgpackrpc.CallWithCodec(codec, "Node.Register", reg, &nodeUpdateResp)
@@ -855,9 +852,9 @@ func TestClientEndpoint_UpdateStatus_Reconnect(t *testing.T) {
 				}
 
 				req := &structs.NodeUpdateStatusRequest{
-					NodeID:       node.ID,
-					Status:       structs.NodeStatusReady,
-					WriteRequest: structs.WriteRequest{Region: "global"},
+					NodeID: node.ID,
+					Status: structs.NodeStatusReady,
+					Region: "global",
 				}
 				var resp structs.NodeUpdateResponse
 				// Ignore errors since an unexpected failed heartbeat will cause
@@ -880,16 +877,14 @@ func TestClientEndpoint_UpdateStatus_Reconnect(t *testing.T) {
 	job.TaskGroups[0].MaxClientDisconnect = pointer.Of(time.Hour)
 	job.TaskGroups[0].Constraints = []*structs.Constraint{}
 	job.TaskGroups[0].Tasks[0].Driver = "mock_driver"
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "10m",
 	}
 
 	jobReq := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var jobResp structs.JobRegisterResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.Register", jobReq, &jobResp)
@@ -903,9 +898,7 @@ func TestClientEndpoint_UpdateStatus_Reconnect(t *testing.T) {
 	// Get allocs that node should run.
 	allocsReq := &structs.NodeSpecificRequest{
 		NodeID: node.ID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var allocsResp structs.NodeAllocsResponse
 	err = msgpackrpc.CallWithCodec(codec, "Node.GetAllocs", allocsReq, &allocsResp)
@@ -918,10 +911,8 @@ func TestClientEndpoint_UpdateStatus_Reconnect(t *testing.T) {
 	alloc.ClientStatus = structs.AllocClientStatusRunning
 
 	allocUpdateReq := &structs.AllocUpdateRequest{
-		Alloc: []*structs.Allocation{alloc},
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Alloc:  []*structs.Allocation{alloc},
+		Region: "global",
 	}
 	var resp structs.GenericResponse
 	err = msgpackrpc.CallWithCodec(codec, "Node.UpdateAlloc", allocUpdateReq, &resp)
@@ -958,9 +949,7 @@ func TestClientEndpoint_UpdateStatus_Reconnect(t *testing.T) {
 	// status with the server.
 	allocsReq = &structs.NodeSpecificRequest{
 		NodeID: node.ID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	err = msgpackrpc.CallWithCodec(codec, "Node.GetAllocs", allocsReq, &allocsResp)
 	must.NoError(t, err)
@@ -1019,8 +1008,8 @@ func TestClientEndpoint_UpdateStatus_HeartbeatRecovery(t *testing.T) {
 	node := mock.Node()
 	node.Status = structs.NodeStatusDown
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1029,9 +1018,9 @@ func TestClientEndpoint_UpdateStatus_HeartbeatRecovery(t *testing.T) {
 
 	// Update the status
 	dereg := &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusInit,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusInit,
+		Region: "global",
 	}
 	var resp2 structs.NodeUpdateResponse
 	require.NoError(msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", dereg, &resp2))
@@ -1073,8 +1062,8 @@ func TestClientEndpoint_Register_GetEvals(t *testing.T) {
 	node := mock.Node()
 	node.Status = structs.NodeStatusReady
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1119,9 +1108,9 @@ func TestClientEndpoint_Register_GetEvals(t *testing.T) {
 
 	// Transition it to down and then ready
 	req := &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusDown,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusDown,
+		Region: "global",
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", req, &resp); err != nil {
 		t.Fatalf("err: %v", err)
@@ -1132,9 +1121,9 @@ func TestClientEndpoint_Register_GetEvals(t *testing.T) {
 	}
 
 	req = &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusReady,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusReady,
+		Region: "global",
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", req, &resp); err != nil {
 		t.Fatalf("err: %v", err)
@@ -1164,8 +1153,8 @@ func TestClientEndpoint_UpdateStatus_GetEvals(t *testing.T) {
 	node := mock.Node()
 	node.Status = structs.NodeStatusInit
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1182,9 +1171,9 @@ func TestClientEndpoint_UpdateStatus_GetEvals(t *testing.T) {
 
 	// Update the status
 	update := &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusReady,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusReady,
+		Region: "global",
 	}
 	var resp2 structs.NodeUpdateResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", update, &resp2); err != nil {
@@ -1264,8 +1253,8 @@ func TestClientEndpoint_UpdateStatus_HeartbeatOnly(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1288,9 +1277,9 @@ func TestClientEndpoint_UpdateStatus_HeartbeatOnly(t *testing.T) {
 
 	// Update the status, static state
 	dereg := &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       node.Status,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: node.Status,
+		Region: "global",
 	}
 	var resp2 structs.NodeUpdateResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", dereg, &resp2); err != nil {
@@ -1325,8 +1314,8 @@ func TestClientEndpoint_UpdateStatus_HeartbeatOnly_Advertise(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1380,9 +1369,9 @@ func TestNode_UpdateStatus_ServiceRegistrations(t *testing.T) {
 	// Generate and trigger a node down status update. This mimics what happens
 	// when the node fails its heart-beating.
 	args := structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusDown,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusDown,
+		Region: "global",
 	}
 
 	var reply structs.NodeUpdateResponse
@@ -1416,8 +1405,8 @@ func TestClientEndpoint_UpdateDrain(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1426,9 +1415,7 @@ func TestClientEndpoint_UpdateDrain(t *testing.T) {
 
 	beforeUpdate := time.Now()
 	strategy := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: 10 * time.Second,
-		},
+		Deadline: 10 * time.Second,
 	}
 
 	// Update the status
@@ -1436,7 +1423,7 @@ func TestClientEndpoint_UpdateDrain(t *testing.T) {
 		NodeID:        node.ID,
 		DrainStrategy: strategy,
 		Meta:          map[string]string{"message": "this node is not needed"},
-		WriteRequest:  structs.WriteRequest{Region: "global"},
+		Region:        "global",
 	}
 	var resp2 structs.NodeDrainUpdateResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", dereg, &resp2))
@@ -1534,8 +1521,8 @@ func TestClientEndpoint_UpdatedDrainAndCompleted(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1543,9 +1530,7 @@ func TestClientEndpoint_UpdatedDrainAndCompleted(t *testing.T) {
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.Register", reg, &resp))
 
 	strategy := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: 10 * time.Second,
-		},
+		Deadline: 10 * time.Second,
 	}
 
 	// Update the status
@@ -1555,7 +1540,7 @@ func TestClientEndpoint_UpdatedDrainAndCompleted(t *testing.T) {
 		Meta: map[string]string{
 			"message": "first drain",
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var resp2 structs.NodeDrainUpdateResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", dereg, &resp2))
@@ -1638,8 +1623,8 @@ func TestClientEndpoint_UpdatedDrainNoop(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1650,14 +1635,12 @@ func TestClientEndpoint_UpdatedDrainNoop(t *testing.T) {
 	dereg := &structs.NodeUpdateDrainRequest{
 		NodeID: node.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 10 * time.Second,
-			},
+			Deadline: 10 * time.Second,
 		},
 		Meta: map[string]string{
 			"message": "drain",
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var drainResp structs.NodeDrainUpdateResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", dereg, &drainResp))
@@ -1723,11 +1706,9 @@ func TestClientEndpoint_UpdateDrain_ACL(t *testing.T) {
 	dereg := &structs.NodeUpdateDrainRequest{
 		NodeID: node.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 10 * time.Second,
-			},
+			Deadline: 10 * time.Second,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	{
 		var resp structs.NodeDrainUpdateResponse
@@ -1781,8 +1762,8 @@ func TestClientEndpoint_Drain_Down(t *testing.T) {
 	// Register a node
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 	// Fetch the response
 	var resp structs.NodeUpdateResponse
@@ -1793,11 +1774,9 @@ func TestClientEndpoint_Drain_Down(t *testing.T) {
 	job := mock.Job()
 	job.TaskGroups[0].Count = 1
 	jobReq := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.Register", jobReq, &jobResp))
 
@@ -1806,11 +1785,9 @@ func TestClientEndpoint_Drain_Down(t *testing.T) {
 	job1 := mock.SystemJob()
 	job1.TaskGroups[0].Count = 1
 	jobReq1 := &structs.JobRegisterRequest{
-		Job: job1,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job1.Namespace,
-		},
+		Job:       job1,
+		Region:    "global",
+		Namespace: job1.Namespace,
 	}
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.Register", jobReq1, &jobResp1))
 
@@ -1834,20 +1811,18 @@ func TestClientEndpoint_Drain_Down(t *testing.T) {
 	dereg := &structs.NodeUpdateDrainRequest{
 		NodeID: node.ID,
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: -1 * time.Second,
-			},
+			Deadline: -1 * time.Second,
 		},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var resp2 structs.NodeDrainUpdateResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", dereg, &resp2))
 
 	// Mark the node as down
 	req := &structs.NodeUpdateStatusRequest{
-		NodeID:       node.ID,
-		Status:       structs.NodeStatusDown,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: node.ID,
+		Status: structs.NodeStatusDown,
+		Region: "global",
 	}
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", req, &resp))
 
@@ -1912,8 +1887,8 @@ func TestClientEndpoint_UpdateEligibility(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1922,9 +1897,9 @@ func TestClientEndpoint_UpdateEligibility(t *testing.T) {
 
 	// Update the eligibility
 	elig := &structs.NodeUpdateEligibilityRequest{
-		NodeID:       node.ID,
-		Eligibility:  structs.NodeSchedulingIneligible,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID:      node.ID,
+		Eligibility: structs.NodeSchedulingIneligible,
+		Region:      "global",
 	}
 	var resp2 structs.NodeEligibilityUpdateResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.UpdateEligibility", elig, &resp2))
@@ -1979,9 +1954,9 @@ func TestClientEndpoint_UpdateEligibility_ACL(t *testing.T) {
 
 	// Update the status without a token and expect failure
 	dereg := &structs.NodeUpdateEligibilityRequest{
-		NodeID:       node.ID,
-		Eligibility:  structs.NodeSchedulingIneligible,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID:      node.ID,
+		Eligibility: structs.NodeSchedulingIneligible,
+		Region:      "global",
 	}
 	{
 		var resp structs.NodeEligibilityUpdateResponse
@@ -2025,8 +2000,8 @@ func TestClientEndpoint_GetNode(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -2039,8 +2014,8 @@ func TestClientEndpoint_GetNode(t *testing.T) {
 
 	// Lookup the node
 	get := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: node.ID,
+		Region: "global",
 	}
 	var resp2 structs.SingleNodeResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.GetNode", get, &resp2); err != nil {
@@ -2101,8 +2076,8 @@ func TestClientEndpoint_GetNode_ACL(t *testing.T) {
 
 	// Lookup the node without a token and expect failure
 	req := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: node.ID,
+		Region: "global",
 	}
 	{
 		var resp structs.SingleNodeResponse
@@ -2174,11 +2149,9 @@ func TestClientEndpoint_GetNode_Blocking(t *testing.T) {
 
 	// Lookup the node
 	req := &structs.NodeSpecificRequest{
-		NodeID: node2.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		NodeID:        node2.ID,
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	var resp structs.SingleNodeResponse
 	start := time.Now()
@@ -2259,8 +2232,8 @@ func TestClientEndpoint_GetAllocs(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -2283,8 +2256,8 @@ func TestClientEndpoint_GetAllocs(t *testing.T) {
 
 	// Lookup the allocs
 	get := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: node.ID,
+		Region: "global",
 	}
 	var resp2 structs.NodeAllocsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.GetAllocs", get, &resp2); err != nil {
@@ -2338,9 +2311,7 @@ func TestClientEndpoint_GetAllocs_ACL_Basic(t *testing.T) {
 
 	req := &structs.NodeSpecificRequest{
 		NodeID: node.ID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 
 	// Lookup the node without a token and expect failure
@@ -2429,8 +2400,8 @@ func TestClientEndpoint_GetAllocs_ACL_Namespaces(t *testing.T) {
 
 	// Lookup the node without a token and expect failure
 	req := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: node.ID,
+		Region: "global",
 	}
 	{
 		var resp structs.NodeAllocsResponse
@@ -2510,9 +2481,9 @@ func TestClientEndpoint_GetClientAllocs(t *testing.T) {
 
 	// Lookup the allocs
 	get := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID:   node.ID,
+		SecretID: node.SecretID,
+		Region:   "global",
 	}
 	var resp2 structs.NodeClientAllocsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.GetClientAllocs", get, &resp2); err != nil {
@@ -2573,8 +2544,8 @@ func TestClientEndpoint_GetClientAllocs_Blocking(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -2602,13 +2573,11 @@ func TestClientEndpoint_GetClientAllocs_Blocking(t *testing.T) {
 
 	// Lookup the allocs in a blocking query
 	req := &structs.NodeSpecificRequest{
-		NodeID:   node.ID,
-		SecretID: node.SecretID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 50,
-			MaxQueryTime:  time.Second,
-		},
+		NodeID:        node.ID,
+		SecretID:      node.SecretID,
+		Region:        "global",
+		MinQueryIndex: 50,
+		MaxQueryTime:  time.Second,
 	}
 	var resp2 structs.NodeClientAllocsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.GetClientAllocs", req, &resp2); err != nil {
@@ -2696,8 +2665,8 @@ func TestClientEndpoint_GetClientAllocs_Blocking_GC(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -2720,13 +2689,11 @@ func TestClientEndpoint_GetClientAllocs_Blocking_GC(t *testing.T) {
 
 	// Lookup the allocs in a blocking query
 	req := &structs.NodeSpecificRequest{
-		NodeID:   node.ID,
-		SecretID: node.SecretID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 50,
-			MaxQueryTime:  time.Second,
-		},
+		NodeID:        node.ID,
+		SecretID:      node.SecretID,
+		Region:        "global",
+		MinQueryIndex: 50,
+		MaxQueryTime:  time.Second,
 	}
 	var resp2 structs.NodeClientAllocsResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Node.GetClientAllocs", req, &resp2))
@@ -2773,8 +2740,8 @@ func TestClientEndpoint_GetClientAllocs_WithoutMigrateTokens(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -2799,9 +2766,9 @@ func TestClientEndpoint_GetClientAllocs_WithoutMigrateTokens(t *testing.T) {
 
 	// Lookup the allocs
 	get := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID:   node.ID,
+		SecretID: node.SecretID,
+		Region:   "global",
 	}
 	var resp2 structs.NodeClientAllocsResponse
 
@@ -2825,8 +2792,8 @@ func TestClientEndpoint_GetAllocs_Blocking(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -2852,12 +2819,10 @@ func TestClientEndpoint_GetAllocs_Blocking(t *testing.T) {
 
 	// Lookup the allocs in a blocking query
 	req := &structs.NodeSpecificRequest{
-		NodeID: node.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 50,
-			MaxQueryTime:  time.Second,
-		},
+		NodeID:        node.ID,
+		Region:        "global",
+		MinQueryIndex: 50,
+		MaxQueryTime:  time.Second,
 	}
 	var resp2 structs.NodeAllocsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.GetAllocs", req, &resp2); err != nil {
@@ -2925,8 +2890,8 @@ func TestClientEndpoint_UpdateAlloc(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -2971,8 +2936,8 @@ func TestClientEndpoint_UpdateAlloc(t *testing.T) {
 
 	// Update the alloc
 	update := &structs.AllocUpdateRequest{
-		Alloc:        []*structs.Allocation{clientAlloc1, clientAlloc2},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Alloc:  []*structs.Allocation{clientAlloc1, clientAlloc2},
+		Region: "global",
 	}
 	var resp2 structs.NodeAllocsResponse
 	start := time.Now()
@@ -3016,8 +2981,8 @@ func TestClientEndpoint_UpdateAlloc_NodeNotReady(t *testing.T) {
 	// Register node.
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 	var resp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec, "Node.Register", reg, &resp)
@@ -3051,8 +3016,8 @@ func TestClientEndpoint_UpdateAlloc_NodeNotReady(t *testing.T) {
 	updatedAlloc.ClientStatus = structs.AllocClientStatusFailed
 
 	allocUpdateReq := &structs.AllocUpdateRequest{
-		Alloc:        []*structs.Allocation{updatedAlloc},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Alloc:  []*structs.Allocation{updatedAlloc},
+		Region: "global",
 	}
 	var allocUpdateResp structs.NodeAllocsResponse
 	err = msgpackrpc.CallWithCodec(codec, "Node.UpdateAlloc", allocUpdateReq, &allocUpdateResp)
@@ -3093,8 +3058,8 @@ func TestClientEndpoint_BatchUpdate(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -3151,8 +3116,8 @@ func TestClientEndpoint_UpdateAlloc_Vault(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -3196,8 +3161,8 @@ func TestClientEndpoint_UpdateAlloc_Vault(t *testing.T) {
 
 	// Update the alloc
 	update := &structs.AllocUpdateRequest{
-		Alloc:        []*structs.Allocation{clientAlloc},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Alloc:  []*structs.Allocation{clientAlloc},
+		Region: "global",
 	}
 	var resp2 structs.NodeAllocsResponse
 	start := time.Now()
@@ -3454,8 +3419,8 @@ func TestClientEndpoint_Evaluate(t *testing.T) {
 
 	// Re-evaluate
 	req := &structs.NodeEvaluateRequest{
-		NodeID:       alloc.NodeID,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: alloc.NodeID,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -3540,8 +3505,8 @@ func TestClientEndpoint_Evaluate_ACL(t *testing.T) {
 
 	// Re-evaluate without a token and expect failure
 	req := &structs.NodeEvaluateRequest{
-		NodeID:       alloc.NodeID,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID: alloc.NodeID,
+		Region: "global",
 	}
 	{
 		var resp structs.NodeUpdateResponse
@@ -3592,8 +3557,8 @@ func TestClientEndpoint_ListNodes(t *testing.T) {
 		},
 	}
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -3606,7 +3571,7 @@ func TestClientEndpoint_ListNodes(t *testing.T) {
 
 	// Lookup the node
 	get := &structs.NodeListRequest{
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 	var resp2 structs.NodeListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.List", get, &resp2); err != nil {
@@ -3628,7 +3593,7 @@ func TestClientEndpoint_ListNodes(t *testing.T) {
 
 	// Lookup the node with prefix
 	get = &structs.NodeListRequest{
-		QueryOptions: structs.QueryOptions{Region: "global", Prefix: node.ID[:4]},
+		Region: "global", Prefix: node.ID[:4],
 	}
 	var resp3 structs.NodeListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.List", get, &resp3); err != nil {
@@ -3657,8 +3622,8 @@ func TestClientEndpoint_ListNodes_Fields(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	reg := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -3669,7 +3634,7 @@ func TestClientEndpoint_ListNodes_Fields(t *testing.T) {
 
 	// Lookup the node with fields
 	get := &structs.NodeListRequest{
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Region: "global",
 		Fields: &structs.NodeStubFields{
 			Resources: true,
 		},
@@ -3703,7 +3668,7 @@ func TestClientEndpoint_ListNodes_ACL(t *testing.T) {
 
 	// Lookup the node without a token and expect failure
 	req := &structs.NodeListRequest{
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 	{
 		var resp structs.NodeListResponse
@@ -3761,10 +3726,8 @@ func TestClientEndpoint_ListNodes_Blocking(t *testing.T) {
 	defer timer.Stop()
 
 	req := &structs.NodeListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 1,
-		},
+		Region:        "global",
+		MinQueryIndex: 1,
 	}
 	start := time.Now()
 	var resp structs.NodeListResponse
@@ -3789,9 +3752,7 @@ func TestClientEndpoint_ListNodes_Blocking(t *testing.T) {
 	// Node drain updates trigger watches.
 	time.AfterFunc(100*time.Millisecond, func() {
 		s := &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline: 10 * time.Second,
-			},
+			Deadline: 10 * time.Second,
 		}
 		errCh <- state.UpdateNodeDrain(structs.MsgTypeTestSetup, 3, node.ID, s, false, 0, nil, nil, "")
 	})
@@ -3898,9 +3859,7 @@ func TestClientEndpoint_DeriveVaultToken_Bad(t *testing.T) {
 		SecretID: uuid.Generate(),
 		AllocID:  alloc.ID,
 		Tasks:    tasks,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:   "global",
 	}
 
 	var resp structs.DeriveVaultTokenResponse
@@ -4005,9 +3964,7 @@ func TestClientEndpoint_DeriveVaultToken(t *testing.T) {
 		SecretID: node.SecretID,
 		AllocID:  alloc.ID,
 		Tasks:    tasks,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:   "global",
 	}
 
 	var resp structs.DeriveVaultTokenResponse
@@ -4089,9 +4046,7 @@ func TestClientEndpoint_DeriveVaultToken_VaultError(t *testing.T) {
 		SecretID: node.SecretID,
 		AllocID:  alloc.ID,
 		Tasks:    tasks,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:   "global",
 	}
 
 	var resp structs.DeriveVaultTokenResponse
@@ -4196,7 +4151,7 @@ func TestClientEndpoint_DeriveSIToken(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	// Set allow unauthenticated (no operator token required)
-	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
+	s1.config.ConsulConfig.AllowUnauthenticated = new(true)
 
 	// Create the node
 	node := mock.Node()
@@ -4213,11 +4168,11 @@ func TestClientEndpoint_DeriveSIToken(t *testing.T) {
 	r.NoError(err)
 
 	request := &structs.DeriveSITokenRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Tasks:        []string{sidecarTask.Name},
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID:   node.ID,
+		SecretID: node.SecretID,
+		AllocID:  alloc.ID,
+		Tasks:    []string{sidecarTask.Name},
+		Region:   "global",
 	}
 
 	var response structs.DeriveSITokenResponse
@@ -4248,7 +4203,7 @@ func TestClientEndpoint_DeriveSIToken_NotConnectTask(t *testing.T) {
 	state := s1.fsm.State()
 	codec := rpcClient(t, s1)
 	testutil.WaitForLeader(t, s1.RPC)
-	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
+	s1.config.ConsulConfig.AllowUnauthenticated = new(true)
 
 	node := mock.Node()
 	must.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 2, node))
@@ -4261,11 +4216,11 @@ func TestClientEndpoint_DeriveSIToken_NotConnectTask(t *testing.T) {
 	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
 
 	request := &structs.DeriveSITokenRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Tasks:        []string{sidecarTask.Name, plainTask.Name},
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID:   node.ID,
+		SecretID: node.SecretID,
+		AllocID:  alloc.ID,
+		Tasks:    []string{sidecarTask.Name, plainTask.Name},
+		Region:   "global",
 	}
 	var response structs.DeriveSITokenResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveSIToken", request, &response))
@@ -4288,7 +4243,7 @@ func TestClientEndpoint_DeriveSIToken_ConsulError(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	// Set allow unauthenticated (no operator token required)
-	s1.config.ConsulConfig.AllowUnauthenticated = pointer.Of(true)
+	s1.config.ConsulConfig.AllowUnauthenticated = new(true)
 
 	// Create the node
 	node := mock.Node()
@@ -4311,11 +4266,11 @@ func TestClientEndpoint_DeriveSIToken_ConsulError(t *testing.T) {
 	r.NoError(err)
 
 	request := &structs.DeriveSITokenRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Tasks:        []string{sidecarTask.Name},
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID:   node.ID,
+		SecretID: node.SecretID,
+		AllocID:  alloc.ID,
+		Tasks:    []string{sidecarTask.Name},
+		Region:   "global",
 	}
 
 	var response structs.DeriveSITokenResponse
@@ -4360,11 +4315,11 @@ func TestClientEndpoint_RenewWorkloadIdentities(t *testing.T) {
 	node, alloc := testRenewalAlloc(t, s1)
 	ref := structs.WorkloadIdentityRef{TaskName: "web", IdentityName: "vault_default"}
 	req := &structs.RenewWorkloadIdentitiesRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Identities:   []*structs.WorkloadIdentityRef{&ref},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID:     node.ID,
+		SecretID:   node.SecretID,
+		AllocID:    alloc.ID,
+		Identities: []*structs.WorkloadIdentityRef{&ref},
+		Region:     "global",
 	}
 
 	var resp structs.RenewWorkloadIdentitiesResponse
@@ -4405,11 +4360,11 @@ func TestClientEndpoint_RenewWorkloadIdentities_NewKey(t *testing.T) {
 	must.NoError(t, err)
 
 	req := &structs.RenewWorkloadIdentitiesRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Identities:   []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID:     node.ID,
+		SecretID:   node.SecretID,
+		AllocID:    alloc.ID,
+		Identities: []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+		Region:     "global",
 	}
 	var resp structs.RenewWorkloadIdentitiesResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", req, &resp))
@@ -4503,11 +4458,11 @@ func TestClientEndpoint_RenewWorkloadIdentities_Rejected(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.RenewWorkloadIdentitiesRequest{
-				NodeID:       node.ID,
-				SecretID:     node.SecretID,
-				AllocID:      alloc.ID,
-				Identities:   []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				NodeID:     node.ID,
+				SecretID:   node.SecretID,
+				AllocID:    alloc.ID,
+				Identities: []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+				Region:     "global",
 			}
 			tc.mutate(req)
 
@@ -4543,8 +4498,8 @@ func TestClientEndpoint_EmitEvents(t *testing.T) {
 
 	nodeEvents := map[string][]*structs.NodeEvent{node.ID: {nodeEvent}}
 	req := structs.EmitNodeEventsRequest{
-		NodeEvents:   nodeEvents,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeEvents: nodeEvents,
+		Region:     "global",
 	}
 
 	var resp structs.GenericResponse
@@ -4709,8 +4664,8 @@ func TestClientEndpoint_UpdateAlloc_Evals_ByTrigger(t *testing.T) {
 			// Create the register request
 			node := mock.Node()
 			reg := &structs.NodeRegisterRequest{
-				Node:         node,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Node:   node,
+				Region: "global",
 			}
 
 			// Fetch the response
@@ -4751,8 +4706,8 @@ func TestClientEndpoint_UpdateAlloc_Evals_ByTrigger(t *testing.T) {
 			}
 
 			updateReq := &structs.AllocUpdateRequest{
-				Alloc:        []*structs.Allocation{clientAlloc},
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Alloc:  []*structs.Allocation{clientAlloc},
+				Region: "global",
 			}
 
 			var nodeAllocResp structs.NodeAllocsResponse
@@ -4929,12 +4884,10 @@ func TestNode_List_PaginationFiltering(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.NodeListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Filter:    tc.filter,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-				},
+				Region:    "global",
+				Filter:    tc.filter,
+				PerPage:   tc.pageSize,
+				NextToken: tc.nextToken,
 			}
 			req.AuthToken = aclToken
 			var resp structs.NodeListResponse

@@ -62,7 +62,7 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 	}
 
 	var service api.Service
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -121,7 +121,7 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 	// to iterate over them and merge them.
 	if metaO := listVal.Filter("meta"); len(metaO.Items) > 0 {
 		for _, o := range metaO.Elem().Items {
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, o.Val); err != nil {
 				return nil, err
 			}
@@ -135,7 +135,7 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 	// to iterate over them and merge them.
 	if metaO := listVal.Filter("canary_meta"); len(metaO.Items) > 0 {
 		for _, o := range metaO.Elem().Items {
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, o.Val); err != nil {
 				return nil, err
 			}
@@ -149,7 +149,7 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 	// to iterate over them and merge them.
 	if taO := listVal.Filter("tagged_addresses"); len(taO.Items) > 0 {
 		for _, o := range taO.Elem().Items {
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, o.Val); err != nil {
 				return nil, err
 			}
@@ -175,7 +175,7 @@ func parseConnect(co *ast.ObjectItem) (*api.ConsulConnect, error) {
 	}
 
 	var connect api.ConsulConnect
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, co.Val); err != nil {
 		return nil, err
 	}
@@ -249,7 +249,7 @@ func parseGateway(o *ast.ObjectItem) (*api.ConsulGateway, error) {
 	}
 
 	var gateway api.ConsulGateway
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -349,7 +349,7 @@ func parseGatewayProxy(o *ast.ObjectItem) (*api.ConsulGatewayProxy, error) {
 	}
 
 	var proxy api.ConsulGatewayProxy
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -404,7 +404,7 @@ func parseGatewayProxy(o *ast.ObjectItem) (*api.ConsulGatewayProxy, error) {
 	if co := listVal.Filter("config"); len(co.Items) > 1 {
 		return nil, fmt.Errorf("only 1 meta object supported")
 	} else if len(co.Items) == 1 {
-		var mSlice []map[string]interface{}
+		var mSlice []map[string]any
 		if err := hcl.DecodeObject(&mSlice, co.Items[0].Val); err != nil {
 			return nil, err
 		}
@@ -436,7 +436,7 @@ func parseConsulIngressService(o *ast.ObjectItem) (*api.ConsulIngressService, er
 	}
 
 	var service api.ConsulIngressService
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -469,7 +469,7 @@ func parseConsulLinkedService(o *ast.ObjectItem) (*api.ConsulLinkedService, erro
 	}
 
 	var service api.ConsulLinkedService
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -500,7 +500,7 @@ func parseConsulIngressListener(o *ast.ObjectItem) (*api.ConsulIngressListener, 
 	}
 
 	var listener api.ConsulIngressListener
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -554,7 +554,7 @@ func parseConsulGatewayTLS(o *ast.ObjectItem) (*api.ConsulGatewayTLSConfig, erro
 	}
 
 	var tls api.ConsulGatewayTLSConfig
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -584,7 +584,7 @@ func parseIngressConfigEntry(o *ast.ObjectItem) (*api.ConsulIngressConfigEntry, 
 	}
 
 	var ingress api.ConsulIngressConfigEntry
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -675,7 +675,7 @@ func parseSidecarService(o *ast.ObjectItem) (*api.ConsulSidecarService, error) {
 	}
 
 	var sidecar api.ConsulSidecarService
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -739,12 +739,12 @@ func parseSidecarTask(item *ast.ObjectItem) (*api.SidecarTask, error) {
 	}
 
 	// Parse ShutdownDelay separatly to get pointer
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, item.Val); err != nil {
 		return nil, err
 	}
 
-	m = map[string]interface{}{
+	m = map[string]any{
 		"shutdown_delay": m["shutdown_delay"],
 	}
 
@@ -777,7 +777,7 @@ func parseProxy(o *ast.ObjectItem) (*api.ConsulProxy, error) {
 	}
 
 	var proxy api.ConsulProxy
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return nil, err
 	}
@@ -831,7 +831,7 @@ func parseProxy(o *ast.ObjectItem) (*api.ConsulProxy, error) {
 	if o := listVal.Filter("config"); len(o.Items) > 1 {
 		return nil, fmt.Errorf("only 1 meta object supported")
 	} else if len(o.Items) == 1 {
-		var mSlice []map[string]interface{}
+		var mSlice []map[string]any
 		if err := hcl.DecodeObject(&mSlice, o.Items[0].Val); err != nil {
 			return nil, err
 		}
@@ -900,7 +900,7 @@ func parseExposePath(epo *ast.ObjectItem) (*api.ConsulExposePath, error) {
 	}
 
 	var path api.ConsulExposePath
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, epo.Val); err != nil {
 		return nil, err
 	}
@@ -937,7 +937,7 @@ func parseUpstream(uo *ast.ObjectItem) (*api.ConsulUpstream, error) {
 	}
 
 	var upstream api.ConsulUpstream
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, uo.Val); err != nil {
 		return nil, err
 	}
@@ -989,7 +989,7 @@ func parseMeshGateway(gwo *ast.ObjectItem) (*api.ConsulMeshGateway, error) {
 		return nil, multierror.Prefix(err, "mesh_gateway ->")
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, gwo.Val); err != nil {
 		return nil, err
 	}
@@ -1036,7 +1036,7 @@ func parseChecks(service *api.Service, checkObjs *ast.ObjectList) error {
 		}
 
 		var check api.ServiceCheck
-		var cm map[string]interface{}
+		var cm map[string]any
 		if err := hcl.DecodeObject(&cm, co.Val); err != nil {
 			return err
 		}
@@ -1044,14 +1044,14 @@ func parseChecks(service *api.Service, checkObjs *ast.ObjectList) error {
 		// HCL allows repeating blocks so merge 'header' into a single
 		// map[string][]string.
 		if headerI, ok := cm["header"]; ok {
-			headerRaw, ok := headerI.([]map[string]interface{})
+			headerRaw, ok := headerI.([]map[string]any)
 			if !ok {
 				return fmt.Errorf("check -> header -> expected a []map[string][]string but found %T", headerI)
 			}
 			m := map[string][]string{}
 			for _, rawm := range headerRaw {
 				for k, vI := range rawm {
-					vs, ok := vI.([]interface{})
+					vs, ok := vI.([]any)
 					if !ok {
 						return fmt.Errorf("check -> header -> %q expected a []string but found %T", k, vI)
 					}
@@ -1122,7 +1122,7 @@ func parseCheckRestart(cro *ast.ObjectItem) (*api.CheckRestart, error) {
 	}
 
 	var checkRestart api.CheckRestart
-	var crm map[string]interface{}
+	var crm map[string]any
 	if err := hcl.DecodeObject(&crm, cro.Val); err != nil {
 		return nil, err
 	}

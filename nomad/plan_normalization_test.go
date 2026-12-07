@@ -37,27 +37,25 @@ func TestPlanNormalize(t *testing.T) {
 	mockAlloc.Job = nil
 
 	mockUpdatedAllocSlice := make([]*structs.Allocation, numUpdatedAllocs)
-	for i := 0; i < numUpdatedAllocs; i++ {
+	for range numUpdatedAllocs {
 		mockUpdatedAllocSlice = append(mockUpdatedAllocSlice, mockAlloc)
 	}
 
 	now := time.Now().UTC().UnixNano()
 	mockStoppedAllocSlice := make([]*structs.AllocationDiff, numStoppedAllocs)
-	for i := 0; i < numStoppedAllocs; i++ {
+	for range numStoppedAllocs {
 		mockStoppedAllocSlice = append(mockStoppedAllocSlice, normalizeStoppedAlloc(mockAlloc, now))
 	}
 
 	mockPreemptionAllocSlice := make([]*structs.AllocationDiff, numPreemptedAllocs)
-	for i := 0; i < numPreemptedAllocs; i++ {
+	for range numPreemptedAllocs {
 		mockPreemptionAllocSlice = append(mockPreemptionAllocSlice, normalizePreemptedAlloc(mockAlloc, now))
 	}
 
 	// Create a plan result
 	applyPlanLogEntry := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			AllocsUpdated: mockUpdatedAllocSlice,
-			AllocsStopped: mockStoppedAllocSlice,
-		},
+		AllocsUpdated:   mockUpdatedAllocSlice,
+		AllocsStopped:   mockStoppedAllocSlice,
 		AllocsPreempted: mockPreemptionAllocSlice,
 	}
 

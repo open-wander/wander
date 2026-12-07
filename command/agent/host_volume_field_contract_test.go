@@ -237,9 +237,9 @@ func TestHostVolumeFields_RegisterModel(t *testing.T) {
 
 		// The read reply has exactly the keys of the model, nothing omitted.
 		var names []string
-		typ := reflect.TypeOf(structs.DynamicHostVolume{})
-		for i := range typ.NumField() {
-			names = append(names, typ.Field(i).Name)
+		typ := reflect.TypeFor[structs.DynamicHostVolume]()
+		for field := range typ.Fields() {
+			names = append(names, field.Name)
 		}
 		keys := make([]string, 0, len(got.read))
 		for k := range got.read {

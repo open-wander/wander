@@ -40,7 +40,7 @@ func TestACLPolicyDeleteCommand(t *testing.T) {
 	must.NoError(t, state.UpsertACLPolicies(structs.MsgTypeTestSetup, 1000, []*structs.ACLPolicy{policy}))
 
 	ui := cli.NewMockUi()
-	cmd := &ACLPolicyDeleteCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLPolicyDeleteCommand{Ui: ui, flagAddress: url}
 
 	// Delete the policy without a valid token fails
 	invalidToken := mock.ACLToken()

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	multierror "github.com/hashicorp/go-multierror"
@@ -22,7 +23,8 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/helper"
 	"github.com/posener/complete"
-	"golang.org/x/exp/slices"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // Detect characters that are not valid identifiers to emit a warning when they
@@ -450,7 +452,7 @@ func parseVariableSpec(input []byte, verbose func(string)) (*api.Variable, error
 // parseVariableSpecImpl parses the variable taking as input the AST tree
 func parseVariableSpecImpl(result *api.Variable, list *ast.ObjectList) error {
 	// Decode the full thing into a map[string]interface for ease
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, list); err != nil {
 		return err
 	}
@@ -476,7 +478,7 @@ func parseVariableSpecImpl(result *api.Variable, list *ast.ObjectList) error {
 				return fmt.Errorf("%s must be integer; got (%T) %[2]v", index, value)
 			}
 			idx := uint64(vInt) // #nosec G115 -- operator-supplied check index decoded as an int; a negative value wraps and the server rejects the mismatched check-index
-			n := strings.ReplaceAll(strings.Title(strings.ReplaceAll(index, "_", " ")), " ", "")
+			n := strings.ReplaceAll(cases.Title(language.Und, cases.NoLower).String(strings.ReplaceAll(index, "_", " ")), " ", "")
 			m[n] = idx
 			delete(m, index)
 		}
@@ -488,7 +490,7 @@ func parseVariableSpecImpl(result *api.Variable, list *ast.ObjectList) error {
 			if !ok {
 				return fmt.Errorf("%s must be a int64; got a (%T) %[2]v", index, value)
 			}
-			n := strings.ReplaceAll(strings.Title(strings.ReplaceAll(index, "_", " ")), " ", "")
+			n := strings.ReplaceAll(cases.Title(language.Und, cases.NoLower).String(strings.ReplaceAll(index, "_", " ")), " ", "")
 			m[n] = vInt
 			delete(m, index)
 		}
@@ -517,7 +519,7 @@ func sanitizePath(s string) string {
 
 // parseArgsData parses the given args in the format key=value into a map of
 // the provided arguments. The given reader can also supply key=value pairs.
-func parseArgsData(stdin io.Reader, args []string) (map[string]interface{}, error) {
+func parseArgsData(stdin io.Reader, args []string) (map[string]any, error) {
 	builder := &KVBuilder{Stdin: stdin}
 	if err := builder.Add(args...); err != nil {
 		return nil, err
@@ -587,7 +589,7 @@ func formatInvalidVarKeyChars(invalid []string) string {
 
 	// Sort the characters for output
 	charList := make([]string, 0, chars.Size())
-	for _, k := range chars.List() {
+	for _, k := range chars.Slice() {
 		// Use %s instead of %q to avoid escaping characters.
 		charList = append(charList, fmt.Sprintf(`"%s"`, k))
 	}

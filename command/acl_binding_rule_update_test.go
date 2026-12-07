@@ -33,10 +33,8 @@ func TestACLBindingRuleUpdateCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLBindingRuleUpdateCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Try calling the command without setting an ACL binding rule ID arg.

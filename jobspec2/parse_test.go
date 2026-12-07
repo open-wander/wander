@@ -11,7 +11,6 @@ import (
 
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/jobspec"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
@@ -768,22 +767,22 @@ job "job-webserver" {
 		{
 			"prod",
 			&api.Job{
-				ID:          pointer.Of("job-webserver"),
-				Name:        pointer.Of("job-webserver"),
+				ID:          new("job-webserver"),
+				Name:        new("job-webserver"),
 				Datacenters: []string{"prod-dc1", "prod-dc2"},
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  pointer.Of("group-webserver"),
-						Count: pointer.Of(20),
+						Name:  new("group-webserver"),
+						Count: new(20),
 
 						Tasks: []*api.Task{
 							{
 								Name:   "server",
 								Driver: "docker",
 
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "hashicorp/http-echo",
-									"args":  []interface{}{"-text", "Hello from prod"},
+									"args":  []any{"-text", "Hello from prod"},
 								},
 							},
 						},
@@ -794,22 +793,22 @@ job "job-webserver" {
 		{
 			"staging",
 			&api.Job{
-				ID:          pointer.Of("job-webserver"),
-				Name:        pointer.Of("job-webserver"),
+				ID:          new("job-webserver"),
+				Name:        new("job-webserver"),
 				Datacenters: []string{"dc1"},
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  pointer.Of("group-webserver"),
-						Count: pointer.Of(3),
+						Name:  new("group-webserver"),
+						Count: new(3),
 
 						Tasks: []*api.Task{
 							{
 								Name:   "server",
 								Driver: "docker",
 
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "hashicorp/http-echo",
-									"args":  []interface{}{"-text", "Hello from staging"},
+									"args":  []any{"-text", "Hello from staging"},
 								},
 							},
 						},
@@ -820,22 +819,22 @@ job "job-webserver" {
 		{
 			"unknown",
 			&api.Job{
-				ID:          pointer.Of("job-webserver"),
-				Name:        pointer.Of("job-webserver"),
+				ID:          new("job-webserver"),
+				Name:        new("job-webserver"),
 				Datacenters: []string{},
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  pointer.Of("group-webserver"),
-						Count: pointer.Of(0),
+						Name:  new("group-webserver"),
+						Count: new(0),
 
 						Tasks: []*api.Task{
 							{
 								Name:   "server",
 								Driver: "docker",
 
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "hashicorp/http-echo",
-									"args":  []interface{}{"-text", "Hello from unknown"},
+									"args":  []any{"-text", "Hello from unknown"},
 								},
 							},
 						},
@@ -1129,11 +1128,11 @@ func TestParseServiceCheck(t *testing.T) {
 	require.NoError(t, err)
 
 	expectedJob := &api.Job{
-		ID:   pointer.Of("group_service_check_script"),
-		Name: pointer.Of("group_service_check_script"),
+		ID:   new("group_service_check_script"),
+		Name: new("group_service_check_script"),
 		TaskGroups: []*api.TaskGroup{
 			{
-				Name: pointer.Of("group"),
+				Name: new("group"),
 				Services: []*api.Service{
 					{
 						Name:      "foo-service",

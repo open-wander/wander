@@ -22,7 +22,7 @@ func TestMonitorCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &MonitorCommand{Meta: Meta{Ui: ui}}
+	cmd := &MonitorCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})

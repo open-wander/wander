@@ -33,7 +33,7 @@ var BuiltinSchedulers = map[string]Factory{
 
 // NewScheduler is used to instantiate and return a new scheduler
 // given the scheduler name, initial state, and planner.
-func NewScheduler(name string, logger log.Logger, eventsCh chan<- interface{}, state State, planner Planner) (Scheduler, error) {
+func NewScheduler(name string, logger log.Logger, eventsCh chan<- any, state State, planner Planner) (Scheduler, error) {
 	// Lookup the factory function
 	factory, ok := BuiltinSchedulers[name]
 	if !ok {
@@ -46,7 +46,7 @@ func NewScheduler(name string, logger log.Logger, eventsCh chan<- interface{}, s
 }
 
 // Factory is used to instantiate a new Scheduler
-type Factory func(log.Logger, chan<- interface{}, State, Planner) Scheduler
+type Factory func(log.Logger, chan<- any, State, Planner) Scheduler
 
 // Scheduler is the top level instance for a scheduler. A scheduler is
 // meant to only encapsulate business logic, pushing the various plumbing

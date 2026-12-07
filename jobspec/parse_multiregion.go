@@ -25,7 +25,7 @@ func parseMultiregion(result *api.Multiregion, list *ast.ObjectList) error {
 
 	// Get our multiregion object and decode it
 	obj := list.Items[0]
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, obj.Val); err != nil {
 		return err
 	}
@@ -82,7 +82,7 @@ func parseMultiregionStrategy(final **api.MultiregionStrategy, list *ast.ObjectL
 		return err
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, obj.Val); err != nil {
 		return err
 	}
@@ -139,7 +139,7 @@ func parseMultiregionRegions(result *api.Multiregion, list *ast.ObjectList) erro
 			return multierror.Prefix(err, fmt.Sprintf("'%s' ->", n))
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, item.Val); err != nil {
 			return err
 		}

@@ -15,7 +15,6 @@ import (
 	"github.com/open-wander/wander/command/agent/host"
 	"github.com/open-wander/wander/command/agent/monitor"
 	"github.com/open-wander/wander/command/agent/pprof"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 
 	metrics "github.com/armon/go-metrics"
@@ -92,16 +91,16 @@ func (a *Agent) monitor(conn io.ReadWriteCloser) {
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 
 	if err := decoder.Decode(&args); err != nil {
-		handleStreamResultError(err, pointer.Of(int64(500)), encoder)
+		handleStreamResultError(err, new(int64(500)), encoder)
 		return
 	}
 
 	// Check acl
 	if aclObj, err := a.c.ResolveToken(args.AuthToken); err != nil {
-		handleStreamResultError(err, pointer.Of(int64(403)), encoder)
+		handleStreamResultError(err, new(int64(403)), encoder)
 		return
 	} else if aclObj != nil && !aclObj.AllowAgentRead() {
-		handleStreamResultError(structs.ErrPermissionDenied, pointer.Of(int64(403)), encoder)
+		handleStreamResultError(structs.ErrPermissionDenied, new(int64(403)), encoder)
 		return
 	}
 
@@ -111,7 +110,7 @@ func (a *Agent) monitor(conn io.ReadWriteCloser) {
 	}
 
 	if logLevel == log.NoLevel {
-		handleStreamResultError(errors.New("Unknown log level"), pointer.Of(int64(400)), encoder)
+		handleStreamResultError(errors.New("Unknown log level"), new(int64(400)), encoder)
 		return
 	}
 
@@ -210,7 +209,7 @@ OUTER:
 	}
 
 	if streamErr != nil {
-		handleStreamResultError(streamErr, pointer.Of(int64(500)), encoder)
+		handleStreamResultError(streamErr, new(int64(500)), encoder)
 		return
 	}
 }

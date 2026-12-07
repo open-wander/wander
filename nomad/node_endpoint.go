@@ -391,7 +391,7 @@ func (n *Node) Deregister(args *structs.NodeDeregisterRequest, reply *structs.No
 		WriteRequest: args.WriteRequest,
 	}
 
-	return n.deregister(repack, reply, func() (interface{}, uint64, error) {
+	return n.deregister(repack, reply, func() (any, uint64, error) {
 		return n.srv.raftApply(structs.NodeDeregisterRequestType, args)
 	})
 }
@@ -412,7 +412,7 @@ func (n *Node) BatchDeregister(args *structs.NodeBatchDeregisterRequest, reply *
 		return fmt.Errorf("missing node IDs for client deregistration")
 	}
 
-	return n.deregister(args, reply, func() (interface{}, uint64, error) {
+	return n.deregister(args, reply, func() (any, uint64, error) {
 		return n.srv.raftApply(structs.NodeBatchDeregisterRequestType, args)
 	})
 }
@@ -420,7 +420,7 @@ func (n *Node) BatchDeregister(args *structs.NodeBatchDeregisterRequest, reply *
 // deregister takes a raftMessage closure, to support both Deregister and BatchDeregister
 func (n *Node) deregister(args *structs.NodeBatchDeregisterRequest,
 	reply *structs.NodeUpdateResponse,
-	raftApplyFn func() (interface{}, uint64, error),
+	raftApplyFn func() (any, uint64, error),
 ) error {
 	// Check request permissions
 	if aclObj, err := n.srv.ResolveACL(args); err != nil {
@@ -1530,9 +1530,9 @@ func (n *Node) batchUpdate(future *structs.BatchFuture, updates []*structs.Alloc
 	}
 	// Prepare the batch update
 	batch := &structs.AllocUpdateRequest{
-		Alloc:        updates,
-		Evals:        trimmedEvals,
-		WriteRequest: structs.WriteRequest{Region: n.srv.config.Region},
+		Alloc:  updates,
+		Evals:  trimmedEvals,
+		Region: n.srv.config.Region,
 	}
 
 	// Commit this update via Raft
@@ -1644,7 +1644,7 @@ func (n *Node) List(args *structs.NodeListRequest,
 			// Build the paginator. This includes the function that is
 			// responsible for appending a node to the nodes array.
 			paginatorImpl, err := paginator.NewPaginator(iter, tokenizer, nil, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					node := raw.(*structs.Node)
 					stub := node.Stub(args.Fields)
 					vols, _, err := nodeHostVolumesForRead(aclObj, state, node.ID, stub.HostVolumes)
@@ -1785,8 +1785,8 @@ func (n *Node) createNodeEvals(node *structs.Node, nodeIndex uint64) ([]string, 
 
 	// Create the Raft transaction
 	update := &structs.EvalUpdateRequest{
-		Evals:        evals,
-		WriteRequest: structs.WriteRequest{Region: n.srv.config.Region},
+		Evals:  evals,
+		Region: n.srv.config.Region,
 	}
 
 	// Commit this evaluation via Raft
@@ -1884,15 +1884,12 @@ func (n *Node) DeriveVaultToken(args *structs.DeriveVaultTokenRequest, reply *st
 	g, ctx := errgroup.WithContext(context.Background())
 
 	// Cap the handlers
-	handlers := len(args.Tasks)
-	if handlers > maxParallelRequestsPerDerive {
-		handlers = maxParallelRequestsPerDerive
-	}
+	handlers := min(len(args.Tasks), maxParallelRequestsPerDerive)
 
 	// Create the Vault Tokens
 	input := make(chan string, handlers)
 	results := make(map[string]*vapi.Secret, len(args.Tasks))
-	for i := 0; i < handlers; i++ {
+	for range handlers {
 		g.Go(func() error {
 			for {
 				select {
@@ -2069,17 +2066,14 @@ func (n *Node) DeriveSIToken(args *structs.DeriveSITokenRequest, reply *structs.
 	g, ctx := errgroup.WithContext(context.Background())
 
 	// Cap the worker threads
-	numWorkers := len(args.Tasks)
-	if numWorkers > maxParallelRequestsPerDerive {
-		numWorkers = maxParallelRequestsPerDerive
-	}
+	numWorkers := min(len(args.Tasks), maxParallelRequestsPerDerive)
 
 	// would like to pull some of this out...
 
 	// Create the SI tokens from a slice of task name + connect service
 	input := make(chan connectTask, numWorkers)
 	results := make(map[string]*structs.SIToken, numWorkers)
-	for i := 0; i < numWorkers; i++ {
+	for range numWorkers {
 		g.Go(func() error {
 			for {
 				select {

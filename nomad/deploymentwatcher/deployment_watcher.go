@@ -11,7 +11,6 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
@@ -29,7 +28,7 @@ var (
 	// allocations part of a deployment to be rescheduled. We create a one off
 	// variable to avoid creating a new object for every request.
 	allowRescheduleTransition = &structs.DesiredTransition{
-		Reschedule: pointer.Of(true),
+		Reschedule: new(true),
 	}
 )
 
@@ -236,7 +235,7 @@ func (w *deploymentWatcher) SetAllocHealth(
 	resp.DeploymentModifyIndex = index
 	resp.Index = index
 	if j != nil {
-		resp.RevertedJobVersion = pointer.Of(j.Version)
+		resp.RevertedJobVersion = new(j.Version)
 	}
 	return nil
 }
@@ -316,8 +315,8 @@ func (w *deploymentWatcher) autoPromoteDeployment(allocs []*structs.AllocListStu
 
 	// Send the request
 	_, err := w.upsertDeploymentPromotion(&structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{DeploymentID: d.GetID(), All: true},
-		Eval:                     w.getEval(),
+		DeploymentID: d.GetID(), All: true,
+		Eval: w.getEval(),
 	})
 	return err
 }
@@ -397,7 +396,7 @@ func (w *deploymentWatcher) FailDeployment(
 	resp.DeploymentModifyIndex = i
 	resp.Index = i
 	if rollbackJob != nil {
-		resp.RevertedJobVersion = pointer.Of(rollbackJob.Version)
+		resp.RevertedJobVersion = new(rollbackJob.Version)
 	}
 	return nil
 }
@@ -937,7 +936,7 @@ func (w *deploymentWatcher) getAllocs(index uint64) ([]*structs.AllocListStub, u
 }
 
 // getDeploysImpl retrieves all deployments from the passed state store.
-func (w *deploymentWatcher) getAllocsImpl(ws memdb.WatchSet, state *state.StateStore) (interface{}, uint64, error) {
+func (w *deploymentWatcher) getAllocsImpl(ws memdb.WatchSet, state *state.StateStore) (any, uint64, error) {
 	if err := w.queryLimiter.Wait(w.ctx); err != nil {
 		return nil, 0, err
 	}

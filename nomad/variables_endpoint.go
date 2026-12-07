@@ -84,11 +84,9 @@ func (sv *Variables) Apply(args *structs.VariablesApplyRequest, reply *structs.V
 		ev.ModifyTime = now
 	case structs.VarOpDelete, structs.VarOpDeleteCAS:
 		ev = &structs.VariableEncrypted{
-			VariableMetadata: structs.VariableMetadata{
-				Namespace:   args.Var.Namespace,
-				Path:        args.Var.Path,
-				ModifyIndex: args.Var.ModifyIndex,
-			},
+			Namespace:   args.Var.Namespace,
+			Path:        args.Var.Path,
+			ModifyIndex: args.Var.ModifyIndex,
 		}
 	}
 
@@ -331,7 +329,7 @@ func (sv *Variables) List(
 
 			filters := []paginator.Filter{
 				paginator.GenericFilter{
-					Allow: func(raw interface{}) (bool, error) {
+					Allow: func(raw any) (bool, error) {
 						v := raw.(*structs.VariableEncrypted)
 						if !strings.HasPrefix(v.Path, args.Prefix) {
 							return false, nil
@@ -349,7 +347,7 @@ func (sv *Variables) List(
 			// responsible for appending a variable to the variables
 			// stubs slice.
 			paginatorImpl, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					sv := raw.(*structs.VariableEncrypted)
 					svStub := sv.VariableMetadata
 					svs = append(svs, &svStub)
@@ -422,7 +420,7 @@ func (sv *Variables) listAllVariables(
 
 			filters := []paginator.Filter{
 				paginator.GenericFilter{
-					Allow: func(raw interface{}) (bool, error) {
+					Allow: func(raw any) (bool, error) {
 						v := raw.(*structs.VariableEncrypted)
 						if !strings.HasPrefix(v.Path, args.Prefix) {
 							return false, nil
@@ -436,7 +434,7 @@ func (sv *Variables) listAllVariables(
 			// Build the paginator. This includes the function that is
 			// responsible for appending a variable to the stubs array.
 			paginatorImpl, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					v := raw.(*structs.VariableEncrypted)
 					svStub := v.VariableMetadata
 					svs = append(svs, &svStub)

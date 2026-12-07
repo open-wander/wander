@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -17,11 +18,9 @@ import (
 	"github.com/hashicorp/go-set"
 	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/lib/lang"
 	"golang.org/x/crypto/blake2b"
-	"golang.org/x/exp/slices"
 	"oss.indeed.com/go/libtime"
 )
 
@@ -297,7 +296,7 @@ func (a *ACLToken) Canonicalize() {
 		// If the user has not set the expiration time, but has provided a TTL, we
 		// calculate and populate the former filed.
 		if a.ExpirationTime == nil && a.ExpirationTTL != 0 {
-			a.ExpirationTime = pointer.Of(a.CreateTime.Add(a.ExpirationTTL))
+			a.ExpirationTime = new(a.CreateTime.Add(a.ExpirationTTL))
 		}
 	}
 }
@@ -440,7 +439,7 @@ func (a *ACLToken) MarshalJSON() ([]byte, error) {
 func (a *ACLToken) UnmarshalJSON(data []byte) (err error) {
 	type Alias ACLToken
 	aux := &struct {
-		ExpirationTTL interface{}
+		ExpirationTTL any
 		Hash          string
 		*Alias
 	}{
@@ -827,7 +826,7 @@ func (a *ACLAuthMethod) MarshalJSON() ([]byte, error) {
 func (a *ACLAuthMethod) UnmarshalJSON(data []byte) (err error) {
 	type Alias ACLAuthMethod
 	aux := &struct {
-		MaxTokenTTL interface{}
+		MaxTokenTTL any
 		*Alias
 	}{
 		Alias: (*Alias)(a),

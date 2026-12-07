@@ -6,12 +6,12 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
-	"golang.org/x/exp/maps"
 
 	"github.com/open-wander/wander/client/allocdir"
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
@@ -32,7 +32,6 @@ import (
 	cstate "github.com/open-wander/wander/client/state"
 	cstructs "github.com/open-wander/wander/client/structs"
 	"github.com/open-wander/wander/client/vaultclient"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/plugins/device"
 	"github.com/open-wander/wander/plugins/drivers"
@@ -800,7 +799,7 @@ func (ar *allocRunner) clientAlloc(taskStates map[string]*structs.TaskState) *st
 		if a.ClientStatus == structs.AllocClientStatusFailed &&
 			alloc.DeploymentID != "" && !a.DeploymentStatus.HasHealth() {
 			a.DeploymentStatus = &structs.AllocDeploymentStatus{
-				Healthy: pointer.Of(false),
+				Healthy: new(false),
 			}
 		}
 

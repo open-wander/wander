@@ -11,15 +11,15 @@ var (
 	// extendedTypes is a mapping of extended types to their extension function
 	// TODO: the duplicates could be simplified by looking up the base type in the case of a pointer type in ConvertExt
 	extendedTypes = map[reflect.Type]extendFunc{
-		reflect.TypeOf(Node{}):       nodeExt,
-		reflect.TypeOf(&Node{}):      nodeExt,
-		reflect.TypeOf(CSIVolume{}):  csiVolumeExt,
-		reflect.TypeOf(&CSIVolume{}): csiVolumeExt,
+		reflect.TypeFor[Node]():       nodeExt,
+		reflect.TypeFor[*Node]():      nodeExt,
+		reflect.TypeFor[CSIVolume]():  csiVolumeExt,
+		reflect.TypeFor[*CSIVolume](): csiVolumeExt,
 	}
 )
 
 // nodeExt ensures the node is sanitized and adds the legacy field .Drain back to encoded Node objects
-func nodeExt(v interface{}) interface{} {
+func nodeExt(v any) any {
 	node := v.(*Node).Sanitize()
 	// transform to a struct with inlined Node fields plus the Drain field
 	// - using defined type (not an alias!) EmbeddedNode gives us free conversion to a distinct type
@@ -35,7 +35,7 @@ func nodeExt(v interface{}) interface{} {
 	}
 }
 
-func csiVolumeExt(v interface{}) interface{} {
+func csiVolumeExt(v any) any {
 	vol := v.(*CSIVolume)
 	type EmbeddedCSIVolume CSIVolume
 

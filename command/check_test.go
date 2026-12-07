@@ -18,7 +18,7 @@ func TestAgentCheckCommand_ServerHealth(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AgentCheckCommand{Meta: Meta{Ui: ui}}
+	cmd := &AgentCheckCommand{Ui: ui}
 	address := fmt.Sprintf("-address=%s", url)
 
 	code := cmd.Run([]string{address})

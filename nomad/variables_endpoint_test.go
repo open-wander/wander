@@ -387,7 +387,6 @@ func TestVariablesEndpoint_auth(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			err := testFn(
 				&structs.QueryOptions{AuthToken: tc.token, Namespace: ns},
@@ -434,9 +433,9 @@ func TestVariablesEndpoint_Apply_ACL(t *testing.T) {
 		t.Run(name+"/no token", func(t *testing.T) {
 			sv1 := sv1
 			applyReq := structs.VariablesApplyRequest{
-				Op:           op,
-				Var:          sv1,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Op:     op,
+				Var:    sv1,
+				Region: "global",
 			}
 			applyResp := new(structs.VariablesApplyResponse)
 			err := msgpackrpc.CallWithCodec(codec, structs.VariablesApplyRPCMethod, &applyReq, applyResp)
@@ -446,12 +445,10 @@ func TestVariablesEndpoint_Apply_ACL(t *testing.T) {
 
 	t.Run("cas/management token/new", func(t *testing.T) {
 		applyReq := structs.VariablesApplyRequest{
-			Op:  structs.VarOpCAS,
-			Var: sv1,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: rootToken.SecretID,
-			},
+			Op:        structs.VarOpCAS,
+			Var:       sv1,
+			Region:    "global",
+			AuthToken: rootToken.SecretID,
 		}
 		applyResp := new(structs.VariablesApplyResponse)
 		err := msgpackrpc.CallWithCodec(codec, structs.VariablesApplyRPCMethod, &applyReq, applyResp)
@@ -469,12 +466,10 @@ func TestVariablesEndpoint_Apply_ACL(t *testing.T) {
 		sv.Items["new"] = "newVal"
 
 		applyReq := structs.VariablesApplyRequest{
-			Op:  structs.VarOpCAS,
-			Var: sv,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: rootToken.SecretID,
-			},
+			Op:        structs.VarOpCAS,
+			Var:       sv,
+			Region:    "global",
+			AuthToken: rootToken.SecretID,
 		}
 		applyResp := new(structs.VariablesApplyResponse)
 		applyReq.AuthToken = rootToken.SecretID
@@ -496,12 +491,10 @@ func TestVariablesEndpoint_Apply_ACL(t *testing.T) {
 		svHold := svHold
 
 		applyReq := structs.VariablesApplyRequest{
-			Op:  structs.VarOpCAS,
-			Var: sv1,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: rootToken.SecretID,
-			},
+			Op:        structs.VarOpCAS,
+			Var:       sv1,
+			Region:    "global",
+			AuthToken: rootToken.SecretID,
 		}
 		applyResp := new(structs.VariablesApplyResponse)
 		applyReq.AuthToken = rootToken.SecretID
@@ -521,12 +514,10 @@ func TestVariablesEndpoint_Apply_ACL(t *testing.T) {
 	t.Run("cas/write-only/read own new", func(t *testing.T) {
 		sv3 := sv3
 		applyReq := structs.VariablesApplyRequest{
-			Op:  structs.VarOpCAS,
-			Var: sv3,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: writeToken.SecretID,
-			},
+			Op:        structs.VarOpCAS,
+			Var:       sv3,
+			Region:    "global",
+			AuthToken: writeToken.SecretID,
 		}
 		applyResp := new(structs.VariablesApplyResponse)
 
@@ -545,12 +536,10 @@ func TestVariablesEndpoint_Apply_ACL(t *testing.T) {
 		svHold := svHold
 
 		applyReq := structs.VariablesApplyRequest{
-			Op:  structs.VarOpCAS,
-			Var: sv3,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: writeToken.SecretID,
-			},
+			Op:        structs.VarOpCAS,
+			Var:       sv3,
+			Region:    "global",
+			AuthToken: writeToken.SecretID,
 		}
 		applyResp := new(structs.VariablesApplyResponse)
 		err := msgpackrpc.CallWithCodec(codec, structs.VariablesApplyRPCMethod, &applyReq, &applyResp)
@@ -567,12 +556,10 @@ func TestVariablesEndpoint_Apply_ACL(t *testing.T) {
 		sv.Items["upsert"] = "read"
 
 		applyReq := structs.VariablesApplyRequest{
-			Op:  structs.VarOpCAS,
-			Var: sv,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: writeToken.SecretID,
-			},
+			Op:        structs.VarOpCAS,
+			Var:       sv,
+			Region:    "global",
+			AuthToken: writeToken.SecretID,
 		}
 		applyResp := new(structs.VariablesApplyResponse)
 		err := msgpackrpc.CallWithCodec(codec, structs.VariablesApplyRPCMethod, &applyReq, &applyResp)
@@ -637,12 +624,10 @@ func TestVariablesEndpoint_ListFiltering(t *testing.T) {
 	writeVar(ns, "nomad/jobs/job2/group/web")
 
 	req := &structs.VariablesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Namespace: ns,
-			Prefix:    "nomad",
-			AuthToken: token,
-			Region:    "global",
-		},
+		Namespace: ns,
+		Prefix:    "nomad",
+		AuthToken: token,
+		Region:    "global",
 	}
 	var resp structs.VariablesListResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Variables.List", req, &resp))
@@ -754,12 +739,10 @@ namespace "*" {}
 	testListPrefix := func(ns, prefix string, expectedCount int, expectErr error) {
 		t.Run(fmt.Sprintf("ns=%s-prefix=%s", ns, prefix), func(t *testing.T) {
 			req := &structs.VariablesListRequest{
-				QueryOptions: structs.QueryOptions{
-					Namespace: ns,
-					Prefix:    prefix,
-					AuthToken: token.SecretID,
-					Region:    "global",
-				},
+				Namespace: ns,
+				Prefix:    prefix,
+				AuthToken: token.SecretID,
+				Region:    "global",
 			}
 			var resp structs.VariablesListResponse
 
@@ -829,12 +812,10 @@ func TestVariablesEndpoint_GetVariable_Blocking(t *testing.T) {
 
 	// Lookup the variable
 	req := &structs.VariablesReadRequest{
-		Path: "bbb",
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-			MaxQueryTime:  500 * time.Millisecond,
-		},
+		Path:          "bbb",
+		Region:        "global",
+		MinQueryIndex: 150,
+		MaxQueryTime:  500 * time.Millisecond,
 	}
 	var resp structs.VariablesReadResponse
 	start := time.Now()
@@ -927,10 +908,8 @@ func writeVar(t *testing.T, s *Server, idx uint64, ns, path string) {
 	must.NoError(t, err)
 	sve := &structs.VariableEncrypted{
 		VariableMetadata: sv.VariableMetadata,
-		VariableData: structs.VariableData{
-			Data:  bEnc,
-			KeyID: kID,
-		},
+		Data:             bEnc,
+		KeyID:            kID,
 	}
 	resp := store.VarSet(idx, &structs.VarApplyStateRequest{
 		Op:  structs.VarOpSet,

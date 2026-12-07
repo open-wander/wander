@@ -16,7 +16,7 @@ var _ cli.Command = (*NamespaceListCommand)(nil)
 func TestNamespaceListCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &NamespaceListCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceListCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -44,7 +44,7 @@ func TestNamespaceListCommand_List(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceListCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceListCommand{Ui: ui}
 
 	// List should contain default deployment
 	if code := cmd.Run([]string{"-address=" + url}); code != 0 {

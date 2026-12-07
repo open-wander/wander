@@ -8,7 +8,9 @@ import (
 	"crypto/md5" // #nosec G501 -- md5 only detects changes in the network struct, not used for security
 	"fmt"
 	"io"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -22,7 +24,6 @@ import (
 	pstructs "github.com/open-wander/wander/plugins/shared/structs"
 	"github.com/zclconf/go-cty/cty"
 	"github.com/zclconf/go-cty/cty/msgpack"
-	"golang.org/x/exp/maps"
 )
 
 const (
@@ -181,12 +182,7 @@ type Capabilities struct {
 }
 
 func (c *Capabilities) HasNetIsolationMode(m NetIsolationMode) bool {
-	for _, mode := range c.NetIsolationModes {
-		if mode == m {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(c.NetIsolationModes, m)
 }
 
 type NetIsolationMode string
@@ -346,7 +342,7 @@ func (tc *TaskConfig) TaskDir() *allocdir.TaskDir {
 	}
 }
 
-func (tc *TaskConfig) DecodeDriverConfig(t interface{}) error {
+func (tc *TaskConfig) DecodeDriverConfig(t any) error {
 	return base.MsgPackDecode(tc.rawDriverConfig, t)
 }
 
@@ -360,7 +356,7 @@ func (tc *TaskConfig) EncodeDriverConfig(val cty.Value) error {
 	return nil
 }
 
-func (tc *TaskConfig) EncodeConcreteDriverConfig(t interface{}) error {
+func (tc *TaskConfig) EncodeConcreteDriverConfig(t any) error {
 	data := []byte{}
 	err := base.MsgPackEncode(&data, t)
 	if err != nil {
@@ -548,9 +544,7 @@ func (d *DriverNetwork) Copy() *DriverNetwork {
 		return nil
 	}
 	pm := make(map[string]int, len(d.PortMap))
-	for k, v := range d.PortMap {
-		pm[k] = v
-	}
+	maps.Copy(pm, d.PortMap)
 	return &DriverNetwork{
 		PortMap:       pm,
 		IP:            d.IP,

@@ -105,7 +105,7 @@ func (v *HostVolume) ListClaims(args *structs.HostVolumeClaimListRequest, reply 
 			// ever sees a claim the token cannot read.
 			filters := []paginator.Filter{
 				paginator.NamespaceFilter{AllowableNamespaces: allowable},
-				paginator.GenericFilter{Allow: func(raw interface{}) (bool, error) {
+				paginator.GenericFilter{Allow: func(raw any) (bool, error) {
 					claim := raw.(*structs.DynamicHostVolumeClaim)
 					if wildcard && prefix != "" && !strings.HasPrefix(claim.ID, prefix) {
 						return false, nil
@@ -125,7 +125,7 @@ func (v *HostVolume) ListClaims(args *structs.HostVolumeClaimListRequest, reply 
 
 			claims := []*structs.DynamicHostVolumeClaim{}
 			pager, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					claims = append(claims, raw.(*structs.DynamicHostVolumeClaim))
 					return nil
 				})

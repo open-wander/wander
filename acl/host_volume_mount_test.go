@@ -140,9 +140,7 @@ host_volume "data-a" { policy = "deny" }
 	var wg sync.WaitGroup
 	failures := make(chan string, 64)
 	for range 16 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			if !a.AllowNamespaceOperation("team-a", NamespaceCapabilityHostVolumeRead) {
 				failures <- "implied read refused"
 			}
@@ -155,7 +153,7 @@ host_volume "data-a" { policy = "deny" }
 			if a.AllowHostVolumeOperation("data-a", HostVolumeCapabilityMountReadOnly) {
 				failures <- "denied volume allowed"
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	close(failures)

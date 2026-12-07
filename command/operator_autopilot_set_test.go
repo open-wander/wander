@@ -25,7 +25,7 @@ func TestOperatorAutopilotSetConfigCommand(t *testing.T) {
 	defer s.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorAutopilotSetCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorAutopilotSetCommand{Ui: ui}
 	args := []string{
 		"-address=" + addr,
 		"-cleanup-dead-servers=false",

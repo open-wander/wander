@@ -322,7 +322,7 @@ func (d *dockerCoordinator) removeImageImpl(id string, ctx context.Context) {
 	}
 	d.imageLock.Unlock()
 
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		err := d.client.RemoveImageExtended(id, docker.RemoveImageOptions{
 			Force: true, // necessary to GC images referenced by multiple tags
 		})

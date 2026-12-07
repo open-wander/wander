@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -18,14 +19,12 @@ import (
 	"github.com/open-wander/wander/client/pluginmanager"
 	"github.com/open-wander/wander/client/pluginmanager/csimanager"
 	cstructs "github.com/open-wander/wander/client/structs"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/plugins/drivers"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/exp/maps"
 )
 
 var _ interfaces.RunnerPrerunHook = (*csiHook)(nil)
@@ -230,13 +229,13 @@ func TestCSIHook(t *testing.T) {
 			mgr := mockPluginManager{mounter: mockVolumeManager{
 				hasMounts:         tc.startsWithValidMounts,
 				callCounts:        callCounts,
-				failsFirstUnmount: pointer.Of(tc.failsFirstUnmount),
+				failsFirstUnmount: new(tc.failsFirstUnmount),
 			}}
 			rpcer := mockRPCer{
 				alloc:            alloc,
 				callCounts:       callCounts,
-				hasExistingClaim: pointer.Of(tc.startsWithClaims),
-				schedulable:      pointer.Of(!tc.startsUnschedulable),
+				hasExistingClaim: new(tc.startsWithClaims),
+				schedulable:      new(!tc.startsUnschedulable),
 			}
 			ar := mockAllocRunner{
 				res: &cstructs.AllocHookResources{},
@@ -344,13 +343,13 @@ func TestCSIHook_Prerun_Validation(t *testing.T) {
 			callCounts := &callCounter{counts: map[string]int{}}
 			mgr := mockPluginManager{mounter: mockVolumeManager{
 				callCounts:        callCounts,
-				failsFirstUnmount: pointer.Of(false),
+				failsFirstUnmount: new(false),
 			}}
 			rpcer := mockRPCer{
 				alloc:            alloc,
 				callCounts:       callCounts,
-				hasExistingClaim: pointer.Of(false),
-				schedulable:      pointer.Of(true),
+				hasExistingClaim: new(false),
+				schedulable:      new(true),
 			}
 
 			ar := mockAllocRunner{

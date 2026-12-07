@@ -59,11 +59,11 @@ func testWorkload() *serviceregistration.WorkloadServices {
 // restartRecorder is a minimal WorkloadRestarter implementation that simply
 // counts how many restarts were triggered.
 type restartRecorder struct {
-	restarts int64
+	restarts atomic.Int64
 }
 
 func (r *restartRecorder) Restart(ctx context.Context, event *structs.TaskEvent, failure bool) error {
-	atomic.AddInt64(&r.restarts, 1)
+	r.restarts.Add(1)
 	return nil
 }
 
@@ -950,14 +950,12 @@ func TestCreateCheckReg_HTTP(t *testing.T) {
 		ID:        checkID,
 		Name:      "name",
 		ServiceID: serviceID,
-		AgentServiceCheck: api.AgentServiceCheck{
-			Timeout:  "0s",
-			Interval: "0s",
-			HTTP:     fmt.Sprintf("http://%s:%d/path", host, port),
-			Method:   "POST",
-			Header: map[string][]string{
-				"Foo": {"bar"},
-			},
+		Timeout:   "0s",
+		Interval:  "0s",
+		HTTP:      fmt.Sprintf("http://%s:%d/path", host, port),
+		Method:    "POST",
+		Header: map[string][]string{
+			"Foo": {"bar"},
 		},
 	}
 
@@ -992,18 +990,16 @@ func TestCreateCheckReg_GRPC(t *testing.T) {
 	checkID := check.Hash(serviceID)
 
 	expected := &api.AgentCheckRegistration{
-		Namespace: "",
-		ID:        checkID,
-		Name:      check.Name,
-		ServiceID: serviceID,
-		AgentServiceCheck: api.AgentServiceCheck{
-			Timeout:       "1s",
-			Interval:      "1m0s",
-			GRPC:          "127.0.0.1:8080/foo.Bar",
-			GRPCUseTLS:    true,
-			TLSServerName: "localhost",
-			TLSSkipVerify: true,
-		},
+		Namespace:     "",
+		ID:            checkID,
+		Name:          check.Name,
+		ServiceID:     serviceID,
+		Timeout:       "1s",
+		Interval:      "1m0s",
+		GRPC:          "127.0.0.1:8080/foo.Bar",
+		GRPCUseTLS:    true,
+		TLSServerName: "localhost",
+		TLSSkipVerify: true,
 	}
 
 	actual, err := createCheckReg(serviceID, checkID, check, "127.0.0.1", 8080, "default")

@@ -11,7 +11,6 @@ import (
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/testutil"
 )
 
@@ -36,7 +35,7 @@ func TestScalingPolicyInfoCommand_Run(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &ScalingPolicyInfoCommand{Meta: Meta{Ui: ui}}
+	cmd := &ScalingPolicyInfoCommand{Ui: ui}
 
 	// Calling without the policyID should result in an error.
 	if code := cmd.Run([]string{"-address=" + url}); code != 1 {
@@ -67,9 +66,9 @@ func TestScalingPolicyInfoCommand_Run(t *testing.T) {
 
 	// Generate an example scaling policy.
 	job.TaskGroups[0].Scaling = &api.ScalingPolicy{
-		Enabled: pointer.Of(true),
-		Min:     pointer.Of(int64(1)),
-		Max:     pointer.Of(int64(1)),
+		Enabled: new(true),
+		Min:     new(int64(1)),
+		Max:     new(int64(1)),
 	}
 
 	// Register the job.

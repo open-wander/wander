@@ -4,6 +4,8 @@
 package command
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"strings"
 
@@ -15,7 +17,7 @@ type TLSCommand struct {
 }
 
 func fileDoesNotExist(file string) bool {
-	if _, err := os.Stat(file); os.IsNotExist(err) {
+	if _, err := os.Stat(file); errors.Is(err, fs.ErrNotExist) {
 		return true
 	}
 	return false

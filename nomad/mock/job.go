@@ -70,7 +70,7 @@ func Job() *structs.Job {
 					{
 						Name:   "web",
 						Driver: "exec",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"command": "/bin/date",
 						},
 						Env: map[string]string{
@@ -164,7 +164,7 @@ func JobWithScalingPolicy() (*structs.Job, *structs.ScalingPolicy) {
 		Min:     int64(job.TaskGroups[0].Count),
 		Max:     int64(job.TaskGroups[0].Count),
 		Type:    structs.ScalingPolicyTypeHorizontal,
-		Policy:  map[string]interface{}{},
+		Policy:  map[string]any{},
 		Enabled: true,
 	}
 	policy.TargetTaskGroup(job, job.TaskGroups[0])
@@ -206,7 +206,7 @@ func MultiTaskGroupJob() *structs.Job {
 			{
 				Name:   "api",
 				Driver: "exec",
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"command": "/bin/date",
 				},
 				Env: map[string]string{
@@ -277,7 +277,7 @@ func SystemBatchJob() *structs.Job {
 			Tasks: []*structs.Task{{
 				Name:   "ping-example",
 				Driver: "exec",
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"command": "/usr/bin/ping",
 					"args":    []string{"-c", "5", "example.com"},
 				},
@@ -377,7 +377,7 @@ func BatchJob() *structs.Job {
 					{
 						Name:   "web",
 						Driver: "mock_driver",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"run_for": "500ms",
 						},
 						Env: map[string]string{
@@ -443,7 +443,7 @@ func SystemJob() *structs.Job {
 					{
 						Name:   "web",
 						Driver: "exec",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"command": "/bin/date",
 						},
 						Env: map[string]string{},
@@ -532,7 +532,7 @@ func MaxParallelJob() *structs.Job {
 					{
 						Name:   "web",
 						Driver: "exec",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"command": "/bin/date",
 						},
 						Env: map[string]string{

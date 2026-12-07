@@ -84,9 +84,9 @@ func TestHTTP_Variables(t *testing.T) {
 			require.NoError(t, err)
 
 			// Check for the index
-			require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
-			require.Equal(t, "true", respW.HeaderMap.Get("X-Nomad-KnownLeader"))
-			require.NotZero(t, respW.HeaderMap.Get("X-Nomad-LastContact"))
+			require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
+			require.Equal(t, "true", respW.Header().Get("X-Nomad-KnownLeader"))
+			require.NotZero(t, respW.Header().Get("X-Nomad-LastContact"))
 
 			// Check the output (the 4 we register )
 			require.Len(t, obj.([]*structs.VariableMetadata), 4)
@@ -159,9 +159,9 @@ func TestHTTP_Variables(t *testing.T) {
 			require.NoError(t, err)
 
 			// Check for the index
-			require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
-			require.Equal(t, "true", respW.HeaderMap.Get("X-Nomad-KnownLeader"))
-			require.NotZero(t, respW.HeaderMap.Get("X-Nomad-LastContact"))
+			require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
+			require.Equal(t, "true", respW.Header().Get("X-Nomad-KnownLeader"))
+			require.NotZero(t, respW.Header().Get("X-Nomad-LastContact"))
 
 			// Check the output
 			require.Equal(t, out, obj.(*structs.VariableDecrypted))
@@ -212,8 +212,8 @@ func TestHTTP_Variables(t *testing.T) {
 			require.True(t, ok, "Unable to convert obj to VariableDecrypted")
 
 			// Check for the index
-			require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
-			require.Equal(t, fmt.Sprint(sv1.ModifyIndex), respW.HeaderMap.Get("X-Nomad-Index"))
+			require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
+			require.Equal(t, fmt.Sprint(sv1.ModifyIndex), respW.Header().Get("X-Nomad-Index"))
 
 			// Check the variable was put and that the returned item matched the
 			// fetched value
@@ -280,8 +280,8 @@ func TestHTTP_Variables(t *testing.T) {
 			require.True(t, ok, "Unable to convert obj to VariableDecrypted")
 
 			// Check for the index
-			require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
-			require.Equal(t, fmt.Sprint(out.ModifyIndex), respW.HeaderMap.Get("X-Nomad-Index"))
+			require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
+			require.Equal(t, fmt.Sprint(out.ModifyIndex), respW.Header().Get("X-Nomad-Index"))
 
 			{
 				// Check that written varible does not equal the input to rule out input mutation
@@ -320,7 +320,7 @@ func TestHTTP_Variables(t *testing.T) {
 				require.Equal(t, conflict, sv)
 
 				// Check for the index
-				require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
+				require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
 			}
 			// Check the variable was not updated
 			{
@@ -345,8 +345,8 @@ func TestHTTP_Variables(t *testing.T) {
 				require.True(t, ok, "Unable to convert obj to VariableDecrypted")
 
 				// Check for the index
-				require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
-				require.Equal(t, fmt.Sprint(sv1.ModifyIndex), respW.HeaderMap.Get("X-Nomad-Index"))
+				require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
+				require.Equal(t, fmt.Sprint(sv1.ModifyIndex), respW.Header().Get("X-Nomad-Index"))
 
 				// Check the variable was put and that the returned item matched the
 				// fetched value
@@ -415,7 +415,7 @@ func TestHTTP_Variables(t *testing.T) {
 				require.True(t, sv.Equal(*conflict))
 
 				// Check for the index
-				require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
+				require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
 			}
 
 			// Check variable was not deleted
@@ -458,7 +458,7 @@ func TestHTTP_Variables(t *testing.T) {
 			require.Nil(t, obj)
 
 			// Check for the index
-			require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
+			require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
 			require.Equal(t, http.StatusNoContent, respW.Result().StatusCode)
 
 			// Check variable was deleted
@@ -471,7 +471,7 @@ func TestHTTP_Variables(t *testing.T) {
 
 // encodeBrokenReq is a test helper that damages input JSON in order to create
 // a parsing error for testing error pathways.
-func encodeBrokenReq(obj interface{}) io.ReadCloser {
+func encodeBrokenReq(obj any) io.ReadCloser {
 	// var buf *bytes.Buffer
 	// enc := json.NewEncoder(buf)
 	// enc.Encode(obj)
@@ -482,7 +482,7 @@ func encodeBrokenReq(obj interface{}) io.ReadCloser {
 
 // rpcReadSV lets this test read a variable using the RPC endpoint
 func rpcReadSV(s *TestAgent, ns, p string) (*structs.VariableDecrypted, error) {
-	checkArgs := structs.VariablesReadRequest{Path: p, QueryOptions: structs.QueryOptions{Namespace: ns, Region: "global"}}
+	checkArgs := structs.VariablesReadRequest{Path: p, Namespace: ns, Region: "global"}
 	var checkResp structs.VariablesReadResponse
 	err := s.Agent.RPC(structs.VariablesReadRPCMethod, &checkArgs, &checkResp)
 	return checkResp.Data, err
@@ -492,9 +492,9 @@ func rpcReadSV(s *TestAgent, ns, p string) (*structs.VariableDecrypted, error) {
 func rpcWriteSV(s *TestAgent, sv, out *structs.VariableDecrypted) error {
 
 	args := structs.VariablesApplyRequest{
-		Op:           structs.VarOpSet,
-		Var:          sv,
-		WriteRequest: structs.WriteRequest{Namespace: sv.Namespace, Region: "global"},
+		Op:        structs.VarOpSet,
+		Var:       sv,
+		Namespace: sv.Namespace, Region: "global",
 	}
 
 	var resp structs.VariablesApplyResponse
@@ -515,20 +515,16 @@ func rpcResetSV(s *TestAgent) {
 	var lResp structs.VariablesListResponse
 
 	lArgs = structs.VariablesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Namespace: "*",
-			Region:    "global",
-		},
+		Namespace: "*",
+		Region:    "global",
 	}
 	err := s.Agent.RPC(structs.VariablesListRPCMethod, &lArgs, &lResp)
 	require.NoError(s.T, err)
 
 	dArgs := structs.VariablesApplyRequest{
-		Op:  structs.VarOpDelete,
-		Var: &structs.VariableDecrypted{},
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Op:     structs.VarOpDelete,
+		Var:    &structs.VariableDecrypted{},
+		Region: "global",
 	}
 
 	var dResp structs.VariablesApplyResponse

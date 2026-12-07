@@ -16,7 +16,7 @@ import (
 type Iterator interface {
 	// Next returns the next element to be considered for pagination.
 	// The page will end if nil is returned.
-	Next() interface{}
+	Next() any
 }
 
 // Paginator wraps an iterator and returns only the expected number of pages.
@@ -35,14 +35,14 @@ type Paginator struct {
 	// appendFunc is the function the caller should use to append raw
 	// entries to the results set. The object is guaranteed to be
 	// non-nil.
-	appendFunc func(interface{}) error
+	appendFunc func(any) error
 }
 
 // NewPaginator returns a new Paginator. Any error creating the paginator is
 // due to bad user filter input, RPC functions should therefore return a 400
 // error code along with an appropriate message.
 func NewPaginator(iter Iterator, tokenizer Tokenizer, filters []Filter,
-	opts structs.QueryOptions, appendFunc func(interface{}) error) (*Paginator, error) {
+	opts structs.QueryOptions, appendFunc func(any) error) (*Paginator, error) {
 
 	var evaluator *bexpr.Evaluator
 	var err error
@@ -89,7 +89,7 @@ DONE:
 	return p.nextToken, p.pageErr
 }
 
-func (p *Paginator) next() (interface{}, paginatorState) {
+func (p *Paginator) next() (any, paginatorState) {
 	raw := p.iter.Next()
 	if raw == nil {
 		p.nextToken = ""
@@ -129,7 +129,7 @@ func (p *Paginator) next() (interface{}, paginatorState) {
 
 // passedToken reports whether an element sorts before the token being sought
 // in iteration order, which means an earlier page already returned it.
-func (p *Paginator) passedToken(raw interface{}, token string) bool {
+func (p *Paginator) passedToken(raw any, token string) bool {
 	var c int
 	if comparer, ok := p.tokenizer.(Comparer); ok {
 		c = comparer.Compare(raw, p.seekingToken)

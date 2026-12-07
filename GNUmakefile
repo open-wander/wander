@@ -4,7 +4,17 @@ THIS_OS := $(shell uname | cut -d- -f1)
 THIS_ARCH := $(shell uname -m)
 
 GO_MODULE = github.com/open-wander/wander
-TEMPL_VERSION = v0.3.977
+
+# Development tools are pinned with tool directives and run with go tool, so a
+# checkout always runs the versions it pins. templ is a tool of the main module,
+# which already depends on it. The rest share tools/go.mod, except buf,
+# codecgen, golangci-lint and protoc-gen-go: each needs dependency versions the
+# others do not allow, so each has its own module under tools/.
+TOOL = go tool -modfile=$(PROJECT_ROOT)/tools/go.mod
+BUF = go tool -modfile=$(PROJECT_ROOT)/tools/buf/go.mod buf
+GOLANGCI_LINT = go tool -modfile=$(PROJECT_ROOT)/tools/golangci-lint/go.mod golangci-lint
+PROTOC_GEN_GO_BIN = go tool -modfile=$(PROJECT_ROOT)/tools/protoc-gen-go/go.mod -n protoc-gen-go
+TOOL_MODULES = tools tools/buf tools/codecgen tools/golangci-lint tools/protoc-gen-go
 
 empty :=
 space := $(empty) $(empty)
@@ -141,34 +151,17 @@ endef
 $(foreach t,$(ALL_TARGETS),$(eval $(call makePackageTarget,$(t))))
 
 .PHONY: bootstrap
-bootstrap: deps lint-deps git-hooks # Install all dependencies
+bootstrap: deps git-hooks # Install all dependencies
 
 .PHONY: deps
-deps: templ-deps ## Install build and development dependencies
-	@echo "==> Updating build dependencies..."
-	go install github.com/hashicorp/go-bindata/go-bindata@bf7910af899725e4938903fb32048c7c0b15f12e
-	go install github.com/elazarl/go-bindata-assetfs/go-bindata-assetfs@234c15e7648ff35458026de92b34c637bae5e6f7
-	go install github.com/a8m/tree/cmd/tree@fce18e2a750ea4e7f53ee706b1c3d9cbb22de79c
-	go install gotest.tools/gotestsum@v1.10.0
-	go install github.com/hashicorp/hcl/v2/cmd/hclfmt@d0c4fa8b0bbc2e4eeccd1ed2a32c2089ed8c5cf1
-	go install github.com/golang/protobuf/protoc-gen-go@v1.3.4
-	go install github.com/hashicorp/go-msgpack/codec/codecgen@v1.1.5
-	go install github.com/bufbuild/buf/cmd/buf@v0.36.0
-	go install github.com/hashicorp/go-changelog/cmd/changelog-build@v0.0.0-20260907110944-10b1aebc564c
-	go install golang.org/x/tools/cmd/stringer@v0.53.0
-	go install github.com/hashicorp/hc-install/cmd/hc-install@v0.9.5
-	go install github.com/shoenig/go-modtool@v0.1.1
+deps: ## Download the pinned development tools
+	@echo "==> Downloading development tools..."
+	go mod download
+	@for mod in $(TOOL_MODULES); do (cd $$mod && go mod download) || exit 1; done
 
 .PHONY: templ-deps
-templ-deps: ## Install the pinned Templ code generator
-	go install github.com/a-h/templ/cmd/templ@$(TEMPL_VERSION)
-
-.PHONY: lint-deps
-lint-deps: ## Install linter dependencies
-	@echo "==> Updating linter dependencies..."
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-	go install github.com/client9/misspell/cmd/misspell@v0.3.4
-	go install github.com/hashicorp/go-hclog/hclogvet@v0.2.1-0.20261015061854-ac91e5d76395
+templ-deps: ## Kept for external callers; templ now runs with go tool
+	go mod download github.com/a-h/templ
 
 .PHONY: git-hooks
 git-dir = $(shell git rev-parse --git-dir)
@@ -180,13 +173,13 @@ $(git-dir)/hooks/%: dev/hooks/%
 .PHONY: check
 check: ## Lint the source code
 	@echo "==> Linting source code..."
-	@golangci-lint run
+	@$(GOLANGCI_LINT) run
 
 	@echo "==> Linting hclog statements..."
-	@hclogvet .
+	@$(TOOL) hclogvet .
 
 	@echo "==> Checking for breaking changes in protos..."
-	@buf breaking --config tools/buf/buf.yaml --against-config tools/buf/buf.yaml --against .git#tag=$(PROTO_COMPARE_TAG)
+	@$(BUF) breaking --config tools/buf/buf.yaml --against-config tools/buf/buf.yaml --against .git#tag=$(PROTO_COMPARE_TAG)
 
 	@echo "==> Check proto files are in-sync..."
 	@$(MAKE) proto
@@ -222,10 +215,15 @@ checkscripts: ## Lint shell scripts
 .PHONY: checkproto
 checkproto: ## Lint protobuf files
 	@echo "==> Lint proto files..."
-	@buf check lint --config tools/buf/buf.yaml
+	@$(BUF) check lint --config tools/buf/buf.yaml
 
 	@echo "==> Checking for breaking changes in protos..."
-	@buf check breaking --config tools/buf/buf.yaml --against-config tools/buf/buf.yaml --against .git#tag=$(PROTO_COMPARE_TAG)
+	@$(BUF) check breaking --config tools/buf/buf.yaml --against-config tools/buf/buf.yaml --against .git#tag=$(PROTO_COMPARE_TAG)
+
+.PHONY: all-tools
+all-tools: ## Run every code generator, then every lint and sync check
+	@$(MAKE) generate-all
+	@$(MAKE) check
 
 .PHONY: generate-all
 generate-all: templ-generate generate-structs proto ## Generate templates, structs, and protobufs
@@ -239,10 +237,10 @@ generate-structs: ## Update generated code
 .PHONY: proto
 proto: ## Generate protobuf bindings
 	@echo "==> Generating proto bindings..."
-	@buf --config tools/buf/buf.yaml --template tools/buf/buf.gen.yaml generate
+	@PATH="$$(dirname "$$($(PROTOC_GEN_GO_BIN))"):$$PATH" $(BUF) --config tools/buf/buf.yaml --template tools/buf/buf.gen.yaml generate
 
 changelog: ## Generate changelog from entries
-	@changelog-build -last-release $(LAST_RELEASE) -this-release HEAD \
+	@$(TOOL) changelog-build -last-release $(LAST_RELEASE) -this-release HEAD \
 		-entries-dir .changelog/ -changelog-template ./.changelog/changelog.tmpl -note-template ./.changelog/note.tmpl
 
 ## We skip the terraform directory as there are templated hcl configurations
@@ -257,12 +255,12 @@ hclfmt: ## Format HCL files with hclfmt
 	        -o -name '.next' -prune \
 	        -o -path './command/testdata' -prune \
 	        -o \( -name '*.nomad' -o -name '*.hcl' -o -name '*.tf' \) \
-	      -print0 | xargs -0 hclfmt -w
+	      -print0 | xargs -0 $(TOOL) hclfmt -w
 
 .PHONY: tidy
 tidy: ## Tidy up the go mod files
 	@echo "==> Tidy up submodules"
-	@cd tools && go mod tidy
+	@for mod in $(TOOL_MODULES); do (cd $$mod && go mod tidy) || exit 1; done
 	@cd api && go mod tidy
 	@cd integration && go mod tidy
 	@echo "==> Tidy wander module"
@@ -297,14 +295,14 @@ prerelease: ui-generate release ## Generate UI assets and build release packages
 release: GO_TAGS=ui codegen_generated release
 release: clean $(foreach t,$(ALL_TARGETS),pkg/$(t).zip) ## Build all release packages which can be built on this platform.
 	@echo "==> Results:"
-	@tree --dirsfirst $(PROJECT_ROOT)/pkg
+	@$(TOOL) tree --dirsfirst $(PROJECT_ROOT)/pkg
 
 .PHONY: test-wander
 test-wander: GOTEST_PKGS=$(foreach g,$(GOTEST_GROUP),$(shell go run -modfile=tools/go.mod tools/missing/main.go ci/test-core.json $(g)))
 test-wander: # dev ## Run Wander unit tests
 	@echo "==> Running Wander unit tests $(GOTEST_GROUP)"
 	@echo "==> with packages $(GOTEST_PKGS)"
-	gotestsum --format=testname --rerun-fails=3 --packages="$(GOTEST_PKGS)" -- \
+	$(TOOL) gotestsum --format=testname --rerun-fails=3 --packages="$(GOTEST_PKGS)" -- \
 		-cover \
 		-p=1 \
 		-timeout=20m \
@@ -315,7 +313,7 @@ test-wander: # dev ## Run Wander unit tests
 .PHONY: test-wander-module
 test-wander-module: dev ## Run Wander unit tests on sub-module
 	@echo "==> Running Wander unit tests on sub-module $(GOTEST_MOD)"
-	cd $(GOTEST_MOD); gotestsum --format=testname --rerun-fails=3 --packages=./... -- \
+	cd $(GOTEST_MOD); $(TOOL) gotestsum --format=testname --rerun-fails=3 --packages=./... -- \
 		-cover \
 		-p=1 \
 		-timeout=20m \
@@ -419,7 +417,7 @@ ui-screenshots-local: ## Collect UI screenshots (local)
 .PHONY: ui-generate
 ui-generate: ## Generate Go code from templ templates
 	@echo "==> Generating templ templates..."
-	@cd ui && templ generate
+	@cd ui && go tool templ generate
 
 .PHONY: site-generate
 site-generate: ## Generate Go code from website templ templates
@@ -432,12 +430,12 @@ templ-generate: ui-generate site-generate ## Generate all Go code from templ tem
 .PHONY: ui-watch
 ui-watch: ## Watch and regenerate templ templates on changes
 	@echo "==> Watching templ templates for changes..."
-	@cd ui && templ generate --watch
+	@cd ui && go tool templ generate --watch
 
 .PHONY: ui-fmt
 ui-fmt: ## Format templ template files
 	@echo "==> Formatting templ templates..."
-	@cd ui && templ fmt .
+	@cd ui && go tool templ fmt .
 
 .PHONY: ui-css
 ui-css: ## Build Tailwind CSS for production (minified)
@@ -499,7 +497,7 @@ test: GOTEST_PKGS := $(foreach g,$(GOTEST_GROUP),$(shell go run -modfile=tools/g
 test: ## Use this target as a smoke test
 	@echo "==> Running Wander smoke tests on groups: $(GOTEST_GROUP)"
 	@echo "==> with packages: $(GOTEST_PKGS)"
-	gotestsum --format=testname --packages="$(GOTEST_PKGS)" -- \
+	$(TOOL) gotestsum --format=testname --packages="$(GOTEST_PKGS)" -- \
 		-cover \
 		-p=1 \
 		-timeout=20m \

@@ -6,12 +6,12 @@ package csimanager
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/open-wander/wander/client/dynamicplugins"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/plugins/csi"
-	"golang.org/x/exp/maps"
 )
 
 type pluginFingerprinter struct {

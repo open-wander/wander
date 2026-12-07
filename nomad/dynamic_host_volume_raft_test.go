@@ -101,8 +101,8 @@ func TestServer_WanderVersionTag(t *testing.T) {
 
 func dhvGateRequest() *structs.DynamicHostVolumeUpsertRequest {
 	return &structs.DynamicHostVolumeUpsertRequest{
-		WriteRequest: structs.WriteRequest{Region: "global"},
-		Volumes:      []*structs.DynamicHostVolume{dhvFSMVolume("volume-a")},
+		Region:  "global",
+		Volumes: []*structs.DynamicHostVolume{dhvFSMVolume("volume-a")},
 	}
 }
 

@@ -20,7 +20,7 @@ func TestOperatorSchedulerSetConfig_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorSchedulerSetConfig{Meta: Meta{Ui: ui}}
+	c := &OperatorSchedulerSetConfig{Ui: ui}
 
 	bootstrappedConfig, _, err := srv.Client().Operator().SchedulerGetConfiguration(nil)
 	require.NoError(t, err)

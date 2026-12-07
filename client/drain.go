@@ -25,16 +25,13 @@ func (c *Client) DrainSelf() error {
 	drainReq := &structs.NodeUpdateDrainRequest{
 		NodeID: c.NodeID(),
 		DrainStrategy: &structs.DrainStrategy{
-			DrainSpec: structs.DrainSpec{
-				Deadline:         drainSpec.Deadline,
-				IgnoreSystemJobs: drainSpec.IgnoreSystemJobs,
-			},
-			StartedAt: now,
+			Deadline:         drainSpec.Deadline,
+			IgnoreSystemJobs: drainSpec.IgnoreSystemJobs,
+			StartedAt:        now,
 		},
 		MarkEligible: false,
 		Meta:         map[string]string{"message": "shutting down"},
-		WriteRequest: structs.WriteRequest{
-			Region: c.Region(), AuthToken: c.secretNodeID()},
+		Region:       c.Region(), AuthToken: c.secretNodeID(),
 	}
 	if drainSpec.Deadline > 0 {
 		drainReq.DrainStrategy.ForceDeadline = now.Add(drainSpec.Deadline)
@@ -93,8 +90,7 @@ func (c *Client) pollServerForDrainStatus(ctx context.Context, interval time.Dur
 	statusReq := &structs.NodeSpecificRequest{
 		NodeID:   c.NodeID(),
 		SecretID: c.secretNodeID(),
-		QueryOptions: structs.QueryOptions{
-			Region: c.Region(), AuthToken: c.secretNodeID()},
+		Region:   c.Region(), AuthToken: c.secretNodeID(),
 	}
 	var statusResp structs.SingleNodeResponse
 

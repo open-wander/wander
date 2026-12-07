@@ -27,8 +27,8 @@ func TestServiceRegistrations_Delete(t *testing.T) {
 func TestService_Canonicalize(t *testing.T) {
 	testutil.Parallel(t)
 
-	j := &Job{Name: pointerOf("job")}
-	tg := &TaskGroup{Name: pointerOf("group")}
+	j := &Job{Name: new("job")}
+	tg := &TaskGroup{Name: new("group")}
 	task := &Task{Name: "task"}
 	s := &Service{
 		TaggedAddresses: make(map[string]string),
@@ -48,8 +48,8 @@ func TestService_Canonicalize(t *testing.T) {
 func TestServiceCheck_Canonicalize(t *testing.T) {
 	testutil.Parallel(t)
 
-	j := &Job{Name: pointerOf("job")}
-	tg := &TaskGroup{Name: pointerOf("group")}
+	j := &Job{Name: new("job")}
+	tg := &TaskGroup{Name: new("group")}
 	task := &Task{Name: "task"}
 	s := &Service{
 		Checks: []ServiceCheck{
@@ -66,8 +66,8 @@ func TestServiceCheck_Canonicalize(t *testing.T) {
 func TestService_Check_PassFail(t *testing.T) {
 	testutil.Parallel(t)
 
-	job := &Job{Name: pointerOf("job")}
-	tg := &TaskGroup{Name: pointerOf("group")}
+	job := &Job{Name: new("job")}
+	tg := &TaskGroup{Name: new("group")}
 	task := &Task{Name: "task"}
 
 	t.Run("enforce minimums", func(t *testing.T) {
@@ -102,8 +102,8 @@ func TestService_Check_PassFail(t *testing.T) {
 func TestService_CheckRestart(t *testing.T) {
 	testutil.Parallel(t)
 
-	job := &Job{Name: pointerOf("job")}
-	tg := &TaskGroup{Name: pointerOf("group")}
+	job := &Job{Name: new("job")}
+	tg := &TaskGroup{Name: new("group")}
 	task := &Task{Name: "task"}
 	service := &Service{
 		CheckRestart: &CheckRestart{
@@ -150,8 +150,8 @@ func TestService_CheckRestart(t *testing.T) {
 func TestService_Connect_proxy_settings(t *testing.T) {
 	testutil.Parallel(t)
 
-	job := &Job{Name: pointerOf("job")}
-	tg := &TaskGroup{Name: pointerOf("group")}
+	job := &Job{Name: new("job")}
+	tg := &TaskGroup{Name: new("group")}
 	task := &Task{Name: "task"}
 	service := &Service{
 		Connect: &ConsulConnect{
@@ -184,8 +184,8 @@ func TestService_Tags(t *testing.T) {
 	testutil.Parallel(t)
 
 	// canonicalize does not modify eto or tags
-	job := &Job{Name: pointerOf("job")}
-	tg := &TaskGroup{Name: pointerOf("group")}
+	job := &Job{Name: new("job")}
+	tg := &TaskGroup{Name: new("group")}
 	task := &Task{Name: "task"}
 	service := &Service{
 		Tags:              []string{"a", "b"},

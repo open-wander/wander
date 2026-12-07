@@ -107,8 +107,8 @@ func TestJobEndpoint_Register_HostVolumeMountACL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			job := tc.job()
 			req := &structs.JobRegisterRequest{
-				Job:          job,
-				WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace, AuthToken: tokens[tc.token]},
+				Job:    job,
+				Region: "global", Namespace: job.Namespace, AuthToken: tokens[tc.token],
 			}
 			var resp structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(rpcClient(t, s1), "Job.Register", req, &resp)
@@ -404,8 +404,8 @@ func TestJobEndpoint_Register_HostVolumeValidationBeforeACL(t *testing.T) {
 			job := hostVolumeMountJob("data-a", false, false, structs.VolumeMountPropagationPrivate)
 			tc.edit(job.TaskGroups[0].Volumes["data"])
 			req := &structs.JobRegisterRequest{
-				Job:          job,
-				WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace, AuthToken: noAccess},
+				Job:    job,
+				Region: "global", Namespace: job.Namespace, AuthToken: noAccess,
 			}
 			var resp structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(rpcClient(t, s1), "Job.Register", req, &resp)
@@ -435,8 +435,8 @@ func TestJobEndpoint_Register_HostVolumeMountACLFollowsPolicy(t *testing.T) {
 	codec := rpcClient(t, s1)
 	register := func(job *structs.Job) error {
 		req := &structs.JobRegisterRequest{
-			Job:          job,
-			WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace, AuthToken: token},
+			Job:    job,
+			Region: "global", Namespace: job.Namespace, AuthToken: token,
 		}
 		var resp structs.JobRegisterResponse
 		return msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)

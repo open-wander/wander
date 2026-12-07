@@ -228,7 +228,7 @@ func TestAllocGarbageCollector_MakeRoomForAllocations_EnoughSpace(t *testing.T) 
 
 	// When we have enough disk available and don't need to do any GC so we
 	// should have two ARs in the GC queue
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		if gcAlloc := gc.allocRunners.Pop(); gcAlloc == nil {
 			t.Fatalf("err: %v", gcAlloc)
 		}
@@ -422,7 +422,7 @@ func TestAllocGarbageCollector_MakeRoomFor_MaxAllocs(t *testing.T) {
 	job := mock.Job()
 	job.TaskGroups[0].Count = 1
 	job.TaskGroups[0].Tasks[0].Driver = "mock_driver"
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "30s",
 	}
 
@@ -460,7 +460,7 @@ func TestAllocGarbageCollector_MakeRoomFor_MaxAllocs(t *testing.T) {
 	var allocations []*structs.Allocation
 
 	// Fill the node with allocations
-	for i := 0; i < maxAllocs; i++ {
+	for range maxAllocs {
 		allocations = append(allocations, upsertNewAllocFn(server, job))
 	}
 
@@ -474,7 +474,7 @@ func TestAllocGarbageCollector_MakeRoomFor_MaxAllocs(t *testing.T) {
 	})
 
 	// Mark the first three as terminal
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		allocations[i].DesiredStatus = structs.AllocDesiredStatusStop
 		upsertAllocFn(server, allocations[i].Copy())
 	}
@@ -577,7 +577,7 @@ func TestAllocGarbageCollector_UsageBelowThreshold(t *testing.T) {
 
 	// We shouldn't GC any of the allocs since the used percent values are below
 	// threshold
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		if gcAlloc := gc.allocRunners.Pop(); gcAlloc == nil {
 			t.Fatalf("err: %v", gcAlloc)
 		}

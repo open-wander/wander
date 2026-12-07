@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
@@ -600,7 +601,7 @@ func (h *envoyBootstrapHook) maybeLoadSIToken(task, dir string) (string, error) 
 	tokenPath := filepath.Join(dir, sidsTokenFile)
 	token, err := os.ReadFile(tokenPath) // #nosec G304 -- path is the SI token file name inside the agent-built task secrets dir
 	if err != nil {
-		if !os.IsNotExist(err) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			h.logger.Error("failed to load SI token", "task", task, "error", err)
 			return "", fmt.Errorf("failed to load SI token for %s: %w", task, err)
 		}

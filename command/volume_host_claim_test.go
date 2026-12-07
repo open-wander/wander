@@ -32,13 +32,13 @@ func withClaims(f *fakeHostOps) *fakeHostOps {
 func runClaimList(t *testing.T, f *fakeHostOps, args ...string) (int, *cli.MockUi) {
 	t.Helper()
 	ui := cli.NewMockUi()
-	cmd := &VolumeClaimListCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeClaimListCommand{Ui: ui}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...)), ui
 }
 
 func runClaimDelete(t *testing.T, f *fakeHostOps, ui *cli.MockUi, term bool, args ...string) int {
 	t.Helper()
-	cmd := &VolumeClaimDeleteCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(term)}
+	cmd := &VolumeClaimDeleteCommand{Ui: ui, isTerminal: fakeTerminal(term)}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...))
 }
 
@@ -260,12 +260,12 @@ func TestVolumeClaimList_RealAgent(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	code := (&VolumeClaimListCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url, "-job", "job-a", "-verbose"})
+	code := (&VolumeClaimListCommand{Ui: ui}).Run([]string{"-address=" + url, "-job", "job-a", "-verbose"})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	must.Eq(t, "No task group host volume claims found.\n", ui.OutputWriter.String())
 
 	ui = cli.NewMockUi()
-	code = (&VolumeClaimDeleteCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(false)}).Run([]string{"-address=" + url, "-y", "aaaa"})
+	code = (&VolumeClaimDeleteCommand{Ui: ui, isTerminal: fakeTerminal(false)}).Run([]string{"-address=" + url, "-y", "aaaa"})
 	must.Eq(t, 1, code)
 	must.StrContains(t, ui.ErrorWriter.String(), `No claims with prefix or ID "aaaa" found`)
 }

@@ -31,10 +31,8 @@ func TestACLBindingRuleCreateCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLBindingRuleCreateCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Test the basic validation on the command.

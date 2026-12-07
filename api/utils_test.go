@@ -46,7 +46,7 @@ func TestFormatRoundedFloat(t *testing.T) {
 
 func Test_PointerOf(t *testing.T) {
 	s := "hello"
-	sPtr := pointerOf(s)
+	sPtr := new(s)
 
 	must.Eq(t, s, *sPtr)
 

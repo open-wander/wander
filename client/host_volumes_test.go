@@ -259,7 +259,7 @@ func hostVolumeClientAlloc(ns string) *structs.Allocation {
 	}
 	task := tg.Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{"run_for": "1m"}
+	task.Config = map[string]any{"run_for": "1m"}
 	task.RestartPolicy = &structs.RestartPolicy{Attempts: 0, Mode: structs.RestartPolicyModeFail}
 	task.VolumeMounts = nil
 	// A restored logmon waits for the output pipes of a task that the mock

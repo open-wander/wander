@@ -43,8 +43,6 @@ jobs:
       - name: Install existing UI theme dependencies
         working-directory: ui
         run: npm ci
-      - name: Install pinned generators
-        run: make templ-deps
       - name: Install pinned Tailwind CLI
         run: make -C ui install-tailwind
       - name: Build and test site

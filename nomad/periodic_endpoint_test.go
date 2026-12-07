@@ -37,11 +37,9 @@ func TestPeriodicEndpoint_Force(t *testing.T) {
 
 	// Force launch it.
 	req := &structs.PeriodicForceRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -88,11 +86,9 @@ func TestPeriodicEndpoint_Force_ACL(t *testing.T) {
 
 	// Force launch it.
 	req := &structs.PeriodicForceRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Try with no token and expect permission denied
@@ -185,11 +181,9 @@ func TestPeriodicEndpoint_Force_NonPeriodic(t *testing.T) {
 
 	// Force launch it.
 	req := &structs.PeriodicForceRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response

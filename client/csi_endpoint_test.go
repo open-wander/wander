@@ -45,27 +45,21 @@ func TestCSIController_AttachVolume(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerAttachVolume: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
 		{
 			Name: "validates volumeid is not empty",
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 			},
 			ExpectedErr: errors.New("CSI.ControllerAttachVolume: VolumeID is required"),
 		},
 		{
 			Name: "validates nodeid is not empty",
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 				VolumeID: "1234-4321-1234-4321",
 			},
 			ExpectedErr: errors.New("CSI.ControllerAttachVolume: ClientCSINodeID is required"),
@@ -73,9 +67,7 @@ func TestCSIController_AttachVolume(t *testing.T) {
 		{
 			Name: "validates AccessMode",
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:        fakePlugin.Name,
 				VolumeID:        "1234-4321-1234-4321",
 				ClientCSINodeID: "abcde",
 				AttachmentMode:  nstructs.CSIVolumeAttachmentModeFilesystem,
@@ -86,9 +78,7 @@ func TestCSIController_AttachVolume(t *testing.T) {
 		{
 			Name: "validates attachmentmode is not empty",
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:        fakePlugin.Name,
 				VolumeID:        "1234-4321-1234-4321",
 				ClientCSINodeID: "abcde",
 				AccessMode:      nstructs.CSIVolumeAccessModeMultiNodeReader,
@@ -102,9 +92,7 @@ func TestCSIController_AttachVolume(t *testing.T) {
 				fc.NextControllerPublishVolumeErr = errors.New("hello")
 			},
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:        fakePlugin.Name,
 				VolumeID:        "1234-4321-1234-4321",
 				ClientCSINodeID: "abcde",
 				AccessMode:      nstructs.CSIVolumeAccessModeSingleNodeWriter,
@@ -118,9 +106,7 @@ func TestCSIController_AttachVolume(t *testing.T) {
 				fc.NextControllerPublishVolumeResponse = &csi.ControllerPublishVolumeResponse{}
 			},
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:        fakePlugin.Name,
 				VolumeID:        "1234-4321-1234-4321",
 				ClientCSINodeID: "abcde",
 				AccessMode:      nstructs.CSIVolumeAccessModeSingleNodeWriter,
@@ -136,9 +122,7 @@ func TestCSIController_AttachVolume(t *testing.T) {
 				}
 			},
 			Request: &structs.ClientCSIControllerAttachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:        fakePlugin.Name,
 				VolumeID:        "1234-4321-1234-4321",
 				ClientCSINodeID: "abcde",
 				AccessMode:      nstructs.CSIVolumeAccessModeSingleNodeWriter,
@@ -161,7 +145,7 @@ func TestCSIController_AttachVolume(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(dynamicplugins.PluginTypeCSIController, dispenserFunc)
@@ -192,18 +176,14 @@ func TestCSIController_ValidateVolume(t *testing.T) {
 		{
 			Name: "validates volumeid is not empty",
 			Request: &structs.ClientCSIControllerValidateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 			},
 			ExpectedErr: errors.New("CSI.ControllerValidateVolume: VolumeID is required"),
 		},
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerValidateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 				VolumeID: "foo",
 			},
 			ExpectedErr: errors.New("CSI.ControllerValidateVolume: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
@@ -211,9 +191,7 @@ func TestCSIController_ValidateVolume(t *testing.T) {
 		{
 			Name: "validates attachmentmode",
 			Request: &structs.ClientCSIControllerValidateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 				VolumeID: "1234-4321-1234-4321",
 				VolumeCapabilities: []*nstructs.CSIVolumeCapability{{
 					AttachmentMode: nstructs.CSIVolumeAttachmentMode("bar"),
@@ -225,9 +203,7 @@ func TestCSIController_ValidateVolume(t *testing.T) {
 		{
 			Name: "validates AccessMode",
 			Request: &structs.ClientCSIControllerValidateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 				VolumeID: "1234-4321-1234-4321",
 				VolumeCapabilities: []*nstructs.CSIVolumeCapability{{
 					AttachmentMode: nstructs.CSIVolumeAttachmentModeFilesystem,
@@ -242,9 +218,7 @@ func TestCSIController_ValidateVolume(t *testing.T) {
 				fc.NextControllerValidateVolumeErr = errors.New("hello")
 			},
 			Request: &structs.ClientCSIControllerValidateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:       fakePlugin.Name,
 				VolumeID:       "1234-4321-1234-4321",
 				AccessMode:     nstructs.CSIVolumeAccessModeSingleNodeWriter,
 				AttachmentMode: nstructs.CSIVolumeAttachmentModeFilesystem,
@@ -264,7 +238,7 @@ func TestCSIController_ValidateVolume(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(dynamicplugins.PluginTypeCSIController, dispenserFunc)
@@ -295,27 +269,21 @@ func TestCSIController_DetachVolume(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerDetachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerDetachVolume: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
 		{
 			Name: "validates volumeid is not empty",
 			Request: &structs.ClientCSIControllerDetachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 			},
 			ExpectedErr: errors.New("CSI.ControllerDetachVolume: VolumeID is required"),
 		},
 		{
 			Name: "validates nodeid is not empty",
 			Request: &structs.ClientCSIControllerDetachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 				VolumeID: "1234-4321-1234-4321",
 			},
 			ExpectedErr: errors.New("CSI.ControllerDetachVolume: ClientCSINodeID is required"),
@@ -326,9 +294,7 @@ func TestCSIController_DetachVolume(t *testing.T) {
 				fc.NextControllerUnpublishVolumeErr = errors.New("hello")
 			},
 			Request: &structs.ClientCSIControllerDetachVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:        fakePlugin.Name,
 				VolumeID:        "1234-4321-1234-4321",
 				ClientCSINodeID: "abcde",
 			},
@@ -347,7 +313,7 @@ func TestCSIController_DetachVolume(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(dynamicplugins.PluginTypeCSIController, dispenserFunc)
@@ -378,19 +344,15 @@ func TestCSIController_CreateVolume(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerCreateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerCreateVolume: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
 		{
 			Name: "validates AccessMode",
 			Request: &structs.ClientCSIControllerCreateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
-				Name: "1234-4321-1234-4321",
+				PluginID: fakePlugin.Name,
+				Name:     "1234-4321-1234-4321",
 				VolumeCapabilities: []*nstructs.CSIVolumeCapability{
 					{
 						AttachmentMode: nstructs.CSIVolumeAttachmentModeFilesystem,
@@ -403,10 +365,8 @@ func TestCSIController_CreateVolume(t *testing.T) {
 		{
 			Name: "validates attachmentmode is not empty",
 			Request: &structs.ClientCSIControllerCreateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
-				Name: "1234-4321-1234-4321",
+				PluginID: fakePlugin.Name,
+				Name:     "1234-4321-1234-4321",
 				VolumeCapabilities: []*nstructs.CSIVolumeCapability{
 					{
 						AccessMode:     nstructs.CSIVolumeAccessModeMultiNodeReader,
@@ -422,10 +382,8 @@ func TestCSIController_CreateVolume(t *testing.T) {
 				fc.NextControllerCreateVolumeErr = errors.New("internal plugin error")
 			},
 			Request: &structs.ClientCSIControllerCreateVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
-				Name: "1234-4321-1234-4321",
+				PluginID: fakePlugin.Name,
+				Name:     "1234-4321-1234-4321",
 				VolumeCapabilities: []*nstructs.CSIVolumeCapability{
 					{
 						AccessMode:     nstructs.CSIVolumeAccessModeSingleNodeWriter,
@@ -448,7 +406,7 @@ func TestCSIController_CreateVolume(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(
@@ -517,7 +475,7 @@ func TestCSIController_ExpandVolume(t *testing.T) {
 				NextControllerExpandVolumeErr:      tc.NextErr,
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(
@@ -526,9 +484,7 @@ func TestCSIController_ExpandVolume(t *testing.T) {
 			must.NoError(t, err)
 
 			req := &structs.ClientCSIControllerExpandVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 
 				ExternalVolumeID: "some-volume-id",
 				CapacityRange: &csi.CapacityRange{
@@ -569,9 +525,7 @@ func TestCSIController_DeleteVolume(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerDeleteVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerDeleteVolume: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
@@ -581,9 +535,7 @@ func TestCSIController_DeleteVolume(t *testing.T) {
 				fc.NextControllerDeleteVolumeErr = errors.New("internal plugin error")
 			},
 			Request: &structs.ClientCSIControllerDeleteVolumeRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:         fakePlugin.Name,
 				ExternalVolumeID: "1234-4321-1234-4321",
 			},
 			ExpectedErr: errors.New("CSI.ControllerDeleteVolume: internal plugin error"),
@@ -601,7 +553,7 @@ func TestCSIController_DeleteVolume(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(
@@ -633,9 +585,7 @@ func TestCSIController_ListVolumes(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerListVolumesRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerListVolumes: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
@@ -645,9 +595,7 @@ func TestCSIController_ListVolumes(t *testing.T) {
 				fc.NextControllerListVolumesErr = errors.New("internal plugin error")
 			},
 			Request: &structs.ClientCSIControllerListVolumesRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 			},
 			ExpectedErr: errors.New("CSI.ControllerListVolumes: internal plugin error"),
 		},
@@ -677,9 +625,7 @@ func TestCSIController_ListVolumes(t *testing.T) {
 				}
 			},
 			Request: &structs.ClientCSIControllerListVolumesRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:      fakePlugin.Name,
 				StartingToken: "1",
 				MaxEntries:    100,
 			},
@@ -710,7 +656,7 @@ func TestCSIController_ListVolumes(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(
@@ -741,9 +687,7 @@ func TestCSIController_CreateSnapshot(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerCreateSnapshotRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerCreateSnapshot: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
@@ -755,9 +699,7 @@ func TestCSIController_CreateSnapshot(t *testing.T) {
 			Request: &structs.ClientCSIControllerCreateSnapshotRequest{
 				ExternalSourceVolumeID: "vol-1",
 				Name:                   "1234-4321-1234-4321",
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:               fakePlugin.Name,
 			},
 			ExpectedErr: errors.New("CSI.ControllerCreateSnapshot: internal plugin error"),
 		},
@@ -778,9 +720,7 @@ func TestCSIController_CreateSnapshot(t *testing.T) {
 				Name:                   "1234-4321-1234-4321",
 				Secrets:                nstructs.CSISecrets{"password": "xyzzy"},
 				Parameters:             map[string]string{"foo": "bar"},
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID:               fakePlugin.Name,
 			},
 			ExpectedResponse: &structs.ClientCSIControllerCreateSnapshotResponse{
 				ID:                     "snap-12345",
@@ -802,7 +742,7 @@ func TestCSIController_CreateSnapshot(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(
@@ -834,9 +774,7 @@ func TestCSIController_DeleteSnapshot(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerDeleteSnapshotRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerDeleteSnapshot: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
@@ -846,10 +784,8 @@ func TestCSIController_DeleteSnapshot(t *testing.T) {
 				fc.NextControllerDeleteSnapshotErr = errors.New("internal plugin error")
 			},
 			Request: &structs.ClientCSIControllerDeleteSnapshotRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
-				ID: "1234-4321-1234-4321",
+				PluginID: fakePlugin.Name,
+				ID:       "1234-4321-1234-4321",
 			},
 			ExpectedErr: errors.New("CSI.ControllerDeleteSnapshot: internal plugin error"),
 		},
@@ -866,7 +802,7 @@ func TestCSIController_DeleteSnapshot(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(
@@ -898,9 +834,7 @@ func TestCSIController_ListSnapshots(t *testing.T) {
 		{
 			Name: "returns plugin not found errors",
 			Request: &structs.ClientCSIControllerListSnapshotsRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: "some-garbage",
-				},
+				PluginID: "some-garbage",
 			},
 			ExpectedErr: errors.New("CSI.ControllerListSnapshots: CSI client error (retryable): plugin some-garbage for type csi-controller not found"),
 		},
@@ -910,9 +844,7 @@ func TestCSIController_ListSnapshots(t *testing.T) {
 				fc.NextControllerListSnapshotsErr = errors.New("internal plugin error")
 			},
 			Request: &structs.ClientCSIControllerListSnapshotsRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 			},
 			ExpectedErr: errors.New("CSI.ControllerListSnapshots: internal plugin error"),
 		},
@@ -934,9 +866,7 @@ func TestCSIController_ListSnapshots(t *testing.T) {
 				}
 			},
 			Request: &structs.ClientCSIControllerListSnapshotsRequest{
-				CSIControllerQuery: structs.CSIControllerQuery{
-					PluginID: fakePlugin.Name,
-				},
+				PluginID: fakePlugin.Name,
 				Secrets: map[string]string{
 					"secret-key-1": "secret-val-1",
 					"secret-key-2": "secret-val-2",
@@ -970,7 +900,7 @@ func TestCSIController_ListSnapshots(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(
@@ -1053,7 +983,7 @@ func TestCSINode_DetachVolume(t *testing.T) {
 				tc.ClientSetupFunc(fakeClient)
 			}
 
-			dispenserFunc := func(*dynamicplugins.PluginInfo) (interface{}, error) {
+			dispenserFunc := func(*dynamicplugins.PluginInfo) (any, error) {
 				return fakeClient, nil
 			}
 			client.dynamicRegistry.StubDispenserForType(dynamicplugins.PluginTypeCSINode, dispenserFunc)

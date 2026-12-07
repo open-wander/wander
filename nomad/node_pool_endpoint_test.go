@@ -94,9 +94,7 @@ func TestNodePoolEndpoint_List(t *testing.T) {
 		{
 			name: "list all reverse",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					Reverse: true,
-				},
+				Reverse: true,
 			},
 			expected: []string{
 				"prod-2", "prod-1",
@@ -107,56 +105,44 @@ func TestNodePoolEndpoint_List(t *testing.T) {
 		{
 			name: "filter by prefix",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					Prefix: "prod-",
-				},
+				Prefix: "prod-",
 			},
 			expected: []string{"prod-1", "prod-2"},
 		},
 		{
 			name: "filter by prefix reverse",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					Prefix:  "prod-",
-					Reverse: true,
-				},
+				Prefix:  "prod-",
+				Reverse: true,
 			},
 			expected: []string{"prod-2", "prod-1"},
 		},
 		{
 			name: "filter by prefix no match",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					Prefix: "invalid-",
-				},
+				Prefix: "invalid-",
 			},
 			expected: []string{},
 		},
 		{
 			name: "filter by expression",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					Filter: `Meta.env == "dev"`,
-				},
+				Filter: `Meta.env == "dev"`,
 			},
 			expected: []string{"dev-1", "dev-2"},
 		},
 		{
 			name: "filter by expression reverse",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					Filter:  `Meta.env == "dev"`,
-					Reverse: true,
-				},
+				Filter:  `Meta.env == "dev"`,
+				Reverse: true,
 			},
 			expected: []string{"dev-2", "dev-1"},
 		},
 		{
 			name: "paginate per-page=2 page=1",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					PerPage: 2,
-				},
+				PerPage: 2,
 			},
 			expected:          []string{"all", "default"},
 			expectedNextToken: "dev-1",
@@ -164,10 +150,8 @@ func TestNodePoolEndpoint_List(t *testing.T) {
 		{
 			name: "paginate per-page=2 page=2",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					PerPage:   2,
-					NextToken: "dev-1",
-				},
+				PerPage:   2,
+				NextToken: "dev-1",
 			},
 			expected:          []string{"dev-1", "dev-2"},
 			expectedNextToken: "dev-no-meta",
@@ -175,10 +159,8 @@ func TestNodePoolEndpoint_List(t *testing.T) {
 		{
 			name: "paginate per-page=2 page=last",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					PerPage:   2,
-					NextToken: "prod-2",
-				},
+				PerPage:   2,
+				NextToken: "prod-2",
 			},
 			expected:          []string{"prod-2"},
 			expectedNextToken: "",
@@ -186,11 +168,9 @@ func TestNodePoolEndpoint_List(t *testing.T) {
 		{
 			name: "paginate reverse per-page=2 page=2",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					PerPage:   2,
-					NextToken: "dev-no-meta",
-					Reverse:   true,
-				},
+				PerPage:   2,
+				NextToken: "dev-no-meta",
+				Reverse:   true,
 			},
 			expected:          []string{"dev-no-meta", "dev-2"},
 			expectedNextToken: "dev-1",
@@ -198,11 +178,9 @@ func TestNodePoolEndpoint_List(t *testing.T) {
 		{
 			name: "paginate prefix per-page=1 page=2",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					PerPage:   1,
-					NextToken: "dev-2",
-					Prefix:    "dev",
-				},
+				PerPage:   1,
+				NextToken: "dev-2",
+				Prefix:    "dev",
 			},
 			expected:          []string{"dev-2"},
 			expectedNextToken: "dev-no-meta",
@@ -210,11 +188,9 @@ func TestNodePoolEndpoint_List(t *testing.T) {
 		{
 			name: "paginate filter per-page=1 page=2",
 			req: &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					PerPage:   1,
-					NextToken: "dev-2",
-					Filter:    "Meta is not empty",
-				},
+				PerPage:   1,
+				NextToken: "dev-2",
+				Filter:    "Meta is not empty",
 			},
 			expected:          []string{"dev-2"},
 			expectedNextToken: "prod-1",
@@ -347,10 +323,8 @@ func TestNodePoolEndpoint_List_ACL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Make node pool list request.
 			req := &structs.NodePoolListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					AuthToken: tc.token,
-				},
+				Region:    "global",
+				AuthToken: tc.token,
 			}
 			var resp structs.NodePoolListResponse
 			err := msgpackrpc.CallWithCodec(codec, "NodePool.List", req, &resp)
@@ -383,10 +357,8 @@ func TestNodePoolEndpoint_List_BlockingQuery(t *testing.T) {
 	})
 
 	req := &structs.NodePoolListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 999,
-		},
+		Region:        "global",
+		MinQueryIndex: 999,
 	}
 	var resp structs.NodePoolListResponse
 	err := msgpackrpc.CallWithCodec(codec, "NodePool.List", req, &resp)
@@ -444,10 +416,8 @@ func TestNodePoolEndpoint_GetNodePool(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Make node pool fetch request.
 			req := &structs.NodePoolSpecificRequest{
-				QueryOptions: structs.QueryOptions{
-					Region: "global",
-				},
-				Name: tc.pool,
+				Region: "global",
+				Name:   tc.pool,
 			}
 			var resp structs.SingleNodePoolResponse
 			err := msgpackrpc.CallWithCodec(codec, "NodePool.GetNodePool", req, &resp)
@@ -540,11 +510,9 @@ func TestNodePoolEndpoint_GetNodePool_ACL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Make node pool fetch request.
 			req := &structs.NodePoolSpecificRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					AuthToken: tc.token,
-				},
-				Name: tc.pool,
+				Region:    "global",
+				AuthToken: tc.token,
+				Name:      tc.pool,
 			}
 			var resp structs.SingleNodePoolResponse
 			err := msgpackrpc.CallWithCodec(codec, "NodePool.GetNodePool", req, &resp)
@@ -590,11 +558,9 @@ func TestNodePoolEndpoint_GetNodePool_BlockingQuery(t *testing.T) {
 	})
 
 	req := &structs.NodePoolSpecificRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 1000,
-		},
-		Name: pool1.Name,
+		Region:        "global",
+		MinQueryIndex: 1000,
+		Name:          pool1.Name,
 	}
 	var resp structs.SingleNodePoolResponse
 	err := msgpackrpc.CallWithCodec(codec, "NodePool.GetNodePool", req, &resp)
@@ -711,9 +677,7 @@ func TestNodePoolEndpoint_UpsertNodePools(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.NodePoolUpsertRequest{
-				WriteRequest: structs.WriteRequest{
-					Region: "global",
-				},
+				Region:    "global",
 				NodePools: tc.pools,
 			}
 			var resp structs.GenericResponse
@@ -846,10 +810,8 @@ func TestNodePoolEndpoint_UpsertNodePool_ACL(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.NodePoolUpsertRequest{
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					AuthToken: tc.token,
-				},
+				Region:    "global",
+				AuthToken: tc.token,
 				NodePools: tc.pools,
 			}
 			var resp structs.GenericResponse
@@ -888,7 +850,7 @@ func TestNodePoolEndpoint_DeleteNodePools(t *testing.T) {
 
 	// Insert a few node pools that we can delete.
 	var pools []*structs.NodePool
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		pools = append(pools, mock.NodePool())
 	}
 	err := store.UpsertNodePools(structs.MsgTypeTestSetup, 100, pools)
@@ -965,10 +927,8 @@ func TestNodePoolEndpoint_DeleteNodePools(t *testing.T) {
 			must.NoError(t, err)
 
 			req := &structs.NodePoolDeleteRequest{
-				WriteRequest: structs.WriteRequest{
-					Region: "global",
-				},
-				Names: tc.pools,
+				Region: "global",
+				Names:  tc.pools,
 			}
 			var resp structs.GenericResponse
 			err = msgpackrpc.CallWithCodec(codec, "NodePool.DeleteNodePools", req, &resp)
@@ -1016,7 +976,7 @@ func TestNodePoolEndpoint_DeleteNodePools_ACL(t *testing.T) {
 
 	// Insert a few node pools that we can delete.
 	var pools []*structs.NodePool
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		devPool := mock.NodePool()
 		devPool.Name = fmt.Sprintf("dev-%d", i)
 		pools = append(pools, devPool)
@@ -1125,11 +1085,9 @@ func TestNodePoolEndpoint_DeleteNodePools_ACL(t *testing.T) {
 			must.NoError(t, err)
 
 			req := &structs.NodePoolDeleteRequest{
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					AuthToken: tc.token,
-				},
-				Names: tc.pools,
+				Region:    "global",
+				AuthToken: tc.token,
+				Names:     tc.pools,
 			}
 			var resp structs.GenericResponse
 			err = msgpackrpc.CallWithCodec(codec, "NodePool.DeleteNodePools", req, &resp)
@@ -1196,11 +1154,9 @@ func TestNodePoolEndpoint_DeleteNodePools_NonLocal(t *testing.T) {
 
 	// Deleting the node pool should fail
 	req := &structs.NodePoolDeleteRequest{
-		Names: []string{np1.Name},
-		WriteRequest: structs.WriteRequest{
-			Region:    s1.Region(),
-			AuthToken: root.SecretID,
-		},
+		Names:     []string{np1.Name},
+		Region:    s1.Region(),
+		AuthToken: root.SecretID,
 	}
 	var resp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec, "NodePool.DeleteNodePools", req, &resp)
@@ -1273,10 +1229,9 @@ func TestNodePoolEndpoint_ListJobs_ACLs(t *testing.T) {
 	}
 
 	req := &structs.NodePoolJobsRequest{
-		Name: "dev-1",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.AllNamespacesSentinel},
+		Name:      "dev-1",
+		Region:    "global",
+		Namespace: structs.AllNamespacesSentinel,
 	}
 
 	// Expect failure for request without a token
@@ -1357,10 +1312,9 @@ func TestNodePoolEndpoint_ListJobs_Blocking(t *testing.T) {
 	must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, index, nil, job))
 
 	req := &structs.NodePoolJobsRequest{
-		Name: "default",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.AllNamespacesSentinel},
+		Name:      "default",
+		Region:    "global",
+		Namespace: structs.AllNamespacesSentinel,
 	}
 
 	// List the job and get the index
@@ -1605,14 +1559,12 @@ func TestNodePoolEndpoint_ListJobs_PaginationFiltering(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.NodePoolJobsRequest{
-				Name: tc.pool,
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.namespace,
-					Filter:    tc.filter,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-				},
+				Name:      tc.pool,
+				Region:    "global",
+				Namespace: tc.namespace,
+				Filter:    tc.filter,
+				PerPage:   tc.pageSize,
+				NextToken: tc.nextToken,
 			}
 			req.AuthToken = devToken.SecretID
 			if tc.aclToken != "" {
@@ -1656,7 +1608,7 @@ func TestNodePoolEndpoint_ListNodes(t *testing.T) {
 	must.NoError(t, err)
 
 	// Split test nodes between default, pool1, and pool2.
-	for i := 0; i < 9; i++ {
+	for i := range 9 {
 		node := mock.Node()
 		switch i % 3 {
 		case 0:
@@ -1731,10 +1683,8 @@ func TestNodePoolEndpoint_ListNodes(t *testing.T) {
 		{
 			name: "nodes in pool2 filtered by OS",
 			req: &structs.NodePoolNodesRequest{
-				Name: pool2.Name,
-				QueryOptions: structs.QueryOptions{
-					Filter: `Attributes["os.name"] == "Windows"`,
-				},
+				Name:   pool2.Name,
+				Filter: `Attributes["os.name"] == "Windows"`,
 			},
 			expected: []string{
 				"22222222-0000-0000-0000-000000000000",
@@ -1748,9 +1698,7 @@ func TestNodePoolEndpoint_ListNodes(t *testing.T) {
 				Fields: &structs.NodeStubFields{
 					Resources: true,
 				},
-				QueryOptions: structs.QueryOptions{
-					PerPage: 2,
-				},
+				PerPage: 2,
 			},
 			expected: []string{
 				"11111111-0000-0000-0000-000000000000",
@@ -1765,10 +1713,8 @@ func TestNodePoolEndpoint_ListNodes(t *testing.T) {
 				Fields: &structs.NodeStubFields{
 					Resources: true,
 				},
-				QueryOptions: structs.QueryOptions{
-					PerPage:   2,
-					NextToken: "11111111-0000-0000-0000-000000000002",
-				},
+				PerPage:   2,
+				NextToken: "11111111-0000-0000-0000-000000000002",
 			},
 			expected: []string{
 				"11111111-0000-0000-0000-000000000002",
@@ -1894,11 +1840,9 @@ func TestNodePoolEndpoint_ListNodes_ACL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Make node pool ndoes request.
 			req := &structs.NodePoolNodesRequest{
-				Name: tc.pool,
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					AuthToken: tc.token,
-				},
+				Name:      tc.pool,
+				Region:    "global",
+				AuthToken: tc.token,
 			}
 			var resp structs.NodePoolNodesResponse
 			err := msgpackrpc.CallWithCodec(codec, "NodePool.ListNodes", req, &resp)
@@ -1942,11 +1886,9 @@ func TestNodePoolEndpoint_ListNodes_BlockingQuery(t *testing.T) {
 	})
 
 	req := &structs.NodePoolNodesRequest{
-		Name: pool.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 1000,
-		},
+		Name:          pool.Name,
+		Region:        "global",
+		MinQueryIndex: 1000,
 	}
 	var resp structs.NodePoolNodesResponse
 	err = msgpackrpc.CallWithCodec(codec, "NodePool.ListNodes", req, &resp)

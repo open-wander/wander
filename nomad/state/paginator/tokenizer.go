@@ -14,7 +14,7 @@ import (
 // tokens to the Paginator.
 type Tokenizer interface {
 	// GetToken returns the pagination token for the given element.
-	GetToken(interface{}) string
+	GetToken(any) string
 }
 
 // Comparer is an optional interface for a Tokenizer whose tokens do not sort
@@ -22,7 +22,7 @@ type Tokenizer interface {
 // token of raw sorts before, equal to, or after target. A Tokenizer without it
 // is compared with strings.Compare.
 type Comparer interface {
-	Compare(raw interface{}, target string) int
+	Compare(raw any, target string) int
 }
 
 // IDGetter is the interface that must be implemented by structs that need to
@@ -88,7 +88,7 @@ func NewStructsTokenizer(_ Iterator, opts StructsTokenizerOptions) StructsTokeni
 	}
 }
 
-func (it StructsTokenizer) GetToken(raw interface{}) string {
+func (it StructsTokenizer) GetToken(raw any) string {
 	if raw == nil {
 		return ""
 	}
@@ -122,7 +122,7 @@ func (it StructsTokenizer) GetToken(raw interface{}) string {
 // orders compound indexes. Whole-string order differs: "team-a.j1" sorts
 // before "team.j1" because '-' < '.', and "10.x" sorts before "9.x". A target
 // not in this tokenizer's format is compared as a plain string.
-func (it StructsTokenizer) Compare(raw interface{}, target string) int {
+func (it StructsTokenizer) Compare(raw any, target string) int {
 	fields := 0
 	for _, with := range []bool{it.opts.WithCreateIndex, it.opts.WithNamespace, it.opts.WithID} {
 		if with {

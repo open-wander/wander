@@ -38,7 +38,7 @@ func TestACLAuthMethodDeleteCommand(t *testing.T) {
 	must.NoError(t, state.UpsertACLAuthMethods(1000, []*structs.ACLAuthMethod{method}))
 
 	ui := cli.NewMockUi()
-	cmd := &ACLAuthMethodDeleteCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLAuthMethodDeleteCommand{Ui: ui, flagAddress: url}
 
 	// Delete the method without a valid token fails
 	invalidToken := mock.ACLToken()

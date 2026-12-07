@@ -302,7 +302,7 @@ func TestHostVolumeReconcile_StaleScan(t *testing.T) {
 
 	_, _, err := e.s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeOutcomeRequestType, &structs.DynamicHostVolumeOutcomeRequest{
 		Key: structs.DynamicHostVolumeKey{Namespace: "default", ID: "vol-1"}, State: structs.DynamicHostVolumeStateReady,
-		HostPath: "/synthetic/vol-1", ModifyTime: time.Now().UnixNano(), WriteRequest: structs.WriteRequest{Region: e.s.Region()},
+		HostPath: "/synthetic/vol-1", ModifyTime: time.Now().UnixNano(), Region: e.s.Region(),
 	})
 	must.NoError(t, err)
 
@@ -475,9 +475,9 @@ func TestHostVolumeReconcile_OutcomeRefused(t *testing.T) {
 			once.Do(func() {
 				_, _, err := e.s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeMarkDeletingRequestType,
 					&structs.DynamicHostVolumeMarkDeletingRequest{
-						Keys:         []structs.DynamicHostVolumeKey{{Namespace: "default", ID: "vol-1"}},
-						ModifyTime:   time.Now().UnixNano(),
-						WriteRequest: structs.WriteRequest{Region: e.s.Region()},
+						Keys:       []structs.DynamicHostVolumeKey{{Namespace: "default", ID: "vol-1"}},
+						ModifyTime: time.Now().UnixNano(),
+						Region:     e.s.Region(),
 					})
 				must.NoError(t, err)
 			})

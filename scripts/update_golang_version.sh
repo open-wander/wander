@@ -25,15 +25,14 @@ echo "--> Replacing Go ${current_version} with Go ${golang_version} ..."
 # force the canonical .go-version file
 echo "${golang_version}" > .go-version
 
+# Every module builds with the same Go, so their go directives move together.
+for mod in . api integration tools; do
+	(cd "${mod}" && go mod edit -go="${golang_version}")
+done
+
 # To support both GNU and BSD sed, the regex is looser than it needs to be.
 # Specifically, we use "* instead of "?, which relies on GNU extension without much loss of
 # correctness in practice.
-
-sed -i'' -e "s|GO_VERSION:[ \"]*[.0-9]*\"*|GO_VERSION: ${golang_version}|g" \
-	.github/workflows/test-core.yaml
-
-sed -i'' -e "s|\\(Install .Go\\) [.0-9]*|\\1 ${golang_version}|g" \
-	contributing/README.md
 
 sed -i'' -e "s|go_version=\"*[^\"]*\"*$|go_version=\"${golang_version}\"|g" \
 	scripts/linux-priv-go.sh

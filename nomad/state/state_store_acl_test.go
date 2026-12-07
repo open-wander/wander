@@ -10,7 +10,6 @@ import (
 
 	"github.com/hashicorp/go-memdb"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -62,7 +61,7 @@ func TestStateStore_ACLTokensByExpired(t *testing.T) {
 	// long ago and therefore before all others coming in the tests. It should
 	// therefore always be the first out.
 	expiredLocalToken := mock.ACLToken()
-	expiredLocalToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(-48 * time.Hour))
+	expiredLocalToken.ExpirationTime = new(expiryTimeThreshold.Add(-48 * time.Hour))
 
 	err = testState.UpsertACLTokens(structs.MsgTypeTestSetup, 20, []*structs.ACLToken{expiredLocalToken})
 	require.NoError(t, err)
@@ -78,7 +77,7 @@ func TestStateStore_ACLTokensByExpired(t *testing.T) {
 	// therefore always be the first out.
 	expiredGlobalToken := mock.ACLToken()
 	expiredGlobalToken.Global = true
-	expiredGlobalToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(-48 * time.Hour))
+	expiredGlobalToken.ExpirationTime = new(expiryTimeThreshold.Add(-48 * time.Hour))
 
 	err = testState.UpsertACLTokens(structs.MsgTypeTestSetup, 30, []*structs.ACLToken{expiredGlobalToken})
 	require.NoError(t, err)
@@ -100,14 +99,14 @@ func TestStateStore_ACLTokensByExpired(t *testing.T) {
 
 		// Generate and upsert a number of mixed expired, non-expired tokens.
 		mixedTokens := make([]*structs.ACLToken, 20)
-		for i := 0; i < 20; i++ {
+		for i := range 20 {
 			mockedToken := mock.ACLToken()
 			mockedToken.Global = global
 			if i%2 == 0 {
 				expiredTokens = append(expiredTokens, mockedToken)
-				mockedToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(-24 * time.Hour))
+				mockedToken.ExpirationTime = new(expiryTimeThreshold.Add(-24 * time.Hour))
 			} else {
-				mockedToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(24 * time.Hour))
+				mockedToken.ExpirationTime = new(expiryTimeThreshold.Add(24 * time.Hour))
 			}
 			mixedTokens[i] = mockedToken
 		}

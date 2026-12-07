@@ -10,7 +10,6 @@ import (
 
 	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/useragent"
 	"github.com/open-wander/wander/nomad/structs"
@@ -51,7 +50,7 @@ func TestVaultClient_TokenRenewals(t *testing.T) {
 
 	num := 5
 	tokens := make([]string, num)
-	for i := 0; i < num; i++ {
+	for i := range num {
 		c.client.SetToken(v.Config.Token)
 
 		if err := c.client.SetAddress(v.Config.Addr); err != nil {
@@ -93,7 +92,7 @@ func TestVaultClient_TokenRenewals(t *testing.T) {
 
 	time.Sleep(time.Duration(testutil.TestMultiplier()) * time.Second)
 
-	for i := 0; i < num; i++ {
+	for i := range num {
 		if err := c.StopRenewToken(tokens[i]); err != nil {
 			require.NoError(err)
 		}
@@ -323,7 +322,7 @@ func TestVaultClient_SetUserAgent(t *testing.T) {
 	ci.Parallel(t)
 
 	vaultConf := structsconfig.DefaultVaultConfig()
-	vaultConf.Enabled = pointer.Of(true)
+	vaultConf.Enabled = new(true)
 	logger := testlog.HCLogger(t)
 	c, err := NewVaultClient(vaultConf, logger, nil)
 	must.NoError(t, err)

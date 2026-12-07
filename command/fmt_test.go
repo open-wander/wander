@@ -79,7 +79,7 @@ func TestFmtCommand(t *testing.T) {
 
 			ui := cli.NewMockUi()
 			cmd := &FormatCommand{
-				Meta: Meta{Ui: ui},
+				Ui: ui,
 			}
 
 			flags := append(tc.flags, fmtFile)
@@ -126,7 +126,7 @@ func TestFmtCommand_FromStdin(t *testing.T) {
 			stdinFake := bytes.NewBuffer(fmtFixture.input)
 			ui := cli.NewMockUi()
 			cmd := &FormatCommand{
-				Meta:  Meta{Ui: ui},
+				Ui:    ui,
 				stdin: stdinFake,
 			}
 
@@ -167,7 +167,7 @@ func TestFmtCommand_FromWorkingDirectory(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &FormatCommand{Meta: Meta{Ui: ui}}
+			cmd := &FormatCommand{Ui: ui}
 			code := cmd.Run(tc.flags)
 			must.Eq(t, tc.expectCode, code)
 			must.Eq(t, fmt.Sprintf("%s\n", fmtFixture.filename), ui.OutputWriter.String())
@@ -198,7 +198,7 @@ func TestFmtCommand_FromDirectoryArgument(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &FormatCommand{Meta: Meta{Ui: ui}}
+			cmd := &FormatCommand{Ui: ui}
 
 			code := cmd.Run(tc.flags)
 			must.Eq(t, tc.expectCode, code)
@@ -233,7 +233,7 @@ func TestFmtCommand_FromFileArgument(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &FormatCommand{Meta: Meta{Ui: ui}}
+			cmd := &FormatCommand{Ui: ui}
 
 			code := cmd.Run(tc.flags)
 			must.Eq(t, tc.expectCode, code)
@@ -247,7 +247,7 @@ func TestFmtCommand_FileDoesNotExist(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &FormatCommand{
-		Meta: Meta{Ui: ui},
+		Ui: ui,
 	}
 
 	code := cmd.Run([]string{"file/does/not/exist.hcl"})
@@ -261,7 +261,7 @@ func TestFmtCommand_InvalidSyntax(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &FormatCommand{
-		Meta:  Meta{Ui: ui},
+		Ui:    ui,
 		stdin: stdinFake,
 	}
 

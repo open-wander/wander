@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -85,7 +85,7 @@ func (c CPUSet) ToSlice() []uint16 {
 	for k := range c.cpus {
 		cpus = append(cpus, k)
 	}
-	sort.Slice(cpus, func(i, j int) bool { return cpus[i] < cpus[j] })
+	slices.Sort(cpus)
 	return cpus
 }
 
@@ -159,8 +159,8 @@ func Parse(s string) (CPUSet, error) {
 	if s == "" {
 		return cpuset, nil
 	}
-	sets := strings.Split(s, ",")
-	for _, set := range sets {
+	sets := strings.SplitSeq(s, ",")
+	for set := range sets {
 		bounds := strings.Split(set, "-")
 		if len(bounds) == 1 {
 			v, err := strconv.Atoi(bounds[0])

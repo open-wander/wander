@@ -30,7 +30,7 @@ const (
 // whereas 'sysbatch' considers the task complete on success.
 type SystemScheduler struct {
 	logger   log.Logger
-	eventsCh chan<- interface{}
+	eventsCh chan<- any
 	state    State
 	planner  Planner
 	sysbatch bool
@@ -55,7 +55,7 @@ type SystemScheduler struct {
 
 // NewSystemScheduler is a factory function to instantiate a new system
 // scheduler.
-func NewSystemScheduler(logger log.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
+func NewSystemScheduler(logger log.Logger, eventsCh chan<- any, state State, planner Planner) Scheduler {
 	return &SystemScheduler{
 		logger:   logger.Named("system_sched"),
 		eventsCh: eventsCh,
@@ -65,7 +65,7 @@ func NewSystemScheduler(logger log.Logger, eventsCh chan<- interface{}, state St
 	}
 }
 
-func NewSysBatchScheduler(logger log.Logger, eventsCh chan<- interface{}, state State, planner Planner) Scheduler {
+func NewSysBatchScheduler(logger log.Logger, eventsCh chan<- any, state State, planner Planner) Scheduler {
 	return &SystemScheduler{
 		logger:   logger.Named("sysbatch_sched"),
 		eventsCh: eventsCh,

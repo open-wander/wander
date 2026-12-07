@@ -238,8 +238,7 @@ func (o *Ops) run(ctx context.Context, op string, c Candidate, req OpRequest, en
 	case errors.Is(tctx.Err(), context.DeadlineExceeded):
 		return RunResult{}, opErr(op, ReasonTimeout, "")
 	case err != nil:
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
+		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 			msg := fmt.Sprintf("exit %d", ee.ExitCode())
 			if m := parsePluginError(res.Stdout, res.StdoutTruncated, req.Parameters); m != "" {
 				msg = m

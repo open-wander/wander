@@ -15,7 +15,7 @@ func TestGossipKeyringGenerateCommand(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	c := &OperatorGossipKeyringGenerateCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorGossipKeyringGenerateCommand{Ui: ui}
 	code := c.Run(nil)
 	if code != 0 {
 		t.Fatalf("bad: %d", code)

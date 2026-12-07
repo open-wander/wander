@@ -10,6 +10,7 @@ package allocrunner
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/hashicorp/go-hclog"
@@ -46,7 +47,7 @@ func (h *FailHook) Name() string {
 }
 
 func (h *FailHook) LoadConfig(path string) *FailHook {
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		h.logger.Error("couldn't load config", "error", err)
 		return h
 	}

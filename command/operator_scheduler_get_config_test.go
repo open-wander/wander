@@ -20,7 +20,7 @@ func TestOperatorSchedulerGetConfig_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorSchedulerGetConfig{Meta: Meta{Ui: ui}}
+	c := &OperatorSchedulerGetConfig{Ui: ui}
 
 	// Run the command, so we get the default output and test this.
 	require.EqualValues(t, 0, c.Run([]string{"-address=" + addr}))

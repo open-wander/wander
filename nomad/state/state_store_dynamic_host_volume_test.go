@@ -745,7 +745,7 @@ func planResultsClaimFixture(t *testing.T) (*StateStore, *structs.ApplyPlanResul
 	claim := dynamicHostVolumeClaimStateFixture()
 	claim.AllocationID = alloc.ID
 	req := &structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest:      structs.AllocUpdateRequest{Job: job, AllocsUpdated: []*structs.Allocation{alloc}},
+		Job: job, AllocsUpdated: []*structs.Allocation{alloc},
 		DynamicHostVolumeClaims: []*structs.DynamicHostVolumeClaim{claim},
 	}
 	require.NoError(t, store.UpsertJobSummary(11, mock.JobSummary(alloc.JobID)))
@@ -816,7 +816,7 @@ func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimsSkipped(t *testing.
 		second := mock.Alloc()
 		second.Resources = &structs.Resources{}
 		secondReq := &structs.ApplyPlanResultsRequest{
-			AllocUpdateRequest: structs.AllocUpdateRequest{Job: req.Job, AllocsUpdated: []*structs.Allocation{second}},
+			Job: req.Job, AllocsUpdated: []*structs.Allocation{second},
 			DynamicHostVolumeClaims: []*structs.DynamicHostVolumeClaim{func() *structs.DynamicHostVolumeClaim {
 				c := dynamicHostVolumeClaimStateFixture()
 				c.ID, c.AllocationID = "claim-racing", second.ID
@@ -949,7 +949,7 @@ func TestStateStore_UpsertPlanResults_DynamicHostVolumeClaimRecreatedAfterDelete
 	next := dynamicHostVolumeClaimStateFixture()
 	next.ID, next.AllocationID, next.AllocationIndex = "claim-b", second.ID, 2
 	require.NoError(t, store.UpsertPlanResults(structs.MsgTypeTestSetup, 40, &structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest:      structs.AllocUpdateRequest{Job: req.Job, AllocsUpdated: []*structs.Allocation{second}},
+		Job: req.Job, AllocsUpdated: []*structs.Allocation{second},
 		DynamicHostVolumeClaims: []*structs.DynamicHostVolumeClaim{next},
 	}))
 

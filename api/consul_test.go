@@ -45,7 +45,7 @@ func TestConsul_MergeNamespace(t *testing.T) {
 
 	t.Run("already set", func(t *testing.T) {
 		a := &Consul{Namespace: "foo"}
-		ns := pointerOf("bar")
+		ns := new("bar")
 		a.MergeNamespace(ns)
 		must.Eq(t, "foo", a.Namespace)
 		must.Eq(t, "bar", *ns)
@@ -53,7 +53,7 @@ func TestConsul_MergeNamespace(t *testing.T) {
 
 	t.Run("inherit", func(t *testing.T) {
 		a := &Consul{Namespace: ""}
-		ns := pointerOf("bar")
+		ns := new("bar")
 		a.MergeNamespace(ns)
 		must.Eq(t, "bar", a.Namespace)
 		must.Eq(t, "bar", *ns)
@@ -153,7 +153,7 @@ func TestConsulProxy_Canonicalize(t *testing.T) {
 			LocalServicePort:    80,
 			Expose:              new(ConsulExposeConfig),
 			Upstreams:           make([]*ConsulUpstream, 0),
-			Config:              make(map[string]interface{}),
+			Config:              make(map[string]any),
 		}
 		cp.Canonicalize()
 		must.Eq(t, "127.0.0.1", cp.LocalServiceAddress)
@@ -255,9 +255,9 @@ func TestSidecarTask_Canonicalize(t *testing.T) {
 
 	t.Run("non empty sidecar_task resources", func(t *testing.T) {
 		exp := DefaultResources()
-		exp.MemoryMB = pointerOf(333)
+		exp.MemoryMB = new(333)
 		st := &SidecarTask{
-			Resources: &Resources{MemoryMB: pointerOf(333)},
+			Resources: &Resources{MemoryMB: new(333)},
 		}
 		st.Canonicalize()
 		must.Eq(t, exp, st.Resources)
@@ -280,7 +280,7 @@ func TestConsulGateway_Canonicalize(t *testing.T) {
 				EnvoyGatewayBindTaggedAddresses: true,
 				EnvoyGatewayBindAddresses:       make(map[string]*ConsulGatewayBindAddress, 0),
 				EnvoyGatewayNoDefaultBind:       true,
-				Config:                          make(map[string]interface{}, 0),
+				Config:                          make(map[string]any, 0),
 			},
 			Ingress: &ConsulIngressConfigEntry{
 				TLS: &ConsulGatewayTLSConfig{
@@ -318,7 +318,7 @@ func TestConsulGateway_Copy(t *testing.T) {
 			},
 			EnvoyGatewayNoDefaultBind: true,
 			EnvoyDNSDiscoveryType:     "STRICT_DNS",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"foo": "bar",
 				"baz": 3,
 			},

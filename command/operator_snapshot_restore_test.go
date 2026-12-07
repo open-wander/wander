@@ -40,7 +40,7 @@ job "snapshot-test-job" {
 }`
 
 		ui := cli.NewMockUi()
-		cmd := &JobRunCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobRunCommand{Ui: ui}
 		cmd.JobGetter.testStdin = strings.NewReader(sampleJob)
 
 		code := cmd.Run([]string{"--address=" + url, "-detach", "-"})
@@ -64,7 +64,7 @@ job "snapshot-test-job" {
 	require.Nil(t, j)
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorSnapshotRestoreCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorSnapshotRestoreCommand{Ui: ui}
 
 	code := cmd.Run([]string{"--address=" + url, snapshotPath})
 	require.Empty(t, ui.ErrorWriter.String())
@@ -80,7 +80,7 @@ func TestOperatorSnapshotRestore_Fails(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorSnapshotRestoreCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorSnapshotRestoreCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})

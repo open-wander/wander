@@ -47,12 +47,12 @@ func TestOperatorRootKeyringRemoveCommand_Force(t *testing.T) {
 	must.NoError(t, err)
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorRootKeyringRemoveCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorRootKeyringRemoveCommand{Ui: ui}
 	must.Eq(t, 1, cmd.Run([]string{"-address=" + addr, usedKeyID}))
 	must.StrContains(t, ui.ErrorWriter.String(), "root key is in use")
 
 	ui = cli.NewMockUi()
-	cmd = &OperatorRootKeyringRemoveCommand{Meta: Meta{Ui: ui}}
+	cmd = &OperatorRootKeyringRemoveCommand{Ui: ui}
 	must.Eq(t, 0, cmd.Run([]string{"-address=" + addr, "-force", usedKeyID}))
 	must.StrContains(t, ui.OutputWriter.String(), "Removed encryption key "+usedKeyID)
 }

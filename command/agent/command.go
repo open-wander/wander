@@ -37,6 +37,8 @@ import (
 	"github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/version"
 	"github.com/posener/complete"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 // gracefulTimeout controls how long we wait before forcefully terminating
@@ -836,7 +838,7 @@ func (c *Command) Run(args []string) int {
 		c.Ui.Info(fmt.Sprintf(
 			"%s%s: %s",
 			strings.Repeat(" ", padding-len(k)),
-			strings.Title(k),
+			cases.Title(language.Und, cases.NoLower).String(k),
 			info[k]))
 	}
 	c.Ui.Output("")

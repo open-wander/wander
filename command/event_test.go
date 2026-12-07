@@ -18,7 +18,7 @@ func TestEventCommand_BaseCommand(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &EventCommand{Meta: Meta{Ui: ui}}
+	cmd := &EventCommand{Ui: ui}
 
 	code := cmd.Run([]string{"-address=" + url})
 

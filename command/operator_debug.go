@@ -14,10 +14,13 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -33,8 +36,8 @@ import (
 	"github.com/open-wander/wander/helper/escapingfs"
 	"github.com/open-wander/wander/version"
 	"github.com/posener/complete"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 type OperatorDebugCommand struct {
@@ -488,7 +491,7 @@ func (c *OperatorDebugCommand) Run(args []string) int {
 		// User specified output directory
 		tmp = filepath.Join(output, stamped)
 		_, err := os.Stat(tmp)
-		if !os.IsNotExist(err) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			c.Ui.Error("Output directory already exists")
 			return 2
 		}
@@ -759,11 +762,9 @@ func (c *OperatorDebugCommand) mkdir(paths ...string) error {
 // startMonitors starts go routines for each node and client
 func (c *OperatorDebugCommand) startMonitors(client *api.Client) {
 	start := func(path, idKey, id string) {
-		c.background.Add(1)
-		go func() {
-			defer c.background.Done()
+		c.background.Go(func() {
 			c.startMonitor(path, idKey, id, client)
-		}()
+		})
 	}
 
 	for _, id := range c.nodeIDs {
@@ -824,9 +825,7 @@ func (c *OperatorDebugCommand) startMonitor(path, idKey, nodeID string, client *
 func (c *OperatorDebugCommand) startEventStream(client *api.Client) {
 	c.verboseOut("Launching eventstream goroutine...")
 
-	c.background.Add(1)
-	go func() {
-		defer c.background.Done()
+	c.background.Go(func() {
 		if err := c.captureEventStream(client); err != nil {
 			var es string
 			if mErr, ok := err.(*multierror.Error); ok {
@@ -837,7 +836,7 @@ func (c *OperatorDebugCommand) startEventStream(client *api.Client) {
 
 			c.Ui.Error(fmt.Sprintf("Error capturing event stream: %s", es))
 		}
-	}()
+	})
 }
 
 func (c *OperatorDebugCommand) captureEventStream(client *api.Client) error {
@@ -994,9 +993,7 @@ func (c *OperatorDebugCommand) collectPeriodicPprofs(client *api.Client) {
 	}
 
 	// ... and then move the rest off into a goroutine
-	c.background.Add(1)
-	go func() {
-		defer c.background.Done()
+	c.background.Go(func() {
 		ctx, cancel := context.WithTimeout(c.ctx, c.duration)
 		defer cancel()
 		timer, stop := helper.NewSafeTimer(c.pprofInterval)
@@ -1014,7 +1011,7 @@ func (c *OperatorDebugCommand) collectPeriodicPprofs(client *api.Client) {
 				pprofIntervalCount++
 			}
 		}
-	}()
+	})
 }
 
 // collectPprofs captures the /agent/pprof for each listed node
@@ -1633,7 +1630,7 @@ func (c *OperatorDebugCommand) verboseOut(out string) {
 	}
 }
 
-func (c *OperatorDebugCommand) verboseOutf(format string, a ...interface{}) {
+func (c *OperatorDebugCommand) verboseOutf(format string, a ...any) {
 	c.verboseOut(fmt.Sprintf(format, a...))
 }
 
@@ -1795,7 +1792,7 @@ func parseTopic(input string) (string, string, error) {
 		return "", "", fmt.Errorf("Invalid key value pair for topic: %s", topic)
 	}
 
-	return strings.Title(topic), filter, nil
+	return cases.Title(language.Und, cases.NoLower).String(topic), filter, nil
 }
 
 func allTopics() map[api.Topic][]string {
@@ -1887,7 +1884,7 @@ func (c *OperatorDebugCommand) getConsulAddrFromSelf(self *api.AgentSelf) string
 	var consulAddr string
 	r, ok := self.Config["Consul"]
 	if ok {
-		m, ok := r.(map[string]interface{})
+		m, ok := r.(map[string]any)
 		if ok {
 			raw := m["EnableSSL"]
 			c.consul.ssl, _ = raw.(bool)
@@ -1912,7 +1909,7 @@ func (c *OperatorDebugCommand) getVaultAddrFromSelf(self *api.AgentSelf) string 
 	var vaultAddr string
 	r, ok := self.Config["Vault"]
 	if ok {
-		m, ok := r.(map[string]interface{})
+		m, ok := r.(map[string]any)
 		if ok {
 			raw := m["EnableSSL"]
 			c.vault.ssl, _ = raw.(bool)

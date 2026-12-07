@@ -33,7 +33,7 @@ func ParseNetwork(o *ast.ObjectList) (*api.NetworkResource, error) {
 	}
 
 	var r api.NetworkResource
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Items[0].Val); err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func parseDNS(dns *ast.ObjectItem) (*api.DNSConfig, error) {
 	}
 
 	var dnsCfg api.DNSConfig
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, dns.Val); err != nil {
 		return nil, err
 	}

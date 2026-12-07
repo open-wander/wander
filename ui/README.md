@@ -43,7 +43,7 @@ The following files are auto-generated and should not be committed:
 ## Prerequisites
 
 - Go 1.27.4
-- Templ CLI: `go install github.com/a-h/templ/cmd/templ@v0.3.977`
+- Templ CLI: nothing to install; `go tool templ` runs the version pinned in the root `go.mod`
 - Air (for hot-reload): `go install github.com/air-verse/air@latest`
 - Node.js 24 LTS (for the locked Tailwind CSS toolchain)
 
@@ -133,7 +133,7 @@ cd ui && go run cmd/dev/main.go
 **From the `ui` directory:**
 ```bash
 # Terminal 1: Watch and rebuild Templ templates
-templ generate --watch
+go tool templ generate --watch
 
 # Terminal 2: Watch and rebuild CSS
 make watch-css
@@ -148,10 +148,10 @@ go run cmd/dev/main.go
 
 ```bash
 # Generate Templ files once
-templ generate
+go tool templ generate
 
 # Watch for changes (development)
-templ generate --watch
+go tool templ generate --watch
 ```
 
 ### Tailwind CSS

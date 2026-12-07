@@ -34,10 +34,8 @@ func TestACLAuthMethodUpdateCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLAuthMethodUpdateCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Try calling the command without setting the method name argument
@@ -92,7 +90,7 @@ func TestACLAuthMethodUpdateCommand_Run(t *testing.T) {
 	defer os.Remove(configFile.Name())
 	must.Nil(t, err)
 
-	conf := map[string]interface{}{"OIDCDiscoveryURL": "http://example.com"}
+	conf := map[string]any{"OIDCDiscoveryURL": "http://example.com"}
 	jsonData, err := json.Marshal(conf)
 	must.Nil(t, err)
 

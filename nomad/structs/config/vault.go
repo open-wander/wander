@@ -7,7 +7,6 @@ import (
 	"time"
 
 	vault "github.com/hashicorp/vault/api"
-	"github.com/open-wander/wander/helper/pointer"
 )
 
 const (
@@ -90,7 +89,7 @@ func DefaultVaultConfig() *VaultConfig {
 	return &VaultConfig{
 		Addr:                 "https://vault.service.consul:8200",
 		ConnectionRetryIntv:  DefaultVaultConnectRetryIntv,
-		AllowUnauthenticated: pointer.Of(true),
+		AllowUnauthenticated: new(true),
 	}
 }
 

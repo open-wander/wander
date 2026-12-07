@@ -778,12 +778,10 @@ func TestHTTP_PrefixSearch_Variables_ACL(t *testing.T) {
 			t.Run(tC.desc, func(t *testing.T) {
 				tC := tC
 				data := structs.SearchRequest{
-					Prefix:  testPathPrefix,
-					Context: structs.Variables,
-					QueryOptions: structs.QueryOptions{
-						AuthToken: tC.token.SecretID,
-						Namespace: tC.namespace,
-					},
+					Prefix:    testPathPrefix,
+					Context:   structs.Variables,
+					AuthToken: tC.token.SecretID,
+					Namespace: tC.namespace,
 				}
 
 				req, err := http.NewRequest(http.MethodPost, "/v1/search", encodeReq(data))
@@ -903,12 +901,10 @@ func TestHTTP_FuzzySearch_Variables_ACL(t *testing.T) {
 		for _, tC := range testCases {
 			t.Run(tC.desc, func(t *testing.T) {
 				data := structs.FuzzySearchRequest{
-					Text:    testPathText,
-					Context: structs.Variables,
-					QueryOptions: structs.QueryOptions{
-						AuthToken: tC.token.SecretID,
-						Namespace: tcNS(tC),
-					},
+					Text:      testPathText,
+					Context:   structs.Variables,
+					AuthToken: tC.token.SecretID,
+					Namespace: tcNS(tC),
 				}
 				req, err := http.NewRequest(http.MethodPost, "/v1/search/fuzzy", encodeReq(data))
 				require.NoError(t, err)

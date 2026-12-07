@@ -6,11 +6,13 @@ package helper
 import (
 	"crypto/sha512"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,8 +20,6 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
 	"github.com/hashicorp/hcl/hcl/ast"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 // validUUID is used to check if a given string looks like a UUID
@@ -85,9 +85,9 @@ func HashUUID(input string) (output string, hashed bool) {
 func UniqueMapSliceValues[K, V comparable](m map[K][]V) []V {
 	s := set.New[V](0)
 	for _, slice := range m {
-		s.InsertAll(slice)
+		s.InsertSlice(slice)
 	}
-	return s.List()
+	return s.Slice()
 }
 
 // IsSubset returns whether the smaller set of items is a subset of
@@ -99,7 +99,7 @@ func IsSubset[T comparable](larger, smaller []T) (bool, []T) {
 		return true, nil
 	}
 	s := set.From(smaller)
-	return false, s.Difference(l).List()
+	return false, s.Difference(l).Slice()
 }
 
 // StringHasPrefixInSlice returns true if s starts with any prefix in list.
@@ -118,7 +118,7 @@ func IsDisjoint[T comparable](first, second []T) (bool, []T) {
 	f, s := set.From(first), set.From(second)
 	intersection := f.Intersect(s)
 	if intersection.Size() > 0 {
-		return false, intersection.List()
+		return false, intersection.Slice()
 	}
 	return true, nil
 }
@@ -168,9 +168,7 @@ func MergeMapStringString(m map[string]string, n map[string]string) map[string]s
 
 	result := maps.Clone(m)
 
-	for k, v := range n {
-		result[k] = v
-	}
+	maps.Copy(result, n)
 
 	return result
 }
@@ -255,7 +253,7 @@ func CheckHCLKeys(node ast.Node, valid []string) error {
 }
 
 // UnusedKeys returns a pretty-printed error if any `hcl:",unusedKeys"` is not empty
-func UnusedKeys(obj interface{}) error {
+func UnusedKeys(obj any) error {
 	val := reflect.ValueOf(obj)
 	if val.Kind() == reflect.Pointer {
 		val = reflect.Indirect(val)
@@ -286,13 +284,7 @@ func unusedKeysImpl(path []string, val reflect.Value) error {
 		}
 
 		// Search the hcl tags for "unusedKeys"
-		unusedKeys := false
-		for _, p := range tags {
-			if p == "unusedKeys" {
-				unusedKeys = true
-				break
-			}
-		}
+		unusedKeys := slices.Contains(tags, "unusedKeys")
 
 		if unusedKeys {
 			ks, ok := fval.Interface().([]string)
@@ -349,13 +341,12 @@ func CheckNamespaceScope(provided string, requested []string) []string {
 // StopFunc is used to stop a time.Timer created with NewSafeTimer
 type StopFunc func()
 
-// NewSafeTimer creates a time.Timer but does not panic if duration is <= 0.
+// NewSafeTimer creates a time.Timer, using the smallest positive duration when
+// duration is <= 0, and returns it with a StopFunc that stops it.
 //
-// Using a time.Timer is recommended instead of time.After when it is necessary
-// to avoid leaking goroutines (e.g. in a select inside a loop).
-//
-// Returns the time.Timer and also a StopFunc, forcing the caller to deal
-// with stopping the time.Timer to avoid leaking a goroutine.
+// An unreferenced timer is garbage collected whether or not it was stopped, so
+// time.After in a select does not leak; the StopFunc is for callers that want
+// the timer to stop firing.
 //
 // Note: If creating a Timer that should do nothing until Reset is called, use
 // NewStoppedTimer instead for safely creating the timer in a stopped state.

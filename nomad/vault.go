@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -219,7 +220,7 @@ type vaultClient struct {
 
 	// active indicates whether the vaultClient is active. It should be
 	// accessed using a helper and updated atomically
-	active int32
+	active atomic.Int32
 
 	// running indicates whether the vault client is started.
 	running bool
@@ -227,7 +228,7 @@ type vaultClient struct {
 	// renewLoopActive indicates whether the renewal goroutine is running
 	// It should be accessed and updated atomically
 	// used for testing purposes only
-	renewLoopActive int32
+	renewLoopActive atomic.Int32
 
 	// childTTL is the TTL for child tokens.
 	childTTL string
@@ -328,9 +329,9 @@ func (v *vaultClient) Running() bool {
 // cancelled if set un-active as it is assumed another instances is taking over
 func (v *vaultClient) SetActive(active bool) {
 	if active {
-		atomic.StoreInt32(&v.active, 1)
+		v.active.Store(1)
 	} else {
-		atomic.StoreInt32(&v.active, 0)
+		v.active.Store(0)
 	}
 
 	// Clear out the revoking tokens
@@ -540,14 +541,14 @@ OUTER:
 }
 
 func (v *vaultClient) isRenewLoopActive() bool {
-	return atomic.LoadInt32(&v.renewLoopActive) == 1
+	return v.renewLoopActive.Load() == 1
 }
 
 // renewalLoop runs the renew loop. This should only be called if we are given a
 // non-root token.
 func (v *vaultClient) renewalLoop() {
-	atomic.StoreInt32(&v.renewLoopActive, 1)
-	defer atomic.StoreInt32(&v.renewLoopActive, 0)
+	v.renewLoopActive.Store(1)
+	defer v.renewLoopActive.Store(0)
 
 	// Create the renewal timer and set initial duration to zero so it fires
 	// immediately
@@ -894,10 +895,8 @@ func (v *vaultClient) hasCapability(path string, required []string) (bool, []str
 		return false, nil, err
 	}
 	for _, c := range caps {
-		for _, r := range required {
-			if c == r {
-				return true, caps, nil
-			}
+		if slices.Contains(required, c) {
+			return true, caps, nil
 		}
 	}
 	return false, caps, nil
@@ -959,7 +958,7 @@ func (v *vaultClient) Enabled() bool {
 
 // Active returns whether the client is active
 func (v *vaultClient) Active() bool {
-	return atomic.LoadInt32(&v.active) == 1
+	return v.active.Load() == 1
 }
 
 // CreateToken takes the allocation and task and returns an appropriate Vault
@@ -1211,14 +1210,11 @@ func (v *vaultClient) parallelRevoke(ctx context.Context, accessors []*structs.V
 	g, pCtx := errgroup.WithContext(ctx)
 
 	// Cap the handlers
-	handlers := len(accessors)
-	if handlers > maxParallelRevokes {
-		handlers = maxParallelRevokes
-	}
+	handlers := min(len(accessors), maxParallelRevokes)
 
 	// Revoke the Vault Token Accessors
 	input := make(chan *structs.VaultAccessor, handlers)
-	for i := 0; i < handlers; i++ {
+	for range handlers {
 		g.Go(func() error {
 			for {
 				select {

@@ -9,6 +9,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"time"
 	"unicode"
@@ -103,9 +104,7 @@ func (r *Record) Copy() *Record {
 	c := *r
 	if r.Parameters != nil {
 		c.Parameters = make(map[string]string, len(r.Parameters))
-		for k, v := range r.Parameters {
-			c.Parameters[k] = v
-		}
+		maps.Copy(c.Parameters, r.Parameters)
 	}
 	return &c
 }

@@ -141,7 +141,7 @@ func TestNodePoolNodesCommand_Run(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Initialize UI and command.
 			ui := cli.NewMockUi()
-			cmd := &NodePoolNodesCommand{Meta: Meta{Ui: ui}}
+			cmd := &NodePoolNodesCommand{Ui: ui}
 
 			// Run command.
 			// Add -json to help parse and validate results.
@@ -169,7 +169,7 @@ func TestNodePoolNodesCommand_Run(t *testing.T) {
 	t.Run("template formatting", func(t *testing.T) {
 		// Initialize UI and command.
 		ui := cli.NewMockUi()
-		cmd := &NodePoolNodesCommand{Meta: Meta{Ui: ui}}
+		cmd := &NodePoolNodesCommand{Ui: ui}
 
 		// Run command.
 		args := []string{"-address", url, "-t", `{{range .}}{{.ID}} {{end}}`, "all"}

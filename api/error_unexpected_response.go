@@ -8,10 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
-
-	"golang.org/x/exp/slices"
 )
 
 // UnexpectedResponseError tracks the components for API errors encountered when
@@ -167,10 +166,8 @@ func requireStatusIn(statuses ...int) doRequestWrapper {
 			return d, nil, e
 		}
 
-		for _, status := range statuses {
-			if resp.StatusCode == status {
-				return d, resp, nil
-			}
+		if slices.Contains(statuses, resp.StatusCode) {
+			return d, resp, nil
 		}
 
 		return d, nil, newUnexpectedResponseError(fromHTTPResponse(resp), withExpectedStatuses(statuses))

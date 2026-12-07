@@ -39,8 +39,8 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 	key.Meta.SetActive()
 
 	updateReq := &structs.KeyringUpdateRootKeyRequest{
-		RootKey:      key,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		RootKey: key,
+		Region:  "global",
 	}
 	var updateResp structs.KeyringUpdateRootKeyResponse
 
@@ -54,8 +54,8 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 
 	// Get and List don't need a token here because they rely on mTLS role verification
 	getReq := &structs.KeyringGetRootKeyRequest{
-		KeyID:        id,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		KeyID:  id,
+		Region: "global",
 	}
 	var getResp structs.KeyringGetRootKeyResponse
 
@@ -76,10 +76,8 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 		defer wg.Done()
 		codec := rpcClient(t, srv) // not safe to share across goroutines
 		listReq := &structs.KeyringListRootKeyMetaRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:        "global",
-				MinQueryIndex: getResp.Index,
-			},
+			Region:        "global",
+			MinQueryIndex: getResp.Index,
 		}
 		err = msgpackrpc.CallWithCodec(codec, "Keyring.List", listReq, &listResp)
 		require.NoError(t, err)
@@ -98,8 +96,8 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 	// Delete the key and verify that it's gone
 
 	delReq := &structs.KeyringDeleteRootKeyRequest{
-		KeyID:        id,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		KeyID:  id,
+		Region: "global",
 	}
 	var delResp structs.KeyringDeleteRootKeyResponse
 
@@ -120,7 +118,7 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 	require.Greater(t, delResp.Index, getResp.Index)
 
 	listReq := &structs.KeyringListRootKeyMetaRequest{
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.List", listReq, &listResp)
 	require.NoError(t, err)
@@ -150,8 +148,8 @@ func TestKeyringEndpoint_Delete_InUse(t *testing.T) {
 	must.NoError(t, store.VarSet(1001, &structs.VarApplyStateRequest{Op: structs.VarOpSet, Var: variable}).Error)
 
 	req := &structs.KeyringDeleteRootKeyRequest{
-		KeyID:        key.KeyID,
-		WriteRequest: structs.WriteRequest{Region: "global", AuthToken: rootToken.SecretID},
+		KeyID:  key.KeyID,
+		Region: "global", AuthToken: rootToken.SecretID,
 	}
 	var resp structs.KeyringDeleteRootKeyResponse
 	err := msgpackrpc.CallWithCodec(codec, "Keyring.Delete", req, &resp)
@@ -186,11 +184,9 @@ func TestKeyringEndpoint_InvalidUpdates(t *testing.T) {
 	key.Meta.SetActive()
 
 	updateReq := &structs.KeyringUpdateRootKeyRequest{
-		RootKey: key,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: rootToken.SecretID,
-		},
+		RootKey:   key,
+		Region:    "global",
+		AuthToken: rootToken.SecretID,
 	}
 	var updateResp structs.KeyringUpdateRootKeyResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.Update", updateReq, &updateResp)
@@ -241,14 +237,11 @@ func TestKeyringEndpoint_InvalidUpdates(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		tc := tc
 		t.Run(tc.expectedErrMsg, func(t *testing.T) {
 			updateReq := &structs.KeyringUpdateRootKeyRequest{
-				RootKey: tc.key,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					AuthToken: rootToken.SecretID,
-				},
+				RootKey:   tc.key,
+				Region:    "global",
+				AuthToken: rootToken.SecretID,
 			}
 			var updateResp structs.KeyringUpdateRootKeyResponse
 			err := msgpackrpc.CallWithCodec(codec, "Keyring.Update", updateReq, &updateResp)
@@ -275,11 +268,9 @@ func TestKeyringEndpoint_Rotate(t *testing.T) {
 	key.Meta.SetActive()
 
 	updateReq := &structs.KeyringUpdateRootKeyRequest{
-		RootKey: key,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: rootToken.SecretID,
-		},
+		RootKey:   key,
+		Region:    "global",
+		AuthToken: rootToken.SecretID,
 	}
 	var updateResp structs.KeyringUpdateRootKeyResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.Update", updateReq, &updateResp)
@@ -288,9 +279,7 @@ func TestKeyringEndpoint_Rotate(t *testing.T) {
 	// Rotate the key
 
 	rotateReq := &structs.KeyringRotateRootKeyRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var rotateResp structs.KeyringRotateRootKeyResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", rotateReq, &rotateResp)
@@ -306,9 +295,7 @@ func TestKeyringEndpoint_Rotate(t *testing.T) {
 	// Verify we have a new key and the old one is inactive
 
 	listReq := &structs.KeyringListRootKeyMetaRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var listResp structs.KeyringListRootKeyMetaResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.List", listReq, &listResp)
@@ -326,10 +313,8 @@ func TestKeyringEndpoint_Rotate(t *testing.T) {
 	}
 
 	getReq := &structs.KeyringGetRootKeyRequest{
-		KeyID: newID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		KeyID:  newID,
+		Region: "global",
 	}
 	var getResp structs.KeyringGetRootKeyResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.Get", getReq, &getResp)
@@ -367,11 +352,9 @@ func TestKeyringEndpoint_Rotate_PromotesPrepublished(t *testing.T) {
 	must.NoError(t, err)
 
 	req := &structs.KeyringRotateRootKeyRequest{
-		Promote: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: rootToken.SecretID,
-		},
+		Promote:   true,
+		Region:    "global",
+		AuthToken: rootToken.SecretID,
 	}
 	var resp structs.KeyringRotateRootKeyResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", req, &resp))
@@ -422,10 +405,8 @@ func TestKeyringEndpoint_Rotate_ManualRetiresPrepublished(t *testing.T) {
 
 	req := &structs.KeyringRotateRootKeyRequest{
 		Algorithm: structs.EncryptionAlgorithmAES256GCM,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: rootToken.SecretID,
-		},
+		Region:    "global",
+		AuthToken: rootToken.SecretID,
 	}
 	var resp structs.KeyringRotateRootKeyResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", req, &resp))
@@ -460,11 +441,9 @@ func TestKeyringEndpoint_Rotate_PromoteWithoutKeyMaterial(t *testing.T) {
 	must.NoError(t, store.UpsertRootKeyMeta(1000, missing, false))
 
 	req := &structs.KeyringRotateRootKeyRequest{
-		Promote: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: rootToken.SecretID,
-		},
+		Promote:   true,
+		Region:    "global",
+		AuthToken: rootToken.SecretID,
 	}
 	var resp structs.KeyringRotateRootKeyResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", req, &resp))
@@ -508,7 +487,7 @@ func TestKeyringEndpoint_ListPublic(t *testing.T) {
 
 	list := func() *structs.KeyringListPublicResponse {
 		req := &structs.KeyringListPublicRequest{
-			QueryOptions: structs.QueryOptions{Region: "global"},
+			Region: "global",
 		}
 		var resp structs.KeyringListPublicResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.ListPublic", req, &resp))
@@ -649,11 +628,9 @@ func TestKeyringEndpoint_ListPublic_Blocking(t *testing.T) {
 	}()
 
 	req := &structs.KeyringListPublicRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: index,
-			MaxQueryTime:  5 * time.Second,
-		},
+		Region:        "global",
+		MinQueryIndex: index,
+		MaxQueryTime:  5 * time.Second,
 	}
 	var resp structs.KeyringListPublicResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.ListPublic", req, &resp))

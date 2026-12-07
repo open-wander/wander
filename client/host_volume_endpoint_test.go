@@ -4,6 +4,8 @@
 package client
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -214,7 +216,7 @@ func deleteCount(t *testing.T, scratch string) int {
 func lineCount(t *testing.T, path string) int {
 	t.Helper()
 	b, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
+	if errors.Is(err, fs.ErrNotExist) {
 		return 0
 	}
 	must.NoError(t, err)
@@ -345,7 +347,7 @@ func TestHostVolume_Delete(t *testing.T) {
 		must.Eq(t, before+1, deleteCount(t, scratch))
 		must.MapLen(t, 0, c.GetConfig().Node.HostVolumes)
 		_, statErr := os.Stat(filepath.Join(volumes, "vol-a"))
-		must.True(t, os.IsNotExist(statErr))
+		must.True(t, errors.Is(statErr, fs.ErrNotExist))
 
 		must.Eq(t, structs.HostVolumeDeleteResponse{VolumeID: "vol-a"}, del("vol-a"))
 		must.Eq(t, before+1, deleteCount(t, scratch))

@@ -48,12 +48,10 @@ func TestManager_ConcurrentDeletesRunPluginOnce(t *testing.T) {
 	errs := make([]error, callers)
 	var wg sync.WaitGroup
 	for i := range callers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			<-start
 			errs[i] = m.Delete(ctx5(t), delReq("vol-a"))
-		}()
+		})
 	}
 	close(start)
 	wg.Wait()

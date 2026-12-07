@@ -301,7 +301,7 @@ func TestWaitConfig_ToConsulTemplate(t *testing.T) {
 	ci.Parallel(t)
 
 	expected := config.WaitConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Min:     pointer.Of(5 * time.Second),
 		Max:     pointer.Of(10 * time.Second),
 	}
@@ -319,7 +319,7 @@ func TestWaitConfig_ToConsulTemplate(t *testing.T) {
 
 func mockRetryConfig() *RetryConfig {
 	return &RetryConfig{
-		Attempts:      pointer.Of(5),
+		Attempts:      new(5),
 		Backoff:       pointer.Of(5 * time.Second),
 		BackoffHCL:    "5s",
 		MaxBackoff:    pointer.Of(10 * time.Second),
@@ -338,7 +338,7 @@ func TestRetryConfig_Copy(t *testing.T) {
 			"fully-populated",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
@@ -348,10 +348,10 @@ func TestRetryConfig_Copy(t *testing.T) {
 		{
 			"attempts-only",
 			&RetryConfig{
-				Attempts: pointer.Of(5),
+				Attempts: new(5),
 			},
 			&RetryConfig{
-				Attempts: pointer.Of(5),
+				Attempts: new(5),
 			},
 		},
 		{
@@ -424,7 +424,7 @@ func TestRetryConfig_IsEmpty(t *testing.T) {
 		{
 			"is-not-empty",
 			&RetryConfig{
-				Attempts: pointer.Of(12),
+				Attempts: new(12),
 			},
 			false,
 		},
@@ -450,7 +450,7 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"are-equal",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
@@ -462,7 +462,7 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"attempts-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
+				Attempts:      new(4),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
@@ -474,7 +474,7 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"backoff-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(4 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
@@ -486,7 +486,7 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"backoff-hcl-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "4s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
@@ -498,7 +498,7 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"max-backoff-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(9 * time.Second),
@@ -510,7 +510,7 @@ func TestRetryConfig_IsEqual(t *testing.T) {
 			"max-backoff-hcl-different",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
@@ -610,14 +610,14 @@ func TestRetryConfig_Merge(t *testing.T) {
 			"all-fields",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
+				Attempts:      new(4),
 				Backoff:       pointer.Of(4 * time.Second),
 				BackoffHCL:    "4s",
 				MaxBackoff:    pointer.Of(9 * time.Second),
 				MaxBackoffHCL: "9s",
 			},
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
+				Attempts:      new(4),
 				Backoff:       pointer.Of(4 * time.Second),
 				BackoffHCL:    "4s",
 				MaxBackoff:    pointer.Of(9 * time.Second),
@@ -628,14 +628,14 @@ func TestRetryConfig_Merge(t *testing.T) {
 			"attempts-only",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
+				Attempts:      new(4),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
 				MaxBackoffHCL: "10s",
 			},
 			&RetryConfig{
-				Attempts:      pointer.Of(4),
+				Attempts:      new(4),
 				Backoff:       pointer.Of(5 * time.Second),
 				BackoffHCL:    "5s",
 				MaxBackoff:    pointer.Of(10 * time.Second),
@@ -646,14 +646,14 @@ func TestRetryConfig_Merge(t *testing.T) {
 			"multi-field",
 			mockRetryConfig(),
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(4 * time.Second),
 				BackoffHCL:    "4s",
 				MaxBackoff:    pointer.Of(9 * time.Second),
 				MaxBackoffHCL: "9s",
 			},
 			&RetryConfig{
-				Attempts:      pointer.Of(5),
+				Attempts:      new(5),
 				Backoff:       pointer.Of(4 * time.Second),
 				BackoffHCL:    "4s",
 				MaxBackoff:    pointer.Of(9 * time.Second),
@@ -678,8 +678,8 @@ func TestRetryConfig_ToConsulTemplate(t *testing.T) {
 	ci.Parallel(t)
 
 	expected := config.RetryConfig{
-		Enabled:    pointer.Of(true),
-		Attempts:   pointer.Of(5),
+		Enabled:    new(true),
+		Attempts:   new(5),
 		Backoff:    pointer.Of(5 * time.Second),
 		MaxBackoff: pointer.Of(10 * time.Second),
 	}

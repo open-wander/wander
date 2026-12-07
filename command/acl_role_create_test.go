@@ -30,10 +30,8 @@ func TestACLRoleCreateCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLRoleCreateCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Test the basic validation on the command.

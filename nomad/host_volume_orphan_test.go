@@ -62,8 +62,8 @@ func (e *dhvEnv) listOrphans(secret, ns, node string) (*structs.HostVolumeOrphan
 	e.t.Helper()
 	var resp structs.HostVolumeOrphanListResponse
 	err := e.rpc("HostVolume.ListOrphans", &structs.HostVolumeOrphanListRequest{
-		NodeID:       node,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: ns, AuthToken: e.secretFor(secret)},
+		NodeID: node,
+		Region: "global", Namespace: ns, AuthToken: e.secretFor(secret),
 	}, &resp)
 	return &resp, err
 }
@@ -73,7 +73,7 @@ func (e *dhvEnv) removeOrphan(secret, ns, node, id, mode string) error {
 	var resp structs.HostVolumeOrphanRemoveResponse
 	return e.rpc("HostVolume.RemoveOrphan", &structs.HostVolumeOrphanRemoveRequest{
 		NodeID: node, VolumeID: id, Mode: mode,
-		WriteRequest: structs.WriteRequest{Region: "global", Namespace: ns, AuthToken: e.secretFor(secret)},
+		Region: "global", Namespace: ns, AuthToken: e.secretFor(secret),
 	}, &resp)
 }
 
@@ -174,7 +174,7 @@ func TestHostVolumeListOrphans(t *testing.T) {
 		resp, err := e.listOrphans("", "other", nodeA)
 		must.NoError(t, err)
 		must.Eq(t, []*structs.HostVolumeOrphan{{NodeID: nodeA, VolumeID: "vol-oth", Name: "o1", Namespace: "other"}}, resp.Orphans)
-		_, hasPath := reflect.TypeOf(structs.HostVolumeOrphan{}).FieldByName("Path")
+		_, hasPath := reflect.TypeFor[structs.HostVolumeOrphan]().FieldByName("Path")
 		must.False(t, hasPath)
 		all, err := e.listOrphans("", "*", "")
 		must.NoError(t, err)
@@ -225,9 +225,7 @@ func TestHostVolumeListOrphans_Blocking(t *testing.T) {
 		var resp structs.HostVolumeOrphanListResponse
 		err := e.rpc("HostVolume.ListOrphans", &structs.HostVolumeOrphanListRequest{
 			NodeID: node,
-			QueryOptions: structs.QueryOptions{
-				Region: "global", Namespace: "default", MinQueryIndex: first.Index, MaxQueryTime: 10 * time.Second,
-			},
+			Region: "global", Namespace: "default", MinQueryIndex: first.Index, MaxQueryTime: 10 * time.Second,
 		}, &resp)
 		done <- result{&resp, err}
 	}()

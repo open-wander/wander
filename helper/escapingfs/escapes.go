@@ -5,6 +5,7 @@ package escapingfs
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,7 +94,7 @@ func PathEscapesAllocDir(base, prefix, path string) (bool, error) {
 
 	// Check path does not escape the alloc dir using symlinks.
 	if escapes, err := pathEscapesBaseViaSymlink(base, full); err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			// Treat non-existent files as non-errors; perhaps not ideal but we
 			// have existing features (log-follow) that depend on this. Still safe,
 			// because we do the symlink check on every ReadAt call also.

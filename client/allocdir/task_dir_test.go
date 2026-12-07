@@ -4,6 +4,8 @@
 package allocdir
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,7 +76,7 @@ func TestTaskDir_EmbedDirs(t *testing.T) {
 
 	exp := []string{filepath.Join(td.Dir, taskDest, file), filepath.Join(td.Dir, taskDest, subDirName, subFile)}
 	for _, f := range exp {
-		if _, err := os.Stat(f); os.IsNotExist(err) {
+		if _, err := os.Stat(f); errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("File %v not embedded: %v", f, err)
 		}
 	}
@@ -121,7 +123,7 @@ func TestTaskDir_NonRoot(t *testing.T) {
 	}
 
 	// ${TASK_DIR}/alloc should not exist!
-	if _, err := os.Stat(td.SharedTaskDir); !os.IsNotExist(err) {
+	if _, err := os.Stat(td.SharedTaskDir); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Expected a NotExist error for shared alloc dir in task dir: %q", td.SharedTaskDir)
 	}
 }

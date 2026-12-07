@@ -3,7 +3,7 @@
 TAILWIND_BIN := ./node_modules/.bin/tailwindcss
 INPUT_CSS := static/css/input.css
 OUTPUT_CSS := static/css/output.css
-TEMPL_BIN := templ
+TEMPL_BIN := go tool templ
 
 help: ## Show this help message
 	@echo 'Usage: make [target]'

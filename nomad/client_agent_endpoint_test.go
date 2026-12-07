@@ -255,9 +255,7 @@ func TestMonitor_Monitor_RemoteServer(t *testing.T) {
 			req := cstructs.MonitorRequest{
 				LogLevel: "warn",
 				ServerID: tc.serverID,
-				QueryOptions: structs.QueryOptions{
-					Region: tc.region,
-				},
+				Region:   tc.region,
 			}
 
 			handler, err := tc.origin.StreamingRpcHandler("Agent.Monitor")
@@ -341,9 +339,7 @@ func TestMonitor_MonitorServer(t *testing.T) {
 	// No node ID to monitor the remote server
 	req := cstructs.MonitorRequest{
 		LogLevel: "debug",
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:   "global",
 	}
 
 	handler, err := s.StreamingRpcHandler("Agent.Monitor")
@@ -463,12 +459,10 @@ func TestMonitor_Monitor_ACL(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			req := &cstructs.MonitorRequest{
-				LogLevel: "unknown",
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: tc.Token,
-				},
+				LogLevel:  "unknown",
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: tc.Token,
 			}
 
 			handler, err := s.StreamingRpcHandler("Agent.Monitor")
@@ -562,9 +556,9 @@ func TestAgentProfile_RemoteClient(t *testing.T) {
 	})
 
 	req := structs.AgentPprofRequest{
-		ReqType:      pprof.CPUReq,
-		NodeID:       c.NodeID(),
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		ReqType: pprof.CPUReq,
+		NodeID:  c.NodeID(),
+		Region:  "global",
 	}
 
 	reply := structs.AgentPprofResponse{}
@@ -602,9 +596,7 @@ func TestAgentProfile_RemoteRegionMisMatch(t *testing.T) {
 	req := structs.AgentPprofRequest{
 		ReqType:  pprof.CPUReq,
 		ServerID: s1.serf.LocalMember().Name,
-		QueryOptions: structs.QueryOptions{
-			Region: "bar",
-		},
+		Region:   "bar",
 	}
 
 	reply := structs.AgentPprofResponse{}
@@ -638,9 +630,7 @@ func TestAgentProfile_RemoteRegion(t *testing.T) {
 	req := structs.AgentPprofRequest{
 		ReqType:  pprof.CPUReq,
 		ServerID: s2.serf.LocalMember().Name,
-		QueryOptions: structs.QueryOptions{
-			Region: "bar",
-		},
+		Region:   "bar",
 	}
 
 	reply := structs.AgentPprofResponse{}
@@ -734,9 +724,9 @@ func TestAgentProfile_Server(t *testing.T) {
 			require := require.New(t)
 
 			req := structs.AgentPprofRequest{
-				ReqType:      tc.reqType,
-				ServerID:     tc.serverID,
-				QueryOptions: structs.QueryOptions{Region: "global"},
+				ReqType:  tc.reqType,
+				ServerID: tc.serverID,
+				Region:   "global",
 			}
 
 			reply := structs.AgentPprofResponse{}
@@ -792,12 +782,10 @@ func TestAgentProfile_ACL(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			req := &structs.AgentPprofRequest{
-				ReqType: pprof.CmdReq,
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: tc.Token,
-				},
+				ReqType:   pprof.CmdReq,
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: tc.Token,
 			}
 
 			reply := &structs.AgentPprofResponse{}
@@ -916,9 +904,9 @@ func TestAgentHost_Server(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.desc, func(t *testing.T) {
 			req := structs.HostDataRequest{
-				ServerID:     tc.serverID,
-				NodeID:       tc.nodeID,
-				QueryOptions: structs.QueryOptions{Region: "global"},
+				ServerID: tc.serverID,
+				NodeID:   tc.nodeID,
+				Region:   "global",
 			}
 
 			reply := structs.HostDataResponse{}
@@ -973,11 +961,9 @@ func TestAgentHost_ACL(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			req := structs.HostDataRequest{
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: tc.Token,
-				},
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: tc.Token,
 			}
 
 			var resp structs.HostDataResponse
@@ -1004,10 +990,8 @@ func TestAgentHost_ACLDebugRequired(t *testing.T) {
 	testutil.WaitForLeader(t, s.RPC)
 
 	req := structs.HostDataRequest{
-		QueryOptions: structs.QueryOptions{
-			Namespace: structs.DefaultNamespace,
-			Region:    "global",
-		},
+		Namespace: structs.DefaultNamespace,
+		Region:    "global",
 	}
 
 	var resp structs.HostDataResponse

@@ -25,7 +25,7 @@ func TestAllocSignalCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocSignalCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocSignalCommand{Ui: ui}
 
 	// Fails on lack of alloc ID
 	code := cmd.Run([]string{})
@@ -80,7 +80,7 @@ func TestAllocSignalCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocSignalCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocSignalCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()
@@ -107,7 +107,7 @@ func TestAllocSignalCommand_Run(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	cmd := &AllocSignalCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocSignalCommand{Ui: ui}
 
 	jobID := "job1_sfx"
 	job1 := testJob(jobID)

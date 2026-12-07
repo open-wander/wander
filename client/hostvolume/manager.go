@@ -668,8 +668,7 @@ func pluginMessage(err error) string {
 // opMessage describes a failed operation from its reason code and its
 // already redacted message. Other errors are reduced to a fixed text.
 func opMessage(err error) string {
-	var oe *OpError
-	if errors.As(err, &oe) {
+	if oe, ok := errors.AsType[*OpError](err); ok {
 		if oe.Message != "" {
 			return oe.Reason + ": " + oe.Message
 		}

@@ -27,7 +27,7 @@ func TestServerMembersCommand_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &ServerMembersCommand{Meta: Meta{Ui: ui}}
+	cmd := &ServerMembersCommand{Ui: ui}
 
 	// Get our own node name
 	name, err := client.Agent().NodeName()
@@ -76,7 +76,7 @@ func TestServerMembersCommand_Run(t *testing.T) {
 func TestMembersCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &ServerMembersCommand{Meta: Meta{Ui: ui}}
+	cmd := &ServerMembersCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -121,7 +121,7 @@ func TestServerMembersCommand_MultiRegion_Leave(t *testing.T) {
 	must.NoError(t, err)
 
 	ui := cli.NewMockUi()
-	cmd := &ServerMembersCommand{Meta: Meta{Ui: ui}}
+	cmd := &ServerMembersCommand{Ui: ui}
 
 	// Get our own node name
 	name, err := client1.Agent().NodeName()

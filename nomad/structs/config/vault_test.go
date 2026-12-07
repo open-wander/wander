@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/shoenig/test/must"
 )
 
@@ -17,25 +16,25 @@ func TestVaultConfig_Merge(t *testing.T) {
 	ci.Parallel(t)
 
 	c1 := &VaultConfig{
-		Enabled:              pointer.Of(false),
+		Enabled:              new(false),
 		Token:                "1",
 		Role:                 "1",
-		AllowUnauthenticated: pointer.Of(true),
+		AllowUnauthenticated: new(true),
 		TaskTokenTTL:         "1",
 		Addr:                 "1",
 		TLSCaFile:            "1",
 		TLSCaPath:            "1",
 		TLSCertFile:          "1",
 		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
+		TLSSkipVerify:        new(true),
 		TLSServerName:        "1",
 	}
 
 	c2 := &VaultConfig{
-		Enabled:              pointer.Of(true),
+		Enabled:              new(true),
 		Token:                "2",
 		Role:                 "2",
-		AllowUnauthenticated: pointer.Of(false),
+		AllowUnauthenticated: new(false),
 		TaskTokenTTL:         "2",
 		Addr:                 "2",
 		TLSCaFile:            "2",
@@ -47,17 +46,17 @@ func TestVaultConfig_Merge(t *testing.T) {
 	}
 
 	e := &VaultConfig{
-		Enabled:              pointer.Of(true),
+		Enabled:              new(true),
 		Token:                "2",
 		Role:                 "2",
-		AllowUnauthenticated: pointer.Of(false),
+		AllowUnauthenticated: new(false),
 		TaskTokenTTL:         "2",
 		Addr:                 "2",
 		TLSCaFile:            "2",
 		TLSCaPath:            "2",
 		TLSCertFile:          "2",
 		TLSKeyFile:           "2",
-		TLSSkipVerify:        pointer.Of(true),
+		TLSSkipVerify:        new(true),
 		TLSServerName:        "2",
 	}
 
@@ -71,11 +70,11 @@ func TestVaultConfig_Equals(t *testing.T) {
 	ci.Parallel(t)
 
 	c1 := &VaultConfig{
-		Enabled:              pointer.Of(false),
+		Enabled:              new(false),
 		Token:                "1",
 		Role:                 "1",
 		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
+		AllowUnauthenticated: new(true),
 		TaskTokenTTL:         "1",
 		Addr:                 "1",
 		ConnectionRetryIntv:  time.Second,
@@ -83,16 +82,16 @@ func TestVaultConfig_Equals(t *testing.T) {
 		TLSCaPath:            "1",
 		TLSCertFile:          "1",
 		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
+		TLSSkipVerify:        new(true),
 		TLSServerName:        "1",
 	}
 
 	c2 := &VaultConfig{
-		Enabled:              pointer.Of(false),
+		Enabled:              new(false),
 		Token:                "1",
 		Role:                 "1",
 		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
+		AllowUnauthenticated: new(true),
 		TaskTokenTTL:         "1",
 		Addr:                 "1",
 		ConnectionRetryIntv:  time.Second,
@@ -100,18 +99,18 @@ func TestVaultConfig_Equals(t *testing.T) {
 		TLSCaPath:            "1",
 		TLSCertFile:          "1",
 		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
+		TLSSkipVerify:        new(true),
 		TLSServerName:        "1",
 	}
 
 	must.Equal(t, c1, c2)
 
 	c3 := &VaultConfig{
-		Enabled:              pointer.Of(true),
+		Enabled:              new(true),
 		Token:                "1",
 		Role:                 "1",
 		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
+		AllowUnauthenticated: new(true),
 		TaskTokenTTL:         "1",
 		Addr:                 "1",
 		ConnectionRetryIntv:  time.Second,
@@ -119,16 +118,16 @@ func TestVaultConfig_Equals(t *testing.T) {
 		TLSCaPath:            "1",
 		TLSCertFile:          "1",
 		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
+		TLSSkipVerify:        new(true),
 		TLSServerName:        "1",
 	}
 
 	c4 := &VaultConfig{
-		Enabled:              pointer.Of(false),
+		Enabled:              new(false),
 		Token:                "1",
 		Role:                 "1",
 		Namespace:            "1",
-		AllowUnauthenticated: pointer.Of(true),
+		AllowUnauthenticated: new(true),
 		TaskTokenTTL:         "1",
 		Addr:                 "1",
 		ConnectionRetryIntv:  time.Second,
@@ -136,7 +135,7 @@ func TestVaultConfig_Equals(t *testing.T) {
 		TLSCaPath:            "1",
 		TLSCertFile:          "1",
 		TLSKeyFile:           "1",
-		TLSSkipVerify:        pointer.Of(true),
+		TLSSkipVerify:        new(true),
 		TLSServerName:        "1",
 	}
 

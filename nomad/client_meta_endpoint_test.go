@@ -9,7 +9,6 @@ import (
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client"
 	"github.com/open-wander/wander/client/config"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
@@ -45,7 +44,7 @@ func TestNodeMeta_Forward(t *testing.T) {
 	ci.Parallel(t)
 
 	servers := []*Server{}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		s, cleanup := TestServer(t, func(c *Config) {
 			c.BootstrapExpect = 3
 			c.NumSchedulers = 0
@@ -66,7 +65,7 @@ func TestNodeMeta_Forward(t *testing.T) {
 	t.Logf("leader=%s followers=%q", leader, followers)
 
 	clients := []*client.Client{}
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		c, cleanup := client.TestClient(t, func(c *config.Config) {
 			// Clients will rebalance across all servers, but try to get them to use
 			// followers to ensure we don't hit the loop in #16517
@@ -100,11 +99,9 @@ func TestNodeMeta_Forward(t *testing.T) {
 		for _, nodeID := range nodeIDs {
 			args := &structs.NodeMetaApplyRequest{
 				// Intentionally don't set QueryOptions.AllowStale to exercise #16517
-				QueryOptions: structs.QueryOptions{
-					Region: region,
-				},
+				Region: region,
 				NodeID: nodeID,
-				Meta:   map[string]*string{"testing": pointer.Of("123")},
+				Meta:   map[string]*string{"testing": new("123")},
 			}
 			reply := &structs.NodeMetaResponse{}
 			must.NoError(t, rpc("NodeMeta.Apply", args, reply))
@@ -116,9 +113,7 @@ func TestNodeMeta_Forward(t *testing.T) {
 		for _, nodeID := range nodeIDs {
 			args := &structs.NodeSpecificRequest{
 				// Intentionally don't set QueryOptions.AllowStale to exercise #16517
-				QueryOptions: structs.QueryOptions{
-					Region: region,
-				},
+				Region: region,
 				NodeID: nodeID,
 			}
 			reply := &structs.NodeMetaResponse{}

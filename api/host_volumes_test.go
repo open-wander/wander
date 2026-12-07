@@ -6,6 +6,7 @@ package api
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -86,9 +87,7 @@ func hostVolumeBody(overrides map[string]any) map[string]any {
 		"Attachments": nil, "CreateTime": 0.0, "ModifyTime": 0.0, "CreateIndex": 0.0,
 		"ModifyIndex": 0.0,
 	}
-	for k, v := range overrides {
-		m[k] = v
-	}
+	maps.Copy(m, overrides)
 	return m
 }
 

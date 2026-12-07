@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -85,7 +86,7 @@ func TestRequestTime(t *testing.T) {
 		t.Fatalf("err: %v", err)
 	}
 
-	var out interface{}
+	var out any
 
 	qm, err := client.query("/", &out, nil)
 	if err != nil {
@@ -525,6 +526,26 @@ func TestCloneHttpClient(t *testing.T) {
 		must.Eq(t, client, clone)
 	})
 
+	t.Run("keeps every transport setting and copies the TLS config", func(t *testing.T) {
+		client := defaultHttpClient()
+		tr := client.Transport.(*http.Transport)
+		tr.DialTLSContext = func(context.Context, string, string) (net.Conn, error) {
+			return nil, errors.New("stub dialer")
+		}
+
+		clone, err := cloneWithTimeout(client, time.Second)
+		must.NoError(t, err)
+		ctr := clone.Transport.(*http.Transport)
+
+		must.NotNil(t, ctr.DialTLSContext)
+		_, err = ctr.DialTLSContext(context.Background(), "tcp", "127.0.0.1:0")
+		must.EqError(t, err, "stub dialer")
+		must.False(t, ctr.ForceAttemptHTTP2)
+
+		must.Eq(t, tr.TLSClientConfig.MinVersion, ctr.TLSClientConfig.MinVersion)
+		ctr.TLSClientConfig.ServerName = "node.example"
+		must.Eq(t, "", tr.TLSClientConfig.ServerName)
+	})
 }
 
 func TestClient_HeaderRaceCondition(t *testing.T) {
@@ -633,7 +654,6 @@ func TestClient_websocket_ErrorBodyLimit(t *testing.T) {
 	must.NoError(t, zw.Close())
 
 	for _, gz := range []bool{true, false} {
-		gz := gz
 		t.Run(fmt.Sprintf("gzip=%v", gz), func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if gz {

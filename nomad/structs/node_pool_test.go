@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/shoenig/test/must"
 )
 
@@ -21,7 +20,7 @@ func TestNodePool_Copy(t *testing.T) {
 		Meta:        map[string]string{"original": "true"},
 		SchedulerConfiguration: &NodePoolSchedulerConfiguration{
 			SchedulerAlgorithm:            SchedulerAlgorithmSpread,
-			MemoryOversubscriptionEnabled: pointer.Of(false),
+			MemoryOversubscriptionEnabled: new(false),
 		},
 	}
 	poolCopy := pool.Copy()
@@ -30,7 +29,7 @@ func TestNodePool_Copy(t *testing.T) {
 	poolCopy.Meta["original"] = "false"
 	poolCopy.Meta["new_key"] = "true"
 	poolCopy.SchedulerConfiguration.SchedulerAlgorithm = SchedulerAlgorithmBinpack
-	poolCopy.SchedulerConfiguration.MemoryOversubscriptionEnabled = pointer.Of(true)
+	poolCopy.SchedulerConfiguration.MemoryOversubscriptionEnabled = new(true)
 
 	must.NotEq(t, pool, poolCopy)
 	must.NotEq(t, pool.Meta, poolCopy.Meta)
@@ -167,7 +166,7 @@ func TestNodePool_MemoryOversubscriptionEnabled(t *testing.T) {
 			name: "pool overrides global if it defines memory oversub",
 			pool: &NodePool{
 				SchedulerConfiguration: &NodePoolSchedulerConfiguration{
-					MemoryOversubscriptionEnabled: pointer.Of(false),
+					MemoryOversubscriptionEnabled: new(false),
 				},
 			},
 			global: &SchedulerConfiguration{
@@ -179,7 +178,7 @@ func TestNodePool_MemoryOversubscriptionEnabled(t *testing.T) {
 			name: "pool used if global is nil",
 			pool: &NodePool{
 				SchedulerConfiguration: &NodePoolSchedulerConfiguration{
-					MemoryOversubscriptionEnabled: pointer.Of(true),
+					MemoryOversubscriptionEnabled: new(true),
 				},
 			},
 			global:   nil,

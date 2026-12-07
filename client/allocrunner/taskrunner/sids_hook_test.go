@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //go:build !windows
-// +build !windows
 
 // todo(shoenig): Once Connect is supported on Windows, we'll need to make this
 //  set of tests work there too.
@@ -264,7 +263,7 @@ func TestTaskRunner_DeriveSIToken_UnWritableTokenFile(t *testing.T) {
 
 	alloc := mock.BatchConnectAlloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "0s",
 	}
 

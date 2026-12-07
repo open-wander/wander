@@ -39,7 +39,7 @@ func TestHTTP_Keyring_CRUD(t *testing.T) {
 		require.NoError(t, err)
 		obj, err = s.Server.KeyringRequest(respW, req)
 		require.NoError(t, err)
-		require.NotZero(t, respW.HeaderMap.Get("X-Nomad-Index"))
+		require.NotZero(t, respW.Header().Get("X-Nomad-Index"))
 		rotateResp := obj.(structs.KeyringRotateRootKeyResponse)
 		require.NotNil(t, rotateResp.Key)
 		require.True(t, rotateResp.Key.Active())

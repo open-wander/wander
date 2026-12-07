@@ -4,6 +4,7 @@
 package scheduler
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -16,7 +17,6 @@ import (
 	"github.com/open-wander/wander/helper/constraints/semver"
 	"github.com/open-wander/wander/nomad/structs"
 	psstructs "github.com/open-wander/wander/plugins/shared/structs"
-	"golang.org/x/exp/constraints"
 )
 
 const (
@@ -1042,7 +1042,7 @@ func resolveTarget(target string, node *structs.Node) (string, bool) {
 
 // checkConstraint checks if a constraint is satisfied. The lVal and rVal
 // interfaces may be nil.
-func checkConstraint(ctx Context, operand string, lVal, rVal interface{}, lFound, rFound bool) bool {
+func checkConstraint(ctx Context, operand string, lVal, rVal any, lFound, rFound bool) bool {
 	// Check for constraints not handled by this checker.
 	switch operand {
 	case structs.ConstraintDistinctHosts, structs.ConstraintDistinctProperty:
@@ -1080,7 +1080,7 @@ func checkConstraint(ctx Context, operand string, lVal, rVal interface{}, lFound
 }
 
 // checkAffinity checks if a specific affinity is satisfied
-func checkAffinity(ctx Context, operand string, lVal, rVal interface{}, lFound, rFound bool) bool {
+func checkAffinity(ctx Context, operand string, lVal, rVal any, lFound, rFound bool) bool {
 	return checkConstraint(ctx, operand, lVal, rVal, lFound, rFound)
 }
 
@@ -1138,7 +1138,7 @@ func checkLexicalOrder(op string, lVal, rVal string) bool {
 }
 
 // compareOrder returns the result of the expression (left op right)
-func compareOrder[T constraints.Ordered](op string, left, right T) bool {
+func compareOrder[T cmp.Ordered](op string, left, right T) bool {
 	switch op {
 	case "<":
 		return left < right
@@ -1155,7 +1155,7 @@ func compareOrder[T constraints.Ordered](op string, left, right T) bool {
 
 // checkVersionMatch is used to compare a version on the
 // left hand side with a set of constraints on the right hand side
-func checkVersionMatch(_ Context, parse verConstraintParser, lVal, rVal interface{}) bool {
+func checkVersionMatch(_ Context, parse verConstraintParser, lVal, rVal any) bool {
 	// Parse the version
 	var versionStr string
 	switch v := lVal.(type) {
@@ -1226,7 +1226,7 @@ func checkAttributeVersionMatch(_ Context, parse verConstraintParser, lVal, rVal
 
 // checkRegexpMatch is used to compare a value on the
 // left hand side with a regexp on the right hand side
-func checkRegexpMatch(ctx Context, lVal, rVal interface{}) bool {
+func checkRegexpMatch(ctx Context, lVal, rVal any) bool {
 	// Ensure left-hand is string
 	lStr, ok := lVal.(string)
 	if !ok {
@@ -1259,7 +1259,7 @@ func checkRegexpMatch(ctx Context, lVal, rVal interface{}) bool {
 
 // checkSetContainsAll is used to see if the left hand side contains the
 // string on the right hand side
-func checkSetContainsAll(_ Context, lVal, rVal interface{}) bool {
+func checkSetContainsAll(_ Context, lVal, rVal any) bool {
 	// Ensure left-hand is string
 	lStr, ok := lVal.(string)
 	if !ok {
@@ -1279,7 +1279,7 @@ func checkSetContainsAll(_ Context, lVal, rVal interface{}) bool {
 		lookup[cleaned] = struct{}{}
 	}
 
-	for _, r := range strings.Split(rStr, ",") {
+	for r := range strings.SplitSeq(rStr, ",") {
 		cleaned := strings.TrimSpace(r)
 		if _, ok := lookup[cleaned]; !ok {
 			return false
@@ -1291,7 +1291,7 @@ func checkSetContainsAll(_ Context, lVal, rVal interface{}) bool {
 
 // checkSetContainsAny is used to see if the left hand side contains any
 // values on the right hand side
-func checkSetContainsAny(lVal, rVal interface{}) bool {
+func checkSetContainsAny(lVal, rVal any) bool {
 	// Ensure left-hand is string
 	lStr, ok := lVal.(string)
 	if !ok {
@@ -1311,7 +1311,7 @@ func checkSetContainsAny(lVal, rVal interface{}) bool {
 		lookup[cleaned] = struct{}{}
 	}
 
-	for _, r := range strings.Split(rStr, ",") {
+	for r := range strings.SplitSeq(rStr, ",") {
 		cleaned := strings.TrimSpace(r)
 		if _, ok := lookup[cleaned]; ok {
 			return true

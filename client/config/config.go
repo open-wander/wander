@@ -7,16 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/hashicorp/consul-template/config"
 	log "github.com/hashicorp/go-hclog"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	"github.com/open-wander/wander/client/lib/cgutil"
@@ -24,7 +24,6 @@ import (
 	"github.com/open-wander/wander/command/agent/host"
 	"github.com/open-wander/wander/helper/bufconndialer"
 	"github.com/open-wander/wander/helper/pluginutils/loader"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	structsc "github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/plugins/base"
@@ -79,7 +78,7 @@ var (
 // to avoid going over the network. If not provided, the Client will
 // maintain a connection pool to the servers
 type RPCHandler interface {
-	RPC(method string, args interface{}, reply interface{}) error
+	RPC(method string, args any, reply any) error
 }
 
 // Config is used to parameterize and configure the behavior of the client
@@ -586,7 +585,7 @@ func (wc *WaitConfig) ToConsulTemplate() (*config.WaitConfig, error) {
 		return nil, err
 	}
 
-	result := &config.WaitConfig{Enabled: pointer.Of(true)}
+	result := &config.WaitConfig{Enabled: new(true)}
 
 	if wc.Min != nil {
 		result.Min = wc.Min
@@ -729,7 +728,7 @@ func (rc *RetryConfig) ToConsulTemplate() (*config.RetryConfig, error) {
 		return nil, err
 	}
 
-	result := &config.RetryConfig{Enabled: pointer.Of(true)}
+	result := &config.RetryConfig{Enabled: new(true)}
 
 	if rc.Attempts != nil {
 		result.Attempts = rc.Attempts
@@ -797,20 +796,20 @@ func DefaultConfig() *Config {
 		TemplateConfig: &ClientTemplateConfig{
 			FunctionDenylist:   DefaultTemplateFunctionDenylist,
 			DisableSandbox:     false,
-			BlockQueryWaitTime: pointer.Of(5 * time.Minute),         // match Consul default
-			MaxStale:           pointer.Of(DefaultTemplateMaxStale), // match Consul default
+			BlockQueryWaitTime: new(5 * time.Minute),
+			MaxStale:           new(DefaultTemplateMaxStale), // match Consul default
 			Wait: &WaitConfig{
-				Min: pointer.Of(5 * time.Second),
-				Max: pointer.Of(4 * time.Minute),
+				Min: new(5 * time.Second),
+				Max: new(4 * time.Minute),
 			},
 			ConsulRetry: &RetryConfig{
-				Attempts: pointer.Of(0), // unlimited
+				Attempts: new(0), // unlimited
 			},
 			VaultRetry: &RetryConfig{
-				Attempts: pointer.Of(0), // unlimited
+				Attempts: new(0), // unlimited
 			},
 			NomadRetry: &RetryConfig{
-				Attempts: pointer.Of(0), // unlimited
+				Attempts: new(0), // unlimited
 			},
 		},
 		RPCHoldTimeout:     5 * time.Second,
@@ -943,7 +942,7 @@ func (c *Config) ReadStringListAlternativeToMapDefault(keys []string, defaultVal
 func splitValue(val string) map[string]struct{} {
 	list := make(map[string]struct{})
 	if val != "" {
-		for _, e := range strings.Split(val, ",") {
+		for e := range strings.SplitSeq(val, ",") {
 			trimmed := strings.TrimSpace(e)
 			list[trimmed] = struct{}{}
 		}

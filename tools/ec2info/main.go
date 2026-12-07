@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"os"
 	"os/exec"
 	"sort"
@@ -181,9 +182,7 @@ func open(output string) (io.ReadWriteCloser, error) {
 func flatten(data map[string]map[string]specs) map[string]specs {
 	result := make(map[string]specs)
 	for _, m := range data {
-		for iType, specifications := range m {
-			result[iType] = specifications
-		}
+		maps.Copy(result, m)
 	}
 	return result
 }

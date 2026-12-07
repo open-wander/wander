@@ -5,7 +5,9 @@ package state
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -23,6 +25,7 @@ import (
 	"github.com/open-wander/wander/helper/boltdd"
 	"github.com/open-wander/wander/nomad/structs"
 	"go.etcd.io/bbolt"
+	berrors "go.etcd.io/bbolt/errors"
 )
 
 /*
@@ -188,7 +191,7 @@ func NewBoltStateDB(logger hclog.Logger, stateDir string) (StateDB, error) {
 
 	// Check to see if the DB already exists
 	fi, err := os.Stat(fn)
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	firstRun := fi == nil
@@ -198,7 +201,7 @@ func NewBoltStateDB(logger hclog.Logger, stateDir string) (StateDB, error) {
 
 	// Create or open the boltdb state database
 	db, err := boltdd.Open(fn, 0600, timeout)
-	if err == bbolt.ErrTimeout {
+	if err == berrors.ErrTimeout {
 		return nil, fmt.Errorf("timed out while opening database, is another Nomad process accessing data_dir %s?", stateDir)
 	} else if err != nil {
 		return nil, fmt.Errorf("failed to create state database: %v", err)

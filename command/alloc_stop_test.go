@@ -18,7 +18,7 @@ func TestAllocStop_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStopCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStopCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "garbage", "args"})
@@ -72,7 +72,7 @@ func TestAllocStop_Run(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStopCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStopCommand{Ui: ui}
 
 	jobID := "job1_sfx"
 	job1 := testJob(jobID)

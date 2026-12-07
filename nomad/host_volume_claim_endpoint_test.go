@@ -335,8 +335,8 @@ func TestHostVolumeClaim_Delete(t *testing.T) {
 		must.NoError(t, err)
 		_, _, err = s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeClaimDeleteRequestType,
 			&structs.DynamicHostVolumeClaimDeleteRequest{
-				Claims:       []structs.DynamicHostVolumeClaimKey{{Namespace: "default", ID: "held", ExpectedModifyIndex: claim.ModifyIndex}},
-				WriteRequest: structs.WriteRequest{Region: "global"}})
+				Claims: []structs.DynamicHostVolumeClaimKey{{Namespace: "default", ID: "held", ExpectedModifyIndex: claim.ModifyIndex}},
+				Region: "global"})
 		// The apply returns the state error itself, so the refusal is the
 		// in-use rule and not some other failure such as a stale index.
 		must.ErrorIs(t, err, state.ErrDynamicHostVolumeStateInUse)

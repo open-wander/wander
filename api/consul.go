@@ -4,9 +4,8 @@
 package api
 
 import (
+	"maps"
 	"time"
-
-	"golang.org/x/exp/maps"
 )
 
 // Consul represents configuration related to consul.
@@ -90,17 +89,17 @@ func (css *ConsulSidecarService) Canonicalize() {
 // SidecarTask represents a subset of Task fields that can be set to override
 // the fields of the Task generated for the sidecar
 type SidecarTask struct {
-	Name          string                 `hcl:"name,optional"`
-	Driver        string                 `hcl:"driver,optional"`
-	User          string                 `hcl:"user,optional"`
-	Config        map[string]interface{} `hcl:"config,block"`
-	Env           map[string]string      `hcl:"env,block"`
-	Resources     *Resources             `hcl:"resources,block"`
-	Meta          map[string]string      `hcl:"meta,block"`
-	KillTimeout   *time.Duration         `mapstructure:"kill_timeout" hcl:"kill_timeout,optional"`
-	LogConfig     *LogConfig             `mapstructure:"logs" hcl:"logs,block"`
-	ShutdownDelay *time.Duration         `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
-	KillSignal    string                 `mapstructure:"kill_signal" hcl:"kill_signal,optional"`
+	Name          string            `hcl:"name,optional"`
+	Driver        string            `hcl:"driver,optional"`
+	User          string            `hcl:"user,optional"`
+	Config        map[string]any    `hcl:"config,block"`
+	Env           map[string]string `hcl:"env,block"`
+	Resources     *Resources        `hcl:"resources,block"`
+	Meta          map[string]string `hcl:"meta,block"`
+	KillTimeout   *time.Duration    `mapstructure:"kill_timeout" hcl:"kill_timeout,optional"`
+	LogConfig     *LogConfig        `mapstructure:"logs" hcl:"logs,block"`
+	ShutdownDelay *time.Duration    `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
+	KillSignal    string            `mapstructure:"kill_signal" hcl:"kill_signal,optional"`
 }
 
 func (st *SidecarTask) Canonicalize() {
@@ -143,12 +142,12 @@ func (st *SidecarTask) Canonicalize() {
 
 // ConsulProxy represents a Consul Connect sidecar proxy jobspec block.
 type ConsulProxy struct {
-	LocalServiceAddress string                 `mapstructure:"local_service_address" hcl:"local_service_address,optional"`
-	LocalServicePort    int                    `mapstructure:"local_service_port" hcl:"local_service_port,optional"`
-	Expose              *ConsulExposeConfig    `mapstructure:"expose" hcl:"expose,block"`
-	ExposeConfig        *ConsulExposeConfig    // Deprecated: only to maintain backwards compatibility. Use Expose instead.
-	Upstreams           []*ConsulUpstream      `hcl:"upstreams,block"`
-	Config              map[string]interface{} `hcl:"config,block"`
+	LocalServiceAddress string              `mapstructure:"local_service_address" hcl:"local_service_address,optional"`
+	LocalServicePort    int                 `mapstructure:"local_service_port" hcl:"local_service_port,optional"`
+	Expose              *ConsulExposeConfig `mapstructure:"expose" hcl:"expose,block"`
+	ExposeConfig        *ConsulExposeConfig // Deprecated: only to maintain backwards compatibility. Use Expose instead.
+	Upstreams           []*ConsulUpstream   `hcl:"upstreams,block"`
+	Config              map[string]any      `hcl:"config,block"`
 }
 
 func (cp *ConsulProxy) Canonicalize() {
@@ -334,7 +333,7 @@ type ConsulGatewayProxy struct {
 	EnvoyGatewayBindAddresses       map[string]*ConsulGatewayBindAddress `mapstructure:"envoy_gateway_bind_addresses" hcl:"envoy_gateway_bind_addresses,block"`
 	EnvoyGatewayNoDefaultBind       bool                                 `mapstructure:"envoy_gateway_no_default_bind" hcl:"envoy_gateway_no_default_bind,optional"`
 	EnvoyDNSDiscoveryType           string                               `mapstructure:"envoy_dns_discovery_type" hcl:"envoy_dns_discovery_type,optional"`
-	Config                          map[string]interface{}               `hcl:"config,block"` // escape hatch envoy config
+	Config                          map[string]any                       `hcl:"config,block"` // escape hatch envoy config
 }
 
 func (p *ConsulGatewayProxy) Canonicalize() {
@@ -344,7 +343,7 @@ func (p *ConsulGatewayProxy) Canonicalize() {
 
 	if p.ConnectTimeout == nil {
 		// same as the default from consul
-		p.ConnectTimeout = pointerOf(defaultGatewayConnectTimeout)
+		p.ConnectTimeout = new(defaultGatewayConnectTimeout)
 	}
 
 	if len(p.EnvoyGatewayBindAddresses) == 0 {
@@ -364,21 +363,17 @@ func (p *ConsulGatewayProxy) Copy() *ConsulGatewayProxy {
 	var binds map[string]*ConsulGatewayBindAddress = nil
 	if p.EnvoyGatewayBindAddresses != nil {
 		binds = make(map[string]*ConsulGatewayBindAddress, len(p.EnvoyGatewayBindAddresses))
-		for k, v := range p.EnvoyGatewayBindAddresses {
-			binds[k] = v
-		}
+		maps.Copy(binds, p.EnvoyGatewayBindAddresses)
 	}
 
-	var config map[string]interface{} = nil
+	var config map[string]any = nil
 	if p.Config != nil {
-		config = make(map[string]interface{}, len(p.Config))
-		for k, v := range p.Config {
-			config[k] = v
-		}
+		config = make(map[string]any, len(p.Config))
+		maps.Copy(config, p.Config)
 	}
 
 	return &ConsulGatewayProxy{
-		ConnectTimeout:                  pointerOf(*p.ConnectTimeout),
+		ConnectTimeout:                  new(*p.ConnectTimeout),
 		EnvoyGatewayBindTaggedAddresses: p.EnvoyGatewayBindTaggedAddresses,
 		EnvoyGatewayBindAddresses:       binds,
 		EnvoyGatewayNoDefaultBind:       p.EnvoyGatewayNoDefaultBind,
@@ -488,7 +483,7 @@ func (l *ConsulIngressListener) Copy() *ConsulIngressListener {
 	var services []*ConsulIngressService = nil
 	if n := len(l.Services); n > 0 {
 		services = make([]*ConsulIngressService, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			services[i] = l.Services[i].Copy()
 		}
 	}
@@ -536,7 +531,7 @@ func (e *ConsulIngressConfigEntry) Copy() *ConsulIngressConfigEntry {
 	var listeners []*ConsulIngressListener = nil
 	if n := len(e.Listeners); n > 0 {
 		listeners = make([]*ConsulIngressListener, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			listeners[i] = e.Listeners[i].Copy()
 		}
 	}
@@ -606,7 +601,7 @@ func (e *ConsulTerminatingConfigEntry) Copy() *ConsulTerminatingConfigEntry {
 	var services []*ConsulLinkedService = nil
 	if n := len(e.Services); n > 0 {
 		services = make([]*ConsulLinkedService, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			services[i] = e.Services[i].Copy()
 		}
 	}

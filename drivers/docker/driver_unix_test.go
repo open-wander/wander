@@ -6,8 +6,10 @@
 package docker
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -101,7 +103,7 @@ func TestDockerDriver_NetworkAliases_Bridge(t *testing.T) {
 	handle, ok := dockerDriver.tasks.Get(task.ID)
 	require.True(ok)
 
-	_, err = client.InspectContainer(handle.containerID)
+	_, err = client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(err)
 }
 
@@ -140,7 +142,7 @@ func TestDockerDriver_NetworkMode_Host(t *testing.T) {
 
 	client := newTestDockerClient(t)
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	must.NoError(t, err)
 
 	actual := container.HostConfig.NetworkMode
@@ -162,7 +164,7 @@ func TestDockerDriver_CPUCFSPeriod(t *testing.T) {
 
 	waitForExist(t, client, handle.containerID)
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.Equal(t, cfg.CPUCFSPeriod, container.HostConfig.CPUPeriod)
@@ -188,7 +190,7 @@ func TestDockerDriver_Sysctl_Ulimit(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	assert.Nil(t, err, "unexpected error: %v", err)
 
 	want := "16384"
@@ -677,8 +679,8 @@ func TestDockerDriver_Cleanup(t *testing.T) {
 
 	require.NoError(t, task.EncodeConcreteDriverConfig(cfg))
 
-	client, driver, handle, cleanup := dockerSetup(t, task, map[string]interface{}{
-		"gc": map[string]interface{}{
+	client, driver, handle, cleanup := dockerSetup(t, task, map[string]any{
+		"gc": map[string]any{
 			"image":       true,
 			"image_delay": "1ms",
 		},
@@ -769,7 +771,7 @@ func dockerImageFixturePath(t *testing.T, image string) string {
 	archSrc := filepath.Join("test-resources", "docker", runtime.GOARCH+"-backup", image)
 	if _, err := os.Stat(archSrc); err == nil {
 		return archSrc
-	} else if !os.IsNotExist(err) {
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("checking architecture-specific image %q: %v", archSrc, err)
 	}
 	return src

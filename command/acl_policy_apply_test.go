@@ -29,7 +29,7 @@ func TestACLPolicyApplyCommand(t *testing.T) {
 	must.NotNil(t, token)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLPolicyApplyCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLPolicyApplyCommand{Ui: ui, flagAddress: url}
 
 	// Create a test policy
 	policy := mock.ACLPolicy()

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 
 	"github.com/hashicorp/go-hclog"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/opencontainers/cgroups"
 	lcc "github.com/opencontainers/runc/libcontainer/configs"
@@ -155,7 +154,7 @@ func CopyCpuset(source, destination string) error {
 // very old kernels with cgroups v1.
 func MaybeDisableMemorySwappiness() *uint64 {
 	bypass := (*uint64)(nil)
-	zero := pointer.Of[uint64](0)
+	zero := new(uint64(0))
 
 	// cgroups v2 always set zero
 	if UseV2 {

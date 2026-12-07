@@ -114,10 +114,8 @@ func (c *Client) resolveTokenAndACL(bearerToken string) (*acl.ACL, *structs.Auth
 	} else {
 		// Resolve policies for workload identities
 		policyArgs := structs.GenericRequest{
-			QueryOptions: structs.QueryOptions{
-				AuthToken: bearerToken,
-				Region:    c.Region(),
-			},
+			AuthToken: bearerToken,
+			Region:    c.Region(),
 		}
 		policyReply := structs.ACLPolicySetResponse{}
 		if err := c.RPC("ACL.GetClaimPolicies", &policyArgs, &policyReply); err != nil {
@@ -157,11 +155,9 @@ func (c *Client) resolveTokenValue(bearerToken string) (*structs.AuthenticatedId
 
 	// Lookup the token
 	req := structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			AuthToken:  bearerToken,
-			Region:     c.Region(),
-			AllowStale: true,
-		},
+		AuthToken:  bearerToken,
+		Region:     c.Region(),
+		AllowStale: true,
 	}
 	var resp structs.ACLWhoAmIResponse
 	if err := c.RPC("ACL.WhoAmI", &req, &resp); err != nil {
@@ -215,12 +211,10 @@ func (c *Client) resolvePolicies(secretID string, policies []string) ([]*structs
 		fetch = append(fetch, p.Name)
 	}
 	req := structs.ACLPolicySetRequest{
-		Names: fetch,
-		QueryOptions: structs.QueryOptions{
-			Region:     c.Region(),
-			AuthToken:  secretID,
-			AllowStale: true,
-		},
+		Names:      fetch,
+		Region:     c.Region(),
+		AuthToken:  secretID,
+		AllowStale: true,
 	}
 	var resp structs.ACLPolicySetResponse
 	if err := c.RPC("ACL.GetPolicies", &req, &resp); err != nil {
@@ -308,11 +302,9 @@ func (c *Client) resolveTokenACLRoles(secretID string, roleLinks []*structs.ACLT
 	// or were expired within the cache.
 	roleByIDReq := structs.ACLRolesByIDRequest{
 		ACLRoleIDs: roleIDsToFetch,
-		QueryOptions: structs.QueryOptions{
-			Region:     c.Region(),
-			AuthToken:  secretID,
-			AllowStale: true,
-		},
+		Region:     c.Region(),
+		AuthToken:  secretID,
+		AllowStale: true,
 	}
 
 	var roleByIDResp structs.ACLRolesByIDResponse

@@ -66,7 +66,7 @@ func parseGroups(result *api.Job, list *ast.ObjectList) error {
 			return multierror.Prefix(err, fmt.Sprintf("'%s' ->", n))
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, item.Val); err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func parseGroups(result *api.Job, list *ast.ObjectList) error {
 
 		// Build the group with the basic decode
 		var g api.TaskGroup
-		g.Name = stringToPtr(n)
+		g.Name = new(n)
 		dec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 			DecodeHook:       mapstructure.StringToTimeDurationHookFunc(),
 			WeaklyTypedInput: true,
@@ -179,7 +179,7 @@ func parseGroups(result *api.Job, list *ast.ObjectList) error {
 		// to iterate over them and merge them.
 		if metaO := listVal.Filter("meta"); len(metaO.Items) > 0 {
 			for _, o := range metaO.Elem().Items {
-				var m map[string]interface{}
+				var m map[string]any
 				if err := hcl.DecodeObject(&m, o.Val); err != nil {
 					return err
 				}
@@ -213,9 +213,9 @@ func parseGroups(result *api.Job, list *ast.ObjectList) error {
 		// If we have a vault block, then parse that
 		if o := listVal.Filter("vault"); len(o.Items) > 0 {
 			tgVault := &api.Vault{
-				Env:         boolToPtr(true),
-				DisableFile: boolToPtr(false),
-				ChangeMode:  stringToPtr("restart"),
+				Env:         new(true),
+				DisableFile: new(false),
+				ChangeMode:  new("restart"),
 			}
 
 			if err := parseVault(tgVault, o); err != nil {
@@ -259,7 +259,7 @@ func parseConsul(result **api.Consul, list *ast.ObjectList) error {
 		return err
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, obj.Val); err != nil {
 		return err
 	}
@@ -292,7 +292,7 @@ func parseEphemeralDisk(result **api.EphemeralDisk, list *ast.ObjectList) error 
 		return err
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, obj.Val); err != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func parseRestartPolicy(final **api.RestartPolicy, list *ast.ObjectList) error {
 		return err
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, obj.Val); err != nil {
 		return err
 	}
@@ -411,7 +411,7 @@ func parseScalingPolicy(item *ast.ObjectItem) (*api.ScalingPolicy, error) {
 		return nil, err
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, item.Val); err != nil {
 		return nil, err
 	}
@@ -435,7 +435,7 @@ func parseScalingPolicy(item *ast.ObjectItem) (*api.ScalingPolicy, error) {
 			return nil, fmt.Errorf("only one 'policy' block allowed per 'scaling' block")
 		}
 		p := o.Elem().Items[0]
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, p.Val); err != nil {
 			return nil, err
 		}

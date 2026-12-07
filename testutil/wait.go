@@ -4,7 +4,9 @@
 package testutil
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"runtime"
 	"testing"
@@ -132,7 +134,7 @@ func IsAppVeyor() bool {
 	return ok
 }
 
-type rpcFn func(string, interface{}, interface{}) error
+type rpcFn func(string, any, any) error
 
 // WaitForLeader blocks until a leader is elected.
 func WaitForLeader(t testing.TB, rpc rpcFn) {
@@ -152,7 +154,7 @@ func WaitForLeaders(t testing.TB, rpcs ...rpcFn) string {
 	t.Helper()
 
 	var leader string
-	for i := 0; i < len(rpcs); i++ {
+	for i := range rpcs {
 		ok := func() (bool, error) {
 			leader = ""
 			args := &structs.GenericRequest{}
@@ -184,8 +186,8 @@ func WaitForClientStatus(t testing.TB, rpc rpcFn, nodeID string, region string, 
 	}
 	WaitForResult(func() (bool, error) {
 		req := structs.NodeSpecificRequest{
-			NodeID:       nodeID,
-			QueryOptions: structs.QueryOptions{Region: region},
+			NodeID: nodeID,
+			Region: region,
 		}
 		var out structs.SingleNodeResponse
 
@@ -322,12 +324,10 @@ func WaitForJobAllocStatusWithToken(t testing.TB, rpc rpcFn, job *structs.Job, a
 	var allocs []*structs.AllocListStub
 	WaitForResultRetries(2000*TestMultiplier(), func() (bool, error) {
 		args := &structs.JobSpecificRequest{
-			JobID: job.ID,
-			QueryOptions: structs.QueryOptions{
-				AuthToken: token,
-				Namespace: job.Namespace,
-				Region:    job.Region,
-			},
+			JobID:     job.ID,
+			AuthToken: token,
+			Namespace: job.Namespace,
+			Region:    job.Region,
 		}
 
 		var resp structs.JobAllocationsResponse
@@ -380,7 +380,7 @@ func WaitForFilesUntil(t testing.TB, files []string, until time.Duration) {
 // FilesExist verifies all files in the slice are present
 func FilesExist(files []string) (bool, error) {
 	for _, f := range files {
-		if _, err := os.Stat(f); os.IsNotExist(err) {
+		if _, err := os.Stat(f); errors.Is(err, fs.ErrNotExist) {
 			return false, fmt.Errorf("expected file not found: %v", f)
 		}
 	}

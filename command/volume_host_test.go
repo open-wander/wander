@@ -245,7 +245,7 @@ func TestVolumeInit_Host(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			ui := cli.NewMockUi()
-			cmd := &VolumeInitCommand{Meta: Meta{Ui: ui}}
+			cmd := &VolumeInitCommand{Ui: ui}
 			t.Chdir(dir)
 
 			must.Eq(t, 0, cmd.Run(tc.args))
@@ -287,7 +287,7 @@ func TestVolumeInit_CSIIsDefault(t *testing.T) {
 			dir := t.TempDir()
 			t.Chdir(dir)
 			ui := cli.NewMockUi()
-			cmd := &VolumeInitCommand{Meta: Meta{Ui: ui}}
+			cmd := &VolumeInitCommand{Ui: ui}
 			must.Eq(t, 0, cmd.Run(tc.args))
 			raw, err := os.ReadFile(filepath.Join(dir, tc.file))
 			must.NoError(t, err)
@@ -301,7 +301,7 @@ func TestVolumeInit_UnknownType(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	ui := cli.NewMockUi()
-	cmd := &VolumeInitCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeInitCommand{Ui: ui}
 	must.Eq(t, 1, cmd.Run([]string{"-type", "LEAK-TYPE"}))
 	must.StrContains(t, ui.ErrorWriter.String(), `Volume type must be "csi" or "host"`)
 	must.StrNotContains(t, ui.ErrorWriter.String(), "LEAK-TYPE")
@@ -413,14 +413,14 @@ func writeSpec(t *testing.T, content string) string {
 func runCreate(t *testing.T, f *fakeHostVolumeServer, args ...string) (int, *cli.MockUi) {
 	t.Helper()
 	ui := cli.NewMockUi()
-	cmd := &VolumeCreateCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeCreateCommand{Ui: ui}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...)), ui
 }
 
 func runRegister(t *testing.T, f *fakeHostVolumeServer, args ...string) (int, *cli.MockUi) {
 	t.Helper()
 	ui := cli.NewMockUi()
-	cmd := &VolumeRegisterCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeRegisterCommand{Ui: ui}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...)), ui
 }
 
@@ -742,7 +742,7 @@ capability {
 	spec := writeSpec(t, spec0)
 
 	ui := cli.NewMockUi()
-	cmd := &VolumeRegisterCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeRegisterCommand{Ui: ui}
 	code := cmd.Run([]string{"-address=" + url, spec})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	out := ui.OutputWriter.String()
@@ -756,7 +756,7 @@ capability {
 
 	// Create with -detach reaches the real create handler and prints its ID.
 	ui = cli.NewMockUi()
-	create := &VolumeCreateCommand{Meta: Meta{Ui: ui}}
+	create := &VolumeCreateCommand{Ui: ui}
 	code = create.Run([]string{"-address=" + url, "-detach", spec})
 
 	// The real server refuses the second volume of the same name; the
@@ -769,7 +769,7 @@ capability {
 	// A fresh name reaches the create handler and prints the ID.
 	other := writeSpec(t, strings.Replace(spec0, `"data-a"`, `"data-b"`, 1))
 	ui = cli.NewMockUi()
-	create = &VolumeCreateCommand{Meta: Meta{Ui: ui}}
+	create = &VolumeCreateCommand{Ui: ui}
 	code = create.Run([]string{"-address=" + url, "-detach", other})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	must.StrHasPrefix(t, "Created host volume ", ui.OutputWriter.String())

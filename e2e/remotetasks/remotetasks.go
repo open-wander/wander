@@ -101,8 +101,8 @@ func (tc *RemoteTasksTest) TestECSJob(f *framework.F) {
 
 	// Ensure it is stopped in ECS
 	input := ecs.DescribeTasksInput{
-		Cluster: aws.String("nomad-rtd-e2e"),
-		Tasks:   []*string{aws.String(arn)},
+		Cluster: new("nomad-rtd-e2e"),
+		Tasks:   []*string{new(arn)},
 	}
 	testutil.WaitForResult(func() (bool, error) {
 		resp, err := ecsClient.DescribeTasks(&input)
@@ -270,8 +270,8 @@ func (tc *RemoteTasksTest) TestECSDeployment(f *framework.F) {
 
 	// Ensure original ARN is stopped in ECS
 	input := ecs.DescribeTasksInput{
-		Cluster: aws.String("nomad-rtd-e2e"),
-		Tasks:   []*string{aws.String(origARN)},
+		Cluster: new("nomad-rtd-e2e"),
+		Tasks:   []*string{new(origARN)},
 	}
 	testutil.WaitForResult(func() (bool, error) {
 		resp, err := ecsClient.DescribeTasks(&input)
@@ -381,8 +381,8 @@ func arnForAlloc(t *testing.T, allocAPI *api.Allocations, allocID string) string
 func ensureECSRunning(t *testing.T, ecsClient *ecs.ECS, arn string) {
 	t.Logf("Ensuring ARN=%s is running", arn)
 	input := ecs.DescribeTasksInput{
-		Cluster: aws.String("nomad-rtd-e2e"),
-		Tasks:   []*string{aws.String(arn)},
+		Cluster: new("nomad-rtd-e2e"),
+		Tasks:   []*string{new(arn)},
 	}
 	testutil.WaitForResult(func() (bool, error) {
 		resp, err := ecsClient.DescribeTasks(&input)

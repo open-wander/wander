@@ -14,7 +14,7 @@ import (
 // volumes that nodes advertise and the servers hold no record of. node_id and
 // namespace narrow the list; namespace=* lists every namespace the token may
 // read. It is Wander policy.
-func (s *HTTPServer) hostVolumeOrphansList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) hostVolumeOrphansList(resp http.ResponseWriter, req *http.Request) (any, error) {
 	if req.Method != http.MethodGet {
 		return nil, CodedError(405, ErrInvalidMethod)
 	}
@@ -41,7 +41,7 @@ func (s *HTTPServer) hostVolumeOrphansList(resp http.ResponseWriter, req *http.R
 // removes an orphaned volume from its node. The mode is required and has no
 // default. The namespace is the volume's namespace and defaults to "default"
 // as everywhere in the API. It is Wander policy.
-func (s *HTTPServer) HostVolumeOrphanSpecificRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) HostVolumeOrphanSpecificRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	tokens := strings.Split(strings.TrimPrefix(req.URL.Path, "/v1/volume/host/orphan/"), "/")
 	if len(tokens) != 2 || tokens[0] == "" || tokens[1] == "" {
 		return nil, CodedError(404, resourceNotFoundErr)

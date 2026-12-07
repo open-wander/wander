@@ -25,7 +25,7 @@ func TestAllocRestartCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocRestartCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "garbage", "args"})
@@ -112,7 +112,7 @@ func TestAllocRestartCommand_Run(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	cmd := &AllocRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocRestartCommand{Ui: ui}
 
 	jobID := "job1_sfx"
 	job1 := testJob(jobID)
@@ -147,7 +147,7 @@ func TestAllocRestartCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocRestartCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocRestartCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()

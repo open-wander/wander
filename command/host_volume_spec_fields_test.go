@@ -192,7 +192,7 @@ type hvsRecorder struct {
 // runCreateAt runs volume create against the address and returns its exit code.
 func runCreateAt(t *testing.T, address string, args ...string) int {
 	t.Helper()
-	cmd := &VolumeCreateCommand{Meta: Meta{Ui: cli.NewMockUi()}}
+	cmd := &VolumeCreateCommand{Ui: cli.NewMockUi()}
 	return cmd.Run(append([]string{"-address=" + address}, args...))
 }
 

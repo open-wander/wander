@@ -30,7 +30,7 @@ func TestAllocStatusCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStatusCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -94,7 +94,7 @@ func TestAllocStatusCommand_LifecycleInfo(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStatusCommand{Ui: ui}
 	state := srv.Agent.Server().State()
 
 	a := mock.Alloc()
@@ -142,7 +142,7 @@ func TestAllocStatusCommand_Run(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStatusCommand{Ui: ui}
 
 	jobID := "job1_sfx"
 	job1 := testJob(jobID)
@@ -210,7 +210,7 @@ func TestAllocStatusCommand_RescheduleInfo(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStatusCommand{Ui: ui}
 	// Test reschedule attempt info
 	state := srv.Agent.Server().State()
 	a := mock.Alloc()
@@ -244,7 +244,7 @@ func TestAllocStatusCommand_ScoreMetrics(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStatusCommand{Ui: ui}
 
 	// Test node metrics
 	state := srv.Agent.Server().State()
@@ -291,7 +291,7 @@ func TestAllocStatusCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocStatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()
@@ -362,7 +362,7 @@ func TestAllocStatusCommand_HostVolumes(t *testing.T) {
 	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1005, []*structs.Allocation{alloc}))
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStatusCommand{Ui: ui}
 	code := cmd.Run([]string{"-address=" + url, "-verbose", alloc.ID})
 	must.Zero(t, code)
 
@@ -438,7 +438,7 @@ func TestAllocStatusCommand_CSIVolumes(t *testing.T) {
 	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1005, []*structs.Allocation{alloc}))
 
 	ui := cli.NewMockUi()
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocStatusCommand{Ui: ui}
 	if code := cmd.Run([]string{"-address=" + url, "-verbose", alloc.ID}); code != 0 {
 		t.Fatalf("expected exit 0, got: %d", code)
 	}
@@ -474,7 +474,7 @@ func TestAllocStatusCommand_NSD_Checks(t *testing.T) {
 	waitForCheckStatus(t, client, allocID, "failure")
 
 	// Run command
-	cmd := &AllocStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocStatusCommand{Ui: ui, flagAddress: url}
 	code = cmd.Run([]string{"-address=" + url, allocID})
 	must.Zero(t, code)
 

@@ -3,26 +3,26 @@
 
 package jobspec
 
+import "maps"
+
 // flattenMapSlice flattens any occurrences of []map[string]interface{} into
 // map[string]interface{}.
-func flattenMapSlice(m map[string]interface{}) map[string]interface{} {
-	newM := make(map[string]interface{}, len(m))
+func flattenMapSlice(m map[string]any) map[string]any {
+	newM := make(map[string]any, len(m))
 
 	for k, v := range m {
-		var newV interface{}
+		var newV any
 
 		switch mapV := v.(type) {
-		case []map[string]interface{}:
+		case []map[string]any:
 			// Recurse into each map and flatten values
-			newMap := map[string]interface{}{}
+			newMap := map[string]any{}
 			for _, innerM := range mapV {
-				for innerK, innerV := range flattenMapSlice(innerM) {
-					newMap[innerK] = innerV
-				}
+				maps.Copy(newMap, flattenMapSlice(innerM))
 			}
 			newV = newMap
 
-		case map[string]interface{}:
+		case map[string]any:
 			// Recursively flatten maps
 			newV = flattenMapSlice(mapV)
 

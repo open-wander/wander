@@ -73,7 +73,7 @@ func (v *TestVaultClient) SetLookupTokenSecret(token string, secret *vapi.Secret
 // given policies
 func (v *TestVaultClient) SetLookupTokenAllowedPolicies(token string, policies []string) {
 	s := &vapi.Secret{
-		Data: map[string]interface{}{
+		Data: map[string]any{
 			"policies": policies,
 		},
 	}

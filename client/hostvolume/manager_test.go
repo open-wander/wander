@@ -1213,11 +1213,9 @@ func TestManager_AddRegisteredConcurrent(t *testing.T) {
 		var wg sync.WaitGroup
 		errs := make([]error, 8)
 		for i := range errs {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				_, errs[i] = m.AddRegistered(ctx5(t), e.regReq("vol-same", "same", dir))
-			}()
+			})
 		}
 		wg.Wait()
 		for _, err := range errs {

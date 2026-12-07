@@ -31,10 +31,7 @@ type TimeTableEntry struct {
 // at a given granularity for a maximum limit. The storage space
 // required is (limit/granularity)
 func NewTimeTable(granularity time.Duration, limit time.Duration) *TimeTable {
-	size := limit / granularity
-	if size < 1 {
-		size = 1
-	}
+	size := max(limit/granularity, 1)
 	t := &TimeTable{
 		granularity: granularity,
 		limit:       limit,

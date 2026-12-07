@@ -93,7 +93,7 @@ func TestCommand_Ui(t *testing.T) {
 
 			// Setup fake CLI UI and test case
 			ui := cli.NewMockUi()
-			cmd := &UiCommand{Meta: Meta{Ui: ui}}
+			cmd := &UiCommand{Ui: ui}
 
 			if tc.SetupFn != nil {
 				tc.SetupFn(t)

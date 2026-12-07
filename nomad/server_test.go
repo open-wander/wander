@@ -277,8 +277,8 @@ func TestServer_Reload_TLSConnections_PlaintextToTLS(t *testing.T) {
 
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	var resp structs.GenericResponse
@@ -324,8 +324,8 @@ func TestServer_Reload_TLSConnections_TLSToPlaintext_RPC(t *testing.T) {
 
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	var resp structs.GenericResponse
@@ -377,8 +377,8 @@ func TestServer_Reload_TLSConnections_TLSToPlaintext_OnlyRPC(t *testing.T) {
 
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	var resp structs.GenericResponse
@@ -431,8 +431,8 @@ func TestServer_Reload_TLSConnections_PlaintextToTLS_OnlyRPC(t *testing.T) {
 
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	var resp structs.GenericResponse

@@ -23,7 +23,7 @@ func TestOperator_Raft_RemovePeer(t *testing.T) {
 	defer s.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorRaftRemoveCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorRaftRemoveCommand{Ui: ui}
 	args := []string{"-address=" + addr, "-peer-address=nope", "-peer-id=nope"}
 
 	// Give both an address and ID
@@ -51,7 +51,7 @@ func TestOperator_Raft_RemovePeerAddress(t *testing.T) {
 	defer s.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorRaftRemoveCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorRaftRemoveCommand{Ui: ui}
 	args := []string{"-address=" + addr, "-peer-address=nope"}
 
 	code := c.Run(args)
@@ -70,7 +70,7 @@ func TestOperator_Raft_RemovePeerID(t *testing.T) {
 	defer s.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorRaftRemoveCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorRaftRemoveCommand{Ui: ui}
 	args := []string{"-address=" + addr, "-peer-id=nope"}
 
 	code := c.Run(args)

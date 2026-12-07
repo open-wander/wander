@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -673,13 +674,7 @@ func (c *JobRestartCommand) filterAllocs(stubs []AllocationListStubWithJob) []Al
 
 		// Skip allocations that don't have any of the requested tasks.
 		if c.tasks.Size() > 0 {
-			hasTask := false
-			for _, taskName := range c.tasks.Slice() {
-				if stub.HasTask(taskName) {
-					hasTask = true
-					break
-				}
-			}
+			hasTask := slices.ContainsFunc(c.tasks.Slice(), stub.HasTask)
 
 			if !hasTask {
 				if c.verbose {

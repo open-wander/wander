@@ -19,7 +19,7 @@ import (
 func runStatus(t *testing.T, f *fakeHostOps, args ...string) (int, *cli.MockUi) {
 	t.Helper()
 	ui := cli.NewMockUi()
-	cmd := &VolumeStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeStatusCommand{Ui: ui}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...)), ui
 }
 
@@ -37,7 +37,7 @@ func TestVolumeStatus_Host_ListSection(t *testing.T) {
 	must.Positive(t, hostAt+1)
 	must.Greater(t, hostAt, csiAt, must.Sprint("host section comes first"))
 	var header string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if strings.HasPrefix(line, "ID ") && strings.Contains(line, "Node Pool") {
 			header = strings.Join(strings.Fields(line), " ")
 		}
@@ -612,7 +612,7 @@ capability {
 }
 `)
 	ui := cli.NewMockUi()
-	must.Eq(t, 0, (&VolumeRegisterCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url, spec}))
+	must.Eq(t, 0, (&VolumeRegisterCommand{Ui: ui}).Run([]string{"-address=" + url, spec}))
 
 	stubs, _, err := client.HostVolumes().List(nil, nil)
 	must.NoError(t, err)
@@ -620,25 +620,25 @@ capability {
 	id := stubs[0].ID
 
 	ui = cli.NewMockUi()
-	must.Eq(t, 0, (&VolumeStatusCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url, "-type", "host"}))
+	must.Eq(t, 0, (&VolumeStatusCommand{Ui: ui}).Run([]string{"-address=" + url, "-type", "host"}))
 	must.StrContains(t, ui.OutputWriter.String(), "Dynamic Host Volumes")
 	must.StrContains(t, ui.OutputWriter.String(), id[:8])
 	must.StrContains(t, ui.OutputWriter.String(), "data-a")
 
 	// With no -type the host section comes first and the CSI section says so.
 	ui = cli.NewMockUi()
-	must.Eq(t, 0, (&VolumeStatusCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url}))
+	must.Eq(t, 0, (&VolumeStatusCommand{Ui: ui}).Run([]string{"-address=" + url}))
 	must.StrContains(t, ui.OutputWriter.String(), "Dynamic Host Volumes")
 	must.StrContains(t, ui.ErrorWriter.String(), "No CSI volumes")
 
 	ui = cli.NewMockUi()
-	must.Eq(t, 0, (&VolumeStatusCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url, id[:8]}), must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
+	must.Eq(t, 0, (&VolumeStatusCommand{Ui: ui}).Run([]string{"-address=" + url, id[:8]}), must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	out := ui.OutputWriter.String()
 	must.StrContains(t, out, id)
 	must.StrContains(t, out, "registered")
 	must.StrContains(t, out, "No allocations")
 
 	ui = cli.NewMockUi()
-	must.Eq(t, 1, (&VolumeStatusCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url, "ffffffff"}))
+	must.Eq(t, 1, (&VolumeStatusCommand{Ui: ui}).Run([]string{"-address=" + url, "ffffffff"}))
 	must.StrContains(t, ui.ErrorWriter.String(), "No volumes(s) with prefix or ID")
 }

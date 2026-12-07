@@ -19,7 +19,7 @@ func TestQuotaInitCommand_Implements(t *testing.T) {
 
 func TestQuotaInitCommand_Run_HCL(t *testing.T) {
 	ui := cli.NewMockUi()
-	cmd := &QuotaInitCommand{Meta: Meta{Ui: ui}}
+	cmd := &QuotaInitCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -65,7 +65,7 @@ func TestQuotaInitCommand_Run_HCL(t *testing.T) {
 
 func TestQuotaInitCommand_Run_JSON(t *testing.T) {
 	ui := cli.NewMockUi()
-	cmd := &QuotaInitCommand{Meta: Meta{Ui: ui}}
+	cmd := &QuotaInitCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})

@@ -173,7 +173,7 @@ func TestPreemption(t *testing.T) {
 	allocIDs := []string{uuid.Generate(), uuid.Generate(), uuid.Generate(), uuid.Generate(), uuid.Generate(), uuid.Generate()}
 
 	var deviceIDs []string
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		deviceIDs = append(deviceIDs, "dev"+strconv.Itoa(i))
 	}
 
@@ -1471,7 +1471,7 @@ func TestPreemptionMultiple(t *testing.T) {
 
 	allocs := []*structs.Allocation{}
 	allocIDs := map[string]struct{}{}
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		alloc := createAllocWithDevice(uuid.Generate(), lowPrioJob, lowPrioJob.TaskGroups[0].Tasks[0].Resources, &structs.AllocatedDeviceResource{
 			Type:      "gpu",
 			Vendor:    "nvidia",

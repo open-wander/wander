@@ -14,7 +14,7 @@ import (
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/shoenig/test/must"
-	"go.etcd.io/bbolt"
+	berrors "go.etcd.io/bbolt/errors"
 )
 
 const (
@@ -58,12 +58,12 @@ func TestDB_Close(t *testing.T) {
 	must.Eq(t, db.Update(func(tx *Tx) error {
 		_, err := tx.CreateBucketIfNotExists([]byte("foo"))
 		return err
-	}), bbolt.ErrDatabaseNotOpen)
+	}), berrors.ErrDatabaseNotOpen)
 
 	must.Eq(t, db.Update(func(tx *Tx) error {
 		_, err := tx.CreateBucket([]byte("foo"))
 		return err
-	}), bbolt.ErrDatabaseNotOpen)
+	}), berrors.ErrDatabaseNotOpen)
 }
 
 func TestBucket_Create(t *testing.T) {

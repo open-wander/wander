@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -384,7 +383,7 @@ func aclAllowsSubscription(aclObj *acl.ACL, subReq *SubscribeRequest) bool {
 }
 
 func (s *Subscription) forceClose() {
-	if atomic.CompareAndSwapUint32(&s.state, subscriptionStateOpen, subscriptionStateClosed) {
+	if s.state.CompareAndSwap(subscriptionStateOpen, subscriptionStateClosed) {
 		close(s.forceClosed)
 	}
 }

@@ -34,23 +34,23 @@ func TestRPCContext_NodeIDConcurrentBind(t *testing.T) {
 	endpoint := NewNodeEndpoint(s, ctx)
 
 	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
 			args := &structs.NodeUpdateStatusRequest{
-				NodeID:       node.ID,
-				Status:       structs.NodeStatusReady,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				NodeID: node.ID,
+				Status: structs.NodeStatusReady,
+				Region: "global",
 			}
 			_ = endpoint.UpdateStatus(args, &structs.NodeUpdateResponse{})
 		}()
 		go func() {
 			defer wg.Done()
 			args := &structs.NodeSpecificRequest{
-				NodeID:       node.ID,
-				SecretID:     node.SecretID,
-				QueryOptions: structs.QueryOptions{Region: "global"},
+				NodeID:   node.ID,
+				SecretID: node.SecretID,
+				Region:   "global",
 			}
 			_ = endpoint.GetClientAllocs(args, &structs.NodeClientAllocsResponse{})
 		}()

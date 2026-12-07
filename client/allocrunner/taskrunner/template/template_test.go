@@ -527,8 +527,8 @@ func TestTaskTemplateManager_Permissions(t *testing.T) {
 		DestPath:     file,
 		ChangeMode:   structs.TemplateChangeModeNoop,
 		Perms:        "777",
-		Uid:          pointer.Of(503),
-		Gid:          pointer.Of(20),
+		Uid:          new(503),
+		Gid:          new(20),
 	}
 
 	harness := newTestHarness(t, []*structs.Template{template}, false, false)
@@ -554,8 +554,8 @@ func TestTaskTemplateManager_Permissions(t *testing.T) {
 	}
 
 	sys := fi.Sys()
-	uid := pointer.Of(int(sys.(*syscall.Stat_t).Uid))
-	gid := pointer.Of(int(sys.(*syscall.Stat_t).Gid))
+	uid := new(int(sys.(*syscall.Stat_t).Uid))
+	gid := new(int(sys.(*syscall.Stat_t).Gid))
 
 	must.Eq(t, template.Uid, uid)
 	must.Eq(t, template.Gid, gid)
@@ -711,7 +711,7 @@ func TestTaskTemplateManager_Unblock_Vault(t *testing.T) {
 
 	// Write the secret to Vault
 	logical := harness.vault.Client.Logical()
-	_, err := logical.Write(vaultPath, map[string]interface{}{"data": map[string]interface{}{key: content}})
+	_, err := logical.Write(vaultPath, map[string]any{"data": map[string]any{key: content}})
 	require.NoError(err)
 
 	// Wait for the unblock
@@ -829,7 +829,7 @@ func TestTaskTemplateManager_FirstRender_Restored(t *testing.T) {
 
 	// Write the secret to Vault
 	logical := harness.vault.Client.Logical()
-	_, err := logical.Write(vaultPath, map[string]interface{}{"data": map[string]interface{}{key: content}})
+	_, err := logical.Write(vaultPath, map[string]any{"data": map[string]any{key: content}})
 	require.NoError(err)
 
 	// Wait for the unblock
@@ -871,7 +871,7 @@ func TestTaskTemplateManager_FirstRender_Restored(t *testing.T) {
 	// simulate a client restart and TTL expiry
 	harness.manager.Stop()
 	content = "bazbar"
-	_, err = logical.Write(vaultPath, map[string]interface{}{"data": map[string]interface{}{key: content}})
+	_, err = logical.Write(vaultPath, map[string]any{"data": map[string]any{key: content}})
 	require.NoError(err)
 	harness.mockHooks.UnblockCh = make(chan struct{}, 1)
 	harness.start(t)
@@ -1787,7 +1787,7 @@ func TestTaskTemplateManager_Config_ServerName(t *testing.T) {
 	c := config.DefaultConfig()
 	c.Node = mock.Node()
 	c.VaultConfig = &sconfig.VaultConfig{
-		Enabled:       pointer.Of(true),
+		Enabled:       new(true),
 		Addr:          "https://localhost/",
 		TLSServerName: "notlocalhost",
 	}
@@ -1815,7 +1815,7 @@ func TestTaskTemplateManager_Config_VaultNamespace(t *testing.T) {
 	c := config.DefaultConfig()
 	c.Node = mock.Node()
 	c.VaultConfig = &sconfig.VaultConfig{
-		Enabled:       pointer.Of(true),
+		Enabled:       new(true),
 		Addr:          "https://localhost/",
 		TLSServerName: "notlocalhost",
 		Namespace:     testNS,
@@ -1846,7 +1846,7 @@ func TestTaskTemplateManager_Config_VaultNamespace_TaskOverride(t *testing.T) {
 	c := config.DefaultConfig()
 	c.Node = mock.Node()
 	c.VaultConfig = &sconfig.VaultConfig{
-		Enabled:       pointer.Of(true),
+		Enabled:       new(true),
 		Addr:          "https://localhost/",
 		TLSServerName: "notlocalhost",
 		Namespace:     testNS,
@@ -2131,7 +2131,7 @@ func TestTaskTemplateManager_BlockedEvents(t *testing.T) {
 
 	// Make a template that will render based on a key in Consul
 	var embedded string
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		embedded += fmt.Sprintf(`{{key "%d"}}`, i)
 	}
 
@@ -2186,7 +2186,7 @@ func TestTaskTemplateManager_BlockedEvents(t *testing.T) {
 	require.Contains(harness.mockHooks.Events[0].DisplayMessage, "and 2 more")
 
 	// Write 0-2 keys to Consul
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		harness.consul.SetKV(t, fmt.Sprintf("%d", i), []byte{0xa})
 	}
 
@@ -2232,7 +2232,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 	clientConfig.Node = mock.Node()
 
 	clientConfig.VaultConfig = &sconfig.VaultConfig{
-		Enabled:   pointer.Of(true),
+		Enabled:   new(true),
 		Namespace: testNS,
 	}
 
@@ -2247,7 +2247,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 	}
 	// helper to reduce boilerplate
 	retryConfig := &config.RetryConfig{
-		Attempts:   pointer.Of(5),
+		Attempts:   new(5),
 		Backoff:    pointer.Of(5 * time.Second),
 		MaxBackoff: pointer.Of(20 * time.Second),
 	}
@@ -2304,7 +2304,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 			},
 			&templateconfig.TemplateConfig{
 				Wait: &templateconfig.WaitConfig{
-					Enabled: pointer.Of(true),
+					Enabled: new(true),
 					Min:     pointer.Of(5 * time.Second),
 					Max:     pointer.Of(10 * time.Second),
 				},
@@ -2337,7 +2337,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 			},
 			&templateconfig.TemplateConfig{
 				Wait: &templateconfig.WaitConfig{
-					Enabled: pointer.Of(true),
+					Enabled: new(true),
 					Min:     pointer.Of(2 * time.Second),
 					Max:     pointer.Of(12 * time.Second),
 				},
@@ -2386,7 +2386,7 @@ func TestTaskTemplateManager_ClientTemplateConfig_Set(t *testing.T) {
 			},
 			&templateconfig.TemplateConfig{
 				Wait: &templateconfig.WaitConfig{
-					Enabled: pointer.Of(true),
+					Enabled: new(true),
 					Min:     pointer.Of(3 * time.Second),
 					Max:     pointer.Of(11 * time.Second),
 				},

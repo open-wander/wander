@@ -32,7 +32,7 @@ func TestNodeStatusCommand_Self(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NodeStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeStatusCommand{Ui: ui}
 
 	// Wait for a node to appear
 	var nodeID string
@@ -83,7 +83,7 @@ func TestNodeStatusCommand_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NodeStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeStatusCommand{Ui: ui}
 
 	// Wait for a node to appear
 	var nodeID string
@@ -172,7 +172,7 @@ func TestNodeStatusCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NodeStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeStatusCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -263,7 +263,7 @@ func TestNodeStatusCommand_AutocompleteArgs(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &NodeStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &NodeStatusCommand{Ui: ui, flagAddress: url}
 
 	prefix := nodeID[:len(nodeID)-5]
 	args := complete.Args{Last: prefix}

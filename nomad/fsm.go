@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/raft"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
@@ -76,7 +75,7 @@ const (
 )
 
 // LogApplier is the definition of a function that can apply a Raft log
-type LogApplier func(buf []byte, index uint64) interface{}
+type LogApplier func(buf []byte, index uint64) any
 
 // LogAppliers is a mapping of the Raft MessageType to the appropriate log
 // applier
@@ -219,7 +218,7 @@ func (n *nomadFSM) TimeTable() *TimeTable {
 	return n.timetable
 }
 
-func (n *nomadFSM) Apply(log *raft.Log) interface{} {
+func (n *nomadFSM) Apply(log *raft.Log) any {
 	buf := log.Data
 	msgType := structs.MessageType(buf[0])
 
@@ -392,7 +391,7 @@ func (n *nomadFSM) Apply(log *raft.Log) interface{} {
 	panic(fmt.Errorf("failed to apply request: %#v", buf))
 }
 
-func (n *nomadFSM) applyClusterMetadata(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyClusterMetadata(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "cluster_meta"}, time.Now())
 
 	var req structs.ClusterMetadata
@@ -410,7 +409,7 @@ func (n *nomadFSM) applyClusterMetadata(buf []byte, index uint64) interface{} {
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertNode(reqType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpsertNode(reqType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "register_node"}, time.Now())
 	var req structs.NodeRegisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -440,7 +439,7 @@ func (n *nomadFSM) applyUpsertNode(reqType structs.MessageType, buf []byte, inde
 	return nil
 }
 
-func (n *nomadFSM) applyDeregisterNode(reqType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeregisterNode(reqType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "deregister_node"}, time.Now())
 	var req structs.NodeDeregisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -455,7 +454,7 @@ func (n *nomadFSM) applyDeregisterNode(reqType structs.MessageType, buf []byte, 
 	return nil
 }
 
-func (n *nomadFSM) applyDeregisterNodeBatch(reqType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeregisterNodeBatch(reqType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "batch_deregister_node"}, time.Now())
 	var req structs.NodeBatchDeregisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -470,7 +469,7 @@ func (n *nomadFSM) applyDeregisterNodeBatch(reqType structs.MessageType, buf []b
 	return nil
 }
 
-func (n *nomadFSM) applyStatusUpdate(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyStatusUpdate(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "node_status_update"}, time.Now())
 	var req structs.NodeUpdateStatusRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -499,7 +498,7 @@ func (n *nomadFSM) applyStatusUpdate(msgType structs.MessageType, buf []byte, in
 	return nil
 }
 
-func (n *nomadFSM) applyDrainUpdate(reqType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDrainUpdate(reqType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "node_drain_update"}, time.Now())
 	var req structs.NodeUpdateDrainRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -537,7 +536,7 @@ func (n *nomadFSM) applyDrainUpdate(reqType structs.MessageType, buf []byte, ind
 	return nil
 }
 
-func (n *nomadFSM) applyBatchDrainUpdate(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyBatchDrainUpdate(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "batch_node_drain_update"}, time.Now())
 	var req structs.BatchNodeUpdateDrainRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -551,7 +550,7 @@ func (n *nomadFSM) applyBatchDrainUpdate(msgType structs.MessageType, buf []byte
 	return nil
 }
 
-func (n *nomadFSM) applyNodeEligibilityUpdate(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyNodeEligibilityUpdate(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "node_eligibility_update"}, time.Now())
 	var req structs.NodeUpdateEligibilityRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -581,7 +580,7 @@ func (n *nomadFSM) applyNodeEligibilityUpdate(msgType structs.MessageType, buf [
 	return nil
 }
 
-func (n *nomadFSM) applyNodePoolUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyNodePoolUpsert(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_node_pool_upsert"}, time.Now())
 	var req structs.NodePoolUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -596,7 +595,7 @@ func (n *nomadFSM) applyNodePoolUpsert(msgType structs.MessageType, buf []byte, 
 	return nil
 }
 
-func (n *nomadFSM) applyNodePoolDelete(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyNodePoolDelete(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_node_pool_delete"}, time.Now())
 	var req structs.NodePoolDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -611,7 +610,7 @@ func (n *nomadFSM) applyNodePoolDelete(msgType structs.MessageType, buf []byte, 
 	return nil
 }
 
-func (n *nomadFSM) applyDynamicHostVolumeUpsert(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDynamicHostVolumeUpsert(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_dynamic_host_volume_upsert"}, time.Now())
 	var req structs.DynamicHostVolumeUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -626,7 +625,7 @@ func (n *nomadFSM) applyDynamicHostVolumeUpsert(buf []byte, index uint64) interf
 	return nil
 }
 
-func (n *nomadFSM) applyDynamicHostVolumeOutcome(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDynamicHostVolumeOutcome(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_dynamic_host_volume_outcome"}, time.Now())
 	var req structs.DynamicHostVolumeOutcomeRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -641,7 +640,7 @@ func (n *nomadFSM) applyDynamicHostVolumeOutcome(buf []byte, index uint64) inter
 	return nil
 }
 
-func (n *nomadFSM) applyDynamicHostVolumeUpdate(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDynamicHostVolumeUpdate(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_dynamic_host_volume_update"}, time.Now())
 	var req structs.DynamicHostVolumeUpdateRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -656,7 +655,7 @@ func (n *nomadFSM) applyDynamicHostVolumeUpdate(buf []byte, index uint64) interf
 	return nil
 }
 
-func (n *nomadFSM) applyDynamicHostVolumeMarkDeleting(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDynamicHostVolumeMarkDeleting(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_dynamic_host_volume_mark_deleting"}, time.Now())
 	var req structs.DynamicHostVolumeMarkDeletingRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -671,7 +670,7 @@ func (n *nomadFSM) applyDynamicHostVolumeMarkDeleting(buf []byte, index uint64) 
 	return nil
 }
 
-func (n *nomadFSM) applyDynamicHostVolumeRemove(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDynamicHostVolumeRemove(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_dynamic_host_volume_remove"}, time.Now())
 	var req structs.DynamicHostVolumeRemoveRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -686,7 +685,7 @@ func (n *nomadFSM) applyDynamicHostVolumeRemove(buf []byte, index uint64) interf
 	return nil
 }
 
-func (n *nomadFSM) applyDynamicHostVolumeClaimDelete(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDynamicHostVolumeClaimDelete(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_dynamic_host_volume_claim_delete"}, time.Now())
 	var req structs.DynamicHostVolumeClaimDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -706,7 +705,7 @@ func (n *nomadFSM) applyDynamicHostVolumeClaimDelete(buf []byte, index uint64) i
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertJob(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpsertJob(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "register_job"}, time.Now())
 	var req structs.JobRegisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -839,7 +838,7 @@ func (n *nomadFSM) applyUpsertJob(msgType structs.MessageType, buf []byte, index
 	return nil
 }
 
-func (n *nomadFSM) applyDeregisterJob(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeregisterJob(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "deregister_job"}, time.Now())
 	var req structs.JobDeregisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -875,7 +874,7 @@ func (n *nomadFSM) applyDeregisterJob(msgType structs.MessageType, buf []byte, i
 	return nil
 }
 
-func (n *nomadFSM) applyBatchDeregisterJob(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyBatchDeregisterJob(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "batch_deregister_job"}, time.Now())
 	var req structs.JobBatchDeregisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -924,7 +923,7 @@ func (n *nomadFSM) handleJobDeregister(index uint64, jobID, namespace string, pu
 		if err != nil {
 			return err
 		}
-		transition := &structs.DesiredTransition{NoShutdownDelay: pointer.Of(true)}
+		transition := &structs.DesiredTransition{NoShutdownDelay: new(true)}
 		for _, alloc := range allocs {
 			err := n.state.UpdateAllocDesiredTransitionTxn(tx, index, alloc.ID, transition)
 			if err != nil {
@@ -973,7 +972,7 @@ func (n *nomadFSM) handleJobDeregister(index uint64, jobID, namespace string, pu
 	return nil
 }
 
-func (n *nomadFSM) applyUpdateEval(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpdateEval(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "update_eval"}, time.Now())
 	var req structs.EvalUpdateRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1019,7 +1018,7 @@ func (n *nomadFSM) handleUpsertedEval(eval *structs.Evaluation) {
 	}
 }
 
-func (n *nomadFSM) applyDeleteEval(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeleteEval(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "delete_eval"}, time.Now())
 	var req structs.EvalReapRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1044,11 +1043,11 @@ func (n *nomadFSM) applyDeleteEval(buf []byte, index uint64) interface{} {
 // DEPRECATED: AllocUpdateRequestType was removed in Nomad 0.6.0 when we built
 // Deployments. This handler remains so that older raft logs can be read without
 // panicking.
-func (n *nomadFSM) applyAllocUpdate(_ structs.MessageType, _ []byte, _ uint64) interface{} {
+func (n *nomadFSM) applyAllocUpdate(_ structs.MessageType, _ []byte, _ uint64) any {
 	return nil
 }
 
-func (n *nomadFSM) applyAllocClientUpdate(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyAllocClientUpdate(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "alloc_client_update"}, time.Now())
 	var req structs.AllocUpdateRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1113,7 +1112,7 @@ func (n *nomadFSM) applyAllocClientUpdate(msgType structs.MessageType, buf []byt
 
 // applyAllocUpdateDesiredTransition is used to update the desired transitions
 // of a set of allocations.
-func (n *nomadFSM) applyAllocUpdateDesiredTransition(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyAllocUpdateDesiredTransition(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "alloc_update_desired_transition"}, time.Now())
 	var req structs.AllocUpdateDesiredTransitionRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1131,7 +1130,7 @@ func (n *nomadFSM) applyAllocUpdateDesiredTransition(msgType structs.MessageType
 
 // applyAllocSigningKeys records the keys that signed an alloc's renewed
 // identity tokens. The tokens themselves stay with the client.
-func (n *nomadFSM) applyAllocSigningKeys(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyAllocSigningKeys(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "alloc_signing_keys"}, time.Now())
 	var req structs.AllocSigningKeysRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1146,7 +1145,7 @@ func (n *nomadFSM) applyAllocSigningKeys(msgType structs.MessageType, buf []byte
 }
 
 // applyReconcileSummaries reconciles summaries for all the jobs
-func (n *nomadFSM) applyReconcileSummaries(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyReconcileSummaries(buf []byte, index uint64) any {
 	if err := n.state.ReconcileJobSummaries(index); err != nil {
 		return err
 	}
@@ -1154,7 +1153,7 @@ func (n *nomadFSM) applyReconcileSummaries(buf []byte, index uint64) interface{}
 }
 
 // applyUpsertNodeEvent tracks the given node events.
-func (n *nomadFSM) applyUpsertNodeEvent(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpsertNodeEvent(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "upsert_node_events"}, time.Now())
 	var req structs.EmitNodeEventsRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1171,7 +1170,7 @@ func (n *nomadFSM) applyUpsertNodeEvent(msgType structs.MessageType, buf []byte,
 
 // applyUpsertVaultAccessor stores the Vault accessors for a given allocation
 // and task
-func (n *nomadFSM) applyUpsertVaultAccessor(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpsertVaultAccessor(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "upsert_vault_accessor"}, time.Now())
 	var req structs.VaultAccessorsRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1187,7 +1186,7 @@ func (n *nomadFSM) applyUpsertVaultAccessor(buf []byte, index uint64) interface{
 }
 
 // applyDeregisterVaultAccessor deregisters a set of Vault accessors
-func (n *nomadFSM) applyDeregisterVaultAccessor(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeregisterVaultAccessor(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "deregister_vault_accessor"}, time.Now())
 	var req structs.VaultAccessorsRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1202,7 +1201,7 @@ func (n *nomadFSM) applyDeregisterVaultAccessor(buf []byte, index uint64) interf
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertSIAccessor(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpsertSIAccessor(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "upsert_si_accessor"}, time.Now())
 	var request structs.SITokenAccessorsRequest
 	if err := structs.Decode(buf, &request); err != nil {
@@ -1217,7 +1216,7 @@ func (n *nomadFSM) applyUpsertSIAccessor(buf []byte, index uint64) interface{} {
 	return nil
 }
 
-func (n *nomadFSM) applyDeregisterSIAccessor(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeregisterSIAccessor(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "deregister_si_accessor"}, time.Now())
 	var request structs.SITokenAccessorsRequest
 	if err := structs.Decode(buf, &request); err != nil {
@@ -1233,7 +1232,7 @@ func (n *nomadFSM) applyDeregisterSIAccessor(buf []byte, index uint64) interface
 }
 
 // applyPlanApply applies the results of a plan application
-func (n *nomadFSM) applyPlanResults(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyPlanResults(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_plan_results"}, time.Now())
 	var req structs.ApplyPlanResultsRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1252,7 +1251,7 @@ func (n *nomadFSM) applyPlanResults(msgType structs.MessageType, buf []byte, ind
 
 // applyDeploymentStatusUpdate is used to update the status of an existing
 // deployment
-func (n *nomadFSM) applyDeploymentStatusUpdate(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeploymentStatusUpdate(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_deployment_status_update"}, time.Now())
 	var req structs.DeploymentStatusUpdateRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1269,7 +1268,7 @@ func (n *nomadFSM) applyDeploymentStatusUpdate(msgType structs.MessageType, buf 
 }
 
 // applyDeploymentPromotion is used to promote canaries in a deployment
-func (n *nomadFSM) applyDeploymentPromotion(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeploymentPromotion(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_deployment_promotion"}, time.Now())
 	var req structs.ApplyDeploymentPromoteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1287,7 +1286,7 @@ func (n *nomadFSM) applyDeploymentPromotion(msgType structs.MessageType, buf []b
 
 // applyDeploymentAllocHealth is used to set the health of allocations as part
 // of a deployment
-func (n *nomadFSM) applyDeploymentAllocHealth(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeploymentAllocHealth(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_deployment_alloc_health"}, time.Now())
 	var req structs.ApplyDeploymentAllocHealthRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1304,7 +1303,7 @@ func (n *nomadFSM) applyDeploymentAllocHealth(msgType structs.MessageType, buf [
 }
 
 // applyDeploymentDelete is used to delete a set of deployments
-func (n *nomadFSM) applyDeploymentDelete(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeploymentDelete(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_deployment_delete"}, time.Now())
 	var req structs.DeploymentDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1320,7 +1319,7 @@ func (n *nomadFSM) applyDeploymentDelete(buf []byte, index uint64) interface{} {
 }
 
 // applyJobStability is used to set the stability of a job
-func (n *nomadFSM) applyJobStability(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyJobStability(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_job_stability"}, time.Now())
 	var req structs.JobStabilityRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1336,7 +1335,7 @@ func (n *nomadFSM) applyJobStability(buf []byte, index uint64) interface{} {
 }
 
 // applyACLPolicyUpsert is used to upsert a set of policies
-func (n *nomadFSM) applyACLPolicyUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLPolicyUpsert(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_policy_upsert"}, time.Now())
 	var req structs.ACLPolicyUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1351,7 +1350,7 @@ func (n *nomadFSM) applyACLPolicyUpsert(msgType structs.MessageType, buf []byte,
 }
 
 // applyACLPolicyDelete is used to delete a set of policies
-func (n *nomadFSM) applyACLPolicyDelete(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLPolicyDelete(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_policy_delete"}, time.Now())
 	var req structs.ACLPolicyDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1366,7 +1365,7 @@ func (n *nomadFSM) applyACLPolicyDelete(msgType structs.MessageType, buf []byte,
 }
 
 // applyACLTokenUpsert is used to upsert a set of policies
-func (n *nomadFSM) applyACLTokenUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLTokenUpsert(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_token_upsert"}, time.Now())
 	var req structs.ACLTokenUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1381,7 +1380,7 @@ func (n *nomadFSM) applyACLTokenUpsert(msgType structs.MessageType, buf []byte, 
 }
 
 // applyACLTokenDelete is used to delete a set of policies
-func (n *nomadFSM) applyACLTokenDelete(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLTokenDelete(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_token_delete"}, time.Now())
 	var req structs.ACLTokenDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1396,7 +1395,7 @@ func (n *nomadFSM) applyACLTokenDelete(msgType structs.MessageType, buf []byte, 
 }
 
 // applyACLTokenBootstrap is used to bootstrap an ACL token
-func (n *nomadFSM) applyACLTokenBootstrap(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLTokenBootstrap(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_token_bootstrap"}, time.Now())
 	var req structs.ACLTokenBootstrapRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1411,7 +1410,7 @@ func (n *nomadFSM) applyACLTokenBootstrap(msgType structs.MessageType, buf []byt
 }
 
 // applyOneTimeTokenUpsert is used to upsert a one-time token
-func (n *nomadFSM) applyOneTimeTokenUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyOneTimeTokenUpsert(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_one_time_token_upsert"}, time.Now())
 	var req structs.OneTimeToken
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1426,7 +1425,7 @@ func (n *nomadFSM) applyOneTimeTokenUpsert(msgType structs.MessageType, buf []by
 }
 
 // applyOneTimeTokenDelete is used to delete a set of one-time tokens
-func (n *nomadFSM) applyOneTimeTokenDelete(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyOneTimeTokenDelete(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_one_time_token_delete"}, time.Now())
 	var req structs.OneTimeTokenDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1441,7 +1440,7 @@ func (n *nomadFSM) applyOneTimeTokenDelete(msgType structs.MessageType, buf []by
 }
 
 // applyOneTimeTokenExpire is used to delete a set of one-time tokens
-func (n *nomadFSM) applyOneTimeTokenExpire(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyOneTimeTokenExpire(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_one_time_token_expire"}, time.Now())
 	var req structs.OneTimeTokenExpireRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1455,7 +1454,7 @@ func (n *nomadFSM) applyOneTimeTokenExpire(msgType structs.MessageType, buf []by
 	return nil
 }
 
-func (n *nomadFSM) applyAutopilotUpdate(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyAutopilotUpdate(buf []byte, index uint64) any {
 	var req structs.AutopilotSetConfigRequest
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -1472,7 +1471,7 @@ func (n *nomadFSM) applyAutopilotUpdate(buf []byte, index uint64) interface{} {
 	return n.state.AutopilotSetConfig(index, &req.Config)
 }
 
-func (n *nomadFSM) applySchedulerConfigUpdate(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applySchedulerConfigUpdate(buf []byte, index uint64) any {
 	var req structs.SchedulerSetConfigRequest
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -1491,7 +1490,7 @@ func (n *nomadFSM) applySchedulerConfigUpdate(buf []byte, index uint64) interfac
 	return n.state.SchedulerSetConfig(index, &req.Config)
 }
 
-func (n *nomadFSM) applyCSIVolumeRegister(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyCSIVolumeRegister(buf []byte, index uint64) any {
 	var req structs.CSIVolumeRegisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -1506,7 +1505,7 @@ func (n *nomadFSM) applyCSIVolumeRegister(buf []byte, index uint64) interface{} 
 	return nil
 }
 
-func (n *nomadFSM) applyCSIVolumeDeregister(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyCSIVolumeDeregister(buf []byte, index uint64) any {
 	var req structs.CSIVolumeDeregisterRequest
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -1521,7 +1520,7 @@ func (n *nomadFSM) applyCSIVolumeDeregister(buf []byte, index uint64) interface{
 	return nil
 }
 
-func (n *nomadFSM) applyCSIVolumeBatchClaim(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyCSIVolumeBatchClaim(buf []byte, index uint64) any {
 	var batch *structs.CSIVolumeClaimBatchRequest
 	if err := structs.Decode(buf, &batch); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -1539,7 +1538,7 @@ func (n *nomadFSM) applyCSIVolumeBatchClaim(buf []byte, index uint64) interface{
 	return nil
 }
 
-func (n *nomadFSM) applyCSIVolumeClaim(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyCSIVolumeClaim(buf []byte, index uint64) any {
 	var req structs.CSIVolumeClaimRequest
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -1553,7 +1552,7 @@ func (n *nomadFSM) applyCSIVolumeClaim(buf []byte, index uint64) interface{} {
 	return nil
 }
 
-func (n *nomadFSM) applyCSIPluginDelete(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyCSIPluginDelete(buf []byte, index uint64) any {
 	var req structs.CSIPluginDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -1572,7 +1571,7 @@ func (n *nomadFSM) applyCSIPluginDelete(buf []byte, index uint64) interface{} {
 }
 
 // applyNamespaceUpsert is used to upsert a set of namespaces
-func (n *nomadFSM) applyNamespaceUpsert(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyNamespaceUpsert(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_namespace_upsert"}, time.Now())
 	var req structs.NamespaceUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -1608,7 +1607,7 @@ func (n *nomadFSM) applyNamespaceUpsert(buf []byte, index uint64) interface{} {
 }
 
 // applyNamespaceDelete is used to delete a set of namespaces
-func (n *nomadFSM) applyNamespaceDelete(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyNamespaceDelete(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_namespace_delete"}, time.Now())
 	var req structs.NamespaceDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2242,7 +2241,7 @@ func (n *nomadFSM) reconcileQueuedAllocations(index uint64) error {
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertScalingEvent(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpsertScalingEvent(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "upsert_scaling_event"}, time.Now())
 	var req structs.ScalingEventRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2257,7 +2256,7 @@ func (n *nomadFSM) applyUpsertScalingEvent(buf []byte, index uint64) interface{}
 	return nil
 }
 
-func (n *nomadFSM) applyUpsertServiceRegistrations(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyUpsertServiceRegistrations(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_upsert"}, time.Now())
 	var req structs.ServiceRegistrationUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2272,7 +2271,7 @@ func (n *nomadFSM) applyUpsertServiceRegistrations(msgType structs.MessageType, 
 	return nil
 }
 
-func (n *nomadFSM) applyDeleteServiceRegistrationByID(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeleteServiceRegistrationByID(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_delete_id"}, time.Now())
 	var req structs.ServiceRegistrationDeleteByIDRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2287,7 +2286,7 @@ func (n *nomadFSM) applyDeleteServiceRegistrationByID(msgType structs.MessageTyp
 	return nil
 }
 
-func (n *nomadFSM) applyDeleteServiceRegistrationByNodeID(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyDeleteServiceRegistrationByNodeID(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_service_registration_delete_node_id"}, time.Now())
 	var req structs.ServiceRegistrationDeleteByNodeIDRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2302,7 +2301,7 @@ func (n *nomadFSM) applyDeleteServiceRegistrationByNodeID(msgType structs.Messag
 	return nil
 }
 
-func (n *nomadFSM) applyACLRolesUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLRolesUpsert(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_role_upsert"}, time.Now())
 	var req structs.ACLRolesUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2317,7 +2316,7 @@ func (n *nomadFSM) applyACLRolesUpsert(msgType structs.MessageType, buf []byte, 
 	return nil
 }
 
-func (n *nomadFSM) applyACLRolesDeleteByID(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLRolesDeleteByID(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_role_delete_by_id"}, time.Now())
 	var req structs.ACLRolesDeleteByIDRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2332,7 +2331,7 @@ func (n *nomadFSM) applyACLRolesDeleteByID(msgType structs.MessageType, buf []by
 	return nil
 }
 
-func (n *nomadFSM) applyACLAuthMethodsUpsert(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLAuthMethodsUpsert(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_auth_method_upsert"}, time.Now())
 	var req structs.ACLAuthMethodUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2347,7 +2346,7 @@ func (n *nomadFSM) applyACLAuthMethodsUpsert(buf []byte, index uint64) interface
 	return nil
 }
 
-func (n *nomadFSM) applyACLAuthMethodsDelete(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLAuthMethodsDelete(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_auth_method_delete"}, time.Now())
 	var req structs.ACLAuthMethodDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2362,7 +2361,7 @@ func (n *nomadFSM) applyACLAuthMethodsDelete(buf []byte, index uint64) interface
 	return nil
 }
 
-func (n *nomadFSM) applyACLBindingRulesUpsert(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLBindingRulesUpsert(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_binding_rule_upsert"}, time.Now())
 	var req structs.ACLBindingRulesUpsertRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2377,7 +2376,7 @@ func (n *nomadFSM) applyACLBindingRulesUpsert(buf []byte, index uint64) interfac
 	return nil
 }
 
-func (n *nomadFSM) applyACLBindingRulesDelete(buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyACLBindingRulesDelete(buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_acl_binding_rule_delete"}, time.Now())
 	var req structs.ACLBindingRulesDeleteRequest
 	if err := structs.Decode(buf, &req); err != nil {
@@ -2407,7 +2406,7 @@ func NewFSMFilter(expr string) (*FSMFilter, error) {
 	return &FSMFilter{evaluator: evaluator}, nil
 }
 
-func (f *FSMFilter) Include(item interface{}) bool {
+func (f *FSMFilter) Include(item any) bool {
 	if f == nil {
 		return true
 	}
@@ -2418,7 +2417,7 @@ func (f *FSMFilter) Include(item interface{}) bool {
 	return true
 }
 
-func (n *nomadFSM) applyVariableOperation(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyVariableOperation(msgType structs.MessageType, buf []byte, index uint64) any {
 	var req structs.VarApplyStateRequest
 	if err := structs.Decode(buf, &req); err != nil {
 		panic(fmt.Errorf("failed to decode request: %v", err))
@@ -2441,7 +2440,7 @@ func (n *nomadFSM) applyVariableOperation(msgType structs.MessageType, buf []byt
 	}
 }
 
-func (n *nomadFSM) applyRootKeyMetaUpsert(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyRootKeyMetaUpsert(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_root_key_meta_upsert"}, time.Now())
 
 	var req structs.KeyringUpdateRootKeyMetaRequest
@@ -2457,7 +2456,7 @@ func (n *nomadFSM) applyRootKeyMetaUpsert(msgType structs.MessageType, buf []byt
 	return nil
 }
 
-func (n *nomadFSM) applyRootKeyMetaDelete(msgType structs.MessageType, buf []byte, index uint64) interface{} {
+func (n *nomadFSM) applyRootKeyMetaDelete(msgType structs.MessageType, buf []byte, index uint64) any {
 	defer metrics.MeasureSince([]string{"nomad", "fsm", "apply_root_key_meta_delete"}, time.Now())
 
 	var req structs.KeyringDeleteRootKeyRequest

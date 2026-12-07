@@ -6,6 +6,7 @@ package tlsutil
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"net"
@@ -30,6 +31,36 @@ const (
 	badcert       = "./testdata/badRegion-client-bad.pem"
 	badkey        = "./testdata/badRegion-client-bad-key.pem"
 )
+
+// expectedPool builds the pool that loading pemData should give: every
+// CERTIFICATE block in it. Tests compare whole pools rather than counting
+// them, because CertPool.Subjects, the only way to count, is deprecated.
+func expectedPool(t *testing.T, pemData []byte) *x509.CertPool {
+	t.Helper()
+	pool := x509.NewCertPool()
+	for {
+		var block *pem.Block
+		block, pemData = pem.Decode(pemData)
+		if block == nil {
+			return pool
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		require.NoError(t, err)
+		pool.AddCert(cert)
+	}
+}
+
+// expectedPoolFromFile is expectedPool for the PEM file at path, so a test
+// can state which CA file a loaded pool must match.
+func expectedPoolFromFile(t *testing.T, path string) *x509.CertPool {
+	t.Helper()
+	pemData, err := os.ReadFile(path)
+	require.NoError(t, err)
+	return expectedPool(t, pemData)
+}
 
 func TestConfig_AppendCA_None(t *testing.T) {
 	ci.Parallel(t)
@@ -107,7 +138,7 @@ TttDu+g2VdbcBwVDZ49X2Md6OY2N3G8Irdlj+n+mCQJaHwVt52DRzz0=
 	pool := x509.NewCertPool()
 	require.NoError(conf.AppendCA(pool))
 
-	require.Len(pool.Subjects(), 2)
+	require.True(pool.Equal(expectedPool(t, []byte(certs))))
 }
 
 // TestConfig_AppendCA_Valid_Whitespace asserts that a PEM file containing
@@ -124,7 +155,7 @@ func TestConfig_AppendCA_Valid_Whitespace(t *testing.T) {
 	pool := x509.NewCertPool()
 	require.NoError(conf.AppendCA(pool))
 
-	require.Len(pool.Subjects(), 1)
+	require.True(pool.Equal(expectedPoolFromFile(t, cacertWhitespace)))
 }
 
 // TestConfig_AppendCA_Invalid_MultipleCerts_Whitespace asserts that a PEM file
@@ -185,7 +216,7 @@ TttDu+g2VdbcBwVDZ49X2Md6OY2N3G8Irdlj+n+mCQJaHwVt52DRzz0=
 	err = conf.AppendCA(pool)
 
 	require.NoError(err)
-	require.Len(pool.Subjects(), 2)
+	require.True(pool.Equal(expectedPool(t, []byte(certs))))
 }
 
 // TestConfig_AppendCA_Invalid_MultipleCerts asserts only the valid certificate
@@ -227,7 +258,7 @@ Invalid
 	pool := x509.NewCertPool()
 	require.NoError(conf.AppendCA(pool))
 
-	require.Len(pool.Subjects(), 1)
+	require.True(pool.Equal(expectedPool(t, []byte(certs))))
 }
 
 func TestConfig_AppendCA_Invalid(t *testing.T) {
@@ -242,7 +273,7 @@ func TestConfig_AppendCA_Invalid(t *testing.T) {
 		err := conf.AppendCA(pool)
 		require.NotNil(err)
 		require.Contains(err.Error(), "Failed to read CA file")
-		require.Equal(len(pool.Subjects()), 0)
+		require.True(pool.Equal(x509.NewCertPool()))
 	}
 
 	{
@@ -259,7 +290,7 @@ func TestConfig_AppendCA_Invalid(t *testing.T) {
 		err = conf.AppendCA(pool)
 		require.Error(err)
 		require.Contains(err.Error(), "Failed to parse any valid certificates in CA file:")
-		require.Equal(len(pool.Subjects()), 0)
+		require.True(pool.Equal(x509.NewCertPool()))
 	}
 }
 
@@ -274,7 +305,7 @@ func TestConfig_CACertificate_Valid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	if len(pool.Subjects()) == 0 {
+	if !pool.Equal(expectedPoolFromFile(t, cacert)) {
 		t.Fatalf("expected cert")
 	}
 }
@@ -355,7 +386,7 @@ func TestConfig_OutgoingTLS_VerifyOutgoing(t *testing.T) {
 	if tls == nil {
 		t.Fatalf("expected config")
 	}
-	if len(tls.RootCAs.Subjects()) != 1 {
+	if !tls.RootCAs.Equal(expectedPoolFromFile(t, cacert)) {
 		t.Fatalf("expect root cert")
 	}
 	if !tls.InsecureSkipVerify {
@@ -377,7 +408,7 @@ func TestConfig_OutgoingTLS_VerifyHostname(t *testing.T) {
 	if tls == nil {
 		t.Fatalf("expected config")
 	}
-	if len(tls.RootCAs.Subjects()) != 1 {
+	if !tls.RootCAs.Equal(expectedPoolFromFile(t, cacert)) {
 		t.Fatalf("expect root cert")
 	}
 	if tls.InsecureSkipVerify {
@@ -400,39 +431,13 @@ func TestConfig_OutgoingTLS_WithKeyPair(t *testing.T) {
 	tlsConf, err := conf.OutgoingTLSConfig()
 	assert.Nil(err)
 	assert.NotNil(tlsConf)
-	assert.Equal(len(tlsConf.RootCAs.Subjects()), 1)
+	assert.True(tlsConf.RootCAs.Equal(expectedPoolFromFile(t, cacert)))
 	assert.True(tlsConf.InsecureSkipVerify)
 
 	clientHelloInfo := &tls.ClientHelloInfo{}
 	cert, err := tlsConf.GetCertificate(clientHelloInfo)
 	assert.Nil(err)
 	assert.NotNil(cert)
-}
-
-func TestConfig_OutgoingTLS_PreferServerCipherSuites(t *testing.T) {
-	ci.Parallel(t)
-
-	require := require.New(t)
-
-	{
-		conf := &Config{
-			VerifyOutgoing: true,
-			CAFile:         cacert,
-		}
-		tlsConfig, err := conf.OutgoingTLSConfig()
-		require.Nil(err)
-		require.Equal(tlsConfig.PreferServerCipherSuites, false)
-	}
-	{
-		conf := &Config{
-			VerifyOutgoing:           true,
-			CAFile:                   cacert,
-			PreferServerCipherSuites: true,
-		}
-		tlsConfig, err := conf.OutgoingTLSConfig()
-		require.Nil(err)
-		require.Equal(tlsConfig.PreferServerCipherSuites, true)
-	}
 }
 
 func TestConfig_OutgoingTLS_TLSCipherSuites(t *testing.T) {
@@ -668,7 +673,7 @@ func TestConfig_IncomingTLS(t *testing.T) {
 	if tlsC == nil {
 		t.Fatalf("expected config")
 	}
-	if len(tlsC.ClientCAs.Subjects()) != 1 {
+	if !tlsC.ClientCAs.Equal(expectedPoolFromFile(t, cacert)) {
 		t.Fatalf("expect client cert")
 	}
 	if tlsC.ClientAuth != tls.RequireAndVerifyClientCert {
@@ -720,7 +725,7 @@ func TestConfig_IncomingTLS_NoVerify(t *testing.T) {
 	if tlsC == nil {
 		t.Fatalf("expected config")
 	}
-	if len(tlsC.ClientCAs.Subjects()) != 0 {
+	if !tlsC.ClientCAs.Equal(x509.NewCertPool()) {
 		t.Fatalf("do not expect client cert")
 	}
 	if tlsC.ClientAuth != tls.NoClientCert {
@@ -728,27 +733,6 @@ func TestConfig_IncomingTLS_NoVerify(t *testing.T) {
 	}
 	if len(tlsC.Certificates) != 0 {
 		t.Fatalf("unexpected client cert")
-	}
-}
-
-func TestConfig_IncomingTLS_PreferServerCipherSuites(t *testing.T) {
-	ci.Parallel(t)
-
-	require := require.New(t)
-
-	{
-		conf := &Config{}
-		tlsConfig, err := conf.IncomingTLSConfig()
-		require.Nil(err)
-		require.Equal(tlsConfig.PreferServerCipherSuites, false)
-	}
-	{
-		conf := &Config{
-			PreferServerCipherSuites: true,
-		}
-		tlsConfig, err := conf.IncomingTLSConfig()
-		require.Nil(err)
-		require.Equal(tlsConfig.PreferServerCipherSuites, true)
 	}
 }
 

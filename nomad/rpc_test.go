@@ -144,10 +144,8 @@ func TestRPC_WaitForConsistentReads(t *testing.T) {
 	codec := rpcClient(t, s1)
 
 	get := &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "default",
-		},
+		Region:    "global",
+		Namespace: "default",
 	}
 
 	// check timeout while waiting for consistency
@@ -247,8 +245,8 @@ func TestRPC_PlaintextRPCSucceedsWhenInUpgradeMode(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	var resp structs.GenericResponse
@@ -287,8 +285,8 @@ func TestRPC_PlaintextRPCFailsWhenNotInUpgradeMode(t *testing.T) {
 
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	var resp structs.GenericResponse
@@ -425,9 +423,7 @@ func TestRPC_streamingRpcConn_goodMethod_Plaintext(t *testing.T) {
 	allocID := uuid.Generate()
 	require.NoError(encoder.Encode(cstructs.FsStreamRequest{
 		AllocID: allocID,
-		QueryOptions: structs.QueryOptions{
-			Region: "regionFoo",
-		},
+		Region:  "regionFoo",
 	}))
 
 	var result cstructs.StreamErrWrapper
@@ -498,9 +494,7 @@ func TestRPC_streamingRpcConn_goodMethod_TLS(t *testing.T) {
 	allocID := uuid.Generate()
 	require.NoError(encoder.Encode(cstructs.FsStreamRequest{
 		AllocID: allocID,
-		QueryOptions: structs.QueryOptions{
-			Region: "regionFoo",
-		},
+		Region:  "regionFoo",
 	}))
 
 	var result cstructs.StreamErrWrapper
@@ -787,7 +781,7 @@ func TestRPC_Limits_OK(t *testing.T) {
 		// Create max connections
 		conns := make([]net.Conn, maxConns)
 		errCh := make(chan error, maxConns)
-		for i := 0; i < maxConns; i++ {
+		for i := range maxConns {
 			conns[i], err = net.DialTimeout("tcp", addr, 1*time.Second)
 			require.NoError(t, err)
 			defer conns[i].Close()
@@ -807,7 +801,7 @@ func TestRPC_Limits_OK(t *testing.T) {
 
 		// Now assert each error is a clientside read deadline error
 		deadline := time.After(10 * time.Second)
-		for i := 0; i < maxConns; i++ {
+		for i := range maxConns {
 			select {
 			case <-deadline:
 				t.Fatalf("timed out waiting for conn error %d/%d", i+1, maxConns)
@@ -1154,46 +1148,46 @@ func TestRPC_TLS_Enforcement_RPC(t *testing.T) {
 
 	localServersOnlyRPCs := map[string]any{
 		"Eval.Update": &structs.EvalUpdateRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Eval.Ack": &structs.EvalAckRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Eval.Nack": &structs.EvalAckRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Eval.Dequeue": &structs.EvalDequeueRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Eval.Create": &structs.EvalUpdateRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Eval.Reblock": &structs.EvalUpdateRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Eval.Reap": &structs.EvalReapRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Plan.Submit": &structs.PlanRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Deployment.Reap": &structs.DeploymentDeleteRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 	}
 
 	localClientsOnlyRPCs := map[string]any{
 		"Alloc.GetAllocs": &structs.AllocsGetRequest{
-			QueryOptions: structs.QueryOptions{Region: "global"},
+			Region: "global",
 		},
 		"Node.EmitEvents": &structs.EmitNodeEventsRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"Node.UpdateAlloc": &structs.AllocUpdateRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 		"ServiceRegistration.Upsert": &structs.ServiceRegistrationUpsertRequest{
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Region: "global",
 		},
 	}
 
@@ -1467,7 +1461,7 @@ func (h tlsTestHelper) connect(t *testing.T, s *Server, c *config.TLSConfig) net
 	return tlsConn
 }
 
-func (h tlsTestHelper) nomadRPC(t *testing.T, s *Server, c *config.TLSConfig, method string, arg interface{}) error {
+func (h tlsTestHelper) nomadRPC(t *testing.T, s *Server, c *config.TLSConfig, method string, arg any) error {
 	t.Helper()
 	conn := h.connect(t, s, c)
 	defer conn.Close()
@@ -1493,7 +1487,7 @@ func (h tlsTestHelper) raftRPC(t *testing.T, s *Server, c *config.TLSConfig) err
 
 func doRaftRPC(conn net.Conn, leader string) (*raft.AppendEntriesResponse, error) {
 	req := raft.AppendEntriesRequest{
-		RPCHeader:         raft.RPCHeader{ProtocolVersion: 3},
+		ProtocolVersion:   3,
 		Term:              0,
 		Leader:            []byte(leader),
 		PrevLogEntry:      0,

@@ -22,7 +22,7 @@ func TestDeploymentUnblockCommand_Implements(t *testing.T) {
 func TestDeploymentUnblockCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &DeploymentUnblockCommand{Meta: Meta{Ui: ui}}
+	cmd := &DeploymentUnblockCommand{Ui: ui}
 
 	// Unblocks on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -50,7 +50,7 @@ func TestDeploymentUnblockCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &DeploymentUnblockCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &DeploymentUnblockCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake deployment
 	state := srv.Agent.Server().State()

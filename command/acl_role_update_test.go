@@ -32,10 +32,8 @@ func TestACLRoleUpdateCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLRoleUpdateCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Try calling the command without setting an ACL Role ID arg.

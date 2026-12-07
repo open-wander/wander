@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
 	"net"
 	"net/rpc"
 	"os"
@@ -51,7 +53,6 @@ import (
 	"github.com/open-wander/wander/command/agent/consul"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/envoy"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/pool"
 	hstats "github.com/open-wander/wander/helper/stats"
 	"github.com/open-wander/wander/helper/tlsutil"
@@ -61,7 +62,6 @@ import (
 	"github.com/open-wander/wander/plugins/csi"
 	"github.com/open-wander/wander/plugins/device"
 	"github.com/shirou/gopsutil/v3/host"
-	"golang.org/x/exp/maps"
 )
 
 const (
@@ -347,7 +347,7 @@ var (
 // registered via https://golang.org/pkg/net/rpc/#Server.RegisterName in place
 // of the client's normal RPC handlers. This allows server tests to override
 // the behavior of the client.
-func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxies consulApi.SupportedProxiesAPI, consulService serviceregistration.Handler, rpcs map[string]interface{}) (*Client, error) {
+func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxies consulApi.SupportedProxiesAPI, consulService serviceregistration.Handler, rpcs map[string]any) (*Client, error) {
 	// Create the tls wrapper
 	var tlsWrap tlsutil.RegionWrapper
 	if cfg.TLSConfig.EnableRPC {
@@ -423,10 +423,10 @@ func NewClient(cfg *config.Config, consulCatalog consul.CatalogAPI, consulProxie
 	// initialize the dynamic registry (needs to happen after init)
 	c.dynamicRegistry =
 		dynamicplugins.NewRegistry(c.stateDB, map[string]dynamicplugins.PluginDispenser{
-			dynamicplugins.PluginTypeCSIController: func(info *dynamicplugins.PluginInfo) (interface{}, error) {
+			dynamicplugins.PluginTypeCSIController: func(info *dynamicplugins.PluginInfo) (any, error) {
 				return csi.NewClient(info.ConnectionInfo.SocketPath, logger.Named("csi_client").With("plugin.name", info.Name, "plugin.type", "controller")), nil
 			},
-			dynamicplugins.PluginTypeCSINode: func(info *dynamicplugins.PluginInfo) (interface{}, error) {
+			dynamicplugins.PluginTypeCSINode: func(info *dynamicplugins.PluginInfo) (any, error) {
 				return csi.NewClient(info.ConnectionInfo.SocketPath, logger.Named("csi_client").With("plugin.name", info.Name, "plugin.type", "client")), nil
 			},
 		})
@@ -1444,9 +1444,7 @@ func (c *Client) getAllocRunners() map[string]interfaces.AllocRunner {
 	c.allocLock.RLock()
 	defer c.allocLock.RUnlock()
 	runners := make(map[string]interfaces.AllocRunner, len(c.allocs))
-	for id, ar := range c.allocs {
-		runners[id] = ar
-	}
+	maps.Copy(runners, c.allocs)
 	return runners
 }
 
@@ -1490,14 +1488,14 @@ func ensureNodeID(conf *config.Config) (id, secret string, err error) {
 	// Attempt to read existing ID
 	idPath := filepath.Join(conf.StateDir, "client-id")
 	idBuf, err := os.ReadFile(idPath) // #nosec G304 -- path is client-id in the operator-configured state dir
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", "", err
 	}
 
 	// Attempt to read existing secret ID
 	secretPath := filepath.Join(conf.StateDir, "secret-id")
 	secretBuf, err := os.ReadFile(secretPath) // #nosec G304 -- path is secret-id in the operator-configured state dir
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", "", err
 	}
 
@@ -1956,10 +1954,8 @@ func (c *Client) submitNodeEvents(events []*structs.NodeEvent) error {
 	}
 	req := structs.EmitNodeEventsRequest{
 		NodeEvents: nodeEvents,
-		WriteRequest: structs.WriteRequest{
-			Region:    c.Region(),
-			AuthToken: c.secretNodeID(),
-		},
+		Region:     c.Region(),
+		AuthToken:  c.secretNodeID(),
 	}
 	var resp structs.EmitNodeEventsResponse
 	if err := c.RPC("Node.EmitEvents", &req, &resp); err != nil {
@@ -2078,11 +2074,9 @@ func (c *Client) getRegistrationToken() string {
 // registerNode is used to register the node or update the registration
 func (c *Client) registerNode(authToken string) error {
 	req := structs.NodeRegisterRequest{
-		Node: c.Node(),
-		WriteRequest: structs.WriteRequest{
-			Region:    c.Region(),
-			AuthToken: authToken,
-		},
+		Node:      c.Node(),
+		Region:    c.Region(),
+		AuthToken: authToken,
 	}
 
 	var resp structs.NodeUpdateResponse
@@ -2131,12 +2125,10 @@ func (c *Client) registerNode(authToken string) error {
 func (c *Client) updateNodeStatus() error {
 	start := time.Now()
 	req := structs.NodeUpdateStatusRequest{
-		NodeID: c.NodeID(),
-		Status: structs.NodeStatusReady,
-		WriteRequest: structs.WriteRequest{
-			Region:    c.Region(),
-			AuthToken: c.secretNodeID(),
-		},
+		NodeID:    c.NodeID(),
+		Status:    structs.NodeStatusReady,
+		Region:    c.Region(),
+		AuthToken: c.secretNodeID(),
 	}
 	var resp structs.NodeUpdateResponse
 	if err := c.RPC("Node.UpdateStatus", &req, &resp); err != nil {
@@ -2278,11 +2270,9 @@ func (c *Client) allocSync() {
 
 			// Send to server.
 			args := structs.AllocUpdateRequest{
-				Alloc: toSync,
-				WriteRequest: structs.WriteRequest{
-					Region:    c.Region(),
-					AuthToken: c.secretNodeID(),
-				},
+				Alloc:     toSync,
+				Region:    c.Region(),
+				AuthToken: c.secretNodeID(),
 			}
 
 			var resp structs.GenericResponse
@@ -2346,29 +2336,25 @@ func (c *Client) watchAllocations(updates chan *allocUpdates) {
 	req := structs.NodeSpecificRequest{
 		NodeID:   c.NodeID(),
 		SecretID: c.secretNodeID(),
-		QueryOptions: structs.QueryOptions{
-			Region: c.Region(),
+		Region:   c.Region(),
 
-			// Make a consistent read query when the client starts
-			// to avoid acting on stale data that predates this
-			// client state before a client restart.
-			//
-			// After the first request, only require monotonically
-			// increasing state.
-			AllowStale: false,
-			AuthToken:  c.secretNodeID(),
-		},
+		// Make a consistent read query when the client starts
+		// to avoid acting on stale data that predates this
+		// client state before a client restart.
+		//
+		// After the first request, only require monotonically
+		// increasing state.
+		AllowStale: false,
+		AuthToken:  c.secretNodeID(),
 	}
 	var resp structs.NodeClientAllocsResponse
 
 	// The request and response for pulling down the set of allocations that are
 	// new, or updated server side.
 	allocsReq := structs.AllocsGetRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     c.Region(),
-			AllowStale: true,
-			AuthToken:  c.secretNodeID(),
-		},
+		Region:     c.Region(),
+		AllowStale: true,
+		AuthToken:  c.secretNodeID(),
 	}
 	var allocsResp structs.AllocsGetResponse
 
@@ -2679,7 +2665,7 @@ func makeFailedAlloc(add *structs.Allocation, err error) *structs.Allocation {
 		stripped.DeploymentStatus = add.DeploymentStatus.Copy()
 	} else {
 		stripped.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy:   pointer.Of(false),
+			Healthy:   new(false),
 			Timestamp: failTime,
 		}
 	}
@@ -2901,16 +2887,14 @@ func (c *Client) deriveToken(alloc *structs.Allocation, taskNames []string, vcli
 	// DeriveVaultToken of nomad server can take in a set of tasks and
 	// creates tokens for all the tasks.
 	req := &structs.DeriveVaultTokenRequest{
-		NodeID:   c.NodeID(),
-		SecretID: c.secretNodeID(),
-		AllocID:  alloc.ID,
-		Tasks:    verifiedTasks,
-		QueryOptions: structs.QueryOptions{
-			Region:        c.Region(),
-			AllowStale:    false,
-			MinQueryIndex: alloc.CreateIndex,
-			AuthToken:     c.secretNodeID(),
-		},
+		NodeID:        c.NodeID(),
+		SecretID:      c.secretNodeID(),
+		AllocID:       alloc.ID,
+		Tasks:         verifiedTasks,
+		Region:        c.Region(),
+		AllowStale:    false,
+		MinQueryIndex: alloc.CreateIndex,
+		AuthToken:     c.secretNodeID(),
 	}
 
 	// Derive the tokens
@@ -2983,14 +2967,12 @@ func (c *Client) deriveSIToken(alloc *structs.Allocation, taskNames []string) (m
 	}
 
 	req := &structs.DeriveSITokenRequest{
-		NodeID:   c.NodeID(),
-		SecretID: c.secretNodeID(),
-		AllocID:  alloc.ID,
-		Tasks:    tasks,
-		QueryOptions: structs.QueryOptions{
-			Region:    c.Region(),
-			AuthToken: c.secretNodeID(),
-		},
+		NodeID:    c.NodeID(),
+		SecretID:  c.secretNodeID(),
+		AllocID:   alloc.ID,
+		Tasks:     tasks,
+		Region:    c.Region(),
+		AuthToken: c.secretNodeID(),
 	}
 
 	// Nicely ask Nomad Server for the tokens.
@@ -3029,10 +3011,8 @@ func (c *Client) renewIdentities(alloc *structs.Allocation, refs []*structs.Work
 		SecretID:   c.secretNodeID(),
 		AllocID:    alloc.ID,
 		Identities: refs,
-		WriteRequest: structs.WriteRequest{
-			Region:    c.Region(),
-			AuthToken: c.secretNodeID(),
-		},
+		Region:     c.Region(),
+		AuthToken:  c.secretNodeID(),
 	}
 
 	var resp structs.RenewWorkloadIdentitiesResponse
@@ -3486,11 +3466,9 @@ type group struct {
 
 // Go starts f in a goroutine and must be called before Wait.
 func (g *group) Go(f func()) {
-	g.wg.Add(1)
-	go func() {
-		defer g.wg.Done()
+	g.wg.Go(func() {
 		f()
-	}()
+	})
 }
 
 func (g *group) AddCh(ch <-chan struct{}) {
@@ -3570,7 +3548,7 @@ func (p *pendingClientUpdates) nextBatch(c *Client, updateTicks int) []*structs.
 
 	// Clear here so that allocrunners can queue up the next set of updates
 	// while we're waiting to hear from the server
-	maps.Clear(p.updates)
+	clear(p.updates)
 
 	return toSync
 

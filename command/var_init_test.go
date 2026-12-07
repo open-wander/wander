@@ -23,7 +23,7 @@ func TestVarInitCommand_Run(t *testing.T) {
 
 	t.Run("hcl", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &VarInitCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarInitCommand{Ui: ui}
 
 		// Fails on misuse
 		ec := cmd.Run([]string{"some", "bad", "args"})
@@ -62,7 +62,7 @@ func TestVarInitCommand_Run(t *testing.T) {
 	})
 	t.Run("json", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &VarInitCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarInitCommand{Ui: ui}
 
 		// Fails on misuse
 		code := cmd.Run([]string{"some", "bad", "args"})

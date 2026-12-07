@@ -28,10 +28,8 @@ func TestLoginCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &LoginCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: agentURL,
-		},
+		Ui:          ui,
+		flagAddress: agentURL,
 	}
 
 	// Test the basic validation on the command.

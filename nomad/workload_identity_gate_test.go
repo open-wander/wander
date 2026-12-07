@@ -67,11 +67,11 @@ func TestServer_WorkloadIdentityVersionGate(t *testing.T) {
 
 		node, alloc := testRenewalAlloc(t, s1)
 		renew := &structs.RenewWorkloadIdentitiesRequest{
-			NodeID:       node.ID,
-			SecretID:     node.SecretID,
-			AllocID:      alloc.ID,
-			Identities:   []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			NodeID:     node.ID,
+			SecretID:   node.SecretID,
+			AllocID:    alloc.ID,
+			Identities: []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+			Region:     "global",
 		}
 		var renewResp structs.RenewWorkloadIdentitiesResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", renew, &renewResp))
@@ -93,8 +93,8 @@ func TestServer_WorkloadIdentityVersionGate(t *testing.T) {
 			{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
 		}
 		register := &structs.JobRegisterRequest{
-			Job:          job,
-			WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
+			Job:    job,
+			Region: "global", Namespace: job.Namespace,
 		}
 		var registerResp structs.JobRegisterResponse
 		err = msgpackrpc.CallWithCodec(codec, "Job.Register", register, &registerResp)
@@ -102,8 +102,8 @@ func TestServer_WorkloadIdentityVersionGate(t *testing.T) {
 
 		plain := mock.Job()
 		register = &structs.JobRegisterRequest{
-			Job:          plain,
-			WriteRequest: structs.WriteRequest{Region: "global", Namespace: plain.Namespace},
+			Job:    plain,
+			Region: "global", Namespace: plain.Namespace,
 		}
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", register, &registerResp))
 	})

@@ -29,8 +29,8 @@ func TestJobEndpoint_Register_StickyVersionGate(t *testing.T) {
 
 	register := func(job *structs.Job) error {
 		req := &structs.JobRegisterRequest{
-			Job:          job,
-			WriteRequest: structs.WriteRequest{Region: "global", Namespace: job.Namespace},
+			Job:    job,
+			Region: "global", Namespace: job.Namespace,
 		}
 		var resp structs.JobRegisterResponse
 		return msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)

@@ -32,7 +32,7 @@ func TestNodePoolApplyCommand_Run(t *testing.T) {
 
 	// Initialize UI and command.
 	ui := cli.NewMockUi()
-	cmd := &NodePoolApplyCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodePoolApplyCommand{Ui: ui}
 
 	// Create node pool with HCL file.
 	hclTestFile := `
@@ -178,7 +178,7 @@ func TestNodePoolApplyCommand_Run_fail(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Initialize UI and command.
 			ui := cli.NewMockUi()
-			cmd := &NodePoolApplyCommand{Meta: Meta{Ui: ui}}
+			cmd := &NodePoolApplyCommand{Ui: ui}
 
 			// Write input to file.
 			if tc.input != "" {

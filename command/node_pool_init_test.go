@@ -25,7 +25,7 @@ func TestNodePoolInitCommand_Run(t *testing.T) {
 
 	t.Run("hcl", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &NodePoolInitCommand{Meta: Meta{Ui: ui}}
+		cmd := &NodePoolInitCommand{Ui: ui}
 
 		// Fails on misuse
 		ec := cmd.Run([]string{"some", "bad", "args"})
@@ -65,7 +65,7 @@ func TestNodePoolInitCommand_Run(t *testing.T) {
 
 	t.Run("json", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &NodePoolInitCommand{Meta: Meta{Ui: ui}}
+		cmd := &NodePoolInitCommand{Ui: ui}
 
 		// Fails on misuse
 		code := cmd.Run([]string{"some", "bad", "args"})

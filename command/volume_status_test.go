@@ -22,7 +22,7 @@ func TestCSIVolumeStatusCommand_Implements(t *testing.T) {
 func TestCSIVolumeStatusCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &VolumeStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeStatusCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -40,7 +40,7 @@ func TestCSIVolumeStatusCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &VolumeStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &VolumeStatusCommand{Ui: ui, flagAddress: url}
 
 	state := srv.Agent.Server().State()
 

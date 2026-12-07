@@ -44,7 +44,7 @@ func TestClientStats_Stats_Local(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &structs.NodeSpecificRequest{
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -105,11 +105,9 @@ func TestClientStats_Stats_Local_ACL(t *testing.T) {
 
 			// Make the request without having a node-id
 			req := &structs.NodeSpecificRequest{
-				NodeID: uuid.Generate(),
-				QueryOptions: structs.QueryOptions{
-					AuthToken: c.Token,
-					Region:    "global",
-				},
+				NodeID:    uuid.Generate(),
+				AuthToken: c.Token,
+				Region:    "global",
 			}
 
 			// Fetch the response
@@ -133,8 +131,8 @@ func TestClientStats_Stats_NoNode(t *testing.T) {
 
 	// Make the request with a nonexistent node-id
 	req := &structs.NodeSpecificRequest{
-		NodeID:       uuid.Generate(),
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: uuid.Generate(),
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -162,8 +160,8 @@ func TestClientStats_Stats_OldNode(t *testing.T) {
 	require.Nil(state.UpsertNode(structs.MsgTypeTestSetup, 1005, node))
 
 	req := &structs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: node.ID,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -216,8 +214,8 @@ func TestClientStats_Stats_Remote(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &structs.NodeSpecificRequest{
-		NodeID:       uuid.Generate(),
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: uuid.Generate(),
+		Region: "global",
 	}
 
 	// Fetch the response

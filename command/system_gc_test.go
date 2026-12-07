@@ -23,7 +23,7 @@ func TestSystemGCCommand_Good(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &SystemGCCommand{Meta: Meta{Ui: ui}}
+	cmd := &SystemGCCommand{Ui: ui}
 
 	if code := cmd.Run([]string{"-address=" + url}); code != 0 {
 		t.Fatalf("expected exit 0, got: %d; %v", code, ui.ErrorWriter.String())

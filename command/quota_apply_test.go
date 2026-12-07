@@ -19,7 +19,7 @@ func TestQuotaApplyCommand_Implements(t *testing.T) {
 func TestQuotaApplyCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &QuotaApplyCommand{Meta: Meta{Ui: ui}}
+	cmd := &QuotaApplyCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {

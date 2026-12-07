@@ -18,7 +18,6 @@ import (
 	"github.com/open-wander/wander/client/taskenv"
 	"github.com/open-wander/wander/client/testutil"
 	agentconsul "github.com/open-wander/wander/command/agent/consul"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
@@ -483,8 +482,8 @@ func TestTaskRunner_ConnectNativeHook_shareTLS(t *testing.T) {
 
 			// TLS config consumed by native application
 			ShareSSL:  shareSSL,
-			EnableSSL: pointer.Of(true),
-			VerifySSL: pointer.Of(true),
+			EnableSSL: new(true),
+			VerifySSL: new(true),
 			CAFile:    fakeCert,
 			CertFile:  fakeCert,
 			KeyFile:   fakeCert,
@@ -533,7 +532,7 @@ func TestTaskRunner_ConnectNativeHook_shareTLS(t *testing.T) {
 	// so make sure an unset value turns the feature on.
 
 	t.Run("share_ssl is true", func(t *testing.T) {
-		try(t, pointer.Of(true))
+		try(t, new(true))
 	})
 
 	t.Run("share_ssl is nil", func(t *testing.T) {
@@ -601,9 +600,9 @@ func TestTaskRunner_ConnectNativeHook_shareTLS_override(t *testing.T) {
 		Addr: consulConfig.Address,
 
 		// TLS config consumed by native application
-		ShareSSL:  pointer.Of(true),
-		EnableSSL: pointer.Of(true),
-		VerifySSL: pointer.Of(true),
+		ShareSSL:  new(true),
+		EnableSSL: new(true),
+		VerifySSL: new(true),
 		CAFile:    fakeCert,
 		CertFile:  fakeCert,
 		KeyFile:   fakeCert,

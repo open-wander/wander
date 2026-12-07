@@ -52,17 +52,17 @@ func TestNodeDrainCommand_Detach(t *testing.T) {
 
 	// Register a job to create an alloc to drain that will block draining
 	job := &api.Job{
-		ID:          pointer.Of("mock_service"),
-		Name:        pointer.Of("mock_service"),
+		ID:          new("mock_service"),
+		Name:        new("mock_service"),
 		Datacenters: []string{"dc1"},
 		TaskGroups: []*api.TaskGroup{
 			{
-				Name: pointer.Of("mock_group"),
+				Name: new("mock_group"),
 				Tasks: []*api.Task{
 					{
 						Name:   "mock_task",
 						Driver: "mock_driver",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"run_for": "10m",
 						},
 					},
@@ -85,7 +85,7 @@ func TestNodeDrainCommand_Detach(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &NodeDrainCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeDrainCommand{Ui: ui}
 	if code := cmd.Run([]string{"-address=" + url, "-self", "-enable", "-detach"}); code != 0 {
 		t.Fatalf("expected exit 0, got: %d", code)
 	}
@@ -129,17 +129,17 @@ func TestNodeDrainCommand_Monitor(t *testing.T) {
 	// Register a service job to create allocs to drain
 	serviceCount := 3
 	job := &api.Job{
-		ID:          pointer.Of("mock_service"),
-		Name:        pointer.Of("mock_service"),
+		ID:          new("mock_service"),
+		Name:        new("mock_service"),
 		Datacenters: []string{"dc1"},
-		Type:        pointer.Of("service"),
+		Type:        new("service"),
 		TaskGroups: []*api.TaskGroup{
 			{
-				Name:  pointer.Of("mock_group"),
+				Name:  new("mock_group"),
 				Count: &serviceCount,
 				Migrate: &api.MigrateStrategy{
-					MaxParallel:     pointer.Of(1),
-					HealthCheck:     pointer.Of("task_states"),
+					MaxParallel:     new(1),
+					HealthCheck:     new("task_states"),
 					MinHealthyTime:  pointer.Of(10 * time.Millisecond),
 					HealthyDeadline: pointer.Of(5 * time.Minute),
 				},
@@ -147,12 +147,12 @@ func TestNodeDrainCommand_Monitor(t *testing.T) {
 					{
 						Name:   "mock_task",
 						Driver: "mock_driver",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"run_for": "10m",
 						},
 						Resources: &api.Resources{
-							CPU:      pointer.Of(50),
-							MemoryMB: pointer.Of(50),
+							CPU:      new(50),
+							MemoryMB: new(50),
 						},
 					},
 				},
@@ -165,24 +165,24 @@ func TestNodeDrainCommand_Monitor(t *testing.T) {
 
 	// Register a system job to ensure it is ignored during draining
 	sysjob := &api.Job{
-		ID:          pointer.Of("mock_system"),
-		Name:        pointer.Of("mock_system"),
+		ID:          new("mock_system"),
+		Name:        new("mock_system"),
 		Datacenters: []string{"dc1"},
-		Type:        pointer.Of("system"),
+		Type:        new("system"),
 		TaskGroups: []*api.TaskGroup{
 			{
-				Name:  pointer.Of("mock_sysgroup"),
-				Count: pointer.Of(1),
+				Name:  new("mock_sysgroup"),
+				Count: new(1),
 				Tasks: []*api.Task{
 					{
 						Name:   "mock_systask",
 						Driver: "mock_driver",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"run_for": "10m",
 						},
 						Resources: &api.Resources{
-							CPU:      pointer.Of(50),
-							MemoryMB: pointer.Of(50),
+							CPU:      new(50),
+							MemoryMB: new(50),
 						},
 					},
 				},
@@ -218,7 +218,7 @@ func TestNodeDrainCommand_Monitor(t *testing.T) {
 		Writer:      outBuf,
 		ErrorWriter: outBuf,
 	}
-	cmd := &NodeDrainCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeDrainCommand{Ui: ui}
 	args := []string{"-address=" + url, "-self", "-enable", "-deadline", "1s", "-ignore-system"}
 	t.Logf("Running: %v", args)
 	require.Zero(cmd.Run(args))
@@ -288,7 +288,7 @@ func TestNodeDrainCommand_Monitor_NoDrainStrategy(t *testing.T) {
 		Writer:      outBuf,
 		ErrorWriter: outBuf,
 	}
-	cmd := &NodeDrainCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeDrainCommand{Ui: ui}
 	args := []string{"-address=" + url, "-self", "-monitor", "-ignore-system"}
 	t.Logf("Running: %v", args)
 	if code := cmd.Run(args); code != 0 {
@@ -307,7 +307,7 @@ func TestNodeDrainCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NodeDrainCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeDrainCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -439,7 +439,7 @@ func TestNodeDrainCommand_AutocompleteArgs(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &NodeDrainCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &NodeDrainCommand{Ui: ui, flagAddress: url}
 
 	prefix := nodeID[:len(nodeID)-5]
 	args := complete.Args{Last: prefix}

@@ -42,7 +42,7 @@ func auditLogger(logs *lockedBuffer) func(*Config) {
 func auditLines(t *testing.T, logs *lockedBuffer) []map[string]any {
 	t.Helper()
 	var out []map[string]any
-	for _, raw := range strings.Split(logs.String(), "\n") {
+	for raw := range strings.SplitSeq(logs.String(), "\n") {
 		if strings.TrimSpace(raw) == "" {
 			continue
 		}
@@ -220,7 +220,7 @@ func TestHostVolumeAudit_Operations(t *testing.T) {
 		{"create without a token", func(t *testing.T) {
 			var resp structs.HostVolumeCreateResponse
 			err := e.rpc("HostVolume.Create", &structs.HostVolumeCreateRequest{
-				Volume: dhvReqVolume("c6"), WriteRequest: structs.WriteRequest{Region: "global", Namespace: "other"}}, &resp)
+				Volume: dhvReqVolume("c6"), Region: "global", Namespace: "other"}, &resp)
 			must.ErrorContains(t, err, structs.ErrPermissionDenied.Error())
 		}, auditWant{actor: "anonymous", ns: "other", op: "create", outcome: "denied", volumeID: ""}},
 		{"register ready", func(t *testing.T) {
@@ -393,7 +393,7 @@ func TestHostVolumeAudit_ForwardedLogsOnce(t *testing.T) {
 	must.Error(t, err)
 	var resp structs.HostVolumeDeleteResponse
 	err = msgpackrpc.CallWithCodec(codec, "HostVolume.Delete", &structs.HostVolumeDeleteRequest{
-		VolumeID: "missing", WriteRequest: structs.WriteRequest{Region: "global", Namespace: "default"}}, &resp)
+		VolumeID: "missing", Region: "global", Namespace: "default"}, &resp)
 	must.Error(t, err)
 
 	must.Len(t, 0, auditLines(t, followerLogs), must.Sprint("the follower must not log a forwarded call"))
@@ -424,7 +424,7 @@ func TestHostVolumeAudit_IDCannotForgeALine(t *testing.T) {
 	// hclog writes a value with a newline as continuation lines, each led by
 	// "  | ", so the forged text never starts a line of its own.
 	var audit, forged2 []string
-	for _, l := range strings.Split(logs.String(), "\n") {
+	for l := range strings.SplitSeq(logs.String(), "\n") {
 		if strings.Contains(l, "actor=forged") {
 			forged2 = append(forged2, l)
 		}

@@ -12,7 +12,7 @@ import (
 	"github.com/open-wander/wander/nomad/structs"
 )
 
-func (s *HTTPServer) VariablesListRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) VariablesListRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	if req.Method != http.MethodGet {
 		return nil, CodedError(http.StatusMethodNotAllowed, ErrInvalidMethod)
 	}
@@ -35,7 +35,7 @@ func (s *HTTPServer) VariablesListRequest(resp http.ResponseWriter, req *http.Re
 	return out.Data, nil
 }
 
-func (s *HTTPServer) VariableSpecificRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) VariableSpecificRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	path := strings.TrimPrefix(req.URL.Path, "/v1/var/")
 	if len(path) == 0 {
 		return nil, CodedError(http.StatusBadRequest, "missing variable path")
@@ -53,7 +53,7 @@ func (s *HTTPServer) VariableSpecificRequest(resp http.ResponseWriter, req *http
 }
 
 func (s *HTTPServer) variableQuery(resp http.ResponseWriter, req *http.Request,
-	path string) (interface{}, error) {
+	path string) (any, error) {
 	args := structs.VariablesReadRequest{
 		Path: path,
 	}
@@ -74,7 +74,7 @@ func (s *HTTPServer) variableQuery(resp http.ResponseWriter, req *http.Request,
 }
 
 func (s *HTTPServer) variableUpsert(resp http.ResponseWriter, req *http.Request,
-	path string) (interface{}, error) {
+	path string) (any, error) {
 	// Parse the Variable
 	var Variable structs.VariableDecrypted
 	if err := decodeBody(req, &Variable); err != nil {
@@ -128,14 +128,12 @@ func (s *HTTPServer) variableUpsert(resp http.ResponseWriter, req *http.Request,
 }
 
 func (s *HTTPServer) variableDelete(resp http.ResponseWriter, req *http.Request,
-	path string) (interface{}, error) {
+	path string) (any, error) {
 
 	args := structs.VariablesApplyRequest{
 		Op: structs.VarOpDelete,
 		Var: &structs.VariableDecrypted{
-			VariableMetadata: structs.VariableMetadata{
-				Path: path,
-			},
+			Path: path,
 		},
 	}
 

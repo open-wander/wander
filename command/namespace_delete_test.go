@@ -22,7 +22,7 @@ func TestNamespaceDeleteCommand_Implements(t *testing.T) {
 func TestNamespaceDeleteCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &NamespaceDeleteCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceDeleteCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -50,7 +50,7 @@ func TestNamespaceDeleteCommand_Good(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceDeleteCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceDeleteCommand{Ui: ui}
 
 	// Create a namespace to delete
 	ns := &api.Namespace{
@@ -77,7 +77,7 @@ func TestNamespaceDeleteCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceDeleteCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &NamespaceDeleteCommand{Ui: ui, flagAddress: url}
 
 	// Create a namespace other than default
 	ns := &api.Namespace{

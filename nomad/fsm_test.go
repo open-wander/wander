@@ -24,7 +24,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
@@ -112,8 +111,8 @@ func TestFSM_UpsertNodeEvents(t *testing.T) {
 	allEvents := map[string][]*structs.NodeEvent{node.ID: nodeEvents}
 
 	req := structs.EmitNodeEventsRequest{
-		NodeEvents:   allEvents,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeEvents: allEvents,
+		Region:     "global",
 	}
 	buf, err := structs.Encode(structs.UpsertNodeEventsType, req)
 	require.Nil(err)
@@ -436,9 +435,7 @@ func TestFSM_BatchUpdateNodeDrain(t *testing.T) {
 	require.Nil(resp)
 
 	strategy := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: 10 * time.Second,
-		},
+		Deadline: 10 * time.Second,
 	}
 	event := &structs.NodeEvent{
 		Message:   "Drain strategy enabled",
@@ -485,9 +482,7 @@ func TestFSM_UpdateNodeDrain(t *testing.T) {
 	require.Nil(resp)
 
 	strategy := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: 10 * time.Second,
-		},
+		Deadline: 10 * time.Second,
 	}
 	req2 := structs.NodeUpdateDrainRequest{
 		NodeID:        node.ID,
@@ -554,9 +549,7 @@ func TestFSM_UpdateNodeEligibility(t *testing.T) {
 
 	// Update the drain
 	strategy := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: 10 * time.Second,
-		},
+		Deadline: 10 * time.Second,
 	}
 	req3 := structs.NodeUpdateDrainRequest{
 		NodeID:        node.ID,
@@ -741,10 +734,8 @@ func TestFSM_RegisterJob(t *testing.T) {
 
 	job := mock.PeriodicJob()
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -800,10 +791,8 @@ func TestFSM_RegisterPeriodicJob_NonLeader(t *testing.T) {
 
 	job := mock.PeriodicJob()
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -857,10 +846,8 @@ func TestFSM_RegisterJob_BadNamespace(t *testing.T) {
 	job := mock.Job()
 	job.Namespace = "foo"
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -897,11 +884,9 @@ func TestFSM_DeregisterJob_Error(t *testing.T) {
 	job := mock.Job()
 
 	deregReq := structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Namespace: job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobDeregisterRequestType, deregReq)
 	require.NoError(t, err)
@@ -919,10 +904,8 @@ func TestFSM_DeregisterJob_Purge(t *testing.T) {
 
 	job := mock.PeriodicJob()
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -935,11 +918,9 @@ func TestFSM_DeregisterJob_Purge(t *testing.T) {
 	}
 
 	req2 := structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Namespace: job.Namespace,
 	}
 	buf, err = structs.Encode(structs.JobDeregisterRequestType, req2)
 	if err != nil {
@@ -986,10 +967,8 @@ func TestFSM_DeregisterJob_NoPurge(t *testing.T) {
 
 	job := mock.PeriodicJob()
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -1002,11 +981,9 @@ func TestFSM_DeregisterJob_NoPurge(t *testing.T) {
 	}
 
 	req2 := structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: false,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     false,
+		Namespace: job.Namespace,
 	}
 	buf, err = structs.Encode(structs.JobDeregisterRequestType, req2)
 	if err != nil {
@@ -1057,10 +1034,8 @@ func TestFSM_BatchDeregisterJob(t *testing.T) {
 
 	job := mock.PeriodicJob()
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobRegisterRequestType, req)
 	require.Nil(err)
@@ -1069,10 +1044,8 @@ func TestFSM_BatchDeregisterJob(t *testing.T) {
 
 	job2 := mock.Job()
 	req2 := structs.JobRegisterRequest{
-		Job: job2,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job2.Namespace,
-		},
+		Job:       job2,
+		Namespace: job2.Namespace,
 	}
 
 	buf, err = structs.Encode(structs.JobRegisterRequestType, req2)
@@ -1093,9 +1066,7 @@ func TestFSM_BatchDeregisterJob(t *testing.T) {
 				Purge: true,
 			},
 		},
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Namespace: job.Namespace,
 	}
 	buf, err = structs.Encode(structs.JobBatchDeregisterRequestType, req3)
 	require.Nil(err)
@@ -1517,7 +1488,7 @@ func TestFSM_UpdateAllocDesiredTransition(t *testing.T) {
 	state.UpsertAllocs(structs.MsgTypeTestSetup, 10, []*structs.Allocation{alloc, alloc2})
 
 	t1 := &structs.DesiredTransition{
-		Migrate: pointer.Of(true),
+		Migrate: new(true),
 	}
 
 	eval := &structs.Evaluation{
@@ -1773,10 +1744,8 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	eval2.JobID = job2.ID
 
 	req := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Job:   job,
-			Alloc: []*structs.Allocation{alloc},
-		},
+		Job:             job,
+		Alloc:           []*structs.Allocation{alloc},
 		Deployment:      d,
 		EvalID:          eval.ID,
 		NodePreemptions: []*structs.Allocation{alloc1, alloc2},
@@ -1841,10 +1810,8 @@ func TestFSM_ApplyPlanResults(t *testing.T) {
 	evictAlloc.Job = nil
 	evictAlloc.DesiredStatus = structs.AllocDesiredStatusEvict
 	req2 := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Job:   job,
-			Alloc: []*structs.Allocation{evictAlloc},
-		},
+		Job:    job,
+		Alloc:  []*structs.Allocation{evictAlloc},
 		EvalID: eval.ID,
 	}
 	buf, err = structs.Encode(structs.ApplyPlanResultsRequestType, req2)
@@ -1955,9 +1922,7 @@ func TestFSM_JobStabilityUpdate(t *testing.T) {
 		JobID:      job.ID,
 		JobVersion: job.Version,
 		Stable:     true,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Namespace:  job.Namespace,
 	}
 	buf, err := structs.Encode(structs.JobStabilityRequestType, req)
 	if err != nil {
@@ -2018,7 +1983,7 @@ func TestFSM_DeploymentPromotion(t *testing.T) {
 	c1.DeploymentID = d.ID
 	d.TaskGroups[c1.TaskGroup].PlacedCanaries = append(d.TaskGroups[c1.TaskGroup].PlacedCanaries, c1.ID)
 	c1.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 	c2 := mock.Alloc()
 	c2.JobID = j.ID
@@ -2026,7 +1991,7 @@ func TestFSM_DeploymentPromotion(t *testing.T) {
 	d.TaskGroups[c2.TaskGroup].PlacedCanaries = append(d.TaskGroups[c2.TaskGroup].PlacedCanaries, c2.ID)
 	c2.TaskGroup = tg2.Name
 	c2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 
 	if err := state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{c1, c2}); err != nil {
@@ -2038,11 +2003,9 @@ func TestFSM_DeploymentPromotion(t *testing.T) {
 
 	// Promote the canaries
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: d.ID,
-			All:          true,
-		},
-		Eval: e,
+		DeploymentID: d.ID,
+		All:          true,
+		Eval:         e,
 	}
 	buf, err := structs.Encode(structs.DeploymentPromoteRequestType, req)
 	if err != nil {
@@ -2121,14 +2084,12 @@ func TestFSM_DeploymentAllocHealth(t *testing.T) {
 
 	// Set health against the deployment
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:           d.ID,
-			HealthyAllocationIDs:   []string{a1.ID},
-			UnhealthyAllocationIDs: []string{a2.ID},
-		},
-		Job:              j,
-		Eval:             e,
-		DeploymentUpdate: u,
+		DeploymentID:           d.ID,
+		HealthyAllocationIDs:   []string{a1.ID},
+		UnhealthyAllocationIDs: []string{a2.ID},
+		Job:                    j,
+		Eval:                   e,
+		DeploymentUpdate:       u,
 	}
 	buf, err := structs.Encode(structs.DeploymentAllocHealthRequestType, req)
 	if err != nil {
@@ -4008,7 +3969,7 @@ func TestFSM_SnapshotRestore_DynamicHostVolumes_InvalidRecordsFailRestore(t *tes
 	dynamicHostVolumeFSMFixtures(t, src)
 	volumes, claims := dynamicHostVolumeFSMDump(t, src.State())
 
-	appendRecord := func(buf *bytes.Buffer, snapType SnapshotType, record interface{}) {
+	appendRecord := func(buf *bytes.Buffer, snapType SnapshotType, record any) {
 		buf.WriteByte(byte(snapType))
 		must.NoError(t, codec.NewEncoder(buf, structs.MsgpackHandle).Encode(record))
 	}
@@ -4222,7 +4183,7 @@ func TestFSM_ApplyPlanResults_StickyClaim(t *testing.T) {
 	must.NoError(t, fsm.State().UpsertJob(structs.MsgTypeTestSetup, 1002, nil, job))
 
 	req := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{Job: job, AllocsUpdated: []*structs.Allocation{alloc}},
+		Job: job, AllocsUpdated: []*structs.Allocation{alloc},
 		DynamicHostVolumeClaims: []*structs.DynamicHostVolumeClaim{{
 			ID: "claim-a", Namespace: "default", JobID: job.ID, TaskGroupName: "web",
 			VolumeName: "data-a", VolumeID: "volume-a", AllocationID: alloc.ID,
@@ -4294,14 +4255,14 @@ func TestFSM_DeregisterJob_DynamicHostVolumeClaims(t *testing.T) {
 			job, other := mock.Job(), mock.Job()
 			for _, j := range []*structs.Job{job, other} {
 				buf, err := structs.Encode(structs.JobRegisterRequestType, structs.JobRegisterRequest{
-					Job: j, WriteRequest: structs.WriteRequest{Namespace: j.Namespace}})
+					Job: j, Namespace: j.Namespace})
 				require.NoError(t, err)
 				require.Nil(t, fsm.Apply(makeLog(buf)))
 			}
 			claimCleanupFixture(t, fsm.State(), 1000, job, other)
 
 			buf, err := structs.Encode(structs.JobDeregisterRequestType, structs.JobDeregisterRequest{
-				JobID: job.ID, Purge: purge, WriteRequest: structs.WriteRequest{Namespace: job.Namespace}})
+				JobID: job.ID, Purge: purge, Namespace: job.Namespace})
 			require.NoError(t, err)
 			require.Nil(t, fsm.Apply(makeLog(buf)))
 
@@ -4325,7 +4286,7 @@ func TestFSM_BatchDeregisterJob_DynamicHostVolumeClaims(t *testing.T) {
 	purged, stopped := mock.Job(), mock.Job()
 	for _, j := range []*structs.Job{purged, stopped} {
 		buf, err := structs.Encode(structs.JobRegisterRequestType, structs.JobRegisterRequest{
-			Job: j, WriteRequest: structs.WriteRequest{Namespace: j.Namespace}})
+			Job: j, Namespace: j.Namespace})
 		require.NoError(t, err)
 		require.Nil(t, fsm.Apply(makeLog(buf)))
 	}
@@ -4336,7 +4297,7 @@ func TestFSM_BatchDeregisterJob_DynamicHostVolumeClaims(t *testing.T) {
 			{ID: purged.ID, Namespace: purged.Namespace}:   {Purge: true},
 			{ID: stopped.ID, Namespace: stopped.Namespace}: {},
 		},
-		WriteRequest: structs.WriteRequest{Namespace: purged.Namespace},
+		Namespace: purged.Namespace,
 	})
 	require.NoError(t, err)
 	require.Nil(t, fsm.Apply(makeLog(buf)))

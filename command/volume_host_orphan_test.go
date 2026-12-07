@@ -24,13 +24,13 @@ func withOrphans(f *fakeHostOps) *fakeHostOps {
 func runOrphanList(t *testing.T, f *fakeHostOps, args ...string) (int, *cli.MockUi) {
 	t.Helper()
 	ui := cli.NewMockUi()
-	cmd := &VolumeOrphanListCommand{Meta: Meta{Ui: ui}}
+	cmd := &VolumeOrphanListCommand{Ui: ui}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...)), ui
 }
 
 func runOrphanDelete(t *testing.T, f *fakeHostOps, ui *cli.MockUi, term bool, args ...string) int {
 	t.Helper()
-	cmd := &VolumeOrphanDeleteCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(term)}
+	cmd := &VolumeOrphanDeleteCommand{Ui: ui, isTerminal: fakeTerminal(term)}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...))
 }
 
@@ -201,13 +201,13 @@ func TestVolumeOrphan_RealAgent(t *testing.T) {
 	waitForNodes(t, client)
 
 	ui := cli.NewMockUi()
-	code := (&VolumeOrphanListCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url})
+	code := (&VolumeOrphanListCommand{Ui: ui}).Run([]string{"-address=" + url})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	must.Eq(t, "No orphaned host volumes found.\n", ui.OutputWriter.String())
 
 	// The real server refuses an unknown node and the text is passed on.
 	ui = cli.NewMockUi()
-	code = (&VolumeOrphanDeleteCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(false)}).Run(
+	code = (&VolumeOrphanDeleteCommand{Ui: ui, isTerminal: fakeTerminal(false)}).Run(
 		[]string{"-address=" + url, "-y", "-mode", "forget", "node-x", "volume-x"})
 	must.Eq(t, 1, code)
 	must.StrContains(t, ui.ErrorWriter.String(), "Error removing orphaned volume:")

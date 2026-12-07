@@ -52,7 +52,7 @@ func TestClientAllocations_GarbageCollectAll_Local(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &nstructs.NodeSpecificRequest{
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -112,11 +112,9 @@ func TestClientAllocations_GarbageCollectAll_Local_ACL(t *testing.T) {
 
 			// Make the request without having a node-id
 			req := &nstructs.NodeSpecificRequest{
-				NodeID: uuid.Generate(),
-				QueryOptions: nstructs.QueryOptions{
-					AuthToken: c.Token,
-					Region:    "global",
-				},
+				NodeID:    uuid.Generate(),
+				AuthToken: c.Token,
+				Region:    "global",
 			}
 
 			// Fetch the response
@@ -140,8 +138,8 @@ func TestClientAllocations_GarbageCollectAll_NoNode(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &nstructs.NodeSpecificRequest{
-		NodeID:       uuid.Generate(),
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		NodeID: uuid.Generate(),
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -168,8 +166,8 @@ func TestClientAllocations_GarbageCollectAll_OldNode(t *testing.T) {
 	require.Nil(state.UpsertNode(nstructs.MsgTypeTestSetup, 1005, node.Copy()))
 
 	req := &nstructs.NodeSpecificRequest{
-		NodeID:       node.ID,
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		NodeID: node.ID,
+		Region: "global",
 	}
 
 	var resp nstructs.GenericResponse
@@ -214,8 +212,8 @@ func TestClientAllocations_GarbageCollectAll_Remote(t *testing.T) {
 			return false, fmt.Errorf("should have 1 client. found %d", len(nodes))
 		}
 		req := &nstructs.NodeSpecificRequest{
-			NodeID:       c.NodeID(),
-			QueryOptions: nstructs.QueryOptions{Region: "global"},
+			NodeID: c.NodeID(),
+			Region: "global",
 		}
 		resp := nstructs.SingleNodeResponse{}
 		if err := msgpackrpc.CallWithCodec(codec, "Node.GetNode", req, &resp); err != nil {
@@ -234,8 +232,8 @@ func TestClientAllocations_GarbageCollectAll_Remote(t *testing.T) {
 
 	// Make the request
 	req := &nstructs.NodeSpecificRequest{
-		NodeID:       c.NodeID(),
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		NodeID: c.NodeID(),
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -265,11 +263,9 @@ func TestClientAllocations_GarbageCollect_OldNode(t *testing.T) {
 	require.Nil(state.UpsertAllocs(nstructs.MsgTypeTestSetup, 1006, []*nstructs.Allocation{alloc}))
 
 	req := &nstructs.AllocSpecificRequest{
-		AllocID: alloc.ID,
-		QueryOptions: nstructs.QueryOptions{
-			Region:    "global",
-			Namespace: nstructs.DefaultNamespace,
-		},
+		AllocID:   alloc.ID,
+		Region:    "global",
+		Namespace: nstructs.DefaultNamespace,
 	}
 
 	var resp nstructs.GenericResponse
@@ -308,7 +304,7 @@ func TestClientAllocations_GarbageCollect_Local(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &nstructs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: nstructs.DefaultLogConfig(),
@@ -350,7 +346,7 @@ func TestClientAllocations_GarbageCollect_Local(t *testing.T) {
 
 	// Make the request without having an alloc id
 	req := &nstructs.AllocSpecificRequest{
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -415,12 +411,10 @@ func TestClientAllocations_GarbageCollect_Local_ACL(t *testing.T) {
 
 			// Make the request without having a node-id
 			req := &nstructs.AllocSpecificRequest{
-				AllocID: alloc.ID,
-				QueryOptions: nstructs.QueryOptions{
-					AuthToken: c.Token,
-					Region:    "global",
-					Namespace: nstructs.DefaultNamespace,
-				},
+				AllocID:   alloc.ID,
+				AuthToken: c.Token,
+				Region:    "global",
+				Namespace: nstructs.DefaultNamespace,
 			}
 
 			// Fetch the response
@@ -464,7 +458,7 @@ func TestClientAllocations_GarbageCollect_Remote(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &nstructs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: nstructs.DefaultLogConfig(),
@@ -479,8 +473,8 @@ func TestClientAllocations_GarbageCollect_Remote(t *testing.T) {
 			return false, fmt.Errorf("should have 1 client. found %d", len(nodes))
 		}
 		req := &nstructs.NodeSpecificRequest{
-			NodeID:       c.NodeID(),
-			QueryOptions: nstructs.QueryOptions{Region: "global"},
+			NodeID: c.NodeID(),
+			Region: "global",
 		}
 		resp := nstructs.SingleNodeResponse{}
 		if err := msgpackrpc.CallWithCodec(codec, "Node.GetNode", req, &resp); err != nil {
@@ -525,8 +519,8 @@ func TestClientAllocations_GarbageCollect_Remote(t *testing.T) {
 
 	// Make the request
 	req := &nstructs.AllocSpecificRequest{
-		AllocID:      a.ID,
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		AllocID: a.ID,
+		Region:  "global",
 	}
 
 	// Fetch the response
@@ -557,9 +551,7 @@ func TestClientAllocations_Stats_OldNode(t *testing.T) {
 
 	req := &nstructs.AllocSpecificRequest{
 		AllocID: alloc.ID,
-		QueryOptions: nstructs.QueryOptions{
-			Region: "global",
-		},
+		Region:  "global",
 	}
 
 	var resp nstructs.GenericResponse
@@ -597,7 +589,7 @@ func TestClientAllocations_Stats_Local(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &nstructs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: nstructs.DefaultLogConfig(),
@@ -639,7 +631,7 @@ func TestClientAllocations_Stats_Local(t *testing.T) {
 
 	// Make the request without having an alloc id
 	req := &nstructs.AllocSpecificRequest{
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -705,12 +697,10 @@ func TestClientAllocations_Stats_Local_ACL(t *testing.T) {
 
 			// Make the request without having a node-id
 			req := &nstructs.AllocSpecificRequest{
-				AllocID: alloc.ID,
-				QueryOptions: nstructs.QueryOptions{
-					AuthToken: c.Token,
-					Region:    "global",
-					Namespace: nstructs.DefaultNamespace,
-				},
+				AllocID:   alloc.ID,
+				AuthToken: c.Token,
+				Region:    "global",
+				Namespace: nstructs.DefaultNamespace,
 			}
 
 			// Fetch the response
@@ -753,7 +743,7 @@ func TestClientAllocations_Stats_Remote(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &nstructs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: nstructs.DefaultLogConfig(),
@@ -802,8 +792,8 @@ func TestClientAllocations_Stats_Remote(t *testing.T) {
 
 	// Make the request
 	req := &nstructs.AllocSpecificRequest{
-		AllocID:      a.ID,
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		AllocID: a.ID,
+		Region:  "global",
 	}
 
 	// Fetch the response
@@ -837,7 +827,7 @@ func TestClientAllocations_Restart_Local(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &nstructs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "10s",
 		},
 		LogConfig: nstructs.DefaultLogConfig(),
@@ -879,7 +869,7 @@ func TestClientAllocations_Restart_Local(t *testing.T) {
 
 	// Make the request without having an alloc id
 	req := &nstructs.AllocRestartRequest{
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -950,7 +940,7 @@ func TestClientAllocations_Restart_Remote(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &nstructs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "10s",
 		},
 		LogConfig: nstructs.DefaultLogConfig(),
@@ -995,7 +985,7 @@ func TestClientAllocations_Restart_Remote(t *testing.T) {
 
 	// Make the request without having an alloc id
 	req := &nstructs.AllocRestartRequest{
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -1061,12 +1051,10 @@ func TestClientAllocations_Restart_ACL(t *testing.T) {
 
 			// Make the request without having a node-id
 			req := &nstructs.AllocRestartRequest{
-				AllocID: alloc.ID,
-				QueryOptions: nstructs.QueryOptions{
-					Namespace: nstructs.DefaultNamespace,
-					AuthToken: c.Token,
-					Region:    "global",
-				},
+				AllocID:   alloc.ID,
+				Namespace: nstructs.DefaultNamespace,
+				AuthToken: c.Token,
+				Region:    "global",
 			}
 
 			// Fetch the response
@@ -1128,9 +1116,9 @@ func TestAlloc_ExecStreaming(t *testing.T) {
 	a.NodeID = c.NodeID()
 	a.Job.Type = nstructs.JobTypeBatch
 	a.Job.TaskGroups[0].Count = 1
-	a.Job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	a.Job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
-		"exec_command": map[string]interface{}{
+		"exec_command": map[string]any{
 			"run_for":       "1ms",
 			"stdout_string": "expected output",
 			"exit_code":     3,
@@ -1179,11 +1167,11 @@ func TestAlloc_ExecStreaming(t *testing.T) {
 
 			// Make the request
 			req := &cstructs.AllocExecRequest{
-				AllocID:      a.ID,
-				Task:         a.Job.TaskGroups[0].Tasks[0].Name,
-				Tty:          true,
-				Cmd:          []string{"placeholder command"},
-				QueryOptions: nstructs.QueryOptions{Region: "global"},
+				AllocID: a.ID,
+				Task:    a.Job.TaskGroups[0].Tasks[0].Name,
+				Tty:     true,
+				Cmd:     []string{"placeholder command"},
+				Region:  "global",
 			}
 
 			// Get the handler

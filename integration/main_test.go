@@ -192,13 +192,11 @@ func buildNodeImage(ctx context.Context) error {
 
 	consul := consulImage
 	_, err = provider.BuildImage(ctx, &testcontainers.ContainerRequest{
-		FromDockerfile: testcontainers.FromDockerfile{
-			Context:   dir,
-			Repo:      nodeRepo,
-			Tag:       nodeTag,
-			BuildArgs: map[string]*string{"CONSUL_IMAGE": &consul},
-			KeepImage: true,
-		},
+		Context:   dir,
+		Repo:      nodeRepo,
+		Tag:       nodeTag,
+		BuildArgs: map[string]*string{"CONSUL_IMAGE": &consul},
+		KeepImage: true,
 	})
 	if err != nil {
 		return fmt.Errorf("build %s: %w", nodeImage, err)

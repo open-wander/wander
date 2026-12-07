@@ -21,9 +21,7 @@ func testDrainingNode(t *testing.T) *drainingNode {
 	state := state.TestStateStore(t)
 	node := mock.Node()
 	node.DrainStrategy = &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: time.Hour,
-		},
+		Deadline:      time.Hour,
 		ForceDeadline: time.Now().Add(time.Hour),
 	}
 
@@ -210,7 +208,6 @@ func TestDrainingNode_Table(t *testing.T) {
 	// Default test drainingNode has no allocs, so it should be done and
 	// have no remaining allocs.
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			ci.Parallel(t)
 			dn := testDrainingNode(t)

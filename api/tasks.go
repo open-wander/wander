@@ -195,13 +195,13 @@ func NewAffinity(lTarget string, operand string, rTarget string, weight int8) *A
 		LTarget: lTarget,
 		RTarget: rTarget,
 		Operand: operand,
-		Weight:  pointerOf(int8(weight)),
+		Weight:  new(int8(weight)),
 	}
 }
 
 func (a *Affinity) Canonicalize() {
 	if a.Weight == nil {
-		a.Weight = pointerOf(int8(50))
+		a.Weight = new(int8(50))
 	}
 }
 
@@ -213,34 +213,34 @@ func NewDefaultReschedulePolicy(jobType string) *ReschedulePolicy {
 		// in nomad/structs/structs.go
 		dp = &ReschedulePolicy{
 			Delay:         pointerOf(30 * time.Second),
-			DelayFunction: pointerOf("exponential"),
+			DelayFunction: new("exponential"),
 			MaxDelay:      pointerOf(1 * time.Hour),
-			Unlimited:     pointerOf(true),
+			Unlimited:     new(true),
 
-			Attempts: pointerOf(0),
+			Attempts: new(0),
 			Interval: pointerOf(time.Duration(0)),
 		}
 	case "batch":
 		// This needs to be in sync with DefaultBatchJobReschedulePolicy
 		// in nomad/structs/structs.go
 		dp = &ReschedulePolicy{
-			Attempts:      pointerOf(1),
+			Attempts:      new(1),
 			Interval:      pointerOf(24 * time.Hour),
 			Delay:         pointerOf(5 * time.Second),
-			DelayFunction: pointerOf("constant"),
+			DelayFunction: new("constant"),
 
 			MaxDelay:  pointerOf(time.Duration(0)),
-			Unlimited: pointerOf(false),
+			Unlimited: new(false),
 		}
 
 	case "system":
 		dp = &ReschedulePolicy{
-			Attempts:      pointerOf(0),
+			Attempts:      new(0),
 			Interval:      pointerOf(time.Duration(0)),
 			Delay:         pointerOf(time.Duration(0)),
-			DelayFunction: pointerOf(""),
+			DelayFunction: new(""),
 			MaxDelay:      pointerOf(time.Duration(0)),
-			Unlimited:     pointerOf(false),
+			Unlimited:     new(false),
 		}
 
 	default:
@@ -248,12 +248,12 @@ func NewDefaultReschedulePolicy(jobType string) *ReschedulePolicy {
 		// function and we need to ensure a non-nil object is returned so that
 		// the canonicalization runs without panicking.
 		dp = &ReschedulePolicy{
-			Attempts:      pointerOf(0),
+			Attempts:      new(0),
 			Interval:      pointerOf(time.Duration(0)),
 			Delay:         pointerOf(time.Duration(0)),
-			DelayFunction: pointerOf(""),
+			DelayFunction: new(""),
 			MaxDelay:      pointerOf(time.Duration(0)),
-			Unlimited:     pointerOf(false),
+			Unlimited:     new(false),
 		}
 	}
 	return dp
@@ -301,14 +301,14 @@ func NewSpreadTarget(value string, percent uint8) *SpreadTarget {
 func NewSpread(attribute string, weight int8, spreadTargets []*SpreadTarget) *Spread {
 	return &Spread{
 		Attribute:    attribute,
-		Weight:       pointerOf(int8(weight)),
+		Weight:       new(int8(weight)),
 		SpreadTarget: spreadTargets,
 	}
 }
 
 func (s *Spread) Canonicalize() {
 	if s.Weight == nil {
-		s.Weight = pointerOf(int8(50))
+		s.Weight = new(int8(50))
 	}
 }
 
@@ -321,21 +321,21 @@ type EphemeralDisk struct {
 
 func DefaultEphemeralDisk() *EphemeralDisk {
 	return &EphemeralDisk{
-		Sticky:  pointerOf(false),
-		Migrate: pointerOf(false),
-		SizeMB:  pointerOf(300),
+		Sticky:  new(false),
+		Migrate: new(false),
+		SizeMB:  new(300),
 	}
 }
 
 func (e *EphemeralDisk) Canonicalize() {
 	if e.Sticky == nil {
-		e.Sticky = pointerOf(false)
+		e.Sticky = new(false)
 	}
 	if e.Migrate == nil {
-		e.Migrate = pointerOf(false)
+		e.Migrate = new(false)
 	}
 	if e.SizeMB == nil {
-		e.SizeMB = pointerOf(300)
+		e.SizeMB = new(300)
 	}
 }
 
@@ -350,8 +350,8 @@ type MigrateStrategy struct {
 
 func DefaultMigrateStrategy() *MigrateStrategy {
 	return &MigrateStrategy{
-		MaxParallel:     pointerOf(1),
-		HealthCheck:     pointerOf("checks"),
+		MaxParallel:     new(1),
+		HealthCheck:     new("checks"),
 		MinHealthyTime:  pointerOf(10 * time.Second),
 		HealthyDeadline: pointerOf(5 * time.Minute),
 	}
@@ -431,10 +431,10 @@ type VolumeMount struct {
 
 func (vm *VolumeMount) Canonicalize() {
 	if vm.PropagationMode == nil {
-		vm.PropagationMode = pointerOf(VolumeMountPropagationPrivate)
+		vm.PropagationMode = new(VolumeMountPropagationPrivate)
 	}
 	if vm.ReadOnly == nil {
-		vm.ReadOnly = pointerOf(false)
+		vm.ReadOnly = new(false)
 	}
 }
 
@@ -465,22 +465,22 @@ type TaskGroup struct {
 // NewTaskGroup creates a new TaskGroup.
 func NewTaskGroup(name string, count int) *TaskGroup {
 	return &TaskGroup{
-		Name:  pointerOf(name),
-		Count: pointerOf(count),
+		Name:  new(name),
+		Count: new(count),
 	}
 }
 
 // Canonicalize sets defaults and merges settings that should be inherited from the job
 func (g *TaskGroup) Canonicalize(job *Job) {
 	if g.Name == nil {
-		g.Name = pointerOf("")
+		g.Name = new("")
 	}
 
 	if g.Count == nil {
 		if g.Scaling != nil && g.Scaling.Min != nil {
-			g.Count = pointerOf(int(*g.Scaling.Min))
+			g.Count = new(int(*g.Scaling.Min))
 		} else {
-			g.Count = pointerOf(1)
+			g.Count = new(1)
 		}
 	}
 	if g.Scaling != nil {
@@ -586,10 +586,10 @@ func (g *TaskGroup) Canonicalize(job *Job) {
 func defaultServiceJobRestartPolicy() *RestartPolicy {
 	return &RestartPolicy{
 		Delay:           pointerOf(15 * time.Second),
-		Attempts:        pointerOf(2),
+		Attempts:        new(2),
 		Interval:        pointerOf(30 * time.Minute),
-		Mode:            pointerOf(RestartPolicyModeFail),
-		RenderTemplates: pointerOf(false),
+		Mode:            new(RestartPolicyModeFail),
+		RenderTemplates: new(false),
 	}
 }
 
@@ -598,10 +598,10 @@ func defaultServiceJobRestartPolicy() *RestartPolicy {
 func defaultBatchJobRestartPolicy() *RestartPolicy {
 	return &RestartPolicy{
 		Delay:           pointerOf(15 * time.Second),
-		Attempts:        pointerOf(3),
+		Attempts:        new(3),
 		Interval:        pointerOf(24 * time.Hour),
-		Mode:            pointerOf(RestartPolicyModeFail),
-		RenderTemplates: pointerOf(false),
+		Mode:            new(RestartPolicyModeFail),
+		RenderTemplates: new(false),
 	}
 }
 
@@ -658,21 +658,21 @@ type LogConfig struct {
 
 func DefaultLogConfig() *LogConfig {
 	return &LogConfig{
-		MaxFiles:      pointerOf(10),
-		MaxFileSizeMB: pointerOf(10),
-		Disabled:      pointerOf(false),
+		MaxFiles:      new(10),
+		MaxFileSizeMB: new(10),
+		Disabled:      new(false),
 	}
 }
 
 func (l *LogConfig) Canonicalize() {
 	if l.MaxFiles == nil {
-		l.MaxFiles = pointerOf(10)
+		l.MaxFiles = new(10)
 	}
 	if l.MaxFileSizeMB == nil {
-		l.MaxFileSizeMB = pointerOf(10)
+		l.MaxFileSizeMB = new(10)
 	}
 	if l.Disabled == nil {
-		l.Disabled = pointerOf(false)
+		l.Disabled = new(false)
 	}
 }
 
@@ -703,7 +703,7 @@ type Task struct {
 	Driver          string                 `hcl:"driver,optional"`
 	User            string                 `hcl:"user,optional"`
 	Lifecycle       *TaskLifecycle         `hcl:"lifecycle,block"`
-	Config          map[string]interface{} `hcl:"config,block"`
+	Config          map[string]any         `hcl:"config,block"`
 	Constraints     []*Constraint          `hcl:"constraint,block"`
 	Affinities      []*Affinity            `hcl:"affinity,block"`
 	Env             map[string]string      `hcl:"env,block"`
@@ -787,11 +787,11 @@ type TaskArtifact struct {
 
 func (a *TaskArtifact) Canonicalize() {
 	if a.GetterMode == nil {
-		a.GetterMode = pointerOf("any")
+		a.GetterMode = new("any")
 	}
 	if a.GetterSource == nil {
 		// Shouldn't be possible, but we don't want to panic
-		a.GetterSource = pointerOf("")
+		a.GetterSource = new("")
 	}
 	if len(a.GetterOptions) == 0 {
 		a.GetterOptions = nil
@@ -809,7 +809,7 @@ func (a *TaskArtifact) Canonicalize() {
 			a.RelativeDest = &dest
 		default:
 			// Default to a directory
-			a.RelativeDest = pointerOf("local/")
+			a.RelativeDest = new("local/")
 		}
 	}
 }
@@ -841,7 +841,7 @@ type ChangeScript struct {
 
 func (ch *ChangeScript) Canonicalize() {
 	if ch.Command == nil {
-		ch.Command = pointerOf("")
+		ch.Command = new("")
 	}
 	if ch.Args == nil {
 		ch.Args = []string{}
@@ -850,7 +850,7 @@ func (ch *ChangeScript) Canonicalize() {
 		ch.Timeout = pointerOf(5 * time.Second)
 	}
 	if ch.FailOnError == nil {
-		ch.FailOnError = pointerOf(false)
+		ch.FailOnError = new(false)
 	}
 }
 
@@ -875,26 +875,26 @@ type Template struct {
 
 func (tmpl *Template) Canonicalize() {
 	if tmpl.SourcePath == nil {
-		tmpl.SourcePath = pointerOf("")
+		tmpl.SourcePath = new("")
 	}
 	if tmpl.DestPath == nil {
-		tmpl.DestPath = pointerOf("")
+		tmpl.DestPath = new("")
 	}
 	if tmpl.EmbeddedTmpl == nil {
-		tmpl.EmbeddedTmpl = pointerOf("")
+		tmpl.EmbeddedTmpl = new("")
 	}
 	if tmpl.ChangeMode == nil {
-		tmpl.ChangeMode = pointerOf("restart")
+		tmpl.ChangeMode = new("restart")
 	}
 	if tmpl.ChangeSignal == nil {
 		if *tmpl.ChangeMode == "signal" {
-			tmpl.ChangeSignal = pointerOf("SIGHUP")
+			tmpl.ChangeSignal = new("SIGHUP")
 		} else {
-			tmpl.ChangeSignal = pointerOf("")
+			tmpl.ChangeSignal = new("")
 		}
 	} else {
 		sig := *tmpl.ChangeSignal
-		tmpl.ChangeSignal = pointerOf(strings.ToUpper(sig))
+		tmpl.ChangeSignal = new(strings.ToUpper(sig))
 	}
 	if tmpl.ChangeScript != nil {
 		tmpl.ChangeScript.Canonicalize()
@@ -903,19 +903,19 @@ func (tmpl *Template) Canonicalize() {
 		tmpl.Splay = pointerOf(5 * time.Second)
 	}
 	if tmpl.Perms == nil {
-		tmpl.Perms = pointerOf("0644")
+		tmpl.Perms = new("0644")
 	}
 	if tmpl.LeftDelim == nil {
-		tmpl.LeftDelim = pointerOf("{{")
+		tmpl.LeftDelim = new("{{")
 	}
 	if tmpl.RightDelim == nil {
-		tmpl.RightDelim = pointerOf("}}")
+		tmpl.RightDelim = new("}}")
 	}
 	if tmpl.Envvars == nil {
-		tmpl.Envvars = pointerOf(false)
+		tmpl.Envvars = new(false)
 	}
 	if tmpl.ErrMissingKey == nil {
-		tmpl.ErrMissingKey = pointerOf(false)
+		tmpl.ErrMissingKey = new(false)
 	}
 	//COMPAT(0.12) VaultGrace is deprecated and unused as of Vault 0.5
 	if tmpl.VaultGrace == nil {
@@ -934,19 +934,19 @@ type Vault struct {
 
 func (v *Vault) Canonicalize() {
 	if v.Env == nil {
-		v.Env = pointerOf(true)
+		v.Env = new(true)
 	}
 	if v.DisableFile == nil {
-		v.DisableFile = pointerOf(false)
+		v.DisableFile = new(false)
 	}
 	if v.Namespace == nil {
-		v.Namespace = pointerOf("")
+		v.Namespace = new("")
 	}
 	if v.ChangeMode == nil {
-		v.ChangeMode = pointerOf("restart")
+		v.ChangeMode = new("restart")
 	}
 	if v.ChangeSignal == nil {
-		v.ChangeSignal = pointerOf("SIGHUP")
+		v.ChangeSignal = new("SIGHUP")
 	}
 }
 
@@ -960,9 +960,9 @@ func NewTask(name, driver string) *Task {
 
 // Configure is used to configure a single k/v pair on
 // the task.
-func (t *Task) SetConfig(key string, val interface{}) *Task {
+func (t *Task) SetConfig(key string, val any) *Task {
 	if t.Config == nil {
-		t.Config = make(map[string]interface{})
+		t.Config = make(map[string]any)
 	}
 	t.Config[key] = val
 	return t

@@ -67,7 +67,7 @@ type LibcontainerExecutor struct {
 
 	container      *libcontainer.Container
 	userProc       *libcontainer.Process
-	userProcExited chan interface{}
+	userProcExited chan any
 	exitState      *ProcessState
 }
 
@@ -177,7 +177,7 @@ func (l *LibcontainerExecutor) Launch(command *ExecCommand) (*ProcessState, erro
 
 	// start a goroutine to wait on the process to complete, so Wait calls can
 	// be multiplexed
-	l.userProcExited = make(chan interface{})
+	l.userProcExited = make(chan any)
 	go l.pidCollector.collectPids(l.userProcExited, l.getAllPids)
 	go l.wait()
 

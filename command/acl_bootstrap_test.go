@@ -30,7 +30,7 @@ func TestACLBootstrapCommand(t *testing.T) {
 	must.Nil(t, srv.RootToken)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLBootstrapCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLBootstrapCommand{Ui: ui, flagAddress: url}
 
 	code := cmd.Run([]string{"-address=" + url})
 	must.Zero(t, code)
@@ -55,7 +55,7 @@ func TestACLBootstrapCommand_ExistingBootstrapToken(t *testing.T) {
 	must.NotNil(t, srv.RootToken)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLBootstrapCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLBootstrapCommand{Ui: ui, flagAddress: url}
 
 	code := cmd.Run([]string{"-address=" + url})
 	must.One(t, code)
@@ -72,7 +72,7 @@ func TestACLBootstrapCommand_NonACLServer(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &ACLBootstrapCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLBootstrapCommand{Ui: ui, flagAddress: url}
 
 	code := cmd.Run([]string{"-address=" + url})
 	must.One(t, code)
@@ -108,7 +108,7 @@ func TestACLBootstrapCommand_WithOperatorFileBootstrapToken(t *testing.T) {
 	must.Nil(t, srv.RootToken)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLBootstrapCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLBootstrapCommand{Ui: ui, flagAddress: url}
 
 	code := cmd.Run([]string{"-address=" + url, file})
 	must.Zero(t, code)
@@ -146,7 +146,7 @@ func TestACLBootstrapCommand_WithBadOperatorFileBootstrapToken(t *testing.T) {
 	must.Nil(t, srv.RootToken)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLBootstrapCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLBootstrapCommand{Ui: ui, flagAddress: url}
 
 	code := cmd.Run([]string{"-address=" + url, file})
 	must.One(t, code)

@@ -15,7 +15,6 @@ import (
 	humanize "github.com/dustin/go-humanize"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/api/contexts"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/posener/complete"
 )
 
@@ -938,9 +937,9 @@ func computeNodeTotalResources(node *api.Node) api.Resources {
 	if res == nil {
 		res = &api.Resources{}
 	}
-	total.CPU = pointer.Of(*r.CPU - *res.CPU)
-	total.MemoryMB = pointer.Of(*r.MemoryMB - *res.MemoryMB)
-	total.DiskMB = pointer.Of(*r.DiskMB - *res.DiskMB)
+	total.CPU = new(*r.CPU - *res.CPU)
+	total.MemoryMB = new(*r.MemoryMB - *res.MemoryMB)
+	total.DiskMB = new(*r.DiskMB - *res.DiskMB)
 	return total
 }
 

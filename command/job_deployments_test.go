@@ -26,7 +26,7 @@ func TestJobDeploymentsCommand_Implements(t *testing.T) {
 func TestJobDeploymentsCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobDeploymentsCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobDeploymentsCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -54,7 +54,7 @@ func TestJobDeploymentsCommand_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobDeploymentsCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobDeploymentsCommand{Ui: ui}
 
 	// Should return an error message for no job match
 	if code := cmd.Run([]string{"-address=" + url, "foo"}); code != 1 {
@@ -98,7 +98,7 @@ func TestJobDeploymentsCommand_Run_Latest(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobDeploymentsCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobDeploymentsCommand{Ui: ui}
 
 	// Should return an error message for no job match
 	if code := cmd.Run([]string{"-address=" + url, "-latest", "foo"}); code != 1 {
@@ -143,7 +143,7 @@ func TestJobDeploymentsCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobDeploymentsCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobDeploymentsCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -233,7 +233,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobDeploymentsCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobDeploymentsCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"strconv"
@@ -18,7 +19,6 @@ import (
 	"github.com/hashicorp/go-memdb"
 	"github.com/kr/pretty"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -46,7 +46,7 @@ func TestStateStore_Blocking_Error(t *testing.T) {
 	ci.Parallel(t)
 
 	expected := fmt.Errorf("test error")
-	errFn := func(memdb.WatchSet, *StateStore) (interface{}, uint64, error) {
+	errFn := func(memdb.WatchSet, *StateStore) (any, uint64, error) {
 		return nil, 0, expected
 	}
 
@@ -59,7 +59,7 @@ func TestStateStore_Blocking_Error(t *testing.T) {
 func TestStateStore_Blocking_Timeout(t *testing.T) {
 	ci.Parallel(t)
 
-	noopFn := func(memdb.WatchSet, *StateStore) (interface{}, uint64, error) {
+	noopFn := func(memdb.WatchSet, *StateStore) (any, uint64, error) {
 		return nil, 5, nil
 	}
 
@@ -79,7 +79,7 @@ func TestStateStore_Blocking_MinQuery(t *testing.T) {
 
 	node := mock.Node()
 	count := 0
-	queryFn := func(ws memdb.WatchSet, s *StateStore) (interface{}, uint64, error) {
+	queryFn := func(ws memdb.WatchSet, s *StateStore) (any, uint64, error) {
 		_, err := s.NodeByID(ws, node.ID)
 		if err != nil {
 			return nil, 0, err
@@ -138,10 +138,8 @@ func TestStateStore_UpsertPlanResults_AllocationsCreated_Denormalized(t *testing
 
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
-		},
+		Alloc:  []*structs.Allocation{alloc},
+		Job:    job,
 		EvalID: eval.ID,
 	}
 	assert := assert.New(t)
@@ -212,11 +210,9 @@ func TestStateStore_UpsertPlanResults_AllocationsDenormalized(t *testing.T) {
 
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			AllocsUpdated: []*structs.Allocation{alloc},
-			AllocsStopped: []*structs.AllocationDiff{stoppedAllocDiff},
-			Job:           mJob,
-		},
+		AllocsUpdated:   []*structs.Allocation{alloc},
+		AllocsStopped:   []*structs.AllocationDiff{stoppedAllocDiff},
+		Job:             mJob,
 		EvalID:          eval.ID,
 		AllocsPreempted: []*structs.AllocationDiff{preemptedAllocDiff},
 	}
@@ -295,10 +291,8 @@ func TestStateStore_UpsertPlanResults_Deployment(t *testing.T) {
 
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc, alloc2},
-			Job:   job,
-		},
+		Alloc:      []*structs.Allocation{alloc, alloc2},
+		Job:        job,
 		Deployment: d,
 		EvalID:     eval.ID,
 	}
@@ -343,10 +337,8 @@ func TestStateStore_UpsertPlanResults_Deployment(t *testing.T) {
 
 	// Create another plan
 	res = structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{allocNew, allocNew2},
-			Job:   job,
-		},
+		Alloc:      []*structs.Allocation{allocNew, allocNew2},
+		Job:        job,
 		Deployment: d2,
 		EvalID:     eval.ID,
 	}
@@ -410,10 +402,8 @@ func TestStateStore_UpsertPlanResults_PreemptedAllocs(t *testing.T) {
 
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
-		},
+		Alloc:           []*structs.Allocation{alloc},
+		Job:             job,
 		EvalID:          eval.ID,
 		NodePreemptions: []*structs.Allocation{minimalPreemptedAlloc},
 		PreemptionEvals: []*structs.Evaluation{eval2},
@@ -496,10 +486,8 @@ func TestStateStore_UpsertPlanResults_DeploymentUpdates(t *testing.T) {
 
 	// Create a plan result
 	res := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
-		},
+		Alloc:             []*structs.Allocation{alloc},
+		Job:               job,
 		Deployment:        dnew,
 		DeploymentUpdates: []*structs.DeploymentStatusUpdate{update},
 		EvalID:            eval.ID,
@@ -680,7 +668,7 @@ func TestStateStore_Deployments(t *testing.T) {
 	state := testStateStore(t)
 	var deployments []*structs.Deployment
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		deployment := mock.Deployment()
 		deployments = append(deployments, deployment)
 
@@ -1107,7 +1095,7 @@ func TestStateStore_Namespaces(t *testing.T) {
 	state := testStateStore(t)
 	var namespaces []*structs.Namespace
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		ns := mock.Namespace()
 		namespaces = append(namespaces, ns)
 	}
@@ -1145,7 +1133,7 @@ func TestStateStore_NamespaceNames(t *testing.T) {
 	var namespaces []*structs.Namespace
 	expectedNames := []string{structs.DefaultNamespace}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		ns := mock.Namespace()
 		namespaces = append(namespaces, ns)
 		expectedNames = append(expectedNames, ns.Name)
@@ -1663,9 +1651,7 @@ func TestStateStore_BatchUpdateNodeDrain(t *testing.T) {
 	require.Nil(err)
 
 	expectedDrain := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: -1 * time.Second,
-		},
+		Deadline: -1 * time.Second,
 	}
 
 	update := map[string]*structs.DrainUpdate{
@@ -1724,9 +1710,7 @@ func TestStateStore_UpdateNodeDrain_Node(t *testing.T) {
 	require.Nil(err)
 
 	expectedDrain := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: -1 * time.Second,
-		},
+		Deadline: -1 * time.Second,
 	}
 
 	event := &structs.NodeEvent{
@@ -1861,9 +1845,7 @@ func TestStateStore_UpdateNodeDrain_ResetEligiblity(t *testing.T) {
 	require.Nil(err)
 
 	drain := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: -1 * time.Second,
-		},
+		Deadline: -1 * time.Second,
 	}
 
 	event1 := &structs.NodeEvent{
@@ -1945,9 +1927,7 @@ func TestStateStore_UpdateNodeEligibility(t *testing.T) {
 
 	// Set a drain strategy
 	expectedDrain := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: -1 * time.Second,
-		},
+		Deadline: -1 * time.Second,
 	}
 	require.Nil(state.UpdateNodeDrain(structs.MsgTypeTestSetup, 1002, node.ID, expectedDrain, false, 7, nil, nil, ""))
 
@@ -1963,7 +1943,7 @@ func TestStateStore_Nodes(t *testing.T) {
 	state := testStateStore(t)
 	var nodes []*structs.Node
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 
@@ -2752,7 +2732,7 @@ func TestStateStore_DeleteJobTxn_BatchDeletes(t *testing.T) {
 	stateIndex := uint64(1000)
 
 	jobs := make([]*structs.Job, testJobCount)
-	for i := 0; i < testJobCount; i++ {
+	for i := range testJobCount {
 		stateIndex++
 		job := mock.BatchJob()
 
@@ -2929,7 +2909,7 @@ func TestStateStore_Jobs(t *testing.T) {
 	state := testStateStore(t)
 	var jobs []*structs.Job
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		job := mock.Job()
 		jobs = append(jobs, job)
 
@@ -2971,7 +2951,7 @@ func TestStateStore_JobVersions(t *testing.T) {
 	state := testStateStore(t)
 	var jobs []*structs.Job
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		job := mock.Job()
 		jobs = append(jobs, job)
 
@@ -3254,7 +3234,7 @@ func TestStateStore_JobsByPeriodic(t *testing.T) {
 	state := testStateStore(t)
 	var periodic, nonPeriodic []*structs.Job
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		job := mock.Job()
 		nonPeriodic = append(nonPeriodic, job)
 
@@ -3264,7 +3244,7 @@ func TestStateStore_JobsByPeriodic(t *testing.T) {
 		}
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		job := mock.PeriodicJob()
 		periodic = append(periodic, job)
 
@@ -3327,7 +3307,7 @@ func TestStateStore_JobsByScheduler(t *testing.T) {
 	var serviceJobs []*structs.Job
 	var sysJobs []*structs.Job
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		job := mock.Job()
 		serviceJobs = append(serviceJobs, job)
 
@@ -3337,7 +3317,7 @@ func TestStateStore_JobsByScheduler(t *testing.T) {
 		}
 	}
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		job := mock.SystemJob()
 		job.Status = structs.JobStatusRunning
 		sysJobs = append(sysJobs, job)
@@ -3400,7 +3380,7 @@ func TestStateStore_JobsByGC(t *testing.T) {
 	state := testStateStore(t)
 	gc, nonGc := make(map[string]struct{}), make(map[string]struct{})
 
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		var job *structs.Job
 		if i%2 == 0 {
 			job = mock.Job()
@@ -3648,7 +3628,7 @@ func TestStateStore_PeriodicLaunches(t *testing.T) {
 	state := testStateStore(t)
 	var launches []*structs.PeriodicLaunch
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		job := mock.Job()
 		launch := &structs.PeriodicLaunch{
 			ID:        job.ID,
@@ -4127,7 +4107,7 @@ func TestStateStore_CSIPlugin_Lifecycle(t *testing.T) {
 				},
 			},
 		}
-		for n := 0; n < 2; n++ {
+		for n := range 2 {
 			updateNodeFn(nodes[n].ID, func(node *structs.Node) {
 				node.CSIControllerPlugins = controllerFingerprint
 			})
@@ -4728,7 +4708,7 @@ func TestStateStore_DeleteEval_Eval(t *testing.T) {
 
 	// Create watchsets so we can test that upsert fires the watch
 	watches := make([]memdb.WatchSet, 12)
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		watches[i] = memdb.NewWatchSet()
 	}
 	if _, err := state.EvalByID(watches[0], eval1.ID); err != nil {
@@ -4994,7 +4974,7 @@ func TestStateStore_DeleteEvalsByFilter_Pagination(t *testing.T) {
 	must.NoError(t, store.SchedulerSetConfig(index, schedulerConfig))
 
 	evals := []*structs.Evaluation{}
-	for i := 0; i < evalCount; i++ {
+	for range evalCount {
 		mockEval := mock.Eval()
 		evals = append(evals, mockEval)
 	}
@@ -5256,7 +5236,7 @@ func TestStateStore_Evals(t *testing.T) {
 	state := testStateStore(t)
 	var evals []*structs.Evaluation
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		eval := mock.Eval()
 		evals = append(evals, eval)
 
@@ -5310,7 +5290,7 @@ func TestStateStore_EvalsByIDPrefix(t *testing.T) {
 		"abbbbbbb-7bfb-395d-eb95-0685af2176b2",
 		"bbbbbbbb-7bfb-395d-eb95-0685af2176b2",
 	}
-	for i := 0; i < 9; i++ {
+	for i := range 9 {
 		eval := mock.Eval()
 		eval.ID = ids[i]
 		evals = append(evals, eval)
@@ -5645,7 +5625,7 @@ func TestStateStore_UpdateAllocsFromClient_ChildJob(t *testing.T) {
 
 	// Create watchsets so we can test that update fires the watch
 	watches := make([]memdb.WatchSet, 8)
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		watches[i] = memdb.NewWatchSet()
 	}
 	_, err := state.AllocByID(watches[0], alloc1.ID)
@@ -5826,7 +5806,7 @@ func TestStateStore_UpdateAllocsFromClient_Deployment(t *testing.T) {
 		JobID:        alloc.JobID,
 		TaskGroup:    alloc.TaskGroup,
 		DeploymentStatus: &structs.AllocDeploymentStatus{
-			Healthy:   pointer.Of(true),
+			Healthy:   new(true),
 			Timestamp: healthy,
 		},
 	}
@@ -5877,7 +5857,7 @@ func TestStateStore_UpdateAllocsFromClient_DeploymentStateMerges(t *testing.T) {
 		JobID:        alloc.JobID,
 		TaskGroup:    alloc.TaskGroup,
 		DeploymentStatus: &structs.AllocDeploymentStatus{
-			Healthy: pointer.Of(true),
+			Healthy: new(true),
 			Canary:  false,
 		},
 	}
@@ -5998,7 +5978,7 @@ func TestStateStore_UpsertAlloc_Alloc(t *testing.T) {
 
 	// Create watchsets so we can test that update fires the watch
 	watches := make([]memdb.WatchSet, 4)
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		watches[i] = memdb.NewWatchSet()
 	}
 	if _, err := state.AllocByID(watches[0], alloc.ID); err != nil {
@@ -6281,7 +6261,7 @@ func TestStateStore_UpdateAlloc_Alloc(t *testing.T) {
 
 	// Create watchsets so we can test that update fires the watch
 	watches := make([]memdb.WatchSet, 4)
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		watches[i] = memdb.NewWatchSet()
 	}
 	if _, err := state.AllocByID(watches[0], alloc2.ID); err != nil {
@@ -6442,10 +6422,10 @@ func TestStateStore_UpdateAllocDesiredTransition(t *testing.T) {
 	require.Nil(state.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
 
 	t1 := &structs.DesiredTransition{
-		Migrate: pointer.Of(true),
+		Migrate: new(true),
 	}
 	t2 := &structs.DesiredTransition{
-		Migrate: pointer.Of(false),
+		Migrate: new(false),
 	}
 	eval := &structs.Evaluation{
 		ID:             uuid.Generate(),
@@ -6907,7 +6887,7 @@ func TestStateStore_AllocsByNode(t *testing.T) {
 	state := testStateStore(t)
 	var allocs []*structs.Allocation
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		alloc := mock.Alloc()
 		alloc.NodeID = "foo"
 		allocs = append(allocs, alloc)
@@ -6946,7 +6926,7 @@ func TestStateStore_AllocsByNodeTerminal(t *testing.T) {
 	state := testStateStore(t)
 	var allocs, term, nonterm []*structs.Allocation
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.NodeID = "foo"
 		if i%2 == 0 {
@@ -7005,7 +6985,7 @@ func TestStateStore_AllocsByJob(t *testing.T) {
 	state := testStateStore(t)
 	var allocs []*structs.Allocation
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		alloc := mock.Alloc()
 		alloc.JobID = "foo"
 		allocs = append(allocs, alloc)
@@ -7048,7 +7028,7 @@ func TestStateStore_AllocsForRegisteredJob(t *testing.T) {
 	job := mock.Job()
 	job.ID = "foo"
 	state.UpsertJob(structs.MsgTypeTestSetup, 100, nil, job)
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -7066,7 +7046,7 @@ func TestStateStore_AllocsForRegisteredJob(t *testing.T) {
 	job1.ID = "foo"
 	job1.CreateIndex = 50
 	state.UpsertJob(structs.MsgTypeTestSetup, 300, nil, job1)
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		alloc := mock.Alloc()
 		alloc.Job = job1
 		alloc.JobID = job1.ID
@@ -7120,7 +7100,7 @@ func TestStateStore_AllocsByIDPrefix(t *testing.T) {
 		"abbbbbbb-7bfb-395d-eb95-0685af2176b2",
 		"bbbbbbbb-7bfb-395d-eb95-0685af2176b2",
 	}
-	for i := 0; i < 9; i++ {
+	for i := range 9 {
 		alloc := mock.Alloc()
 		alloc.ID = ids[i]
 		allocs = append(allocs, alloc)
@@ -7261,7 +7241,7 @@ func TestStateStore_Allocs(t *testing.T) {
 	state := testStateStore(t)
 	var allocs []*structs.Allocation
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		alloc := mock.Alloc()
 		allocs = append(allocs, alloc)
 	}
@@ -7308,7 +7288,7 @@ func TestStateStore_Allocs_PrevAlloc(t *testing.T) {
 	var allocs []*structs.Allocation
 
 	require := require.New(t)
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		alloc := mock.Alloc()
 		allocs = append(allocs, alloc)
 	}
@@ -8102,10 +8082,8 @@ func TestStateStore_UpsertDeploymentPromotion_Nonexistent(t *testing.T) {
 
 	// Promote the nonexistent deployment
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: uuid.Generate(),
-			All:          true,
-		},
+		DeploymentID: uuid.Generate(),
+		All:          true,
 	}
 	err := state.UpdateDeploymentPromotion(structs.MsgTypeTestSetup, 2, req)
 	if err == nil || !strings.Contains(err.Error(), "does not exist") {
@@ -8129,10 +8107,8 @@ func TestStateStore_UpsertDeploymentPromotion_Terminal(t *testing.T) {
 
 	// Promote the deployment
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: d.ID,
-			All:          true,
-		},
+		DeploymentID: d.ID,
+		All:          true,
 	}
 	err := state.UpdateDeploymentPromotion(structs.MsgTypeTestSetup, 2, req)
 	if err == nil || !strings.Contains(err.Error(), "has terminal status") {
@@ -8172,17 +8148,15 @@ func TestStateStore_UpsertDeploymentPromotion_Unhealthy(t *testing.T) {
 	c3.JobID = j.ID
 	c3.DeploymentID = d.ID
 	c3.DesiredStatus = structs.AllocDesiredStatusStop
-	c3.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: pointer.Of(true)}
+	c3.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: new(true)}
 	d.TaskGroups[c3.TaskGroup].PlacedCanaries = append(d.TaskGroups[c3.TaskGroup].PlacedCanaries, c3.ID)
 
 	require.Nil(state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{c1, c2, c3}))
 
 	// Promote the canaries
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: d.ID,
-			All:          true,
-		},
+		DeploymentID: d.ID,
+		All:          true,
 	}
 	err := state.UpdateDeploymentPromotion(structs.MsgTypeTestSetup, 4, req)
 	require.NotNil(err)
@@ -8208,10 +8182,8 @@ func TestStateStore_UpsertDeploymentPromotion_NoCanaries(t *testing.T) {
 
 	// Promote the canaries
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: d.ID,
-			All:          true,
-		},
+		DeploymentID: d.ID,
+		All:          true,
 	}
 	err := state.UpdateDeploymentPromotion(structs.MsgTypeTestSetup, 4, req)
 	require.NotNil(err)
@@ -8258,7 +8230,7 @@ func TestStateStore_UpsertDeploymentPromotion_All(t *testing.T) {
 	c1.DeploymentID = d.ID
 	d.TaskGroups[c1.TaskGroup].PlacedCanaries = append(d.TaskGroups[c1.TaskGroup].PlacedCanaries, c1.ID)
 	c1.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 	c2 := mock.Alloc()
 	c2.JobID = j.ID
@@ -8266,7 +8238,7 @@ func TestStateStore_UpsertDeploymentPromotion_All(t *testing.T) {
 	d.TaskGroups[c2.TaskGroup].PlacedCanaries = append(d.TaskGroups[c2.TaskGroup].PlacedCanaries, c2.ID)
 	c2.TaskGroup = tg2.Name
 	c2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 
 	if err := state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{c1, c2}); err != nil {
@@ -8278,11 +8250,9 @@ func TestStateStore_UpsertDeploymentPromotion_All(t *testing.T) {
 
 	// Promote the canaries
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: d.ID,
-			All:          true,
-		},
-		Eval: e,
+		DeploymentID: d.ID,
+		All:          true,
+		Eval:         e,
 	}
 	err := state.UpdateDeploymentPromotion(structs.MsgTypeTestSetup, 4, req)
 	if err != nil {
@@ -8353,7 +8323,7 @@ func TestStateStore_UpsertDeploymentPromotion_Subset(t *testing.T) {
 	c1.DeploymentID = d.ID
 	d.TaskGroups[c1.TaskGroup].PlacedCanaries = append(d.TaskGroups[c1.TaskGroup].PlacedCanaries, c1.ID)
 	c1.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 		Canary:  true,
 	}
 
@@ -8364,7 +8334,7 @@ func TestStateStore_UpsertDeploymentPromotion_Subset(t *testing.T) {
 	d.TaskGroups[c2.TaskGroup].PlacedCanaries = append(d.TaskGroups[c2.TaskGroup].PlacedCanaries, c2.ID)
 	c2.TaskGroup = tg2.Name
 	c2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 		Canary:  true,
 	}
 
@@ -8373,7 +8343,7 @@ func TestStateStore_UpsertDeploymentPromotion_Subset(t *testing.T) {
 	c3.DeploymentID = d.ID
 	d.TaskGroups[c3.TaskGroup].PlacedCanaries = append(d.TaskGroups[c3.TaskGroup].PlacedCanaries, c3.ID)
 	c3.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(false),
+		Healthy: new(false),
 		Canary:  true,
 	}
 
@@ -8384,11 +8354,9 @@ func TestStateStore_UpsertDeploymentPromotion_Subset(t *testing.T) {
 
 	// Promote the canaries
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: d.ID,
-			Groups:       []string{"web"},
-		},
-		Eval: e,
+		DeploymentID: d.ID,
+		Groups:       []string{"web"},
+		Eval:         e,
 	}
 	require.Nil(state.UpdateDeploymentPromotion(structs.MsgTypeTestSetup, 4, req))
 
@@ -8428,10 +8396,8 @@ func TestStateStore_UpsertDeploymentAllocHealth_Nonexistent(t *testing.T) {
 
 	// Set health against the nonexistent deployment
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:         uuid.Generate(),
-			HealthyAllocationIDs: []string{uuid.Generate()},
-		},
+		DeploymentID:         uuid.Generate(),
+		HealthyAllocationIDs: []string{uuid.Generate()},
 	}
 	err := state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, 2, req)
 	if err == nil || !strings.Contains(err.Error(), "does not exist") {
@@ -8455,10 +8421,8 @@ func TestStateStore_UpsertDeploymentAllocHealth_Terminal(t *testing.T) {
 
 	// Set health against the terminal deployment
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:         d.ID,
-			HealthyAllocationIDs: []string{uuid.Generate()},
-		},
+		DeploymentID:         d.ID,
+		HealthyAllocationIDs: []string{uuid.Generate()},
 	}
 	err := state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, 2, req)
 	if err == nil || !strings.Contains(err.Error(), "has terminal status") {
@@ -8480,10 +8444,8 @@ func TestStateStore_UpsertDeploymentAllocHealth_BadAlloc_Nonexistent(t *testing.
 
 	// Set health against the terminal deployment
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:         d.ID,
-			HealthyAllocationIDs: []string{uuid.Generate()},
-		},
+		DeploymentID:         d.ID,
+		HealthyAllocationIDs: []string{uuid.Generate()},
 	}
 	err := state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, 2, req)
 	if err == nil || !strings.Contains(err.Error(), "unknown alloc") {
@@ -8510,7 +8472,7 @@ func TestStateStore_UpsertDeploymentAlloc_Canaries(t *testing.T) {
 	a.JobID = job.ID
 	a.DeploymentID = d1.ID
 	a.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(false),
+		Healthy: new(false),
 		Canary:  true,
 	}
 	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 4, []*structs.Allocation{a}))
@@ -8528,7 +8490,7 @@ func TestStateStore_UpsertDeploymentAlloc_Canaries(t *testing.T) {
 	b.JobID = job.ID
 	b.DeploymentID = d1.ID
 	b.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(false),
+		Healthy: new(false),
 		Canary:  false,
 	}
 	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 4, []*structs.Allocation{b}))
@@ -8549,7 +8511,7 @@ func TestStateStore_UpsertDeploymentAlloc_Canaries(t *testing.T) {
 	c.JobID = job.ID
 	c.DeploymentID = d2.ID
 	c.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(false),
+		Healthy: new(false),
 		Canary:  true,
 	}
 	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 6, []*structs.Allocation{c}))
@@ -8580,7 +8542,7 @@ func TestStateStore_UpsertDeploymentAlloc_NoCanaries(t *testing.T) {
 	a.JobID = job.ID
 	a.DeploymentID = d1.ID
 	a.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 		Canary:  false,
 	}
 	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 4, []*structs.Allocation{a}))
@@ -8620,10 +8582,8 @@ func TestStateStore_UpsertDeploymentAllocHealth_BadAlloc_MismatchDeployment(t *t
 
 	// Set health against the terminal deployment
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:         d2.ID,
-			HealthyAllocationIDs: []string{a.ID},
-		},
+		DeploymentID:         d2.ID,
+		HealthyAllocationIDs: []string{a.ID},
 	}
 	err := state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, 4, req)
 	if err == nil || !strings.Contains(err.Error(), "not part of deployment") {
@@ -8672,15 +8632,13 @@ func TestStateStore_UpsertDeploymentAllocHealth(t *testing.T) {
 
 	// Set health against the deployment
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:           d.ID,
-			HealthyAllocationIDs:   []string{a1.ID},
-			UnhealthyAllocationIDs: []string{a2.ID},
-		},
-		Job:              j,
-		Eval:             e,
-		DeploymentUpdate: u,
-		Timestamp:        ts,
+		DeploymentID:           d.ID,
+		HealthyAllocationIDs:   []string{a1.ID},
+		UnhealthyAllocationIDs: []string{a2.ID},
+		Job:                    j,
+		Eval:                   e,
+		DeploymentUpdate:       u,
+		Timestamp:              ts,
 	}
 	err := state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, 3, req)
 	if err != nil {
@@ -8885,14 +8843,14 @@ func TestStateStore_VaultAccessorsByAlloc(t *testing.T) {
 	var accessors []*structs.VaultAccessor
 	var expected []*structs.VaultAccessor
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		accessor := mock.VaultAccessor()
 		accessor.AllocID = alloc.ID
 		expected = append(expected, accessor)
 		accessors = append(accessors, accessor)
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		accessor := mock.VaultAccessor()
 		accessors = append(accessors, accessor)
 	}
@@ -8933,14 +8891,14 @@ func TestStateStore_VaultAccessorsByNode(t *testing.T) {
 	var accessors []*structs.VaultAccessor
 	var expected []*structs.VaultAccessor
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		accessor := mock.VaultAccessor()
 		accessor.NodeID = node.ID
 		expected = append(expected, accessor)
 		accessors = append(accessors, accessor)
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		accessor := mock.VaultAccessor()
 		accessors = append(accessors, accessor)
 	}
@@ -9076,14 +9034,14 @@ func TestStateStore_SITokenAccessorsByAlloc(t *testing.T) {
 	var accessors []*structs.SITokenAccessor
 	var expected []*structs.SITokenAccessor
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		accessor := mock.SITokenAccessor()
 		accessor.AllocID = alloc.ID
 		expected = append(expected, accessor)
 		accessors = append(accessors, accessor)
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		accessor := mock.SITokenAccessor()
 		accessor.AllocID = uuid.Generate() // does not belong to alloc
 		accessors = append(accessors, accessor)
@@ -9115,14 +9073,14 @@ func TestStateStore_SITokenAccessorsByNode(t *testing.T) {
 	var expected []*structs.SITokenAccessor
 	var err error
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		accessor := mock.SITokenAccessor()
 		accessor.NodeID = node.ID
 		expected = append(expected, accessor)
 		accessors = append(accessors, accessor)
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		accessor := mock.SITokenAccessor()
 		accessor.NodeID = uuid.Generate() // does not belong to node
 		accessors = append(accessors, accessor)
@@ -9873,9 +9831,7 @@ func TestStateStore_UpsertScalingPolicy(t *testing.T) {
 
 	// Check that we can add policy with same target but different type
 	policy3 := mock.ScalingPolicy()
-	for k, v := range policy2.Target {
-		policy3.Target[k] = v
-	}
+	maps.Copy(policy3.Target, policy2.Target)
 
 	err = state.UpsertScalingPolicies(1000, []*structs.ScalingPolicy{policy3})
 	require.NoError(err)
@@ -10573,9 +10529,7 @@ func TestStateStore_ScalingPolicyByTargetAndType(t *testing.T) {
 	// Same target, different type
 	policyB := mock.ScalingPolicy()
 	policyC := mock.ScalingPolicy()
-	for k, v := range policyB.Target {
-		policyC.Target[k] = v
-	}
+	maps.Copy(policyC.Target, policyB.Target)
 	policyC.Type = "other-type"
 
 	// Create the policies
@@ -10611,7 +10565,7 @@ func TestStateStore_UpsertScalingEvent(t *testing.T) {
 	job := mock.Job()
 	groupName := job.TaskGroups[0].Name
 
-	newEvent := structs.NewScalingEvent("message 1").SetMeta(map[string]interface{}{
+	newEvent := structs.NewScalingEvent("message 1").SetMeta(map[string]any{
 		"a": 1,
 	})
 
@@ -10684,7 +10638,7 @@ func TestStateStore_UpsertScalingEvent_LimitAndOrder(t *testing.T) {
 
 	index := uint64(1000)
 	for i := 1; i <= structs.JobTrackedScalingEvents+10; i++ {
-		newEvent := structs.NewScalingEvent("").SetMeta(map[string]interface{}{
+		newEvent := structs.NewScalingEvent("").SetMeta(map[string]any{
 			"i":     i,
 			"group": group1,
 		})
@@ -10697,7 +10651,7 @@ func TestStateStore_UpsertScalingEvent_LimitAndOrder(t *testing.T) {
 		index++
 		require.NoError(err)
 
-		newEvent = structs.NewScalingEvent("").SetMeta(map[string]interface{}{
+		newEvent = structs.NewScalingEvent("").SetMeta(map[string]any{
 			"i":     i,
 			"group": group2,
 		})
@@ -10747,7 +10701,7 @@ func TestStateStore_RootKeyMetaData_CRUD(t *testing.T) {
 
 	// create 3 default keys, one of which is active
 	keyIDs := []string{}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		key := structs.NewRootKeyMeta()
 		keyIDs = append(keyIDs, key.KeyID)
 		if i == 0 {

@@ -83,7 +83,7 @@ jobs:
             ui/tests/e2e/package-lock.json
       - name: Scan reachable Go vulnerabilities
         run: |
-          make templ-deps templ-generate
+          make templ-generate
           go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
           govulncheck ./...
       - name: Gate gosec findings in the whole repository
@@ -125,7 +125,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Generate Wander UI
         run: |
-          make templ-deps ui-generate
+          make ui-generate
           make -C ui install-tailwind build-css
       - name: Test embedded Wander UI
         working-directory: ui/tests/e2e
@@ -203,8 +203,8 @@ jobs:
           make templ-generate
           make -C ui install-tailwind build-css
           make dev
-          hc-install install -version ${{env.VAULT_VERSION}} -path "$(go env GOPATH)/bin" vault
-          hc-install install -version ${{env.CONSUL_VERSION}} -path "$(go env GOPATH)/bin" consul
+          go tool -modfile=tools/go.mod hc-install install -version ${{env.VAULT_VERSION}} -path "$(go env GOPATH)/bin" vault
+          go tool -modfile=tools/go.mod hc-install install -version ${{env.CONSUL_VERSION}} -path "$(go env GOPATH)/bin" consul
           sudo sed -i 's!Defaults!#Defaults!g' /etc/sudoers
           sudo -E env "PATH=$PATH" "GOTEST_GROUP=$GOTEST_GROUP" make test-wander
 permissions:

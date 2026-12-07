@@ -323,10 +323,8 @@ func TestLeader_PeriodicDispatcher_Restore_Adds(t *testing.T) {
 	parameterizedPeriodic.ParameterizedJob = &structs.ParameterizedJobConfig{}
 	for _, job := range []*structs.Job{nonPeriodic, periodic, parameterizedPeriodic} {
 		req := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Namespace: job.Namespace,
 		}
 		_, _, err := leader.raftApply(structs.JobRegisterRequestType, req)
 		if err != nil {
@@ -397,10 +395,8 @@ func TestLeader_PeriodicDispatcher_Restore_NoEvals(t *testing.T) {
 	launch := time.Now().Add(1 * time.Second)
 	job := testPeriodicJob(launch)
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	_, _, err := s1.raftApply(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -480,10 +476,8 @@ func TestLeader_PeriodicDispatcher_Restore_Evals(t *testing.T) {
 	future := now.Add(10 * time.Second)
 	job := testPeriodicJob(past, now, future)
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	_, _, err := s1.raftApply(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -552,10 +546,8 @@ func TestLeader_PeriodicDispatcher_No_Overlaps_No_Running_Job(t *testing.T) {
 
 	job := testPeriodicJob_OverlapEnabled(past, now, future)
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	_, _, err := s1.raftApply(structs.JobRegisterRequestType, req)
 	must.NoError(t, err)
@@ -616,10 +608,8 @@ func TestLeader_PeriodicDispatcher_No_Overlaps_Running_Job(t *testing.T) {
 
 	job := testPeriodicJob_OverlapEnabled(past, now, future)
 	req := structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Namespace: job.Namespace,
 	}
 	_, _, err := s1.raftApply(structs.JobRegisterRequestType, req)
 	must.NoError(t, err)
@@ -919,7 +909,7 @@ func TestLeader_ClusterID_upgradePath(t *testing.T) {
 	TestJoin(t, servers[0].s, servers[1].s, servers[2].s)
 
 	// Wait for servers to settle
-	for i := 0; i < len(servers); i++ {
+	for i := range servers {
 		testutil.WaitForLeader(t, servers[i].s.RPC)
 	}
 
@@ -1008,7 +998,7 @@ func TestLeader_ClusterID_noUpgrade(t *testing.T) {
 	TestJoin(t, servers[0], servers[1], servers[2])
 
 	// Wait for servers to settle
-	for i := 0; i < len(servers); i++ {
+	for i := range servers {
 		testutil.WaitForLeader(t, servers[i].RPC)
 	}
 

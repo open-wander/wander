@@ -10,6 +10,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	memdb "github.com/hashicorp/go-memdb"
@@ -18,7 +19,6 @@ import (
 	"github.com/hashicorp/serf/serf"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
-	"golang.org/x/exp/slices"
 )
 
 const (
@@ -226,10 +226,7 @@ func partitionAll(size int, xs []string) [][]string {
 	out := [][]string{}
 
 	for i := 0; i < len(xs); i += size {
-		j := i + size
-		if j > len(xs) {
-			j = len(xs)
-		}
+		j := min(i+size, len(xs))
 		out = append(out, xs[i:j])
 	}
 

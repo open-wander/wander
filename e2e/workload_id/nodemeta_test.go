@@ -10,7 +10,6 @@ import (
 
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/e2e/e2eutil"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/jobspec2"
 	"github.com/shoenig/test/must"
@@ -72,7 +71,7 @@ func testDynamicNodeMetadata(t *testing.T) {
 		Strict: true,
 	})
 	must.NoError(t, err)
-	job.ID = pointer.Of(jobID)
+	job.ID = new(jobID)
 
 	// Setup ACLs
 	for _, task := range job.TaskGroups[0].Tasks {
@@ -94,8 +93,8 @@ func testDynamicNodeMetadata(t *testing.T) {
 	req := &api.NodeMetaApplyRequest{
 		NodeID: node.ID,
 		Meta: map[string]*string{
-			keyFoo:   pointer.Of("bar"),
-			keyEmpty: pointer.Of(""),
+			keyFoo:   new("bar"),
+			keyEmpty: new(""),
 			keyUnset: nil,
 		},
 	}

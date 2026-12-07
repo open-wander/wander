@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -208,7 +209,7 @@ func (a *ACL) ListPolicies(args *structs.ACLPolicyListRequest, reply *structs.AC
 		}
 
 		// Add the token policies which are directly referenced into the set.
-		tokenPolicyNames.InsertAll(token.Policies)
+		tokenPolicyNames.InsertSlice(token.Policies)
 	}
 
 	// Setup the blocking query
@@ -302,7 +303,7 @@ func (a *ACL) GetPolicy(args *structs.ACLPolicySpecificRequest, reply *structs.S
 		}
 
 		// Add the token policies which are directly referenced into the set.
-		tokenPolicyNames.InsertAll(token.Policies)
+		tokenPolicyNames.InsertSlice(token.Policies)
 
 		if !tokenPolicyNames.Contains(args.Name) {
 			return structs.ErrPermissionDenied
@@ -387,7 +388,7 @@ func (a *ACL) GetPolicies(args *structs.ACLPolicySetRequest, reply *structs.ACLP
 	}
 
 	// Add the token policies which are directly referenced into the set.
-	tokenPolicyNames.InsertAll(token.Policies)
+	tokenPolicyNames.InsertSlice(token.Policies)
 
 	// Setup the blocking query
 	opts := blockingOptions{
@@ -569,7 +570,7 @@ func (a *ACL) fileBootstrapResetIndex() uint64 {
 	// Read the file
 	raw, err := os.ReadFile(path) // #nosec G304 -- path is the operator data directory plus a fixed name
 	if err != nil {
-		if !os.IsNotExist(err) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			a.logger.Error("failed to read bootstrap file", "path", path, "error", err)
 		}
 		return 0
@@ -906,7 +907,7 @@ func (a *ACL) ListTokens(args *structs.ACLTokenListRequest, reply *structs.ACLTo
 
 			var tokens []*structs.ACLTokenListStub
 			paginator, err := paginator.NewPaginator(iter, tokenizer, nil, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					token := raw.(*structs.ACLToken)
 					tokens = append(tokens, token.Stub())
 					return nil
@@ -2731,12 +2732,12 @@ func (a *ACL) OIDCCompleteAuth(
 		return errors.New("exchanged token is not valid; potentially expired or empty")
 	}
 
-	var idTokenClaims map[string]interface{}
+	var idTokenClaims map[string]any
 	if err := oidcToken.IDToken().Claims(&idTokenClaims); err != nil {
 		return fmt.Errorf("failed to retrieve the ID token claims: %v", err)
 	}
 
-	var userClaims map[string]interface{}
+	var userClaims map[string]any
 	if userTokenSource := oidcToken.StaticTokenSource(); userTokenSource != nil {
 		if err := oidcProvider.UserInfo(ctx, userTokenSource, idTokenClaims["sub"].(string), &userClaims); err != nil {
 			return fmt.Errorf("failed to retrieve the user info claims: %v", err)
@@ -2784,11 +2785,9 @@ func (a *ACL) OIDCCompleteAuth(
 	}
 
 	tokenUpsertRequest := structs.ACLTokenUpsertRequest{
-		Tokens: []*structs.ACLToken{&token},
-		WriteRequest: structs.WriteRequest{
-			Region:    a.srv.Region(),
-			AuthToken: a.srv.getLeaderAcl(),
-		},
+		Tokens:    []*structs.ACLToken{&token},
+		Region:    a.srv.Region(),
+		AuthToken: a.srv.getLeaderAcl(),
 	}
 
 	var tokenUpsertReply structs.ACLTokenUpsertResponse
@@ -2873,7 +2872,7 @@ func (a *ACL) Login(args *structs.ACLLoginRequest, reply *structs.ACLLoginRespon
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(aclLoginRequestExpiryTime))
 	defer cancel()
 
-	var claims map[string]interface{}
+	var claims map[string]any
 
 	// Validate the token depending on its method type
 	switch authMethod.Type {
@@ -2932,11 +2931,9 @@ func (a *ACL) Login(args *structs.ACLLoginRequest, reply *structs.ACLLoginRespon
 	}
 
 	tokenUpsertRequest := structs.ACLTokenUpsertRequest{
-		Tokens: []*structs.ACLToken{&token},
-		WriteRequest: structs.WriteRequest{
-			Region:    a.srv.Region(),
-			AuthToken: a.srv.getLeaderAcl(),
-		},
+		Tokens:    []*structs.ACLToken{&token},
+		Region:    a.srv.Region(),
+		AuthToken: a.srv.getLeaderAcl(),
 	}
 
 	var tokenUpsertReply structs.ACLTokenUpsertResponse

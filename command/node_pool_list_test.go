@@ -139,7 +139,7 @@ prod-1  <none>`,
 		t.Run(tc.name, func(t *testing.T) {
 			// Initialize UI and command.
 			ui := cli.NewMockUi()
-			cmd := &NodePoolListCommand{Meta: Meta{Ui: ui}}
+			cmd := &NodePoolListCommand{Ui: ui}
 
 			// Run command.
 			args := []string{"-address", url}

@@ -23,7 +23,7 @@ func TestInitCommand_Implements(t *testing.T) {
 
 func TestInitCommand_Run(t *testing.T) {
 	ui := cli.NewMockUi()
-	cmd := &JobInitCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobInitCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -97,12 +97,12 @@ func TestInitCommand_listTemplates(t *testing.T) {
 
 	ui := cli.NewMockUi()
 
-	jobCmd := &JobInitCommand{Meta: Meta{Ui: ui}}
+	jobCmd := &JobInitCommand{Ui: ui}
 	jobCmd.Run([]string{"-address=" + url, "-list-templates"})
 	expectedOutput := "No variables in nomad/job-templates\n"
 	must.StrContains(t, ui.ErrorWriter.String(), expectedOutput)
 
-	varCmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+	varCmd := &VarPutCommand{Ui: ui}
 	// Set up 3 job template variables
 	for i := 1; i <= 3; i++ {
 		templateName := fmt.Sprintf("template-%d", i)
@@ -111,7 +111,7 @@ func TestInitCommand_listTemplates(t *testing.T) {
 	ui.ErrorWriter.Reset()
 	ui.OutputWriter.Reset()
 
-	jobCmd = &JobInitCommand{Meta: Meta{Ui: ui}}
+	jobCmd = &JobInitCommand{Ui: ui}
 	must.Eq(t, 0, jobCmd.Run([]string{"-address=" + url, "-list-templates"}))
 	expectedOutput = "Use nomad job init -template=<template> with any of the following:\n  template-1\n  template-2\n  template-3\n"
 	must.StrContains(t, ui.OutputWriter.String(), expectedOutput)
@@ -122,7 +122,7 @@ func TestInitCommand_fromJobTemplate(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	varCmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+	varCmd := &VarPutCommand{Ui: ui}
 
 	tinyJob := `job "tiny" {
 		group "foo" {
@@ -150,7 +150,7 @@ func TestInitCommand_fromJobTemplate(t *testing.T) {
 		t.Fatalf("err: %s", err)
 	}
 
-	jobCmd := &JobInitCommand{Meta: Meta{Ui: ui}}
+	jobCmd := &JobInitCommand{Ui: ui}
 
 	// Doesn't work if our var lacks a template key
 	must.Eq(t, 1, jobCmd.Run([]string{"-address=" + url, "-template=invalid-template"}))
@@ -169,7 +169,7 @@ func TestInitCommand_fromJobTemplate(t *testing.T) {
 
 func TestInitCommand_customFilename(t *testing.T) {
 	ui := cli.NewMockUi()
-	cmd := &JobInitCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobInitCommand{Ui: ui}
 	filename := "custom.nomad"
 
 	// Ensure we change the cwd back

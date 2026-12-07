@@ -12,7 +12,6 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/command/agent"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/posener/complete"
 )
 
@@ -169,11 +168,11 @@ func (c *JobValidateCommand) Run(args []string) int {
 	}
 
 	if vaultToken != "" {
-		job.VaultToken = pointer.Of(vaultToken)
+		job.VaultToken = new(vaultToken)
 	}
 
 	if vaultNamespace != "" {
-		job.VaultNamespace = pointer.Of(vaultNamespace)
+		job.VaultNamespace = new(vaultNamespace)
 	}
 
 	// Check that the job is valid

@@ -6,6 +6,7 @@ package hostvolume
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -47,9 +48,7 @@ func (s *tombstoneStore) GetHostVolumeTombstones() ([]*hvstate.Tombstone, map[st
 	if errs == nil {
 		errs = map[string]error{}
 	}
-	for k, v := range extra {
-		errs[k] = v
-	}
+	maps.Copy(errs, extra)
 	return ts, errs, gerr
 }
 

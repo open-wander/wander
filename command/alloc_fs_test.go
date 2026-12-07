@@ -25,7 +25,7 @@ func TestFSCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocFSCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocFSCommand{Ui: ui}
 
 	// Fails on lack of job ID
 	code := cmd.Run([]string{"-job"})
@@ -96,7 +96,7 @@ func TestFSCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocFSCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocFSCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()

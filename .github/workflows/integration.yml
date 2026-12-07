@@ -51,9 +51,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
-      - name: Install templ
-        run: make templ-deps
+          go-version-file: '.go-version'
       # Builds the linux binary for this runner's architecture with cgo, then
       # runs the suite against a 3-server, 3-client cluster in Docker.
       - name: Run the cluster tests
@@ -84,9 +82,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
-      - name: Install templ
-        run: make templ-deps
+          go-version-file: '.go-version'
       - name: Run the rolling upgrade test
         run: make integration-upgrade-test
       - name: Upload container logs

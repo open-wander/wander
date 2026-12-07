@@ -9,7 +9,6 @@ import (
 
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper/iterator"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -25,12 +24,12 @@ func TestScheduler_JobRegister_MemoryMaxHonored(t *testing.T) {
 
 	poolWithMemOversub := mock.NodePool()
 	poolWithMemOversub.SchedulerConfiguration = &structs.NodePoolSchedulerConfiguration{
-		MemoryOversubscriptionEnabled: pointer.Of(true),
+		MemoryOversubscriptionEnabled: new(true),
 	}
 
 	poolNoMemOversub := mock.NodePool()
 	poolNoMemOversub.SchedulerConfiguration = &structs.NodePoolSchedulerConfiguration{
-		MemoryOversubscriptionEnabled: pointer.Of(false),
+		MemoryOversubscriptionEnabled: new(false),
 	}
 
 	cases := []struct {
@@ -125,7 +124,7 @@ func TestScheduler_JobRegister_MemoryMaxHonored(t *testing.T) {
 				h.State.UpsertNodePools(structs.MsgTypeTestSetup, h.NextIndex(), nodePools)
 
 				// Create some nodes.
-				for i := 0; i < 3; i++ {
+				for range 3 {
 					node := mock.Node()
 					node.NodePool = c.nodePool
 					must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))

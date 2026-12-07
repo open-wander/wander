@@ -31,7 +31,7 @@ func hostVolumeRunAlloc() *structs.Allocation {
 		"data": {Name: "data", Type: structs.VolumeTypeHost, Source: "data-a"},
 	}
 	tg.Tasks[0].Driver = "mock_driver"
-	tg.Tasks[0].Config = map[string]interface{}{"run_for": "1m"}
+	tg.Tasks[0].Config = map[string]any{"run_for": "1m"}
 	tg.Tasks[0].VolumeMounts = nil
 	return alloc
 }

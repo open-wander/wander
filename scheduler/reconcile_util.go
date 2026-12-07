@@ -11,6 +11,7 @@ package scheduler
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -196,9 +197,7 @@ func (a allocSet) union(others ...allocSet) allocSet {
 	order = append(order, others...)
 
 	for _, set := range order {
-		for k, v := range set {
-			union[k] = v
-		}
+		maps.Copy(union, set)
 	}
 
 	return union

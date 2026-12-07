@@ -125,7 +125,7 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 				"migrating1": {
 					ID:                "migrating1",
 					ClientStatus:      structs.AllocClientStatusRunning,
-					DesiredTransition: structs.DesiredTransition{Migrate: pointer.Of(true)},
+					DesiredTransition: structs.DesiredTransition{Migrate: new(true)},
 					Job:               testJob,
 					NodeID:            "draining",
 				},
@@ -133,7 +133,7 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 				"migrating2": {
 					ID:                "migrating2",
 					ClientStatus:      structs.AllocClientStatusRunning,
-					DesiredTransition: structs.DesiredTransition{Migrate: pointer.Of(true)},
+					DesiredTransition: structs.DesiredTransition{Migrate: new(true)},
 					Job:               testJob,
 					NodeID:            "nil",
 				},
@@ -172,7 +172,7 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 				"migrating1": {
 					ID:                "migrating1",
 					ClientStatus:      structs.AllocClientStatusRunning,
-					DesiredTransition: structs.DesiredTransition{Migrate: pointer.Of(true)},
+					DesiredTransition: structs.DesiredTransition{Migrate: new(true)},
 					Job:               testJob,
 					NodeID:            "draining",
 				},
@@ -180,7 +180,7 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 				"migrating2": {
 					ID:                "migrating2",
 					ClientStatus:      structs.AllocClientStatusRunning,
-					DesiredTransition: structs.DesiredTransition{Migrate: pointer.Of(true)},
+					DesiredTransition: structs.DesiredTransition{Migrate: new(true)},
 					Job:               testJob,
 					NodeID:            "nil",
 				},

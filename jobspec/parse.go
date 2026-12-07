@@ -106,7 +106,7 @@ func parseReschedulePolicy(final **api.ReschedulePolicy, list *ast.ObjectList) e
 		return err
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, obj.Val); err != nil {
 		return err
 	}
@@ -146,7 +146,7 @@ func parseConstraints(result *[]*api.Constraint, list *ast.ObjectList) error {
 			return err
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, o.Val); err != nil {
 			return err
 		}
@@ -236,7 +236,7 @@ func parseAffinities(result *[]*api.Affinity, list *ast.ObjectList) error {
 			return err
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, o.Val); err != nil {
 			return err
 		}
@@ -321,7 +321,7 @@ func parseSpread(result *[]*api.Spread, list *ast.ObjectList) error {
 			return fmt.Errorf("spread should be an object")
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, o.Val); err != nil {
 			return err
 		}
@@ -376,7 +376,7 @@ func parseSpreadTarget(result *[]*api.SpreadTarget, list *ast.ObjectList) error 
 			return multierror.Prefix(err, fmt.Sprintf("'%s' ->", n))
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, item.Val); err != nil {
 			return err
 		}
@@ -394,7 +394,7 @@ func parseSpreadTarget(result *[]*api.SpreadTarget, list *ast.ObjectList) error 
 
 // parseBool takes an interface value and tries to convert it to a boolean and
 // returns an error if the type can't be converted.
-func parseBool(value interface{}) (bool, error) {
+func parseBool(value any) (bool, error) {
 	var enabled bool
 	var err error
 	switch data := value.(type) {
@@ -418,7 +418,7 @@ func parseUpdate(result **api.UpdateStrategy, list *ast.ObjectList) error {
 	// Get our resource object
 	o := list.Items[0]
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return err
 	}
@@ -459,7 +459,7 @@ func parseMigrate(result **api.MigrateStrategy, list *ast.ObjectList) error {
 	// Get our resource object
 	o := list.Items[0]
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return err
 	}
@@ -519,7 +519,7 @@ func parseVault(result *api.Vault, list *ast.ObjectList) error {
 		return multierror.Prefix(err, "vault ->")
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return err
 	}

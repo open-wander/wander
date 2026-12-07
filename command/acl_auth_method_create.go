@@ -7,13 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/api"
 	"github.com/posener/complete"
-	"golang.org/x/exp/slices"
 )
 
 // Ensure ACLAuthMethodCreateCommand satisfies the cli.Command interface.

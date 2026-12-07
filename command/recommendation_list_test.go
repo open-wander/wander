@@ -26,7 +26,7 @@ func TestRecommendationListCommand_Run(t *testing.T) {
 	testutil.WaitForClient(t, srv.Agent.Client().RPC, clientID, srv.Agent.Client().Region())
 
 	ui := cli.NewMockUi()
-	cmd := &RecommendationListCommand{Meta: Meta{Ui: ui}}
+	cmd := &RecommendationListCommand{Ui: ui}
 
 	// Perform an initial list, which should return zero results.
 	code := cmd.Run([]string{"-address=" + url})
@@ -53,7 +53,7 @@ func TestRecommendationListCommand_Run(t *testing.T) {
 		Task:     testJob.TaskGroups[0].Tasks[0].Name,
 		Resource: "CPU",
 		Value:    1050,
-		Meta:     map[string]interface{}{"test-meta-entry": "test-meta-value"},
+		Meta:     map[string]any{"test-meta-entry": "test-meta-value"},
 		Stats:    map[string]float64{"p13": 1.13},
 	}
 	_, _, err = client.Recommendations().Upsert(&rec, nil)

@@ -17,11 +17,13 @@ import (
 	"fmt"
 	"hash"
 	"hash/crc32"
+	"maps"
 	"math"
 	"net"
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,8 +51,6 @@ import (
 	psstructs "github.com/open-wander/wander/plugins/shared/structs"
 	"github.com/ryanuber/go-glob"
 	"golang.org/x/crypto/blake2b"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 var (
@@ -889,7 +889,7 @@ type JobScaleRequest struct {
 	Count   *int64
 	Message string
 	Error   bool
-	Meta    map[string]interface{}
+	Meta    map[string]any
 	// PolicyOverride is set when the user is attempting to override any policies
 	PolicyOverride bool
 	WriteRequest
@@ -2729,7 +2729,7 @@ func (r *Resources) Copy() *Resources {
 	if r.Devices != nil {
 		n := len(r.Devices)
 		newR.Devices = make([]*RequestedDevice, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			newR.Devices[i] = r.Devices[i].Copy()
 		}
 	}
@@ -3249,7 +3249,7 @@ func (n *NodeResources) Copy() *NodeResources {
 	if n.Devices != nil {
 		devices := len(n.Devices)
 		newN.Devices = make([]*NodeDeviceResource, devices)
-		for i := 0; i < devices; i++ {
+		for i := range devices {
 			newN.Devices[i] = n.Devices[i].Copy()
 		}
 	}
@@ -3982,7 +3982,7 @@ func (a *AllocatedTaskResources) Copy() *AllocatedTaskResources {
 	if newA.Devices != nil {
 		n := len(a.Devices)
 		newA.Devices = make([]*AllocatedDeviceResource, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			newA.Devices[i] = a.Devices[i].Copy()
 		}
 	}
@@ -5189,9 +5189,7 @@ func (js *JobSummary) Copy() *JobSummary {
 	newJobSummary := new(JobSummary)
 	*newJobSummary = *js
 	newTGSummary := make(map[string]TaskGroupSummary, len(js.Summary))
-	for k, v := range js.Summary {
-		newTGSummary[k] = v
-	}
+	maps.Copy(newTGSummary, js.Summary)
 	newJobSummary.Summary = newTGSummary
 	newJobSummary.Children = newJobSummary.Children.Copy()
 	return newJobSummary
@@ -5413,9 +5411,7 @@ func (m *Multiregion) Copy() *Multiregion {
 			Meta:        map[string]string{},
 		}
 		copyRegion.Datacenters = append(copyRegion.Datacenters, region.Datacenters...)
-		for k, v := range region.Meta {
-			copyRegion.Meta[k] = v
-		}
+		maps.Copy(copyRegion.Meta, region.Meta)
 		copy.Regions = append(copy.Regions, copyRegion)
 	}
 	return copy
@@ -5589,9 +5585,7 @@ func (n *Namespace) Copy() *Namespace {
 	}
 	if n.Meta != nil {
 		nc.Meta = make(map[string]string, len(n.Meta))
-		for k, v := range n.Meta {
-			nc.Meta[k] = v
-		}
+		maps.Copy(nc.Meta, n.Meta)
 	}
 	copy(nc.Hash, n.Hash)
 	return nc
@@ -6076,7 +6070,7 @@ type ScalingEvent struct {
 	Error bool
 
 	// Meta is a map of metadata returned during a scaling event
-	Meta map[string]interface{}
+	Meta map[string]any
 
 	// EvalID is the ID for an evaluation if one was created as part of a scaling event
 	EvalID *string
@@ -6090,7 +6084,7 @@ func (e *ScalingEvent) SetError(error bool) *ScalingEvent {
 	return e
 }
 
-func (e *ScalingEvent) SetMeta(meta map[string]interface{}) *ScalingEvent {
+func (e *ScalingEvent) SetMeta(meta map[string]any) *ScalingEvent {
 	e.Meta = meta
 	return e
 }
@@ -6122,7 +6116,7 @@ type ScalingPolicy struct {
 	Target map[string]string
 
 	// Policy is an opaque description of the scaling policy, passed to the autoscaler
-	Policy map[string]interface{}
+	Policy map[string]any
 
 	// Min is the minimum allowable scaling count for this target
 	Min int64
@@ -6172,7 +6166,7 @@ func (p *ScalingPolicy) Copy() *ScalingPolicy {
 
 	c := ScalingPolicy{
 		ID:          p.ID,
-		Policy:      opaquePolicyConfig.(map[string]interface{}),
+		Policy:      opaquePolicyConfig.(map[string]any),
 		Enabled:     p.Enabled,
 		Type:        p.Type,
 		Min:         p.Min,
@@ -6181,9 +6175,7 @@ func (p *ScalingPolicy) Copy() *ScalingPolicy {
 		ModifyIndex: p.ModifyIndex,
 	}
 	c.Target = make(map[string]string, len(p.Target))
-	for k, v := range p.Target {
-		c.Target[k] = v
-	}
+	maps.Copy(c.Target, p.Target)
 	return &c
 }
 
@@ -6272,9 +6264,7 @@ func (p *ScalingPolicy) Stub() *ScalingPolicyListStub {
 		CreateIndex: p.CreateIndex,
 		ModifyIndex: p.ModifyIndex,
 	}
-	for k, v := range p.Target {
-		stub.Target[k] = v
-	}
+	maps.Copy(stub.Target, p.Target)
 	return stub
 }
 
@@ -6743,7 +6733,7 @@ func (tg *TaskGroup) Copy() *TaskGroup {
 	if tg.Networks != nil {
 		n := len(tg.Networks)
 		ntg.Networks = make([]*NetworkResource, n)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			ntg.Networks[i] = tg.Networks[i].Copy()
 		}
 	}
@@ -7536,7 +7526,7 @@ type Task struct {
 	User string
 
 	// Config is provided to the driver to initialize
-	Config map[string]interface{}
+	Config map[string]any
 
 	// Map of environment variables to be used by the driver
 	Env map[string]string
@@ -7690,7 +7680,7 @@ func (t *Task) Copy() *Task {
 	if i, err := copystructure.Copy(nt.Config); err != nil {
 		panic(err.Error())
 	} else {
-		nt.Config = i.(map[string]interface{})
+		nt.Config = i.(map[string]any)
 	}
 
 	if t.Templates != nil {
@@ -10199,11 +10189,12 @@ func (d *Deployment) HasAutoPromote() bool {
 }
 
 func (d *Deployment) GoString() string {
-	base := fmt.Sprintf("Deployment ID %q for job %q has status %q (%v):", d.ID, d.JobID, d.Status, d.StatusDescription)
+	var base strings.Builder
+	base.WriteString(fmt.Sprintf("Deployment ID %q for job %q has status %q (%v):", d.ID, d.JobID, d.Status, d.StatusDescription))
 	for group, state := range d.TaskGroups {
-		base += fmt.Sprintf("\nTask Group %q has state:\n%#v", group, state)
+		base.WriteString(fmt.Sprintf("\nTask Group %q has state:\n%#v", group, state))
 	}
-	return base
+	return base.String()
 }
 
 // GetNamespace implements the NamespaceGetter interface, required for pagination.
@@ -10337,8 +10328,8 @@ func (rt *RescheduleTracker) rescheduleInfo(reschedulePolicy *ReschedulePolicy, 
 
 	attempted := 0
 	if rt != nil && attempts > 0 {
-		for j := len(rt.Events) - 1; j >= 0; j-- {
-			lastAttempt := rt.Events[j].RescheduleTime
+		for _, v := range slices.Backward(rt.Events) {
+			lastAttempt := v.RescheduleTime
 			timeDiff := failTime.UTC().UnixNano() - lastAttempt
 			if timeDiff < interval.Nanoseconds() {
 				attempted += 1
@@ -11250,8 +11241,8 @@ func (a *Allocation) NeedsToReconnect() bool {
 
 	// AllocStates are appended to the list and we only need the latest
 	// ClientStatus transition, so traverse from the end until we find one.
-	for i := len(a.AllocStates) - 1; i >= 0; i-- {
-		s := a.AllocStates[i]
+	for _, s := range slices.Backward(a.AllocStates) {
+
 		if s.Field != AllocStateFieldClientStatus {
 			continue
 		}
@@ -11269,10 +11260,8 @@ func (a *Allocation) ToIdentityClaims(job *Job) *IdentityClaims {
 		Namespace:    a.Namespace,
 		JobID:        a.JobID,
 		AllocationID: a.ID,
-		RegisteredClaims: jwt.RegisteredClaims{
-			NotBefore: now,
-			IssuedAt:  now,
-		},
+		NotBefore:    now,
+		IssuedAt:     now,
 	}
 	if job != nil && job.ParentID != "" {
 		claims.JobID = job.ParentID
@@ -11673,7 +11662,7 @@ func (s *NodeScoreMeta) Score() float64 {
 	return s.NormScore
 }
 
-func (s *NodeScoreMeta) Data() interface{} {
+func (s *NodeScoreMeta) Data() any {
 	return s
 }
 
@@ -11802,7 +11791,7 @@ func (a *AllocDeploymentStatus) Copy() *AllocDeploymentStatus {
 	*c = *a
 
 	if a.Healthy != nil {
-		c.Healthy = pointer.Of(*a.Healthy)
+		c.Healthy = new(*a.Healthy)
 	}
 
 	return c
@@ -12156,9 +12145,7 @@ func (e *Evaluation) Copy() *Evaluation {
 	// Copy ClassEligibility
 	if e.ClassEligibility != nil {
 		classes := make(map[string]bool, len(e.ClassEligibility))
-		for class, elig := range e.ClassEligibility {
-			classes[class] = elig
-		}
+		maps.Copy(classes, e.ClassEligibility)
 		ne.ClassEligibility = classes
 	}
 
@@ -12174,9 +12161,7 @@ func (e *Evaluation) Copy() *Evaluation {
 	// Copy queued allocations
 	if e.QueuedAllocations != nil {
 		queuedAllocations := make(map[string]int, len(e.QueuedAllocations))
-		for tg, num := range e.QueuedAllocations {
-			queuedAllocations[tg] = num
-		}
+		maps.Copy(queuedAllocations, e.QueuedAllocations)
 		ne.QueuedAllocations = queuedAllocations
 	}
 
@@ -12369,66 +12354,67 @@ type Plan struct {
 }
 
 func (p *Plan) GoString() string {
-	out := fmt.Sprintf("(eval %s", p.EvalID[:8])
+	var out strings.Builder
+	out.WriteString(fmt.Sprintf("(eval %s", p.EvalID[:8]))
 	if p.Job != nil {
-		out += fmt.Sprintf(", job %s", p.Job.ID)
+		out.WriteString(fmt.Sprintf(", job %s", p.Job.ID))
 	}
 	if p.Deployment != nil {
-		out += fmt.Sprintf(", deploy %s", p.Deployment.ID[:8])
+		out.WriteString(fmt.Sprintf(", deploy %s", p.Deployment.ID[:8]))
 	}
 	if len(p.NodeUpdate) > 0 {
-		out += ", NodeUpdates: "
+		out.WriteString(", NodeUpdates: ")
 		for node, allocs := range p.NodeUpdate {
-			out += fmt.Sprintf("(node[%s]", node[:8])
+			out.WriteString(fmt.Sprintf("(node[%s]", node[:8]))
 			for _, alloc := range allocs {
-				out += fmt.Sprintf(" (%s stop/evict)", alloc.ID[:8])
+				out.WriteString(fmt.Sprintf(" (%s stop/evict)", alloc.ID[:8]))
 			}
-			out += ")"
+			out.WriteString(")")
 		}
 	}
 	if len(p.NodeAllocation) > 0 {
-		out += ", NodeAllocations: "
+		out.WriteString(", NodeAllocations: ")
 		for node, allocs := range p.NodeAllocation {
-			out += fmt.Sprintf("(node[%s]", node[:8])
+			out.WriteString(fmt.Sprintf("(node[%s]", node[:8]))
 			for _, alloc := range allocs {
-				out += fmt.Sprintf(" (%s %s %s)",
+				out.WriteString(fmt.Sprintf(" (%s %s %s)",
 					alloc.ID[:8], alloc.Name, alloc.DesiredStatus,
-				)
+				))
 			}
-			out += ")"
+			out.WriteString(")")
 		}
 	}
 	if len(p.NodePreemptions) > 0 {
-		out += ", NodePreemptions: "
+		out.WriteString(", NodePreemptions: ")
 		for node, allocs := range p.NodePreemptions {
-			out += fmt.Sprintf("(node[%s]", node[:8])
+			out.WriteString(fmt.Sprintf("(node[%s]", node[:8]))
 			for _, alloc := range allocs {
-				out += fmt.Sprintf(" (%s %s %s)",
+				out.WriteString(fmt.Sprintf(" (%s %s %s)",
 					alloc.ID[:8], alloc.Name, alloc.DesiredStatus,
-				)
+				))
 			}
-			out += ")"
+			out.WriteString(")")
 		}
 	}
 	if len(p.DeploymentUpdates) > 0 {
-		out += ", DeploymentUpdates: "
+		out.WriteString(", DeploymentUpdates: ")
 		for _, dupdate := range p.DeploymentUpdates {
-			out += fmt.Sprintf("(%s %s)",
-				dupdate.DeploymentID[:8], dupdate.Status)
+			out.WriteString(fmt.Sprintf("(%s %s)",
+				dupdate.DeploymentID[:8], dupdate.Status))
 		}
 	}
 	if p.Annotations != nil {
-		out += ", Annotations: "
+		out.WriteString(", Annotations: ")
 		for tg, updates := range p.Annotations.DesiredTGUpdates {
-			out += fmt.Sprintf("(update[%s] %v)", tg, updates)
+			out.WriteString(fmt.Sprintf("(update[%s] %v)", tg, updates))
 		}
 		for _, preempted := range p.Annotations.PreemptedAllocs {
-			out += fmt.Sprintf("(preempt %s)", preempted.ID[:8])
+			out.WriteString(fmt.Sprintf("(preempt %s)", preempted.ID[:8]))
 		}
 	}
 
-	out += ")"
-	return out
+	out.WriteString(")")
+	return out.String()
 }
 
 // AppendStoppedAlloc marks an allocation to be stopped. The clientStatus of the
@@ -12663,7 +12649,7 @@ var MsgpackHandle = func() *codec.MsgpackHandle {
 	// Sets the default type for decoding a map into a nil interface{}.
 	// This is necessary in particular because we store the driver configs as a
 	// nil interface{}.
-	h.MapType = reflect.TypeOf(map[string]interface{}(nil))
+	h.MapType = reflect.TypeFor[map[string]any]()
 
 	// only review struct codec tags
 	h.TypeInfos = codec.NewTypeInfos([]string{"codec"})
@@ -12672,12 +12658,12 @@ var MsgpackHandle = func() *codec.MsgpackHandle {
 }()
 
 // Decode is used to decode a MsgPack encoded object
-func Decode(buf []byte, out interface{}) error {
+func Decode(buf []byte, out any) error {
 	return codec.NewDecoder(bytes.NewReader(buf), MsgpackHandle).Decode(out)
 }
 
 // Encode is used to encode a MsgPack object with type prefix
-func Encode(t MessageType, msg interface{}) ([]byte, error) {
+func Encode(t MessageType, msg any) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteByte(uint8(t))
 	err := codec.NewEncoder(&buf, MsgpackHandle).Encode(msg)

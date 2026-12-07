@@ -60,7 +60,7 @@ EVAL:
 	require.Len(t, eval.QueuedAllocations, 1, pretty.Sprint(eval.QueuedAllocations))
 
 	// Assert allocs are running
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		allocs, qmeta, err := evalapi.Allocations(eval.ID, qopts)
 		require.NoError(t, err)
 		require.Len(t, allocs, 1)

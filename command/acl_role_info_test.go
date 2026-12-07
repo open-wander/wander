@@ -32,10 +32,8 @@ func TestACLRoleInfoCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLRoleInfoCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Perform a lookup without specifying an ID.

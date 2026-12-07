@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"time"
 
@@ -137,12 +138,7 @@ func (tc *RescheduleE2ETest) TestRescheduleMaxAttempts(f *framework.F) {
 		e2e.WaitForAllocStatusComparison(
 			func() ([]string, error) { return e2e.AllocStatuses(jobID, ns) },
 			func(got []string) bool {
-				for _, status := range got {
-					if status == "running" {
-						return true
-					}
-				}
-				return false
+				return slices.Contains(got, "running")
 			}, nil,
 		),
 		"should have at least 1 running alloc",
@@ -160,12 +156,7 @@ func (tc *RescheduleE2ETest) TestRescheduleSuccess(f *framework.F) {
 		e2e.WaitForAllocStatusComparison(
 			func() ([]string, error) { return e2e.AllocStatuses(jobID, ns) },
 			func(got []string) bool {
-				for _, status := range got {
-					if status == "running" {
-						return true
-					}
-				}
-				return false
+				return slices.Contains(got, "running")
 			}, nil,
 		),
 		"should have at least 1 running alloc",

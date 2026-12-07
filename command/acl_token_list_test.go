@@ -38,7 +38,7 @@ func TestACLTokenListCommand(t *testing.T) {
 	must.NoError(t, state.UpsertACLTokens(structs.MsgTypeTestSetup, 1000, []*structs.ACLToken{mockToken}))
 
 	ui := cli.NewMockUi()
-	cmd := &ACLTokenListCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLTokenListCommand{Ui: ui, flagAddress: url}
 
 	// Attempt to list tokens without a valid management token
 	invalidToken := mock.ACLToken()

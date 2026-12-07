@@ -659,7 +659,7 @@ func (h vaultDataHeapImp) Swap(i, j int) {
 }
 
 // Part of heap.Interface
-func (h *vaultDataHeapImp) Push(x interface{}) {
+func (h *vaultDataHeapImp) Push(x any) {
 	n := len(*h)
 	entry := x.(*vaultClientHeapEntry)
 	entry.index = n
@@ -667,7 +667,7 @@ func (h *vaultDataHeapImp) Push(x interface{}) {
 }
 
 // Part of heap.Interface
-func (h *vaultDataHeapImp) Pop() interface{} {
+func (h *vaultDataHeapImp) Pop() any {
 	old := *h
 	n := len(old)
 	entry := old[n-1]

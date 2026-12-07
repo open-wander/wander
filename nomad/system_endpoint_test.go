@@ -44,9 +44,7 @@ func TestSystemEndpoint_GarbageCollect(t *testing.T) {
 
 	// Make the GC request
 	req := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "System.GarbageCollect", req, &resp); err != nil {
@@ -84,9 +82,7 @@ func TestSystemEndpoint_GarbageCollect_ACL(t *testing.T) {
 
 	// Make the GC request
 	req := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 
 	// Try without a token and expect failure
@@ -135,9 +131,7 @@ func TestSystemEndpoint_ReconcileSummaries(t *testing.T) {
 
 	// Make the GC request
 	req := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "System.ReconcileJobSummaries", req, &resp); err != nil {
@@ -192,9 +186,7 @@ func TestSystemEndpoint_ReconcileJobSummaries_ACL(t *testing.T) {
 
 	// Make the request
 	req := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 
 	// Try without a token and expect failure

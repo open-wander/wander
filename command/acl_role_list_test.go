@@ -31,10 +31,8 @@ func TestACLRoleListCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLRoleListCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Perform a list straight away without any roles held in state.

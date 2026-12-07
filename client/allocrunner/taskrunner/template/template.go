@@ -26,7 +26,6 @@ import (
 	"github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
 	"github.com/open-wander/wander/client/config"
 	"github.com/open-wander/wander/client/taskenv"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -683,7 +682,7 @@ func parseTemplateConfigs(config *TaskTemplateManagerConfig) (map[*ctconf.Templa
 			}
 
 			ct.Wait = &ctconf.WaitConfig{
-				Enabled: pointer.Of(true),
+				Enabled: new(true),
 				Min:     tmpl.Wait.Min,
 				Max:     tmpl.Wait.Max,
 			}
@@ -797,7 +796,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 		if cc.ConsulConfig.EnableSSL != nil && *cc.ConsulConfig.EnableSSL {
 			verify := cc.ConsulConfig.VerifySSL != nil && *cc.ConsulConfig.VerifySSL
 			conf.Consul.SSL = &ctconf.SSLConfig{
-				Enabled: pointer.Of(true),
+				Enabled: new(true),
 				Verify:  &verify,
 				Cert:    &cc.ConsulConfig.CertFile,
 				Key:     &cc.ConsulConfig.KeyFile,
@@ -812,7 +811,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 			}
 
 			conf.Consul.Auth = &ctconf.AuthConfig{
-				Enabled:  pointer.Of(true),
+				Enabled:  new(true),
 				Username: &parts[0],
 				Password: &parts[1],
 			}
@@ -841,7 +840,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 	// Set up the Vault config
 	// Always set these to ensure nothing is picked up from the environment
 	emptyStr := ""
-	conf.Vault.RenewToken = pointer.Of(false)
+	conf.Vault.RenewToken = new(false)
 	conf.Vault.Token = &emptyStr
 	if cc.VaultConfig != nil && cc.VaultConfig.IsEnabled() {
 		conf.Vault.Address = &cc.VaultConfig.Addr
@@ -860,7 +859,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 			skipVerify := cc.VaultConfig.TLSSkipVerify != nil && *cc.VaultConfig.TLSSkipVerify
 			verify := !skipVerify
 			conf.Vault.SSL = &ctconf.SSLConfig{
-				Enabled:    pointer.Of(true),
+				Enabled:    new(true),
 				Verify:     &verify,
 				Cert:       &cc.VaultConfig.TLSCertFile,
 				Key:        &cc.VaultConfig.TLSKeyFile,
@@ -870,8 +869,8 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 			}
 		} else {
 			conf.Vault.SSL = &ctconf.SSLConfig{
-				Enabled:    pointer.Of(false),
-				Verify:     pointer.Of(false),
+				Enabled:    new(false),
+				Verify:     new(false),
 				Cert:       &emptyStr,
 				Key:        &emptyStr,
 				CaCert:     &emptyStr,
@@ -934,9 +933,7 @@ func loadTemplateEnv(tmpls []*structs.Template, taskEnv *taskenv.TaskEnv) (map[s
 		if err != nil {
 			return nil, fmt.Errorf("error parsing env template %q: %v", dest, err)
 		}
-		for k, v := range vars {
-			all[k] = v
-		}
+		maps.Copy(all, vars)
 	}
 	return all, nil
 }

@@ -46,10 +46,8 @@ func TestScalingEndpoint_GetPolicy(t *testing.T) {
 
 	// Lookup the first policy and perform assertions.
 	get := &structs.ScalingPolicySpecificRequest{
-		ID: p1.ID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		ID:     p1.ID,
+		Region: "global",
 	}
 	var resp structs.SingleScalingPolicyResponse
 	err := msgpackrpc.CallWithCodec(codec, "Scaling.GetPolicy", get, &resp)
@@ -81,10 +79,8 @@ func TestScalingEndpoint_GetPolicy_ACL(t *testing.T) {
 	state.UpsertScalingPolicies(1000, []*structs.ScalingPolicy{p1, p2})
 
 	get := &structs.ScalingPolicySpecificRequest{
-		ID: p1.ID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		ID:     p1.ID,
+		Region: "global",
 	}
 
 	// lookup without token should fail
@@ -152,10 +148,8 @@ func TestScalingEndpoint_ListPolicies(t *testing.T) {
 	// Lookup the policies
 	var resp structs.ScalingPolicyListResponse
 	err := msgpackrpc.CallWithCodec(codec, "Scaling.ListPolicies", &structs.ScalingPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "default",
-		},
+		Region:    "global",
+		Namespace: "default",
 	}, &resp)
 	require.NoError(t, err)
 	require.Empty(t, resp.Policies)
@@ -214,12 +208,10 @@ func TestScalingEndpoint_ListPolicies(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Label, func(t *testing.T) {
 			get := &structs.ScalingPolicyListRequest{
-				Job:  tc.Job,
-				Type: tc.Type,
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: "default",
-				},
+				Job:       tc.Job,
+				Type:      tc.Type,
+				Region:    "global",
+				Namespace: "default",
 			}
 			var resp structs.ScalingPolicyListResponse
 			err = msgpackrpc.CallWithCodec(codec, "Scaling.ListPolicies", get, &resp)
@@ -248,10 +240,8 @@ func TestScalingEndpoint_ListPolicies_ACL(t *testing.T) {
 	state.UpsertScalingPolicies(1000, []*structs.ScalingPolicy{p1, p2})
 
 	get := &structs.ScalingPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "default",
-		},
+		Region:    "global",
+		Namespace: "default",
 	}
 
 	// lookup without token should fail
@@ -340,11 +330,9 @@ func TestScalingEndpoint_ListPolicies_Blocking(t *testing.T) {
 
 	// Lookup the policy
 	req := &structs.ScalingPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     "default",
-			MinQueryIndex: 150,
-		},
+		Region:        "global",
+		Namespace:     "default",
+		MinQueryIndex: 150,
 	}
 	var resp structs.ScalingPolicyListResponse
 	start := time.Now()

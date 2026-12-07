@@ -74,7 +74,7 @@ func TestDynamicHostVolumeCopyIsolation(t *testing.T) {
 
 func TestDynamicHostVolumeEqualityAndValueCopies(t *testing.T) {
 	volume := syntheticDynamicHostVolume()
-	models := []interface{}{volume, volume.RequestedCapabilities[0], volume.Attachments[0], syntheticDynamicHostVolumeClaim()}
+	models := []any{volume, volume.RequestedCapabilities[0], volume.Attachments[0], syntheticDynamicHostVolumeClaim()}
 	for _, model := range models {
 		value := reflect.ValueOf(model)
 		t.Run(value.Type().Elem().Name(), func(t *testing.T) {
@@ -187,13 +187,13 @@ func TestDynamicHostVolumeCollections(t *testing.T) {
 }
 
 func TestDynamicHostVolumeSerialization(t *testing.T) {
-	roundTrips := map[string]func(interface{}, interface{}){
-		"json": func(source, target interface{}) {
+	roundTrips := map[string]func(any, any){
+		"json": func(source, target any) {
 			data, err := json.Marshal(source)
 			require.NoError(t, err)
 			require.NoError(t, json.Unmarshal(data, target))
 		},
-		"msgpack": func(source, target interface{}) {
+		"msgpack": func(source, target any) {
 			var data []byte
 			require.NoError(t, codec.NewEncoderBytes(&data, MsgpackHandle).Encode(source))
 			require.NoError(t, codec.NewDecoderBytes(data, MsgpackHandle).Decode(target))
@@ -226,10 +226,10 @@ func TestDynamicHostVolumeSerialization(t *testing.T) {
 			roundTrip(volume, &decoded)
 			require.Equal(t, *volume, decoded)
 			var zero DynamicHostVolume
-			roundTrip(map[string]interface{}{}, &zero)
+			roundTrip(map[string]any{}, &zero)
 			require.Equal(t, DynamicHostVolume{}, zero, "missing fields must not introduce defaults")
 			var zeroClaim DynamicHostVolumeClaim
-			roundTrip(map[string]interface{}{}, &zeroClaim)
+			roundTrip(map[string]any{}, &zeroClaim)
 			require.Equal(t, DynamicHostVolumeClaim{}, zeroClaim)
 			for _, empty := range []*DynamicHostVolume{
 				{}, {RequestedCapabilities: []*DynamicHostVolumeCapability{}, Constraints: []*Constraint{},

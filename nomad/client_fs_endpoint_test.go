@@ -48,7 +48,7 @@ func TestClientFS_List_Local(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: structs.DefaultLogConfig(),
@@ -91,8 +91,8 @@ func TestClientFS_List_Local(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &cstructs.FsListRequest{
-		Path:         "/",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Path:   "/",
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -158,13 +158,11 @@ func TestClientFS_List_ACL(t *testing.T) {
 
 			// Make the request
 			req := &cstructs.FsListRequest{
-				AllocID: alloc.ID,
-				Path:    "/",
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-					AuthToken: c.Token,
-				},
+				AllocID:   alloc.ID,
+				Path:      "/",
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
+				AuthToken: c.Token,
 			}
 
 			// Fetch the response
@@ -207,7 +205,7 @@ func TestClientFS_List_Remote(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: structs.DefaultLogConfig(),
@@ -258,9 +256,9 @@ func TestClientFS_List_Remote(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &cstructs.FsListRequest{
-		AllocID:      a.ID,
-		Path:         "/",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: a.ID,
+		Path:    "/",
+		Region:  "global",
 	}
 
 	// Fetch the response
@@ -291,9 +289,9 @@ func TestClientFS_Stat_OldNode(t *testing.T) {
 	require.Nil(state.UpsertAllocs(structs.MsgTypeTestSetup, 1006, []*structs.Allocation{alloc}))
 
 	req := &cstructs.FsStatRequest{
-		AllocID:      alloc.ID,
-		Path:         "/",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: alloc.ID,
+		Path:    "/",
+		Region:  "global",
 	}
 
 	var resp cstructs.FsStatResponse
@@ -324,7 +322,7 @@ func TestClientFS_Stat_Local(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: structs.DefaultLogConfig(),
@@ -367,8 +365,8 @@ func TestClientFS_Stat_Local(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &cstructs.FsStatRequest{
-		Path:         "/",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Path:   "/",
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -434,13 +432,11 @@ func TestClientFS_Stat_ACL(t *testing.T) {
 
 			// Make the request
 			req := &cstructs.FsStatRequest{
-				AllocID: alloc.ID,
-				Path:    "/",
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-					AuthToken: c.Token,
-				},
+				AllocID:   alloc.ID,
+				Path:      "/",
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
+				AuthToken: c.Token,
 			}
 
 			// Fetch the response
@@ -483,7 +479,7 @@ func TestClientFS_Stat_Remote(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for": "2s",
 		},
 		LogConfig: structs.DefaultLogConfig(),
@@ -534,9 +530,9 @@ func TestClientFS_Stat_Remote(t *testing.T) {
 
 	// Make the request without having a node-id
 	req := &cstructs.FsStatRequest{
-		AllocID:      a.ID,
-		Path:         "/",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: a.ID,
+		Path:    "/",
+		Region:  "global",
 	}
 
 	// Fetch the response
@@ -557,8 +553,8 @@ func TestClientFS_Streaming_NoAlloc(t *testing.T) {
 
 	// Make the request with bad allocation id
 	req := &cstructs.FsStreamRequest{
-		AllocID:      uuid.Generate(),
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -665,12 +661,10 @@ func TestClientFS_Streaming_ACL(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			// Make the request with bad allocation id
 			req := &cstructs.FsStreamRequest{
-				AllocID: alloc.ID,
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: c.Token,
-				},
+				AllocID:   alloc.ID,
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: c.Token,
 			}
 
 			// Get the handler
@@ -756,7 +750,7 @@ func TestClientFS_Streaming_Local(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":       "2s",
 			"stdout_string": expected,
 		},
@@ -800,11 +794,11 @@ func TestClientFS_Streaming_Local(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStreamRequest{
-		AllocID:      a.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   a.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -890,7 +884,7 @@ func TestClientFS_Streaming_Local_Follow(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":                "3s",
 			"stdout_string":          expectedBase,
 			"stdout_repeat":          repeat,
@@ -936,12 +930,12 @@ func TestClientFS_Streaming_Local_Follow(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStreamRequest{
-		AllocID:      a.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		Origin:       "start",
-		PlainText:    true,
-		Follow:       true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   a.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		Origin:    "start",
+		PlainText: true,
+		Follow:    true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -1034,7 +1028,7 @@ func TestClientFS_Streaming_Remote_Server(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":       "2s",
 			"stdout_string": expected,
 		},
@@ -1086,11 +1080,11 @@ func TestClientFS_Streaming_Remote_Server(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStreamRequest{
-		AllocID:      a.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   a.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -1181,7 +1175,7 @@ func TestClientFS_Streaming_Remote_Region(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":       "2s",
 			"stdout_string": expected,
 		},
@@ -1230,11 +1224,11 @@ func TestClientFS_Streaming_Remote_Region(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStreamRequest{
-		AllocID:      a.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "two"},
+		AllocID:   a.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "two",
 	}
 
 	// Get the handler
@@ -1306,8 +1300,8 @@ func TestClientFS_Logs_NoAlloc(t *testing.T) {
 
 	// Make the request with bad allocation id
 	req := &cstructs.FsLogsRequest{
-		AllocID:      uuid.Generate(),
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -1386,8 +1380,8 @@ func TestClientFS_Logs_OldNode(t *testing.T) {
 	require.Nil(state.UpsertAllocs(structs.MsgTypeTestSetup, 1006, []*structs.Allocation{alloc}))
 
 	req := &cstructs.FsLogsRequest{
-		AllocID:      alloc.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: alloc.ID,
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -1494,12 +1488,10 @@ func TestClientFS_Logs_ACL(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			// Make the request with bad allocation id
 			req := &cstructs.FsLogsRequest{
-				AllocID: alloc.ID,
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: c.Token,
-				},
+				AllocID:   alloc.ID,
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: c.Token,
 			}
 
 			// Get the handler
@@ -1585,7 +1577,7 @@ func TestClientFS_Logs_Local(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":       "2s",
 			"stdout_string": expected,
 		},
@@ -1629,12 +1621,12 @@ func TestClientFS_Logs_Local(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsLogsRequest{
-		AllocID:      a.ID,
-		Task:         a.Job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   a.ID,
+		Task:      a.Job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -1720,7 +1712,7 @@ func TestClientFS_Logs_Local_Follow(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":                "20s",
 			"stdout_string":          expectedBase,
 			"stdout_repeat":          repeat,
@@ -1766,13 +1758,13 @@ func TestClientFS_Logs_Local_Follow(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsLogsRequest{
-		AllocID:      a.ID,
-		Task:         a.Job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		Follow:       true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   a.ID,
+		Task:      a.Job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Follow:    true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -1865,7 +1857,7 @@ func TestClientFS_Logs_Remote_Server(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":       "2s",
 			"stdout_string": expected,
 		},
@@ -1917,12 +1909,12 @@ func TestClientFS_Logs_Remote_Server(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsLogsRequest{
-		AllocID:      a.ID,
-		Task:         a.Job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   a.ID,
+		Task:      a.Job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -2013,7 +2005,7 @@ func TestClientFS_Logs_Remote_Region(t *testing.T) {
 	a.Job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:   "web",
 		Driver: "mock_driver",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"run_for":       "2s",
 			"stdout_string": expected,
 		},
@@ -2062,12 +2054,12 @@ func TestClientFS_Logs_Remote_Region(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsLogsRequest{
-		AllocID:      a.ID,
-		Task:         a.Job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "two"},
+		AllocID:   a.ID,
+		Task:      a.Job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "two",
 	}
 
 	// Get the handler

@@ -38,7 +38,7 @@ func hostVolumeAlloc(restart *structs.RestartPolicy) *structs.Allocation {
 	}
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{"run_for": "1m"}
+	task.Config = map[string]any{"run_for": "1m"}
 	task.VolumeMounts = nil
 	return alloc
 }

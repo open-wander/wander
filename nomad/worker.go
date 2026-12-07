@@ -55,7 +55,7 @@ const (
 
 type WorkerStatus int
 
-//go:generate stringer -trimprefix=Worker -output worker_string_workerstatus.go -linecomment -type=WorkerStatus
+//go:generate go tool -modfile=../tools/go.mod stringer -trimprefix=Worker -output worker_string_workerstatus.go -linecomment -type=WorkerStatus
 const (
 	WorkerUnknownStatus WorkerStatus = iota // Unknown
 	WorkerStarting
@@ -69,7 +69,7 @@ const (
 
 type SchedulerWorkerStatus int
 
-//go:generate stringer -trimprefix=Workload -output worker_string_schedulerworkerstatus.go -linecomment -type=SchedulerWorkerStatus
+//go:generate go tool -modfile=../tools/go.mod stringer -trimprefix=Workload -output worker_string_schedulerworkerstatus.go -linecomment -type=SchedulerWorkerStatus
 const (
 	WorkloadUnknownStatus SchedulerWorkerStatus = iota
 	WorkloadRunning
@@ -419,8 +419,7 @@ func (w *Worker) run(raftSyncLimit time.Duration) {
 		w.setWorkloadStatus(WorkloadWaitingForRaft)
 		snap, err := w.snapshotMinIndex(waitIndex, raftSyncLimit)
 		if err != nil {
-			var timeoutErr ErrMinIndexDeadlineExceeded
-			if errors.As(err, &timeoutErr) {
+			if _, ok := errors.AsType[ErrMinIndexDeadlineExceeded](err); ok {
 				w.logger.Warn("timeout waiting for Raft index required by eval",
 					"eval", eval.ID, "index", waitIndex, "timeout", raftSyncLimit)
 				w.sendNack(eval, token)
@@ -472,9 +471,7 @@ func (w *Worker) dequeueEvaluation(timeout time.Duration) (
 		Schedulers:       w.enabledSchedulers,
 		Timeout:          timeout,
 		SchedulerVersion: scheduler.SchedulerVersion,
-		WriteRequest: structs.WriteRequest{
-			Region: w.srv.config.Region,
-		},
+		Region:           w.srv.config.Region,
 	}
 	var resp structs.EvalDequeueResponse
 
@@ -529,9 +526,7 @@ func (w *Worker) sendAcknowledgement(eval *structs.Evaluation, token string, ack
 	req := structs.EvalAckRequest{
 		EvalID: eval.ID,
 		Token:  token,
-		WriteRequest: structs.WriteRequest{
-			Region: w.srv.config.Region,
-		},
+		Region: w.srv.config.Region,
 	}
 	var resp structs.GenericResponse
 
@@ -662,10 +657,8 @@ func (w *Worker) SubmitPlan(plan *structs.Plan) (*structs.PlanResult, scheduler.
 
 	// Setup the request
 	req := structs.PlanRequest{
-		Plan: plan,
-		WriteRequest: structs.WriteRequest{
-			Region: w.srv.config.Region,
-		},
+		Plan:   plan,
+		Region: w.srv.config.Region,
 	}
 	var resp structs.PlanResponse
 
@@ -726,9 +719,7 @@ func (w *Worker) UpdateEval(eval *structs.Evaluation) error {
 	req := structs.EvalUpdateRequest{
 		Evals:     []*structs.Evaluation{eval},
 		EvalToken: w.evalToken,
-		WriteRequest: structs.WriteRequest{
-			Region: w.srv.config.Region,
-		},
+		Region:    w.srv.config.Region,
 	}
 	var resp structs.GenericResponse
 
@@ -768,9 +759,7 @@ func (w *Worker) CreateEval(eval *structs.Evaluation) error {
 	req := structs.EvalUpdateRequest{
 		Evals:     []*structs.Evaluation{eval},
 		EvalToken: w.evalToken,
-		WriteRequest: structs.WriteRequest{
-			Region: w.srv.config.Region,
-		},
+		Region:    w.srv.config.Region,
 	}
 	var resp structs.GenericResponse
 
@@ -831,9 +820,7 @@ func (w *Worker) ReblockEval(eval *structs.Evaluation) error {
 	req := structs.EvalUpdateRequest{
 		Evals:     []*structs.Evaluation{eval},
 		EvalToken: w.evalToken,
-		WriteRequest: structs.WriteRequest{
-			Region: w.srv.config.Region,
-		},
+		Region:    w.srv.config.Region,
 	}
 	var resp structs.GenericResponse
 

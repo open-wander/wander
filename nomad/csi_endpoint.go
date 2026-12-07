@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -151,7 +152,7 @@ func (v *CSIVolume) List(args *structs.CSIVolumeListRequest, reply *structs.CSIV
 				},
 			)
 			volFilter := paginator.GenericFilter{
-				Allow: func(raw interface{}) (bool, error) {
+				Allow: func(raw any) (bool, error) {
 					vol := raw.(*structs.CSIVolume)
 
 					// Remove (possibly again) by PluginID to handle passing both
@@ -183,7 +184,7 @@ func (v *CSIVolume) List(args *structs.CSIVolumeListRequest, reply *structs.CSIV
 			vs := []*structs.CSIVolListStub{}
 
 			paginator, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					vol := raw.(*structs.CSIVolume)
 
 					vol, err := snap.CSIVolumeDenormalizePlugins(ws, vol.Copy())
@@ -1048,9 +1049,7 @@ func (v *CSIVolume) checkpointClaim(vol *structs.CSIVolume, claim *structs.CSIVo
 		NodeID:       claim.NodeID,
 		Claim:        claim.Mode,
 		State:        claim.State,
-		WriteRequest: structs.WriteRequest{
-			Namespace: vol.Namespace,
-		},
+		Namespace:    vol.Namespace,
 	}
 	_, index, err := v.srv.raftApply(structs.CSIVolumeClaimRequestType, req)
 	if err != nil {
@@ -1385,9 +1384,7 @@ func (v *CSIVolume) deleteVolume(vol *structs.CSIVolume, plugin *structs.CSIPlug
 	// Combine volume and query secrets into one map.
 	// Query secrets override any secrets stored with the volume.
 	combinedSecrets := vol.Secrets
-	for k, v := range querySecrets {
-		combinedSecrets[k] = v
-	}
+	maps.Copy(combinedSecrets, querySecrets)
 
 	method := "ClientCSI.ControllerDeleteVolume"
 	cReq := &cstructs.ClientCSIControllerDeleteVolumeRequest{
@@ -1533,10 +1530,8 @@ func (v *CSIVolume) CreateSnapshot(args *structs.CSISnapshotCreateRequest, reply
 		}
 
 		secrets := vol.Secrets
-		for k, v := range snap.Secrets {
-			// merge request secrets onto volume secrets
-			secrets[k] = v
-		}
+		// merge request secrets onto volume secrets
+		maps.Copy(secrets, snap.Secrets)
 
 		cReq := &cstructs.ClientCSIControllerCreateSnapshotRequest{
 			ExternalSourceVolumeID: vol.ExternalID,

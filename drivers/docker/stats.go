@@ -136,10 +136,7 @@ func (h *taskHandle) collectStats(ctx context.Context, destCh *usageSender, inte
 			h.logger.Debug("error collecting stats from container", "error", err)
 
 			// Calculate the new backoff
-			backoff = (1 << (2 * uint64(retry))) * statsCollectorBackoffBaseline
-			if backoff > statsCollectorBackoffLimit {
-				backoff = statsCollectorBackoffLimit
-			}
+			backoff = min((1<<(2*uint64(retry)))*statsCollectorBackoffBaseline, statsCollectorBackoffLimit)
 			// Increment retry counter
 			retry++
 			continue

@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/posener/complete"
 )
 
@@ -280,11 +279,11 @@ func (c *JobRunCommand) Run(args []string) int {
 	}
 
 	if consulToken != "" {
-		job.ConsulToken = pointer.Of(consulToken)
+		job.ConsulToken = new(consulToken)
 	}
 
 	if consulNamespace != "" {
-		job.ConsulNamespace = pointer.Of(consulNamespace)
+		job.ConsulNamespace = new(consulNamespace)
 	}
 
 	// Parse the Vault token
@@ -294,11 +293,11 @@ func (c *JobRunCommand) Run(args []string) int {
 	}
 
 	if vaultToken != "" {
-		job.VaultToken = pointer.Of(vaultToken)
+		job.VaultToken = new(vaultToken)
 	}
 
 	if vaultNamespace != "" {
-		job.VaultNamespace = pointer.Of(vaultNamespace)
+		job.VaultNamespace = new(vaultNamespace)
 	}
 
 	if output {

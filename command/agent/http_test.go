@@ -26,7 +26,6 @@ import (
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -58,7 +57,7 @@ func BenchmarkHTTPRequests(b *testing.B) {
 	job := mock.Job()
 	var allocs []*structs.Allocation
 	count := 1000
-	for i := 0; i < count; i++ {
+	for i := range count {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -66,7 +65,7 @@ func BenchmarkHTTPRequests(b *testing.B) {
 		allocs = append(allocs, alloc)
 	}
 
-	handler := func(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	handler := func(resp http.ResponseWriter, req *http.Request) (any, error) {
 		return allocs[:count], nil
 	}
 	b.ResetTimer()
@@ -241,7 +240,7 @@ func TestSetHeaders(t *testing.T) {
 	defer s.Shutdown()
 
 	resp := httptest.NewRecorder()
-	handler := func(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	handler := func(resp http.ResponseWriter, req *http.Request) (any, error) {
 		return &structs.Job{Name: "foo"}, nil
 	}
 
@@ -262,7 +261,7 @@ func TestContentTypeIsJSON(t *testing.T) {
 
 	resp := httptest.NewRecorder()
 
-	handler := func(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	handler := func(resp http.ResponseWriter, req *http.Request) (any, error) {
 		return &structs.Job{Name: "foo"}, nil
 	}
 
@@ -352,7 +351,7 @@ func testPrettyPrint(pretty string, prettyFmt bool, t *testing.T) {
 	r := &structs.Job{Name: "foo"}
 
 	resp := httptest.NewRecorder()
-	handler := func(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	handler := func(resp http.ResponseWriter, req *http.Request) (any, error) {
 		return r, nil
 	}
 
@@ -391,7 +390,7 @@ func TestPermissionDenied(t *testing.T) {
 
 	{
 		resp := httptest.NewRecorder()
-		handler := func(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+		handler := func(resp http.ResponseWriter, req *http.Request) (any, error) {
 			return nil, structs.ErrPermissionDenied
 		}
 
@@ -403,7 +402,7 @@ func TestPermissionDenied(t *testing.T) {
 	// When remote RPC is used the errors have "rpc error: " prependend
 	{
 		resp := httptest.NewRecorder()
-		handler := func(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+		handler := func(resp http.ResponseWriter, req *http.Request) (any, error) {
 			return nil, fmt.Errorf("rpc error: %v", structs.ErrPermissionDenied)
 		}
 
@@ -420,7 +419,7 @@ func TestTokenNotFound(t *testing.T) {
 	defer s.Shutdown()
 
 	resp := httptest.NewRecorder()
-	handler := func(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+	handler := func(resp http.ResponseWriter, req *http.Request) (any, error) {
 		return nil, structs.ErrTokenNotFound
 	}
 
@@ -621,11 +620,11 @@ func TestParseBool(t *testing.T) {
 		},
 		{
 			Input:    "true",
-			Expected: pointer.Of(true),
+			Expected: new(true),
 		},
 		{
 			Input:    "false",
-			Expected: pointer.Of(false),
+			Expected: new(false),
 		},
 		{
 			Input: "1234",
@@ -668,11 +667,11 @@ func Test_parseInt(t *testing.T) {
 		},
 		{
 			Input:    "13",
-			Expected: pointer.Of(13),
+			Expected: new(13),
 		},
 		{
 			Input:    "99",
-			Expected: pointer.Of(99),
+			Expected: new(99),
 		},
 		{
 			Input: "ten",
@@ -1103,13 +1102,13 @@ func TestHTTPServer_Limits_Error(t *testing.T) {
 		{
 			tls:         true,
 			timeout:     "5s",
-			limit:       pointer.Of(-1),
+			limit:       new(-1),
 			expectedErr: "http_max_conns_per_client must be >= 0",
 		},
 		{
 			tls:         false,
 			timeout:     "5s",
-			limit:       pointer.Of(-1),
+			limit:       new(-1),
 			expectedErr: "http_max_conns_per_client must be >= 0",
 		},
 	}
@@ -1206,28 +1205,28 @@ func TestHTTPServer_Limits_OK(t *testing.T) {
 		{
 			tls:           false,
 			timeout:       "0",
-			limit:         pointer.Of(2),
+			limit:         new(2),
 			assertTimeout: false,
 			assertLimit:   true,
 		},
 		{
 			tls:           true,
 			timeout:       "0",
-			limit:         pointer.Of(2),
+			limit:         new(2),
 			assertTimeout: false,
 			assertLimit:   true,
 		},
 		{
 			tls:           false,
 			timeout:       "5s",
-			limit:         pointer.Of(2),
+			limit:         new(2),
 			assertTimeout: false,
 			assertLimit:   true,
 		},
 		{
 			tls:           true,
 			timeout:       "5s",
-			limit:         pointer.Of(2),
+			limit:         new(2),
 			assertTimeout: true,
 			assertLimit:   true,
 		},
@@ -1300,7 +1299,7 @@ func TestHTTPServer_Limits_OK(t *testing.T) {
 		// Create max connections
 		conns := make([]net.Conn, maxConns)
 		errCh := make(chan error, maxConns)
-		for i := 0; i < maxConns; i++ {
+		for i := range maxConns {
 			conns[i], err = net.DialTimeout("tcp", addr, 1*time.Second)
 			require.NoError(t, err)
 
@@ -1319,7 +1318,7 @@ func TestHTTPServer_Limits_OK(t *testing.T) {
 		}
 
 		// Now assert each error is a clientside read deadline error
-		for i := 0; i < maxConns; i++ {
+		for i := range maxConns {
 			select {
 			case <-time.After(2 * time.Second):
 				t.Fatalf("timed out waiting for conn error %d", i)
@@ -1329,7 +1328,7 @@ func TestHTTPServer_Limits_OK(t *testing.T) {
 			}
 		}
 
-		for i := 0; i < maxConns; i++ {
+		for i := range maxConns {
 			require.NoError(t, conns[i].Close())
 		}
 	}
@@ -1517,8 +1516,8 @@ func Test_decodeBody(t *testing.T) {
 
 	testCases := []struct {
 		inputReq      *http.Request
-		inputOut      interface{}
-		expectedOut   interface{}
+		inputOut      any
+		expectedOut   any
 		expectedError error
 		name          string
 	}{
@@ -1602,7 +1601,7 @@ func setNamespace(req *http.Request, ns string) {
 	req.URL.RawQuery = q.Encode()
 }
 
-func encodeReq(obj interface{}) io.ReadCloser {
+func encodeReq(obj any) io.ReadCloser {
 	buf := bytes.NewBuffer(nil)
 	enc := json.NewEncoder(buf)
 	enc.Encode(obj)
@@ -1631,8 +1630,7 @@ func TestHTTPServer_ReadHeaderTimeout(t *testing.T) {
 		_, err = conn.Read(buf)
 		// The server must close the connection (possibly after a 408
 		// response) rather than leave it open until our deadline.
-		var nerr net.Error
-		if errors.As(err, &nerr) {
+		if nerr, ok := errors.AsType[net.Error](err); ok {
 			must.False(t, nerr.Timeout(), must.Sprint("server did not close a connection stalled in the request headers"))
 		}
 	})

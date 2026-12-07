@@ -20,7 +20,7 @@ import (
 )
 
 // hostVolumesList serves GET /v1/volumes?type=host.
-func (s *HTTPServer) hostVolumesList(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) hostVolumesList(resp http.ResponseWriter, req *http.Request) (any, error) {
 	args := structs.HostVolumeListRequest{}
 	if s.parse(resp, req, &args.Region, &args.QueryOptions) {
 		return nil, nil
@@ -43,7 +43,7 @@ func (s *HTTPServer) hostVolumesList(resp http.ResponseWriter, req *http.Request
 }
 
 // HostVolumeSpecificRequest serves /v1/volume/host/:volume_id.
-func (s *HTTPServer) HostVolumeSpecificRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) HostVolumeSpecificRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	reqSuffix := strings.TrimPrefix(req.URL.Path, "/v1/volume/host/")
 	tokens := strings.Split(reqSuffix, "/")
 	if len(tokens) == 2 && tokens[0] != "" && (tokens[1] == "delete" || tokens[1] == "deregister") {
@@ -100,7 +100,7 @@ func parseHostVolumeForce(req *http.Request) (bool, error) {
 // /deregister. The ID must be the full ID. The request body is never read, and
 // RPC errors are returned unchanged so that their codes and fixed texts reach
 // the caller.
-func (s *HTTPServer) hostVolumeRemove(id string, deregister bool, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) hostVolumeRemove(id string, deregister bool, resp http.ResponseWriter, req *http.Request) (any, error) {
 	force, err := parseHostVolumeForce(req)
 	if err != nil {
 		return nil, err
@@ -147,7 +147,7 @@ type hostVolumeClaim struct {
 // from the prefix parameter, and a prefix that differs from it is refused.
 // filter is refused: the expression would run against stored field names, not
 // the public ones.
-func (s *HTTPServer) HostVolumeClaimsRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) HostVolumeClaimsRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	if req.Method != http.MethodGet {
 		return nil, CodedError(405, ErrInvalidMethod)
 	}
@@ -191,7 +191,7 @@ func (s *HTTPServer) HostVolumeClaimsRequest(resp http.ResponseWriter, req *http
 // HostVolumeClaimSpecificRequest serves DELETE /v1/volumes/claim/:claim_id.
 // Only the plural path is served: the documented sample path with a singular
 // volume is not routed. The reply has no body.
-func (s *HTTPServer) HostVolumeClaimSpecificRequest(resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) HostVolumeClaimSpecificRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	id := strings.TrimPrefix(req.URL.Path, "/v1/volumes/claim/")
 	if id == "" || strings.Contains(id, "/") {
 		return nil, CodedError(404, resourceNotFoundErr)
@@ -210,7 +210,7 @@ func (s *HTTPServer) HostVolumeClaimSpecificRequest(resp http.ResponseWriter, re
 	return nil, nil
 }
 
-func (s *HTTPServer) hostVolumeGet(id string, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) hostVolumeGet(id string, resp http.ResponseWriter, req *http.Request) (any, error) {
 	args := structs.HostVolumeGetRequest{ID: id}
 	if s.parse(resp, req, &args.Region, &args.QueryOptions) {
 		return nil, nil
@@ -259,7 +259,7 @@ type hostVolumeWriteResponse struct {
 
 // hostVolumeWrite serves PUT and POST on /v1/volume/host/create and
 // /v1/volume/host/register. A volume with an ID updates the stored volume.
-func (s *HTTPServer) hostVolumeWrite(rpc string, resp http.ResponseWriter, req *http.Request) (interface{}, error) {
+func (s *HTTPServer) hostVolumeWrite(rpc string, resp http.ResponseWriter, req *http.Request) (any, error) {
 	switch req.Method {
 	case http.MethodPut, http.MethodPost:
 	default:
@@ -424,10 +424,10 @@ func foldHostVolumeKey(key string) string {
 }
 
 var hostVolumeFieldNames = func() []string {
-	t := reflect.TypeOf(structs.DynamicHostVolume{})
+	t := reflect.TypeFor[structs.DynamicHostVolume]()
 	names := make([]string, 0, t.NumField())
-	for i := range t.NumField() {
-		if f := t.Field(i); f.IsExported() {
+	for f := range t.Fields() {
+		if f.IsExported() {
 			names = append(names, f.Name)
 		}
 	}

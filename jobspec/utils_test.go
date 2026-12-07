@@ -15,9 +15,9 @@ import (
 func TestFlattenMapSlice(t *testing.T) {
 	ci.Parallel(t)
 
-	input := map[string]interface{}{
+	input := map[string]any{
 		"foo": 123,
-		"bar": []map[string]interface{}{
+		"bar": []map[string]any{
 			{
 				"baz": 456,
 			},
@@ -31,9 +31,9 @@ func TestFlattenMapSlice(t *testing.T) {
 		"nil": nil,
 	}
 
-	output := map[string]interface{}{
+	output := map[string]any{
 		"foo": 123,
-		"bar": map[string]interface{}{
+		"bar": map[string]any{
 			"baz":  789,
 			"baax": true,
 		},

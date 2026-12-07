@@ -18,7 +18,7 @@ func TestConfigValidateCommand_FailWithEmptyDir(t *testing.T) {
 	fh := t.TempDir()
 
 	ui := cli.NewMockUi()
-	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
+	cmd := &ConfigValidateCommand{Ui: ui}
 	args := []string{fh}
 
 	code := cmd.Run(args)
@@ -37,7 +37,7 @@ func TestConfigValidateCommand_SucceedWithMinimalConfigFile(t *testing.T) {
 	must.NoError(t, err)
 
 	ui := cli.NewMockUi()
-	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
+	cmd := &ConfigValidateCommand{Ui: ui}
 	args := []string{fh}
 
 	code := cmd.Run(args)
@@ -53,7 +53,7 @@ func TestConfigValidateCommand_FailOnParseBadConfigFile(t *testing.T) {
 	must.NoError(t, err)
 
 	ui := cli.NewMockUi()
-	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
+	cmd := &ConfigValidateCommand{Ui: ui}
 	args := []string{fh}
 
 	code := cmd.Run(args)
@@ -72,7 +72,7 @@ func TestConfigValidateCommand_FailOnValidateParsableConfigFile(t *testing.T) {
 	must.NoError(t, err)
 
 	ui := cli.NewMockUi()
-	cmd := &ConfigValidateCommand{Meta: Meta{Ui: ui}}
+	cmd := &ConfigValidateCommand{Ui: ui}
 	args := []string{fh}
 
 	code := cmd.Run(args)

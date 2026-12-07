@@ -24,7 +24,7 @@ func TestVarPurgeCommand_Fails(t *testing.T) {
 	t.Run("bad_args", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPurgeCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPurgeCommand{Ui: ui}
 		code := cmd.Run([]string{"some", "bad", "args"})
 		out := ui.ErrorWriter.String()
 		require.Equal(t, 1, code, "expected exit code 1, got: %d")
@@ -33,7 +33,7 @@ func TestVarPurgeCommand_Fails(t *testing.T) {
 	t.Run("bad_address", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPurgeCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPurgeCommand{Ui: ui}
 		code := cmd.Run([]string{"-address=nope", "foo"})
 		out := ui.ErrorWriter.String()
 		require.Equal(t, 1, code, "expected exit code 1, got: %d")
@@ -43,7 +43,7 @@ func TestVarPurgeCommand_Fails(t *testing.T) {
 	t.Run("bad_check_index/syntax", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPurgeCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPurgeCommand{Ui: ui}
 		code := cmd.Run([]string{`-check-index=a`, "foo"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -53,7 +53,7 @@ func TestVarPurgeCommand_Fails(t *testing.T) {
 	t.Run("bad_check_index/range", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPurgeCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPurgeCommand{Ui: ui}
 		code := cmd.Run([]string{`-check-index=18446744073709551616`, "foo"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -70,7 +70,7 @@ func TestVarPurgeCommand_Online(t *testing.T) {
 
 	t.Run("unchecked", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &VarPurgeCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPurgeCommand{Ui: ui}
 
 		// Create a var to delete
 		sv := testVariable()
@@ -90,7 +90,7 @@ func TestVarPurgeCommand_Online(t *testing.T) {
 	t.Run("unchecked", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPurgeCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPurgeCommand{Ui: ui}
 
 		// Create a var to delete
 		sv := testVariable()
@@ -114,7 +114,7 @@ func TestVarPurgeCommand_Online(t *testing.T) {
 	t.Run("autocompleteArgs", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPurgeCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+		cmd := &VarPurgeCommand{Ui: ui, flagAddress: url}
 
 		// Create a var
 		sv := testVariable()

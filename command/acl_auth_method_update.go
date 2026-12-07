@@ -8,13 +8,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/api"
 	"github.com/posener/complete"
-	"golang.org/x/exp/slices"
 )
 
 // Ensure ACLAuthMethodUpdateCommand satisfies the cli.Command interface.

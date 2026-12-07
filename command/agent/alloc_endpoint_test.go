@@ -19,7 +19,6 @@ import (
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client/allocdir"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -726,13 +725,13 @@ func TestHTTP_AllocSnapshot_Atomic(t *testing.T) {
 	ci.Parallel(t)
 	httpTest(t, func(c *Config) {
 		// Disable the schedulers
-		c.Server.NumSchedulers = pointer.Of(0)
+		c.Server.NumSchedulers = new(0)
 	}, func(s *TestAgent) {
 		// Create an alloc
 		state := s.server.State()
 		alloc := mock.Alloc()
 		alloc.Job.TaskGroups[0].Tasks[0].Driver = "mock_driver"
-		alloc.Job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+		alloc.Job.TaskGroups[0].Tasks[0].Config = map[string]any{
 			"run_for": "30s",
 		}
 		alloc.NodeID = s.client.NodeID()
@@ -1097,7 +1096,7 @@ func TestHTTP_ReadWsHandshake(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 
 			called := false
-			readFn := func(h interface{}) error {
+			readFn := func(h any) error {
 				called = true
 				if !c.handshake {
 					return fmt.Errorf("should not be called")

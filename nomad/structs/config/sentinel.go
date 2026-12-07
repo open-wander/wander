@@ -4,8 +4,9 @@
 package config
 
 import (
+	"slices"
+
 	"github.com/open-wander/wander/helper"
-	"golang.org/x/exp/slices"
 )
 
 // SentinelConfig is configuration specific to Sentinel

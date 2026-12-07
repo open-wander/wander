@@ -9,7 +9,6 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/e2e/e2eutil"
 	"github.com/open-wander/wander/e2e/framework"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 )
 
@@ -75,9 +74,9 @@ func (tc *ScalingE2ETest) TestScalingBasic(f *framework.F) {
 	f.NoError(e2eutil.WaitForLastDeploymentStatus(jobID, defaultNS, "successful", nil))
 
 	// Simple scaling action.
-	testMeta := map[string]interface{}{"scaling-e2e-test": "value"}
+	testMeta := map[string]any{"scaling-e2e-test": "value"}
 	scaleResp, _, err := tc.Nomad().Jobs().Scale(
-		jobID, "horizontally_scalable", pointer.Of(3),
+		jobID, "horizontally_scalable", new(3),
 		"Nomad e2e testing", false, testMeta, nil)
 	f.NoError(err)
 	f.NotEmpty(scaleResp.EvalID)
@@ -90,11 +89,11 @@ func (tc *ScalingE2ETest) TestScalingBasic(f *framework.F) {
 
 	// Attempt break break the policy min/max parameters.
 	_, _, err = tc.Nomad().Jobs().Scale(
-		jobID, "horizontally_scalable", pointer.Of(4),
+		jobID, "horizontally_scalable", new(4),
 		"Nomad e2e testing", false, nil, nil)
 	f.Error(err)
 	_, _, err = tc.Nomad().Jobs().Scale(
-		jobID, "horizontally_scalable", pointer.Of(1),
+		jobID, "horizontally_scalable", new(1),
 		"Nomad e2e testing", false, nil, nil)
 	f.Error(err)
 
@@ -146,22 +145,22 @@ func (tc *ScalingE2ETest) TestScalingNamespaces(f *framework.F) {
 
 	// We shouldn't be able to trigger scaling across the namespace boundary.
 	_, _, err = tc.Nomad().Jobs().Scale(
-		defaultJobID, "horizontally_scalable", pointer.Of(3),
+		defaultJobID, "horizontally_scalable", new(3),
 		"Nomad e2e testing", false, nil, &aWriteOpts)
 	f.Error(err)
 	_, _, err = tc.Nomad().Jobs().Scale(
-		aJobID, "horizontally_scalable", pointer.Of(3),
+		aJobID, "horizontally_scalable", new(3),
 		"Nomad e2e testing", false, nil, &defaultWriteOpts)
 	f.Error(err)
 
 	// We should be able to trigger scaling when using the correct namespace,
 	// duh.
 	_, _, err = tc.Nomad().Jobs().Scale(
-		defaultJobID, "horizontally_scalable", pointer.Of(3),
+		defaultJobID, "horizontally_scalable", new(3),
 		"Nomad e2e testing", false, nil, &defaultWriteOpts)
 	f.NoError(err)
 	_, _, err = tc.Nomad().Jobs().Scale(
-		aJobID, "horizontally_scalable", pointer.Of(3),
+		aJobID, "horizontally_scalable", new(3),
 		"Nomad e2e testing", false, nil, &aWriteOpts)
 	f.NoError(err)
 }

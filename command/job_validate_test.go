@@ -36,7 +36,7 @@ func TestValidateCommand_Files(t *testing.T) {
 
 	t.Run("basic", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobValidateCommand{Meta: Meta{Ui: ui, flagAddress: "http://" + s.HTTPAddr}}
+		cmd := &JobValidateCommand{Ui: ui, flagAddress: "http://" + s.HTTPAddr}
 		args := []string{"testdata/example-basic.nomad"}
 		code := cmd.Run(args)
 		require.Equal(t, 0, code)
@@ -44,7 +44,7 @@ func TestValidateCommand_Files(t *testing.T) {
 
 	t.Run("vault no token", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobValidateCommand{Ui: ui}
 		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
 		code := cmd.Run(args)
 		require.Contains(t, ui.ErrorWriter.String(), "* Vault used in the job but missing Vault token")
@@ -53,7 +53,7 @@ func TestValidateCommand_Files(t *testing.T) {
 
 	t.Run("vault bad token via flag", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobValidateCommand{Ui: ui}
 		args := []string{"-address", "http://" + s.HTTPAddr, "-vault-token=abc123", "testdata/example-vault.nomad"}
 		code := cmd.Run(args)
 		require.Contains(t, ui.ErrorWriter.String(), "* bad token")
@@ -63,7 +63,7 @@ func TestValidateCommand_Files(t *testing.T) {
 	t.Run("vault token bad via env", func(t *testing.T) {
 		t.Setenv("VAULT_TOKEN", "abc123")
 		ui := cli.NewMockUi()
-		cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobValidateCommand{Ui: ui}
 		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
 		code := cmd.Run(args)
 		require.Contains(t, ui.ErrorWriter.String(), "* bad token")
@@ -77,7 +77,7 @@ func TestValidateCommand_hcl1_hcl2_strict(t *testing.T) {
 
 	t.Run("-hcl1 implies -hcl2-strict is false", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobValidateCommand{Ui: ui}
 		got := cmd.Run([]string{
 			"-hcl1", "-hcl2-strict",
 			"-address", addr,
@@ -90,7 +90,7 @@ func TestValidateCommand_hcl1_hcl2_strict(t *testing.T) {
 func TestValidateCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobValidateCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobValidateCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -158,8 +158,8 @@ func TestValidateCommand_From_STDIN(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &JobValidateCommand{
-		Meta:      Meta{Ui: ui, flagAddress: "http://" + s.HTTPAddr},
-		JobGetter: JobGetter{testStdin: stdinR},
+		Ui: ui, flagAddress: "http://" + s.HTTPAddr,
+		testStdin: stdinR,
 	}
 
 	go func() {
@@ -195,7 +195,7 @@ func TestValidateCommand_From_URL(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
 	cmd := &JobRunCommand{
-		Meta: Meta{Ui: ui},
+		Ui: ui,
 	}
 
 	args := []string{"https://example.com/foo/bar"}
@@ -215,7 +215,7 @@ func TestValidateCommand_JSON(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &JobValidateCommand{
-		Meta: Meta{Ui: ui},
+		Ui: ui,
 	}
 
 	code := cmd.Run([]string{"-address", addr, "-json", "testdata/example-short.json"})

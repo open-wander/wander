@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -422,26 +423,11 @@ func cloneWithTimeout(httpClient *http.Client, t time.Duration) (*http.Client, e
 		return nil, fmt.Errorf("unexpected HTTP transport: %T", httpClient.Transport)
 	}
 
-	// copy all public fields, to avoid copying transient state and locks
-	ntr := &http.Transport{
-		Proxy:                  tr.Proxy,
-		DialContext:            tr.DialContext,
-		Dial:                   tr.Dial,
-		DialTLS:                tr.DialTLS,
-		TLSClientConfig:        tr.TLSClientConfig,
-		TLSHandshakeTimeout:    tr.TLSHandshakeTimeout,
-		DisableKeepAlives:      tr.DisableKeepAlives,
-		DisableCompression:     tr.DisableCompression,
-		MaxIdleConns:           tr.MaxIdleConns,
-		MaxIdleConnsPerHost:    tr.MaxIdleConnsPerHost,
-		MaxConnsPerHost:        tr.MaxConnsPerHost,
-		IdleConnTimeout:        tr.IdleConnTimeout,
-		ResponseHeaderTimeout:  tr.ResponseHeaderTimeout,
-		ExpectContinueTimeout:  tr.ExpectContinueTimeout,
-		TLSNextProto:           tr.TLSNextProto,
-		ProxyConnectHeader:     tr.ProxyConnectHeader,
-		MaxResponseHeaderBytes: tr.MaxResponseHeaderBytes,
-	}
+	// Clone copies every exported setting, including ones added in later Go
+	// releases, but none of the connection pool or locks. It also gives the
+	// clone its own TLS config, so configuring TLS for one node's client does
+	// not change the caller's.
+	ntr := tr.Clone()
 
 	// apply timeout
 	ntr.DialContext = (&net.Dialer{
@@ -660,7 +646,7 @@ type request struct {
 	params url.Values
 	token  string
 	body   io.Reader
-	obj    interface{}
+	obj    any
 	ctx    context.Context
 	header http.Header
 }
@@ -833,9 +819,7 @@ func (c *Client) newRequest(method, path string) (*request, error) {
 		}
 	}
 
-	for key, values := range c.config.Headers {
-		r.header[key] = values
-	}
+	maps.Copy(r.header, c.config.Headers)
 
 	return r, nil
 }
@@ -936,7 +920,6 @@ func (c *Client) websocket(endpoint string, q *QueryOptions) (*websocket.Conn, *
 		HandshakeTimeout: c.httpClient.Timeout,
 
 		// values to inherit from http client configuration
-		NetDial:         transport.Dial,
 		NetDialContext:  transport.DialContext,
 		Proxy:           transport.Proxy,
 		TLSClientConfig: transport.TLSClientConfig,
@@ -1180,7 +1163,7 @@ func parseWriteMeta(resp *http.Response, q *WriteMeta) error {
 }
 
 // decodeBody is used to JSON decode a body
-func decodeBody(resp *http.Response, out interface{}) error {
+func decodeBody(resp *http.Response, out any) error {
 	switch resp.ContentLength {
 	case 0:
 		if out == nil {
@@ -1197,7 +1180,7 @@ func decodeBody(resp *http.Response, out interface{}) error {
 //
 // Returns the `obj` input if it is a raw io.Reader object; otherwise
 // returns a reader of the json format of the passed argument.
-func encodeBody(obj interface{}) (io.Reader, error) {
+func encodeBody(obj any) (io.Reader, error) {
 	if reader, ok := obj.(io.Reader); ok {
 		return reader, nil
 	}

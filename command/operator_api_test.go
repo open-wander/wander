@@ -38,7 +38,7 @@ func TestOperatorAPICommand_Paths(t *testing.T) {
 		ErrorWriter: buf,
 		Writer:      buf,
 	}
-	cmd := &OperatorAPICommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorAPICommand{Ui: ui}
 
 	// Assert that absolute paths are appended to the configured address
 	exitCode := cmd.Run([]string{"-address=" + ts.URL, "/v1/jobs"})
@@ -90,7 +90,7 @@ func TestOperatorAPICommand_Curl(t *testing.T) {
 		ErrorWriter: buf,
 		Writer:      buf,
 	}
-	cmd := &OperatorAPICommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorAPICommand{Ui: ui}
 
 	exitCode := cmd.Run([]string{
 		"-dryrun",
@@ -207,7 +207,7 @@ func TestOperatorAPICommand_ContentLength(t *testing.T) {
 		ErrorWriter: buf,
 		Writer:      buf,
 	}
-	cmd := &OperatorAPICommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorAPICommand{Ui: ui}
 
 	// Assert that a request has the expected content length.
 	exitCode := cmd.Run([]string{"-address=" + ts.URL, "/v1/jobs"})

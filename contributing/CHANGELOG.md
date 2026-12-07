@@ -34,8 +34,8 @@ effects may contain multiple release-note blocks.
 
 ## Building a release changelog
 
-Install the project dependencies with `make deps`, commit all entry files, then
-run:
+Commit all entry files, then run the following. It uses the `changelog-build`
+pinned in `tools/go.mod`:
 
 ```shell
 make changelog

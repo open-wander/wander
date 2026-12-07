@@ -4,8 +4,10 @@
 package logmon
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"sync"
@@ -122,18 +124,14 @@ func (tl *TaskLogger) IsRunning() bool {
 func (tl *TaskLogger) Close() {
 	var wg sync.WaitGroup
 	if tl.lro != nil {
-		wg.Add(1)
-		go func() {
+		wg.Go(func() {
 			tl.lro.Close()
-			wg.Done()
-		}()
+		})
 	}
 	if tl.lre != nil {
-		wg.Add(1)
-		go func() {
+		wg.Go(func() {
 			tl.lre.Close()
-			wg.Done()
-		}()
+		})
 	}
 	wg.Wait()
 }
@@ -204,7 +202,7 @@ func newLogRotatorWrapper(path string, logger hclog.Logger, rotator io.WriteClos
 	var err error
 
 	_, serr := os.Stat(path)
-	if os.IsNotExist(serr) {
+	if errors.Is(serr, fs.ErrNotExist) {
 		openFn, err = fifo.CreateAndRead(path)
 	} else {
 		openFn = func() (io.ReadCloser, error) {
