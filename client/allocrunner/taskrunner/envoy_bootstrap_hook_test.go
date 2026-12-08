@@ -32,6 +32,7 @@ import (
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 )
@@ -141,14 +142,13 @@ func TestEnvoyBootstrapHook_envoyBootstrapArgs(t *testing.T) {
 	})
 
 	t.Run("including SI token", func(t *testing.T) {
-		token := uuid.Generate()
 		ebArgs := envoyBootstrapArgs{
 			proxyID:        "s1-sidecar-proxy",
 			grpcAddr:       "1.1.1.1",
 			consulConfig:   consulPlainConfig,
 			envoyAdminBind: "127.0.0.2:19000",
 			envoyReadyBind: "127.0.0.1:19100",
-			siToken:        token,
+			tokenFile:      "/secrets/si_token",
 		}
 		result := ebArgs.args()
 		require.Equal(t, []string{"connect", "envoy",
@@ -158,7 +158,7 @@ func TestEnvoyBootstrapHook_envoyBootstrapArgs(t *testing.T) {
 			"-address", "127.0.0.1:19100",
 			"-proxy-id", "s1-sidecar-proxy",
 			"-bootstrap",
-			"-token", token,
+			"-token-file", "/secrets/si_token",
 		}, result)
 	})
 
@@ -231,23 +231,17 @@ func TestEnvoyBootstrapHook_envoyBootstrapArgs(t *testing.T) {
 func TestEnvoyBootstrapHook_envoyBootstrapEnv(t *testing.T) {
 	ci.Parallel(t)
 
-	environment := []string{"foo=bar", "baz=1"}
-
 	t.Run("plain consul config", func(t *testing.T) {
-		require.Equal(t, []string{
-			"foo=bar", "baz=1",
-		}, envoyBootstrapArgs{
+		require.Empty(t, envoyBootstrapArgs{
 			proxyID:        "s1-sidecar-proxy",
 			grpcAddr:       "1.1.1.1",
 			consulConfig:   consulPlainConfig,
 			envoyAdminBind: "localhost:3333",
-		}.env(environment))
+		}.env())
 	})
 
 	t.Run("tls consul config", func(t *testing.T) {
 		require.Equal(t, []string{
-			"foo=bar", "baz=1",
-			"CONSUL_HTTP_AUTH=user:password",
 			"CONSUL_HTTP_SSL=true",
 			"CONSUL_HTTP_SSL_VERIFY=true",
 		}, envoyBootstrapArgs{
@@ -255,7 +249,7 @@ func TestEnvoyBootstrapHook_envoyBootstrapEnv(t *testing.T) {
 			grpcAddr:       "1.1.1.1",
 			consulConfig:   consulTLSConfig,
 			envoyAdminBind: "localhost:3333",
-		}.env(environment))
+		}.env())
 	})
 }
 
@@ -388,6 +382,113 @@ func TestEnvoyBootstrapHook_with_SI_token(t *testing.T) {
 	value := out.DynamicResources.ADSConfig.GRPCServices.InitialMetadata[0].Value
 	require.Equal(t, "x-consul-token", key)
 	require.Equal(t, token, value)
+}
+
+// TestEnvoyBootstrapHook_NoSecrets runs the bootstrap through a stand-in
+// consul command, with tokens in the agent's environment. A task's own token
+// reaches the command only as -token-file, and the agent's tokens reach
+// nothing. A task without a token bootstraps with the agent's Consul token,
+// which reaches the command's environment alone. CONSUL_HTTP_AUTH reaches the
+// command but not the saved environment. A bootstrap that holds a login token
+// is not marked done.
+func TestEnvoyBootstrapHook_NoSecrets(t *testing.T) {
+	// not parallel: the test sets the process environment
+
+	out := t.TempDir()
+	bin := t.TempDir()
+	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$@\" > %s/argv\nexport -p > %s/env\necho '{}'\n", out, out)
+	must.NoError(t, os.WriteFile(filepath.Join(bin, "consul"), []byte(script), 0o700))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	agentConsul := []string{"agent-consul-token", "/agent/consul-token"}
+	agentOther := []string{"agent-vault-token", "agent-nomad-token"}
+	t.Setenv("CONSUL_HTTP_TOKEN", agentConsul[0])
+	t.Setenv("CONSUL_HTTP_TOKEN_FILE", agentConsul[1])
+	t.Setenv("VAULT_TOKEN", agentOther[0])
+	t.Setenv("NOMAD_TOKEN", agentOther[1])
+
+	cases := []struct {
+		name  string
+		token string // the task's token on disk, if any
+		login bool   // whether the service logs in to Consul
+		done  bool
+	}{
+		{name: "SI token", token: "si-token", done: true},
+		{name: "login token", token: "login-token", login: true},
+		{name: "no token", done: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			alloc := mock.ConnectAlloc()
+			sidecarTask := &structs.Task{Name: "sidecar", Kind: "connect-proxy:testconnect"}
+			tg := alloc.Job.TaskGroups[0]
+			tg.Tasks = append(tg.Tasks, sidecarTask)
+			if tc.login {
+				identity := &structs.WorkloadIdentity{Name: "consul-service_testconnect-9999", ServiceName: "testconnect"}
+				tg.Services[0].Identity = identity
+				alloc.SetNamedIdentityToken(structs.WorkloadIdentityRef{
+					Owner:        structs.ServiceIdentityOwner(nil, tg.Services[0]),
+					IdentityName: identity.Name,
+				}, "jwt")
+			}
+			logger := testlog.HCLogger(t)
+			allocDir, cleanup := allocdir.TestAllocDir(t, logger, "EnvoyBootstrap", alloc.ID)
+			defer cleanup()
+
+			h := newEnvoyBootstrapHook(newEnvoyBootstrapHookConfig(alloc, &config.ConsulConfig{
+				Addr: "127.0.0.1:8500",
+				Auth: "user:password",
+			}, consulNamespace, logger))
+			req := &interfaces.TaskPrestartRequest{
+				Task:    sidecarTask,
+				TaskDir: allocDir.NewTaskDir(sidecarTask.Name),
+				TaskEnv: taskenv.NewEmptyTaskEnv(),
+			}
+			must.NoError(t, req.TaskDir.Build(false, nil))
+			tokenFile := filepath.Join(req.TaskDir.SecretsDir, sidsTokenFile)
+			if tc.token != "" {
+				must.NoError(t, os.WriteFile(tokenFile, []byte(tc.token), 0o440))
+			}
+
+			resp := &interfaces.TaskPrestartResponse{}
+			must.NoError(t, h.Prestart(context.Background(), req, resp))
+			must.Eq(t, tc.done, resp.Done)
+
+			read := func(path string) string {
+				contents, err := os.ReadFile(path)
+				must.NoError(t, err)
+				return string(contents)
+			}
+			argv := read(filepath.Join(out, "argv"))
+			env := read(filepath.Join(out, "env"))
+			must.StrContains(t, env, "NOMAD_ALLOC_ID")
+			must.StrContains(t, env, "user:password")
+			savedCmd := read(filepath.Join(req.TaskDir.SecretsDir, ".envoy_bootstrap.cmd"))
+			savedEnv := read(filepath.Join(req.TaskDir.SecretsDir, ".envoy_bootstrap.env"))
+			must.StrContains(t, savedEnv, "NOMAD_ALLOC_ID="+alloc.ID)
+			must.StrNotContains(t, savedEnv, "CONSUL_HTTP_AUTH")
+
+			hidden := append([]string{}, agentOther...)
+			if tc.token != "" {
+				must.StrContains(t, argv, "-token-file\n"+tokenFile+"\n")
+				must.StrContains(t, savedCmd, "-token-file "+tokenFile)
+				hidden = append(hidden, tc.token)
+				hidden = append(hidden, agentConsul...)
+			} else {
+				must.StrNotContains(t, argv, "-token-file")
+				for _, value := range agentConsul {
+					must.StrContains(t, env, value)
+					for _, seen := range []string{argv, savedCmd, savedEnv} {
+						must.StrNotContains(t, seen, value)
+					}
+				}
+			}
+			for _, secret := range hidden {
+				for _, seen := range []string{argv, env, savedCmd, savedEnv} {
+					must.StrNotContains(t, seen, secret)
+				}
+			}
+		})
+	}
 }
 
 // TestTaskRunner_EnvoyBootstrapHook_sidecar_ok asserts the EnvoyBootstrapHook

@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 
+	consulapi "github.com/hashicorp/consul/api"
 	"github.com/testcontainers/testcontainers-go"
 )
 
@@ -48,6 +49,13 @@ func buildStackImages(ctx context.Context) error {
 		return err
 	}
 	return buildUpgradeImage(ctx)
+}
+
+// setupStackConsul sets up no Consul logins. The auth method reads a server's
+// JWKS, which 0.1.1 does not serve, and the upgraded servers keep
+// server-0.1.1.hcl, which signs no Consul identities.
+func setupStackConsul(*consulapi.Client) error {
+	return nil
 }
 
 // buildUpgradeImage builds node/Dockerfile.upgrade around the 0.1.1 binary and

@@ -16,7 +16,11 @@
 
 package integration
 
-import "context"
+import (
+	"context"
+
+	consulapi "github.com/hashicorp/consul/api"
+)
 
 const (
 	// stackName is the Compose project name.
@@ -32,4 +36,9 @@ var stackFiles = []string{"compose.yml"}
 // buildStackImages builds the images the stack runs.
 func buildStackImages(ctx context.Context) error {
 	return buildNodeImage(ctx)
+}
+
+// setupStackConsul sets up Consul logins before any job can need one.
+func setupStackConsul(client *consulapi.Client) error {
+	return setupConsulLogins(client)
 }

@@ -554,40 +554,52 @@ func TestWarnIgnoredConfig_RetiredPolicyBlock(t *testing.T) {
 	}
 }
 
-// TestAgent_ServerConfig_VaultDefaultIdentity converts agent configs with
-// different vault.default_identity blocks. A valid block reaches the server
+// TestAgent_ServerConfig_IdentityBlocks converts agent configs with each
+// identity block set in different ways. A valid block reaches the server
 // config, and one that breaks identity rules is refused at startup.
-func TestAgent_ServerConfig_VaultDefaultIdentity(t *testing.T) {
+func TestAgent_ServerConfig_IdentityBlocks(t *testing.T) {
 	ci.Parallel(t)
 
+	setters := map[string]func(*Config, *config.WorkloadIdentityConfig){
+		"vault.default_identity":  func(c *Config, b *config.WorkloadIdentityConfig) { c.Vault.DefaultIdentity = b },
+		"consul.task_identity":    func(c *Config, b *config.WorkloadIdentityConfig) { c.Consul.TaskIdentity = b },
+		"consul.service_identity": func(c *Config, b *config.WorkloadIdentityConfig) { c.Consul.ServiceIdentity = b },
+	}
 	cases := []struct {
 		name   string
 		ident  *config.WorkloadIdentityConfig
-		expErr string
+		expErr string // PATH is replaced by the block's path
 	}{
 		{name: "unset"},
-		{name: "valid", ident: &config.WorkloadIdentityConfig{Audience: []string{"vault.io"}, TTL: time.Hour}},
+		{name: "valid", ident: &config.WorkloadIdentityConfig{Audience: []string{"example.io"}, TTL: time.Hour}},
 		{
 			name:   "ttl too short",
-			ident:  &config.WorkloadIdentityConfig{Audience: []string{"vault.io"}, TTL: 30 * time.Second},
-			expErr: "vault.default_identity: 1 error occurred:\n\t* ttl must be at least 1m0s",
+			ident:  &config.WorkloadIdentityConfig{Audience: []string{"example.io"}, TTL: 30 * time.Second},
+			expErr: "PATH: 1 error occurred:\n\t* ttl must be at least 1m0s",
+		},
+		{
+			name:   "no aud",
+			ident:  &config.WorkloadIdentityConfig{TTL: time.Hour},
+			expErr: "PATH: 1 error occurred:\n\t* aud must be set on a named identity",
 		},
 	}
+	for path, set := range setters {
+		for _, tc := range cases {
+			t.Run(path+"/"+tc.name, func(t *testing.T) {
+				conf := DevConfig(nil)
+				must.NoError(t, conf.normalizeAddrs())
+				set(conf, tc.ident)
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			conf := DevConfig(nil)
-			must.NoError(t, conf.normalizeAddrs())
-			conf.Vault.DefaultIdentity = tc.ident
-
-			serverConfig, err := convertServerConfig(conf)
-			if tc.expErr != "" {
-				must.ErrorContains(t, err, tc.expErr)
-				return
-			}
-			must.NoError(t, err)
-			must.Eq(t, tc.ident, serverConfig.VaultConfig.DefaultIdentity)
-		})
+				serverConfig, err := convertServerConfig(conf)
+				if tc.expErr != "" {
+					must.ErrorContains(t, err, strings.ReplaceAll(tc.expErr, "PATH", path))
+					return
+				}
+				must.NoError(t, err)
+				got := &Config{Vault: serverConfig.VaultConfig, Consul: serverConfig.ConsulConfig}
+				must.Eq(t, tc.ident, identityBlockAt(t, got, path))
+			})
+		}
 	}
 }
 

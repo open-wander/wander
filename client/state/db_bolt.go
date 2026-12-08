@@ -41,6 +41,7 @@ allocations/
 	 |--> network_status -> networkStatusEntry{*structs.AllocNetworkStatus}
 	 |--> acknowledged_state -> acknowledgedStateEntry{*arstate.State}
 	 |--> alloc_volumes -> allocVolumeStatesEntry{arstate.AllocVolumes}
+	 |--> consul_tokens -> allocConsulTokensEntry{*arstate.ConsulTokens}
    |--> task-<name>/
       |--> local_state -> *trstate.LocalState # Local-only state
       |--> task_state  -> *structs.TaskState  # Syncs to servers
@@ -105,6 +106,9 @@ var (
 	acknowledgedStateKey = []byte("acknowledged_state")
 
 	allocVolumeKey = []byte("alloc_volume")
+
+	// allocConsulTokensKey is the key *arstate.ConsulTokens is stored under
+	allocConsulTokensKey = []byte("consul_tokens")
 
 	// checkResultsBucket is the bucket name in which check query results are stored
 	checkResultsBucket = []byte("check_results")
@@ -530,6 +534,43 @@ func (s *BoltStateDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, er
 	}
 
 	return entry.State, nil
+}
+
+type allocConsulTokensEntry struct {
+	Tokens *arstate.ConsulTokens
+}
+
+// PutAllocConsulTokens stores the Consul tokens an allocation's tasks and
+// services logged in for.
+func (s *BoltStateDB) PutAllocConsulTokens(allocID string, tokens *arstate.ConsulTokens, opts ...WriteOption) error {
+	return s.updateWithOptions(opts, func(tx *boltdd.Tx) error {
+		allocBkt, err := getAllocationBucket(tx, allocID)
+		if err != nil {
+			return err
+		}
+		return allocBkt.Put(allocConsulTokensKey, &allocConsulTokensEntry{Tokens: tokens})
+	})
+}
+
+// GetAllocConsulTokens retrieves an allocation's stored Consul tokens. It
+// returns nil when there are none.
+func (s *BoltStateDB) GetAllocConsulTokens(allocID string) (*arstate.ConsulTokens, error) {
+	var entry allocConsulTokensEntry
+	err := s.db.View(func(tx *boltdd.Tx) error {
+		allAllocsBkt := tx.Bucket(allocationsBucketName)
+		if allAllocsBkt == nil {
+			return nil
+		}
+		allocBkt := allAllocsBkt.Bucket([]byte(allocID))
+		if allocBkt == nil {
+			return nil
+		}
+		return allocBkt.Get(allocConsulTokensKey, &entry)
+	})
+	if err != nil && !boltdd.IsErrNotFound(err) {
+		return nil, err
+	}
+	return entry.Tokens, nil
 }
 
 // GetTaskRunnerState returns the LocalState and TaskState for a

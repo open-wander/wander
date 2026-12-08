@@ -4,6 +4,7 @@
 package helper
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"reflect"
@@ -345,6 +346,16 @@ func TestTimer_NewSafeTimer(t *testing.T) {
 		defer stop()
 		<-timer.C
 	})
+}
+
+// TestSleepContext sleeps once to the end and once with the context already
+// ended. Only the first reports the context still live.
+func TestSleepContext(t *testing.T) {
+	must.True(t, SleepContext(context.Background(), time.Millisecond))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	must.False(t, SleepContext(ctx, time.Hour))
 }
 
 func TestTimer_NewStoppedTimer(t *testing.T) {

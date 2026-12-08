@@ -103,10 +103,15 @@ func (tr *TaskRunner) initHooks() {
 		// A task with a Vault identity logs in with it instead of asking the servers for a token
 		if name := structs.VaultIdentityName(task.Vault.Cluster); task.GetIdentity(name) != nil {
 			vaultConfig.identityName = name
-			vaultConfig.identityToken = tr.getIdentityToken
+			vaultConfig.identityToken = tr.identityTokens.Get
 			vaultConfig.role = vaultLoginRole(task.Vault, tr.clientConfig.VaultConfig)
 		}
 		tr.runnerHooks = append(tr.runnerHooks, newVaultHook(vaultConfig))
+	}
+
+	// A task with a Consul identity gets the token its allocation logged in for
+	if task.GetIdentity(structs.ConsulTaskIdentityName) != nil {
+		tr.runnerHooks = append(tr.runnerHooks, newConsulHook(task, tr.allocHookResources))
 	}
 
 	// Get the consul namespace for the TG of the allocation.
@@ -119,13 +124,16 @@ func (tr *TaskRunner) initHooks() {
 	// If there are templates is enabled, add the hook
 	if len(task.Templates) != 0 {
 		tr.runnerHooks = append(tr.runnerHooks, newTemplateHook(&templateHookConfig{
-			logger:              hookLogger,
-			lifecycle:           tr,
-			events:              tr,
-			templates:           task.Templates,
-			clientConfig:        tr.clientConfig,
-			envBuilder:          tr.envBuilder,
-			consulNamespace:     consulNamespace,
+			logger:          hookLogger,
+			lifecycle:       tr,
+			events:          tr,
+			templates:       task.Templates,
+			clientConfig:    tr.clientConfig,
+			envBuilder:      tr.envBuilder,
+			consulNamespace: consulNamespace,
+			consulToken: func() string {
+				return tr.allocHookResources.GetConsulLogin(structs.TaskIdentityOwner(task.Name)).Token
+			},
 			nomadNamespace:      tr.alloc.Job.Namespace,
 			renderOnTaskRestart: task.RestartPolicy.RenderTemplates,
 		}))
@@ -139,22 +147,30 @@ func (tr *TaskRunner) initHooks() {
 		providerNamespace: serviceProviderNamespace,
 		serviceRegWrapper: tr.serviceRegWrapper,
 		restarter:         tr,
+		resources:         tr.allocHookResources,
+		events:            tr.EmitEvent,
 		logger:            hookLogger,
 	}))
 
 	// If this is a Connect sidecar proxy (or a Connect Native) service,
 	// add the sidsHook for requesting a Service Identity token (if ACLs).
 	if task.UsesConnect() {
-		// Enable the Service Identity hook only if the Nomad client is configured
-		// with a consul token, indicating that Consul ACLs are enabled
-		if tr.clientConfig.ConsulConfig.Token != "" {
-			tr.runnerHooks = append(tr.runnerHooks, newSIDSHook(sidsHookConfig{
-				alloc:      tr.Alloc(),
-				task:       tr.Task(),
-				sidsClient: tr.siClient,
-				lifecycle:  tr,
-				logger:     hookLogger,
-			}))
+		// A service that logs in to Consul hands its token to its Connect
+		// task. Otherwise the hook derives an SI token, but only if the Nomad
+		// client is configured with a consul token, indicating that Consul ACLs
+		// are enabled
+		sids := sidsHookConfig{
+			alloc:      tr.Alloc(),
+			task:       tr.Task(),
+			sidsClient: tr.siClient,
+			lifecycle:  tr,
+			logger:     hookLogger,
+		}
+		if owner, ok := connectServiceLogin(alloc, task); ok {
+			sids.loginToken = func() string { return tr.allocHookResources.GetConsulLogin(owner).Token }
+		}
+		if sids.loginToken != nil || tr.clientConfig.ConsulConfig.Token != "" {
+			tr.runnerHooks = append(tr.runnerHooks, newSIDSHook(sids))
 		}
 
 		if task.UsesConnectSidecar() {

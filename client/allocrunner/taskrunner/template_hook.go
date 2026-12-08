@@ -44,6 +44,10 @@ type templateHookConfig struct {
 	// consulNamespace is the current Consul namespace
 	consulNamespace string
 
+	// consulToken returns the task's own Consul token, or "" when it has none.
+	// It is read when the templates start, after the allocation has logged in.
+	consulToken func() string
+
 	// nomadNamespace is the job's Nomad namespace
 	nomadNamespace string
 
@@ -156,6 +160,10 @@ func (h *templateHook) Poststart(ctx context.Context, req *interfaces.TaskPostst
 
 func (h *templateHook) newManager() (unblock chan struct{}, err error) {
 	unblock = make(chan struct{})
+	var consulToken string
+	if h.config.consulToken != nil {
+		consulToken = h.config.consulToken()
+	}
 	m, err := template.NewTaskTemplateManager(&template.TaskTemplateManagerConfig{
 		UnblockCh:            unblock,
 		Lifecycle:            h.config.lifecycle,
@@ -163,6 +171,7 @@ func (h *templateHook) newManager() (unblock chan struct{}, err error) {
 		Templates:            h.config.templates,
 		ClientConfig:         h.config.clientConfig,
 		ConsulNamespace:      h.config.consulNamespace,
+		ConsulToken:          consulToken,
 		VaultToken:           h.vaultToken,
 		VaultNamespace:       h.vaultNamespace,
 		TaskDir:              h.taskDir,

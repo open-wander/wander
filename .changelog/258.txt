@@ -1,0 +1,23 @@
+```release-note:feature
+consul: Tasks and Consul services can log in to Consul's JWT auth method with workload identities, so servers need no Consul token that creates tokens. The agent `consul` block gains `task_identity`, `service_identity`, `task_auth_method` and `service_auth_method`, tasks gain a `consul` block, and services an `identity` block. A task's token reaches its templates, `secrets/consul_token`, `CONSUL_TOKEN` and `CONSUL_HTTP_TOKEN`, and a service registers itself, its checks and its Connect sidecar with its own token. See `docs/operations/workload-identity.md`.
+```
+
+```release-note:note
+consul: Jobs with Consul identities are refused until every server in the region runs this release. Upgrade servers first, then clients: a client from an earlier release ignores Consul identities and registers services with its own Consul token. When servers set `consul.task_identity`, submit jobs with a CLI from this release; earlier CLIs send an empty `consul` block in every group, which gives every task a Consul login.
+```
+
+```release-note:breaking-change
+client: Templates in a task without a Consul token of its own no longer read Consul with the client's Consul token unless the client sets `client.template.use_client_consul_token = true`. Set it on clients before upgrading if any job reads Consul in a template.
+```
+
+```release-note:security
+connect: The Envoy bootstrap reads its Consul token from `secrets/si_token` instead of its command line, so `secrets/.envoy_bootstrap.cmd` no longer holds it, and runs with only the group's `NOMAD_*` variables, the Consul TLS and namespace settings and, for a proxy without a token of its own, the client agent's `CONSUL_HTTP_TOKEN` and `CONSUL_HTTP_TOKEN_FILE`, which `secrets/.envoy_bootstrap.env` leaves out. Earlier versions passed the client agent's whole environment, including any tokens in it, to the bootstrap and saved it in `secrets/.envoy_bootstrap.env`.
+```
+
+```release-note:improvement
+consul: When Consul refuses a service registration, the task gets an event naming the service, and the client goes on registering the allocation's other services.
+```
+
+```release-note:improvement
+client: The first failure in a run of retried Vault or OpenBao logins emits a task event, so a task left pending by a broken auth method shows in `alloc status`.
+```

@@ -63,6 +63,14 @@ type StateDB interface {
 	// so they can be restored.
 	GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error)
 
+	// PutAllocConsulTokens stores the Consul tokens an allocation's tasks and
+	// services logged in for.
+	PutAllocConsulTokens(allocID string, tokens *arstate.ConsulTokens, opts ...WriteOption) error
+
+	// GetAllocConsulTokens retrieves an allocation's stored Consul tokens. It
+	// returns nil when there are none.
+	GetAllocConsulTokens(allocID string) (*arstate.ConsulTokens, error)
+
 	// GetTaskRunnerState returns the LocalState and TaskState for a
 	// TaskRunner. Either state may be nil if it is not found, but if an
 	// error is encountered only the error will be non-nil.

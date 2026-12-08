@@ -134,7 +134,26 @@ type ConsulConfig struct {
 	// Namespace sets the Consul namespace used for all calls against the
 	// Consul API. If this is unset, then Nomad does not specify a consul namespace.
 	Namespace string `hcl:"namespace"`
+
+	// TaskIdentity is the identity the servers add, as consul_default, to tasks
+	// covered by a consul block. It is nil unless set.
+	TaskIdentity *WorkloadIdentityConfig `hcl:"task_identity"`
+
+	// ServiceIdentity is the identity the servers add to Consul services. Its
+	// env and file are ignored, because a service has no task directory. It is
+	// nil unless set.
+	ServiceIdentity *WorkloadIdentityConfig `hcl:"service_identity"`
+
+	// TaskAuthMethod and ServiceAuthMethod name the Consul auth methods the
+	// client logs tasks and services in with. They are separate so that each
+	// can bind its own roles.
+	TaskAuthMethod    string `hcl:"task_auth_method"`
+	ServiceAuthMethod string `hcl:"service_auth_method"`
 }
+
+// DefaultConsulAuthMethod is the auth method tasks and services log in with
+// unless the client names another.
+const DefaultConsulAuthMethod = "nomad-workloads"
 
 // DefaultConsulConfig returns the canonical defaults for the Nomad
 // `consul` configuration. Uses Consul's default configuration which reads
@@ -161,6 +180,9 @@ func DefaultConsulConfig() *ConsulConfig {
 		VerifySSL: new(!def.TLSConfig.InsecureSkipVerify),
 		CAFile:    def.TLSConfig.CAFile,
 		Namespace: def.Namespace,
+
+		TaskAuthMethod:    DefaultConsulAuthMethod,
+		ServiceAuthMethod: DefaultConsulAuthMethod,
 	}
 }
 
@@ -252,6 +274,14 @@ func (c *ConsulConfig) Merge(b *ConsulConfig) *ConsulConfig {
 	}
 	if b.Namespace != "" {
 		result.Namespace = b.Namespace
+	}
+	result.TaskIdentity = c.TaskIdentity.Merge(b.TaskIdentity)
+	result.ServiceIdentity = c.ServiceIdentity.Merge(b.ServiceIdentity)
+	if b.TaskAuthMethod != "" {
+		result.TaskAuthMethod = b.TaskAuthMethod
+	}
+	if b.ServiceAuthMethod != "" {
+		result.ServiceAuthMethod = b.ServiceAuthMethod
 	}
 	return result
 }
@@ -352,6 +382,8 @@ func (c *ConsulConfig) Copy() *ConsulConfig {
 	if nc.AllowUnauthenticated != nil {
 		nc.AllowUnauthenticated = new(*nc.AllowUnauthenticated)
 	}
+	nc.TaskIdentity = c.TaskIdentity.Copy()
+	nc.ServiceIdentity = c.ServiceIdentity.Copy()
 
 	return nc
 }

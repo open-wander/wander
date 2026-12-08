@@ -11,11 +11,11 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
-	vaultapi "github.com/hashicorp/vault/api"
 
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	"github.com/open-wander/wander/client/allocrunner/taskrunner/changemode"
 	ti "github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
+	"github.com/open-wander/wander/client/identitylogin"
 	"github.com/open-wander/wander/client/identitytoken"
 	"github.com/open-wander/wander/client/vaultclient"
 	"github.com/open-wander/wander/helper"
@@ -23,19 +23,9 @@ import (
 	sconfig "github.com/open-wander/wander/nomad/structs/config"
 )
 
-const (
-	// vaultBackoffBaseline is the baseline time for exponential backoff when
-	// attempting to retrieve a Vault token
-	vaultBackoffBaseline = 5 * time.Second
-
-	// vaultBackoffLimit is the limit of the exponential backoff when attempting
-	// to retrieve a Vault token
-	vaultBackoffLimit = 3 * time.Minute
-
-	// vaultTokenFile is the name of the file holding the Vault token inside the
-	// task's secret directory
-	vaultTokenFile = "vault_token"
-)
+// vaultTokenFile is the name of the file holding the Vault token inside the
+// task's secret directory
+const vaultTokenFile = "vault_token"
 
 // vaultRenewStartAttempts is how many new tokens in a row may fail to start
 // renewing before the hook kills the task. The Vault client reports only fatal
@@ -47,14 +37,6 @@ const vaultRenewStartAttempts = 5
 // took to derive, so it takes control of it soon, but not so soon that a
 // Vault under load gets a burst of renewals.
 const legacyRenewIncrement = 30
-
-// identityWaitBaseline and identityWaitLimit bound the backoff while a task
-// waits for a workload identity token it can log in with. The identity hook
-// usually renews the token within seconds, so the wait starts short.
-const (
-	identityWaitBaseline = time.Second
-	identityWaitLimit    = 30 * time.Second
-)
 
 // vaultRenewal says whether the hook renews a Vault token and the increment,
 // in seconds, it asks for on each renewal, or else, when reloginTTL is set,
@@ -99,8 +81,8 @@ type vaultHookConfig struct {
 }
 
 // vaultHook gets a Vault token for a task and keeps it valid. With identityName
-// set it logs in with that workload identity's token, read through
-// identityToken, and role; otherwise it asks the servers to derive a token.
+// set it logs in through backend with that workload identity's token, read
+// through identityToken; otherwise it asks the servers to derive a token.
 type vaultHook struct {
 	// vaultBlock is the vault block for the task
 	vaultBlock *structs.Vault
@@ -146,7 +128,7 @@ type vaultHook struct {
 
 	identityName  string
 	identityToken func(name string) string
-	role          string
+	backend       identitylogin.Checker
 	backoff       func(attempt int) time.Duration
 }
 
@@ -166,17 +148,13 @@ func newVaultHook(config *vaultHookConfig) *vaultHook {
 		future:        newTokenFuture(),
 		identityName:  config.identityName,
 		identityToken: config.identityToken,
-		role:          config.role,
-		backoff:       vaultBackoff,
+		backoff:       identitytoken.RetryBackoff,
+	}
+	if config.identityName != "" {
+		h.backend = vaultclient.NewIdentityBackend(config.client, config.role)
 	}
 	h.logger = config.logger.Named(h.Name())
 	return h
-}
-
-// vaultBackoff returns how long the hook waits before retry number attempt of
-// a Vault login, a token lookup, or a new token after renewal could not start.
-func vaultBackoff(attempt int) time.Duration {
-	return helper.ExponentialBackoff(vaultBackoffBaseline, vaultBackoffLimit, attempt)
 }
 
 func (*vaultHook) Name() string {
@@ -302,7 +280,7 @@ func (h *vaultHook) run(token string) {
 							"Vault: renewal could not start for %d new Vault tokens in a row: %v", renewFailures, err))
 						return
 					}
-					if !h.wait(h.backoff(renewFailures - 1)) {
+					if !helper.SleepContext(h.ctx, h.backoff(renewFailures-1)) {
 						return
 					}
 				} else {
@@ -389,16 +367,14 @@ func (h *vaultHook) deriveVaultToken() (token string, exit bool) {
 		}
 
 		// Handle the retry case
-		backoff := helper.ExponentialBackoff(vaultBackoffBaseline, vaultBackoffLimit, attempts)
+		backoff := h.backoff(attempts)
 		h.logger.Error("failed to derive Vault token", "error", err, "recoverable", true, "backoff", backoff)
 
 		attempts++
 
 		// Wait till retrying
-		select {
-		case <-h.ctx.Done():
+		if !helper.SleepContext(h.ctx, backoff) {
 			return "", true
-		case <-time.After(backoff):
 		}
 	}
 }
@@ -420,42 +396,16 @@ func (h *vaultHook) fetchToken() (string, vaultRenewal, bool) {
 // to renew it, and whether the hook should exit.
 func (h *vaultHook) loginWithIdentity() (string, vaultRenewal, bool) {
 	current := func() string { return h.identityToken(h.identityName) }
-	waitBackoff := func(attempt int) time.Duration {
-		return helper.ExponentialBackoff(identityWaitBaseline, identityWaitLimit, attempt)
+	result, err := identitylogin.Login(h.ctx, h.backend, h.identityName, current, h.eventEmitter.EmitEvent, h.backoff, h.logger)
+	if err == nil {
+		return result.Token, h.identityRenewal(result), false
 	}
-	onWait := func(attempt int) {
-		if attempt == 0 {
-			h.eventEmitter.EmitEvent(structs.NewTaskEvent(structs.TaskHookMessage).SetDisplayMessage(
-				fmt.Sprintf("Vault: waiting for a usable %s workload identity token", h.identityName)))
-		}
-		h.logger.Debug("waiting for a usable workload identity token", "identity", h.identityName, "attempt", attempt)
+	if h.ctx.Err() != nil {
+		return "", vaultRenewal{}, true
 	}
-
-	for attempt := 0; ; attempt++ {
-		jwt, err := identitytoken.Wait(h.ctx, current, waitBackoff, onWait)
-		if err != nil {
-			return "", vaultRenewal{}, true
-		}
-
-		auth, err := h.client.LoginWithJWT(h.ctx, jwt, h.role)
-		if err == nil {
-			return auth.ClientToken, h.identityRenewal(auth.Renewable, time.Duration(auth.LeaseDuration)*time.Second), false
-		}
-		if h.ctx.Err() != nil {
-			return "", vaultRenewal{}, true
-		}
-		if !structs.IsRecoverable(err) {
-			h.logger.Error("failed to log in to Vault", "error", err, "recoverable", false)
-			changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault: failed to log in with workload identity: %v", err))
-			return "", vaultRenewal{}, true
-		}
-
-		backoff := h.backoff(attempt)
-		h.logger.Error("failed to log in to Vault", "error", err, "recoverable", true, "backoff", backoff)
-		if !h.wait(backoff) {
-			return "", vaultRenewal{}, true
-		}
-	}
+	h.logger.Error("failed to log in to Vault", "error", err, "recoverable", false)
+	changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault: failed to log in with workload identity: %v", err))
+	return "", vaultRenewal{}, true
 }
 
 // recoveredRenewal decides how to renew a token recovered from disk. On the
@@ -468,12 +418,10 @@ func (h *vaultHook) recoveredRenewal(token string) (renewal vaultRenewal, keep, 
 		return legacyRenewal, true, false
 	}
 
-	var secret *vaultapi.Secret
 	for attempt := 0; ; attempt++ {
-		var err error
-		secret, err = h.client.LookupSelf(h.ctx, token)
+		result, err := h.backend.Check(h.ctx, token)
 		if err == nil {
-			break
+			return h.identityRenewal(result), true, false
 		}
 		if h.ctx.Err() != nil {
 			return vaultRenewal{}, false, true
@@ -484,26 +432,10 @@ func (h *vaultHook) recoveredRenewal(token string) (renewal vaultRenewal, keep, 
 		}
 		backoff := h.backoff(attempt)
 		h.logger.Error("failed to look up recovered Vault token", "error", err, "recoverable", true, "backoff", backoff)
-		if !h.wait(backoff) {
+		if !helper.SleepContext(h.ctx, backoff) {
 			return vaultRenewal{}, false, true
 		}
 	}
-
-	if secret == nil {
-		h.logger.Warn("Vault returned no data for recovered Vault token, logging in again")
-		return vaultRenewal{}, false, false
-	}
-	renewable, err := secret.TokenIsRenewable()
-	if err != nil {
-		h.logger.Warn("failed to read whether recovered Vault token is renewable, logging in again", "error", err)
-		return vaultRenewal{}, false, false
-	}
-	ttl, err := secret.TokenTTL()
-	if err != nil {
-		h.logger.Warn("failed to read ttl of recovered Vault token, logging in again", "error", err)
-		return vaultRenewal{}, false, false
-	}
-	return h.identityRenewal(renewable, ttl), true, false
 }
 
 // identityRenewal decides how to keep a token from a workload identity login
@@ -512,26 +444,14 @@ func (h *vaultHook) recoveredRenewal(token string) (renewal vaultRenewal, keep, 
 // when the Vault API's lifetime watcher reports it due, 70 to 73 percent of the
 // way through its ttl. A token with no lease, or one the task lets expire, is
 // left alone.
-func (h *vaultHook) identityRenewal(renewable bool, ttl time.Duration) vaultRenewal {
+func (h *vaultHook) identityRenewal(result identitylogin.Result) vaultRenewal {
 	switch {
-	case ttl <= 0 || h.vaultBlock.AllowTokenExpiration:
+	case result.TTL <= 0 || h.vaultBlock.AllowTokenExpiration:
 		return vaultRenewal{}
-	case renewable:
+	case result.Renewable:
 		return vaultRenewal{renew: true}
 	default:
-		return vaultRenewal{reloginTTL: ttl}
-	}
-}
-
-// wait sleeps for d and reports whether the hook is still running afterwards.
-func (h *vaultHook) wait(d time.Duration) bool {
-	timer, stop := helper.NewSafeTimer(d)
-	defer stop()
-	select {
-	case <-h.ctx.Done():
-		return false
-	case <-timer.C:
-		return true
+		return vaultRenewal{reloginTTL: result.TTL}
 	}
 }
 

@@ -71,6 +71,14 @@ func (m *ErrDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
 	return nil, fmt.Errorf("Error!")
 }
 
+func (m *ErrDB) PutAllocConsulTokens(string, *arstate.ConsulTokens, ...WriteOption) error {
+	return fmt.Errorf("Error!")
+}
+
+func (m *ErrDB) GetAllocConsulTokens(string) (*arstate.ConsulTokens, error) {
+	return nil, fmt.Errorf("Error!")
+}
+
 func (m *ErrDB) GetTaskRunnerState(allocID string, taskName string) (*state.LocalState, *structs.TaskState, error) {
 	return nil, nil, fmt.Errorf("Error!")
 }

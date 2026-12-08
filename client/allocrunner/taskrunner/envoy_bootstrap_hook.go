@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -283,8 +284,17 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 		return fmt.Errorf("failed to generate envoy bootstrap config: %w", err)
 	}
 	h.logger.Debug("check for SI token for task", "task", req.Task.Name, "exists", siToken != "")
+	var tokenFile string
+	if siToken != "" {
+		tokenFile = filepath.Join(req.TaskDir.SecretsDir, sidsTokenFile)
+	}
 
-	bootstrap := h.newEnvoyBootstrapArgs(h.alloc.TaskGroup, service, grpcAddr, envoyAdminBind, envoyReadyBind, siToken, bootstrapFilePath)
+	// The bootstrap holds the token, and a restored client logs a service in
+	// again when Consul has lost its token, so a service that logs in gets a
+	// new bootstrap on every start instead of marking the hook done.
+	_, login := connectServiceLogin(h.alloc, req.Task)
+
+	bootstrap := h.newEnvoyBootstrapArgs(h.alloc.TaskGroup, service, grpcAddr, envoyAdminBind, envoyReadyBind, tokenFile, bootstrapFilePath)
 
 	// Create command line arguments
 	bootstrapArgs := bootstrap.args()
@@ -299,12 +309,24 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 		return fmt.Errorf("failed to encode bootstrap command line: %w", err)
 	}
 
-	// Create environment
-	bootstrapEnv := bootstrap.env(os.Environ())
-	// append nomad environment variables to the bootstrap environment
-	bootstrapEnv = append(bootstrapEnv, h.groupEnv()...)
+	// Create environment: the group's nomad variables and the Consul settings.
+	// Only the command gets the credentials. A task without a token of its own
+	// bootstraps with the client's, which a client with no consul.token may
+	// take from its environment.
+	bootstrapEnv := append(h.groupEnv(), bootstrap.env()...)
+	cmdEnv := slices.Clip(bootstrapEnv)
+	if auth := h.consulConfig.Auth; auth != "" {
+		cmdEnv = append(cmdEnv, "CONSUL_HTTP_AUTH="+auth)
+	}
+	if tokenFile == "" {
+		for _, name := range []string{"CONSUL_HTTP_TOKEN", "CONSUL_HTTP_TOKEN_FILE"} {
+			if value, ok := os.LookupEnv(name); ok {
+				cmdEnv = append(cmdEnv, name+"="+value)
+			}
+		}
+	}
 
-	// Write env to file for debugging
+	// Write env to file for debugging, without the credentials
 	envFile, err := os.Create(bootstrapEnvPath) // #nosec G304 -- path is an agent-built file inside the task secrets dir
 	if err != nil {
 		return fmt.Errorf("failed to write bootstrap environment: %w", err)
@@ -336,7 +358,7 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 
 		// Prepare bootstrap command to run.
 		cmd := exec.CommandContext(ctx, "consul", bootstrapArgs...) // #nosec G204 -- the binary is the fixed name consul and argv is built from the allocation's Connect proxy settings; no shell is used
-		cmd.Env = bootstrapEnv
+		cmd.Env = cmdEnv
 
 		// Redirect stdout to secrets/envoy_bootstrap.json.
 		stdout, fileErr := os.Create(bootstrapFilePath) // #nosec G304 -- path is an agent-built file inside the task secrets dir
@@ -359,8 +381,9 @@ func (h *envoyBootstrapHook) Prestart(ctx context.Context, req *ifs.TaskPrestart
 
 		// Command succeeded, exit.
 		if cmdErr == nil {
-			// Bootstrap written. Mark as done and move on.
-			resp.Done = true
+			// Bootstrap written. Mark as done, unless it holds a login token,
+			// and move on.
+			resp.Done = !login
 			return false, nil
 		}
 
@@ -490,7 +513,7 @@ func (h *envoyBootstrapHook) proxyServiceID(group string, service *structs.Servi
 // https://www.consul.io/commands/connect/envoy#consul-connect-envoy
 func (h *envoyBootstrapHook) newEnvoyBootstrapArgs(
 	group string, service *structs.Service,
-	grpcAddr, envoyAdminBind, envoyReadyBind, siToken, filepath string,
+	grpcAddr, envoyAdminBind, envoyReadyBind, tokenFile, filepath string,
 ) envoyBootstrapArgs {
 
 	namespace := h.getConsulNamespace()
@@ -519,7 +542,7 @@ func (h *envoyBootstrapHook) newEnvoyBootstrapArgs(
 		grpcAddr:       grpcAddr,
 		envoyAdminBind: envoyAdminBind,
 		envoyReadyBind: envoyReadyBind,
-		siToken:        siToken,
+		tokenFile:      tokenFile,
 		gateway:        gateway,
 		proxyID:        proxyID,
 		namespace:      namespace,
@@ -534,14 +557,16 @@ type envoyBootstrapArgs struct {
 	grpcAddr       string
 	envoyAdminBind string
 	envoyReadyBind string
-	siToken        string
+	tokenFile      string // the task's si_token, when it has a token
 	gateway        string // gateways only
 	proxyID        string // gateways and sidecars
 	namespace      string
 }
 
 // args returns the CLI arguments consul needs in the correct order, with the
-// -token argument present or not present depending on whether it is set.
+// -token-file argument present or not present depending on whether it is
+// set. The token itself never goes on the command line, which other users of
+// the host can read and which is saved to .envoy_bootstrap.cmd.
 func (e envoyBootstrapArgs) args() []string {
 	arguments := []string{
 		"connect",
@@ -561,7 +586,7 @@ func (e envoyBootstrapArgs) args() []string {
 	}
 
 	appendIfSet("-gateway", e.gateway)
-	appendIfSet("-token", e.siToken)
+	appendIfSet("-token-file", e.tokenFile)
 	appendIfSet("-grpc-ca-file", e.consulConfig.GRPCCAFile)
 	appendIfSet("-ca-file", e.consulConfig.CAFile)
 	appendIfSet("-client-cert", e.consulConfig.CertFile)
@@ -571,16 +596,12 @@ func (e envoyBootstrapArgs) args() []string {
 	return arguments
 }
 
-// env creates the context of environment variables to be used when exec-ing
-// the consul command for generating the envoy bootstrap config. It is expected
-// the value of os.Environ() is passed in to be appended to. Because these are
-// appended at the end of what will be passed into Cmd.Env, they will override
-// any pre-existing values (i.e. what the Nomad agent was launched with).
-// https://golang.org/pkg/os/exec/#Cmd
-func (e envoyBootstrapArgs) env(env []string) []string {
-	if v := e.consulConfig.Auth; v != "" {
-		env = append(env, fmt.Sprintf("%s=%s", "CONSUL_HTTP_AUTH", v))
-	}
+// env returns the Consul TLS and namespace settings the consul command reads
+// from its environment. The agent's own environment is not passed on, so the
+// tokens it may hold never reach the command or .envoy_bootstrap.env.
+// CONSUL_HTTP_AUTH holds credentials, so it is left to the command alone.
+func (e envoyBootstrapArgs) env() []string {
+	var env []string
 	if v := e.consulConfig.SSL; v != "" {
 		env = append(env, fmt.Sprintf("%s=%s", "CONSUL_HTTP_SSL", v))
 	}

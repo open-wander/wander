@@ -163,7 +163,9 @@
       "server_rpc_check_name": "nomad-server-rpc-health-check",
       "server_serf_check_name": "nomad-server-serf-health-check",
       "server_service_name": "nomad",
+      "service_auth_method": "nomad-services",
       "ssl": true,
+      "task_auth_method": "nomad-tasks",
       "timeout": "5s",
       "token": "token1",
       "verify_ssl": true

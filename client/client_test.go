@@ -2205,7 +2205,7 @@ func TestClient_TokenRPCs_FailureRecoverable(t *testing.T) {
 	must.Error(t, err)
 	must.True(t, structs.IsRecoverable(err), must.Sprintf("SI derive error not recoverable: %v", err))
 
-	_, err = c1.renewIdentities(alloc, []*structs.WorkloadIdentityRef{{TaskName: task, IdentityName: "vault_default"}})
+	_, err = c1.renewIdentities(alloc, []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner(task), IdentityName: "vault_default"}})
 	must.Error(t, err)
 	must.True(t, structs.IsRecoverable(err), must.Sprintf("identity renewal error not recoverable: %v", err))
 }
@@ -2228,7 +2228,7 @@ func TestClient_RenewIdentities_ServerError(t *testing.T) {
 	testutil.WaitForClient(t, s1.RPC, c1.NodeID(), c1.Region())
 
 	alloc := mock.Alloc()
-	refs := []*structs.WorkloadIdentityRef{{TaskName: alloc.Job.TaskGroups[0].Tasks[0].Name, IdentityName: "vault_default"}}
+	refs := []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner(alloc.Job.TaskGroups[0].Tasks[0].Name), IdentityName: "vault_default"}}
 	_, err := c1.renewIdentities(alloc, refs)
 	must.ErrorContains(t, err, fmt.Sprintf("Allocation %q does not exist", alloc.ID))
 	must.False(t, structs.IsRecoverable(err))

@@ -365,7 +365,7 @@ func TestEncrypter_SignVerify(t *testing.T) {
 	testutil.WaitForLeader(t, srv.RPC)
 
 	alloc := mock.Alloc()
-	claim := alloc.ToTaskIdentityClaims(nil, "web")
+	claim := alloc.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, "")
 	e := srv.encrypter
 
 	var out string
@@ -400,7 +400,7 @@ func TestEncrypter_VerifyClaim_TamperedAllocID(t *testing.T) {
 	var token string
 	testutil.WaitForResult(func() (bool, error) {
 		var err error
-		token, _, err = srv.encrypter.SignClaims(alloc.ToTaskIdentityClaims(nil, "web"))
+		token, _, err = srv.encrypter.SignClaims(alloc.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, ""))
 		return err == nil, err
 	}, func(err error) {
 		must.NoError(t, err)
@@ -456,7 +456,7 @@ func TestEncrypter_SignClaims_KeyArrivesDuringRetry(t *testing.T) {
 	}()
 
 	start := time.Now()
-	token, gotKeyID, err := e.SignClaims(mock.Alloc().ToTaskIdentityClaims(nil, "web"))
+	token, gotKeyID, err := e.SignClaims(mock.Alloc().ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, ""))
 	elapsed := time.Since(start)
 	must.NoError(t, <-added)
 

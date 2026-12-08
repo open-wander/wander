@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-set"
+	clientconsul "github.com/open-wander/wander/client/consul"
 	"github.com/open-wander/wander/client/serviceregistration"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/envoy"
@@ -116,12 +117,12 @@ type NamespaceAPI interface {
 // - agent:read
 // - service:write
 type AgentAPI interface {
-	CheckRegister(check *api.AgentCheckRegistration) error
+	CheckRegisterOpts(check *api.AgentCheckRegistration, q *api.QueryOptions) error
 	CheckDeregisterOpts(checkID string, q *api.QueryOptions) error
 	ChecksWithFilterOpts(filter string, q *api.QueryOptions) (map[string]*api.AgentCheck, error)
 	UpdateTTLOpts(id, output, status string, q *api.QueryOptions) error
 
-	ServiceRegister(service *api.AgentServiceRegistration) error
+	ServiceRegisterOpts(service *api.AgentServiceRegistration, opts api.ServiceRegisterOpts) error
 	ServiceDeregisterOpts(serviceID string, q *api.QueryOptions) error
 	ServicesWithFilterOpts(filter string, q *api.QueryOptions) (map[string]*api.AgentService, error)
 
@@ -400,6 +401,39 @@ type operations struct {
 	regChecks     []*api.AgentCheckRegistration
 	deregServices []string
 	deregChecks   []string
+
+	// auth is how each registered service and check authenticates, by ID.
+	auth map[string]*registrationAuth
+}
+
+// setAuth records that the services and checks ids register with auth.
+func (o *operations) setAuth(auth *registrationAuth, ids ...string) {
+	if o.auth == nil {
+		o.auth = make(map[string]*registrationAuth, len(ids))
+	}
+	for _, id := range ids {
+		o.auth[id] = auth
+	}
+}
+
+// registrationAuth is how a workload's service and its checks register with
+// Consul: with the service's own token, or the client's when it is empty. A
+// registration Consul refuses is reported to the workload's tasks once per run
+// of refusals.
+type registrationAuth struct {
+	token   string
+	service string
+	events  func(*structs.TaskEvent)
+	refused bool
+}
+
+// newRegistrationAuth returns how service in workload registers.
+func newRegistrationAuth(service *structs.Service, workload *serviceregistration.WorkloadServices) *registrationAuth {
+	auth := &registrationAuth{service: service.Name, events: workload.Events}
+	if workload.Token != nil {
+		auth.token = workload.Token(service)
+	}
+	return auth
 }
 
 func (o *operations) empty() bool {
@@ -447,6 +481,11 @@ type ServiceClient struct {
 
 	services map[string]*api.AgentServiceRegistration
 	checks   map[string]*api.AgentCheckRegistration
+
+	// auth is how each registered service and check authenticates, by ID.
+	// Script checks read it to update their TTLs, so it has its own lock.
+	auth     map[string]*registrationAuth
+	authLock sync.Mutex
 
 	explicitlyDeregisteredServices *set.Set[string]
 	explicitlyDeregisteredChecks   *set.Set[string]
@@ -525,6 +564,7 @@ func NewServiceClient(agentAPI AgentAPI, namespacesClient *NamespacesClient, log
 		opCh:                           make(chan *operations, 8),
 		services:                       make(map[string]*api.AgentServiceRegistration),
 		checks:                         make(map[string]*api.AgentCheckRegistration),
+		auth:                           make(map[string]*registrationAuth),
 		explicitlyDeregisteredServices: set.New[string](0),
 		explicitlyDeregisteredChecks:   set.New[string](0),
 		allocRegistrations:             make(map[string]*serviceregistration.AllocRegistration),
@@ -737,6 +777,14 @@ func (c *ServiceClient) merge(ops *operations) {
 		delete(c.checks, cid)
 		c.explicitlyDeregisteredChecks.Insert(cid)
 	}
+
+	c.authLock.Lock()
+	maps.Copy(c.auth, ops.auth)
+	for _, id := range slices.Concat(ops.deregServices, ops.deregChecks) {
+		delete(c.auth, id)
+	}
+	c.authLock.Unlock()
+
 	metrics.SetGauge([]string{"client", "consul", "services"}, float32(len(c.services)))
 	metrics.SetGauge([]string{"client", "consul", "checks"}, float32(len(c.checks)))
 }
@@ -833,10 +881,15 @@ func (c *ServiceClient) sync(reason syncReason) error {
 
 		if !exists || c.agentServiceUpdateRequired(reason, serviceInNomad, serviceInConsul, sidecarInConsul) {
 			c.logger.Trace("must register service", "id", id, "exists", exists, "reason", reason)
-			if err = c.agentAPI.ServiceRegister(serviceInNomad); err != nil {
+			token, _ := c.registrationAuth(id)
+			if err = c.agentAPI.ServiceRegisterOpts(serviceInNomad, api.ServiceRegisterOpts{Token: token}); err != nil {
+				if c.refused(id, err) {
+					continue
+				}
 				metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
 				return err
 			}
+			c.registered(id)
 			sreg++
 			metrics.IncrCounter([]string{"client", "consul", "service_registrations"}, 1)
 		}
@@ -899,7 +952,15 @@ func (c *ServiceClient) sync(reason syncReason) error {
 			// Already in Consul; skipping
 			continue
 		}
-		if err := c.agentAPI.CheckRegister(check); err != nil {
+		// A check of a refused service registers along with the service
+		token, refused := c.registrationAuth(id)
+		if refused {
+			continue
+		}
+		if err := c.agentAPI.CheckRegisterOpts(check, &api.QueryOptions{Token: token}); err != nil {
+			if c.refused(id, err) {
+				continue
+			}
 			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
 			return err
 		}
@@ -913,6 +974,55 @@ func (c *ServiceClient) sync(reason syncReason) error {
 			"registered_checks", creg, "deregistered_checks", cdereg)
 	}
 	return nil
+}
+
+// registrationAuth returns the token the service or check id registers with,
+// and whether Consul refused its service in the current run of refusals.
+func (c *ServiceClient) registrationAuth(id string) (string, bool) {
+	c.authLock.Lock()
+	defer c.authLock.Unlock()
+	if auth := c.auth[id]; auth != nil {
+		return auth.token, auth.refused
+	}
+	return "", false
+}
+
+// refused reports whether err is Consul refusing the registration of a
+// workload's service or check id. The first refusal in a run is logged and
+// sent to the workload's tasks; the sync carries on with the other workloads
+// and tries this one again next time.
+func (c *ServiceClient) refused(id string, err error) bool {
+	if !clientconsul.IsRefusal(err) {
+		return false
+	}
+	c.authLock.Lock()
+	auth := c.auth[id]
+	first := auth != nil && !auth.refused
+	if auth != nil {
+		auth.refused = true
+	}
+	c.authLock.Unlock()
+	if auth == nil {
+		return false
+	}
+
+	if first {
+		c.logger.Error("Consul refused a service registration", "service", auth.service, "id", id, "error", err)
+		if auth.events != nil {
+			auth.events(structs.NewTaskEvent(structs.TaskHookMessage).SetDisplayMessage(
+				fmt.Sprintf("Consul refused to register service %q: %v", auth.service, err)))
+		}
+	}
+	return true
+}
+
+// registered ends the run of refusals of the service or check id.
+func (c *ServiceClient) registered(id string) {
+	c.authLock.Lock()
+	defer c.authLock.Unlock()
+	if auth := c.auth[id]; auth != nil {
+		auth.refused = false
+	}
 }
 
 // RegisterAgent registers Nomad agents (client or server). The
@@ -1132,9 +1242,12 @@ func (c *ServiceClient) serviceRegs(
 		return nil, err
 	}
 
+	auth := newRegistrationAuth(service, workload)
+	ops.setAuth(auth, id)
 	for _, registration := range checkRegs {
 		sreg.CheckIDs[registration.ID] = struct{}{}
 		ops.regChecks = append(ops.regChecks, registration)
+		ops.setAuth(auth, registration.ID)
 		serviceReg.Checks = append(
 			serviceReg.Checks,
 			apiCheckRegistrationToCheck(registration),
@@ -1341,6 +1454,7 @@ func (c *ServiceClient) UpdateWorkload(old, newWorkload *serviceregistration.Wor
 				sreg.CheckIDs[registration.ID] = struct{}{}
 				sreg.CheckOnUpdate[registration.ID] = check.OnUpdate
 				ops.regChecks = append(ops.regChecks, registration)
+				ops.setAuth(newRegistrationAuth(newSvc, newWorkload), registration.ID)
 			}
 
 			// Update all watched checks as CheckRestart fields aren't part of ID
@@ -1493,7 +1607,8 @@ func (c *ServiceClient) AllocRegistrations(allocID string) (*serviceregistration
 // called to heartbeat script checks.
 func (c *ServiceClient) UpdateTTL(id, namespace, output, status string) error {
 	ns := normalizeNamespace(namespace)
-	return c.agentAPI.UpdateTTLOpts(id, output, status, &api.QueryOptions{Namespace: ns})
+	token, _ := c.registrationAuth(id)
+	return c.agentAPI.UpdateTTLOpts(id, output, status, &api.QueryOptions{Namespace: ns, Token: token})
 }
 
 // Shutdown the Consul client. Update running task registrations and deregister

@@ -7,8 +7,9 @@
 // Project: Wander
 //
 // The agent config block that describes a workload identity the servers add
-// to tasks at registration, such as vault.default_identity. It carries the
-// same fields as a job's identity block and converts into one.
+// to tasks or Consul services at registration, such as vault.default_identity
+// or consul.service_identity. It carries the same fields as a job's identity
+// block and converts into one.
 // -------------------------------------------------------------------------------
 
 package config
@@ -105,11 +106,8 @@ func (c *WorkloadIdentityConfig) Merge(b *WorkloadIdentityConfig) *WorkloadIdent
 }
 
 // WorkloadIdentity converts the block into the named identity the servers add
-// to a task. A nil block converts to nil, and unset env and file are false.
+// to a task or a Consul service. Unset env and file are false.
 func (c *WorkloadIdentityConfig) WorkloadIdentity(name string) *structs.WorkloadIdentity {
-	if c == nil {
-		return nil
-	}
 	return &structs.WorkloadIdentity{
 		Name:     name,
 		Audience: slices.Clone(c.Audience),

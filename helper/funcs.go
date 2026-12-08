@@ -4,6 +4,7 @@
 package helper
 
 import (
+	"context"
 	"crypto/sha512"
 	"fmt"
 	"maps"
@@ -365,6 +366,19 @@ func NewSafeTimer(duration time.Duration) (*time.Timer, StopFunc) {
 	}
 
 	return t, cancel
+}
+
+// SleepContext waits for d and reports whether ctx is still live afterwards.
+// It returns false as soon as ctx ends.
+func SleepContext(ctx context.Context, d time.Duration) bool {
+	timer, stop := NewSafeTimer(d)
+	defer stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
 }
 
 // NewStoppedTimer creates a time.Timer in a stopped state. This is useful when

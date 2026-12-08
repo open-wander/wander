@@ -492,12 +492,13 @@ func (g *TaskGroup) Canonicalize(job *Job) {
 		g.EphemeralDisk.Canonicalize()
 	}
 
-	// Merge job.consul onto group.consul
-	if g.Consul == nil {
-		g.Consul = new(Consul)
+	// Only a group that has a consul block keeps one, because the block decides
+	// which of its tasks get a Consul identity. The block takes the job's
+	// namespace when it sets none of its own.
+	if g.Consul != nil {
+		g.Consul.MergeNamespace(job.ConsulNamespace)
+		g.Consul.Canonicalize()
 	}
-	g.Consul.MergeNamespace(job.ConsulNamespace)
-	g.Consul.Canonicalize()
 
 	// Merge the update policy from the job
 	if ju, tu := job.Update != nil, g.Update != nil; ju && tu {
@@ -715,6 +716,7 @@ type Task struct {
 	LogConfig       *LogConfig             `mapstructure:"logs" hcl:"logs,block"`
 	Artifacts       []*TaskArtifact        `hcl:"artifact,block"`
 	Vault           *Vault                 `hcl:"vault,block"`
+	Consul          *Consul                `hcl:"consul,block"`
 	Templates       []*Template            `hcl:"template,block"`
 	DispatchPayload *DispatchPayloadConfig `hcl:"dispatch_payload,block"`
 	VolumeMounts    []*VolumeMount         `hcl:"volume_mount,block"`
@@ -1157,7 +1159,7 @@ func (t *TaskCSIPluginConfig) Canonicalize() {
 }
 
 // WorkloadIdentity is the jobspec block which determines if and how a workload
-// identity is exposed to tasks.
+// identity is signed for a task or a Consul service, and exposed to the task.
 type WorkloadIdentity struct {
 	Name         string        `hcl:"name,optional"`
 	Audience     []string      `mapstructure:"aud" hcl:"aud,optional"`
@@ -1167,6 +1169,10 @@ type WorkloadIdentity struct {
 	File         bool          `hcl:"file,optional"`
 	Filepath     string        `hcl:"filepath,optional"`
 	TTL          time.Duration `mapstructure:"ttl" hcl:"ttl,optional"`
+
+	// ServiceName is set by the servers on a Consul service's identity, so it
+	// has no jobspec key.
+	ServiceName string
 }
 
 // WorkloadIdentityDefaultName is the name of the identity that authenticates a

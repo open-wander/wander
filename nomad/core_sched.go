@@ -962,15 +962,9 @@ func maxNamedIdentityTTL(snap *state.StateSnapshot) (time.Duration, error) {
 		if alloc.Job == nil {
 			continue
 		}
-		tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
-		if tg == nil {
-			continue
-		}
-		for _, task := range tg.Tasks {
-			for _, wi := range task.Identities {
-				if wi != nil && wi.TTL > longest {
-					longest = wi.TTL
-				}
+		for _, owned := range alloc.Job.LookupTaskGroup(alloc.TaskGroup).NamedIdentities() {
+			if owned.Identity.TTL > longest {
+				longest = owned.Identity.TTL
 			}
 		}
 	}

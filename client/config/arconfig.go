@@ -13,6 +13,7 @@ import (
 	"github.com/open-wander/wander/client/consul"
 	"github.com/open-wander/wander/client/devicemanager"
 	"github.com/open-wander/wander/client/dynamicplugins"
+	"github.com/open-wander/wander/client/identitytoken"
 	"github.com/open-wander/wander/client/interfaces"
 	"github.com/open-wander/wander/client/lib/cgutil"
 	"github.com/open-wander/wander/client/pluginmanager/csimanager"
@@ -36,9 +37,9 @@ type RPCer interface {
 	RPC(method string, args any, reply any) error
 }
 
-// RenewIdentitiesFn asks the servers to re-sign named identity tokens for tasks
-// of an allocation and returns the new tokens.
-type RenewIdentitiesFn func(alloc *structs.Allocation, refs []*structs.WorkloadIdentityRef) ([]*structs.SignedWorkloadIdentity, error)
+// RenewIdentitiesFn asks the servers to re-sign named identity tokens of an
+// allocation's tasks or services, and returns the new tokens.
+type RenewIdentitiesFn = identitytoken.RenewFunc
 
 // AllocRunnerConfig holds the configuration for creating an allocation runner.
 type AllocRunnerConfig struct {
@@ -63,6 +64,10 @@ type AllocRunnerConfig struct {
 
 	// ConsulSI is the Consul client used to manage service identity tokens.
 	ConsulSI consul.ServiceIdentityAPI
+
+	// ConsulLogins logs the allocation's tasks and services in to Consul with
+	// their workload identities.
+	ConsulLogins *consul.Logins
 
 	// Vault is the Vault client to use to retrieve Vault tokens
 	Vault vaultclient.VaultClient

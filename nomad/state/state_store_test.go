@@ -10838,8 +10838,9 @@ func TestStateStore_AddAllocSigningKeys(t *testing.T) {
 
 	store := testStateStore(t)
 	alloc := mock.Alloc()
+	web := structs.TaskIdentityOwner("web")
 	alloc.SignedIdentities = map[string]string{"web": defaultToken}
-	alloc.SignedNamedIdentities = map[string]map[string]string{"web": {"vault_default": vaultToken}}
+	alloc.SetNamedIdentityToken(structs.WorkloadIdentityRef{Owner: web, IdentityName: "vault_default"}, vaultToken)
 	alloc.SigningKeyIDs = []string{"key-a"}
 	must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, 999, nil, alloc.Job))
 	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
@@ -10853,6 +10854,7 @@ func TestStateStore_AddAllocSigningKeys(t *testing.T) {
 	must.NoError(t, err)
 	must.Eq(t, []string{"key-a", "key-b"}, after.SigningKeyIDs)
 	must.Eq(t, map[string]string{"web": defaultToken}, after.SignedIdentities)
+	must.Eq(t, map[string]string{"vault_default": vaultToken}, after.NamedIdentityTokens(web))
 	must.Eq(t, map[string]map[string]string{"web": {"vault_default": vaultToken}}, after.SignedNamedIdentities)
 	must.Eq(t, uint64(1001), after.ModifyIndex)
 
@@ -10867,21 +10869,29 @@ func TestStateStore_AddAllocSigningKeys(t *testing.T) {
 	must.Eq(t, []string{"key-a"}, before.SigningKeyIDs)
 }
 
-// TestStateStore_UpsertAllocs_KeepsRecordedSigningKeys stores an alloc, records
-// key-b for a renewal, then upserts the copy read before that with one more named
-// token, as an in-place update carries it. The alloc takes the added token and
-// still lists key-b, which no stored token names.
+// TestStateStore_UpsertAllocs_KeepsRecordedSigningKeys stores an alloc with a
+// task and a service token, records key-b for a renewal, then upserts the copy
+// read before that with one more task token, as an in-place update carries it.
+// The alloc takes the added token, keeps the others and still lists key-b,
+// which no stored token names.
 func TestStateStore_UpsertAllocs_KeepsRecordedSigningKeys(t *testing.T) {
 	ci.Parallel(t)
 
 	defaultToken := testIdentityToken(t, "key-a")
 	vaultToken := testIdentityToken(t, "key-a")
 	reporterToken := testIdentityToken(t, "key-a")
+	serviceToken := testIdentityToken(t, "key-a")
 
 	store := testStateStore(t)
 	alloc := mock.Alloc()
+	web := structs.TaskIdentityOwner("web")
+	service := structs.WorkloadIdentityRef{
+		Owner:        structs.WorkloadIdentityOwner{Kind: structs.WorkloadIdentityOwnerService, Name: "web/api/http"},
+		IdentityName: "consul-service_web-api-http",
+	}
 	alloc.SignedIdentities = map[string]string{"web": defaultToken}
-	alloc.SignedNamedIdentities = map[string]map[string]string{"web": {"vault_default": vaultToken}}
+	alloc.SetNamedIdentityToken(structs.WorkloadIdentityRef{Owner: web, IdentityName: "vault_default"}, vaultToken)
+	alloc.SetNamedIdentityToken(service, serviceToken)
 	alloc.SigningKeyIDs = []string{"key-a"}
 	must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, 999, nil, alloc.Job))
 	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
@@ -10891,14 +10901,14 @@ func TestStateStore_UpsertAllocs_KeepsRecordedSigningKeys(t *testing.T) {
 	must.NoError(t, store.AddAllocSigningKeys(structs.MsgTypeTestSetup, 1001, alloc.ID, []string{"key-b"}))
 
 	update := stale.Copy()
-	update.SignedNamedIdentities["web"]["reporter"] = reporterToken
+	update.SetNamedIdentityToken(structs.WorkloadIdentityRef{Owner: web, IdentityName: "reporter"}, reporterToken)
 	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1002, []*structs.Allocation{update}))
 
 	stored, err := store.AllocByID(nil, alloc.ID)
 	must.NoError(t, err)
-	must.Eq(t, map[string]map[string]string{
-		"web": {"vault_default": vaultToken, "reporter": reporterToken},
-	}, stored.SignedNamedIdentities)
+	must.Eq(t, map[string]map[string]string{"web": {"vault_default": vaultToken, "reporter": reporterToken}},
+		stored.SignedNamedIdentities)
+	must.Eq(t, serviceToken, stored.NamedIdentityToken(service))
 	must.Eq(t, []string{"key-a", "key-b"}, stored.SigningKeyIDs)
 }
 

@@ -943,54 +943,28 @@ func Test_NewDefaultReschedulePolicy(t *testing.T) {
 func TestTaskGroup_Canonicalize_Consul(t *testing.T) {
 	testutil.Parallel(t)
 
-	t.Run("override job consul in group", func(t *testing.T) {
-		job := &Job{
-			ID:              new("job"),
-			ConsulNamespace: new("ns1"),
-		}
-		job.Canonicalize()
+	cases := []struct {
+		name     string
+		jobNS    *string
+		group    *Consul
+		expected *Consul
+	}{
+		{name: "group namespace overrides job", jobNS: new("ns1"), group: &Consul{Namespace: "ns2"}, expected: &Consul{Namespace: "ns2"}},
+		{name: "empty group block inherits job namespace", jobNS: new("ns1"), group: &Consul{}, expected: &Consul{Namespace: "ns1"}},
+		{name: "set in group only", jobNS: nil, group: &Consul{Namespace: "ns2"}, expected: &Consul{Namespace: "ns2"}},
+		{name: "empty group block without job namespace", jobNS: nil, group: &Consul{}, expected: &Consul{}},
+		{name: "no group block with job namespace", jobNS: new("ns1"), group: nil, expected: nil},
+		{name: "no group block", jobNS: nil, group: nil, expected: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			job := &Job{ID: new("job"), ConsulNamespace: tc.jobNS}
+			job.Canonicalize()
 
-		tg := &TaskGroup{
-			Name:   new("group"),
-			Consul: &Consul{Namespace: "ns2"},
-		}
-		tg.Canonicalize(job)
+			tg := &TaskGroup{Name: new("group"), Consul: tc.group}
+			tg.Canonicalize(job)
 
-		must.Eq(t, "ns1", *job.ConsulNamespace)
-		must.Eq(t, "ns2", tg.Consul.Namespace)
-	})
-
-	t.Run("inherit job consul in group", func(t *testing.T) {
-		job := &Job{
-			ID:              new("job"),
-			ConsulNamespace: new("ns1"),
-		}
-		job.Canonicalize()
-
-		tg := &TaskGroup{
-			Name:   new("group"),
-			Consul: nil, // not set, inherit from job
-		}
-		tg.Canonicalize(job)
-
-		must.Eq(t, "ns1", *job.ConsulNamespace)
-		must.Eq(t, "ns1", tg.Consul.Namespace)
-	})
-
-	t.Run("set in group only", func(t *testing.T) {
-		job := &Job{
-			ID:              new("job"),
-			ConsulNamespace: nil,
-		}
-		job.Canonicalize()
-
-		tg := &TaskGroup{
-			Name:   new("group"),
-			Consul: &Consul{Namespace: "ns2"},
-		}
-		tg.Canonicalize(job)
-
-		must.Eq(t, "", *job.ConsulNamespace)
-		must.Eq(t, "ns2", tg.Consul.Namespace)
-	})
+			must.Eq(t, tc.expected, tg.Consul)
+		})
+	}
 }

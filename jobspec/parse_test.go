@@ -522,6 +522,32 @@ func TestParse(t *testing.T) {
 		},
 
 		{
+			// A task's consul block, and identity blocks on a group and a task service.
+			"consul-identities.hcl",
+			&api.Job{
+				ID:   new("consul-identities"),
+				Name: new("consul-identities"),
+				TaskGroups: []*api.TaskGroup{{
+					Name: new("g"),
+					Services: []*api.Service{{
+						Name:      "group-svc",
+						PortLabel: "http",
+						Identity:  &api.WorkloadIdentity{Audience: []string{"consul.io"}, TTL: time.Hour},
+					}},
+					Tasks: []*api.Task{{
+						Name:   "t",
+						Consul: &api.Consul{Namespace: "team"},
+						Services: []*api.Service{{
+							Name:     "task-svc",
+							Identity: &api.WorkloadIdentity{Name: "custom", Audience: []string{"consul.io"}, TTL: 30 * time.Minute},
+						}},
+					}},
+				}},
+			},
+			false,
+		},
+
+		{
 			"version-constraint.hcl",
 			&api.Job{
 				ID:   new("foo"),
@@ -2047,6 +2073,28 @@ func TestPortParsing(t *testing.T) {
 	require.Len(t, job.TaskGroups[0].Networks[0].DynamicPorts, 1)
 	require.Equal(t, 9000, job.TaskGroups[0].Networks[0].ReservedPorts[0].Value)
 	require.Equal(t, 0, job.TaskGroups[0].Networks[0].DynamicPorts[0].Value)
+}
+
+// TestParse_ServiceIdentityOnce parses a service with two identity blocks,
+// which is refused because a service has one identity.
+func TestParse_ServiceIdentityOnce(t *testing.T) {
+	ci.Parallel(t)
+
+	_, err := Parse(strings.NewReader(`
+job "j" {
+  group "g" {
+    service {
+      name = "web"
+      identity {
+        aud = ["a.example"]
+      }
+      identity {
+        aud = ["b.example"]
+      }
+    }
+  }
+}`))
+	require.ErrorContains(t, err, "cannot have more than 1 identity block")
 }
 
 func TestParse_VolumeSticky(t *testing.T) {

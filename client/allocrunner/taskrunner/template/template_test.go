@@ -1805,6 +1805,37 @@ func TestTaskTemplateManager_Config_ServerName(t *testing.T) {
 	}
 }
 
+// TestTaskTemplateManager_Config_ConsulToken builds runner configs for a task
+// with and without a Consul token of its own. The task's token wins; without
+// one, the client's token is used only when use_client_consul_token is set,
+// and otherwise a token Consul refuses.
+func TestTaskTemplateManager_Config_ConsulToken(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name      string
+		taskToken string
+		useClient bool
+		want      string
+	}{
+		{name: "task token", taskToken: "task-token", useClient: true, want: "task-token"},
+		{name: "client token allowed", useClient: true, want: "client-token"},
+		{name: "no token", want: "invalid-token"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := config.DefaultConfig()
+			c.Node = mock.Node()
+			c.ConsulConfig.Token = "client-token"
+			c.TemplateConfig.UseClientConsulToken = tc.useClient
+
+			ctconf, err := newRunnerConfig(&TaskTemplateManagerConfig{ClientConfig: c, ConsulToken: tc.taskToken}, nil)
+			must.NoError(t, err)
+			must.Eq(t, tc.want, *ctconf.Consul.Token)
+		})
+	}
+}
+
 // TestTaskTemplateManager_Config_VaultNamespace asserts the Vault namespace setting is
 // propagated to consul-template's configuration.
 func TestTaskTemplateManager_Config_VaultNamespace(t *testing.T) {

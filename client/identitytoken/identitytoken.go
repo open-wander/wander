@@ -66,13 +66,8 @@ func Wait(ctx context.Context, get func() string, backoff func(attempt int) time
 			return token, nil
 		}
 		onWait(attempt)
-		timer, stop := helper.NewSafeTimer(backoff(attempt))
-		select {
-		case <-ctx.Done():
-			stop()
+		if !helper.SleepContext(ctx, backoff(attempt)) {
 			return "", ctx.Err()
-		case <-timer.C:
 		}
-		stop()
 	}
 }

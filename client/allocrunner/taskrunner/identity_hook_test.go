@@ -22,6 +22,7 @@ import (
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	trstate "github.com/open-wander/wander/client/allocrunner/taskrunner/state"
 	"github.com/open-wander/wander/client/config"
+	"github.com/open-wander/wander/client/identitytoken"
 	cstate "github.com/open-wander/wander/client/state"
 	"github.com/open-wander/wander/client/taskenv"
 	"github.com/open-wander/wander/helper/testlog"
@@ -47,10 +48,11 @@ func TestIdentityHook_PrestartRacesAllocUpdate(t *testing.T) {
 	alloc.SignedIdentities = map[string]string{task.Name: "token"}
 
 	tr := &TaskRunner{
-		taskName:   task.Name,
-		alloc:      alloc,
-		task:       task,
-		envBuilder: taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
+		identityTokens: identitytoken.NewTokens(),
+		taskName:       task.Name,
+		alloc:          alloc,
+		task:           task,
+		envBuilder:     taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
 	}
 	hook := newIdentityHook(tr, testlog.HCLogger(t))
 	req := &interfaces.TaskPrestartRequest{
@@ -88,17 +90,18 @@ func TestIdentityHook_Prestart_NamedIdentities(t *testing.T) {
 		{Name: "silent"},
 	}
 	alloc.SignedIdentities = map[string]string{task.Name: "default-token"}
-	alloc.SignedNamedIdentities = map[string]map[string]string{task.Name: {
+	testSetNamedTokens(alloc, task.Name, map[string]string{
 		"vault_default": "vault-token",
 		"reporter":      "reporter-token",
 		"silent":        "silent-token",
-	}}
+	})
 
 	tr := &TaskRunner{
-		taskName:   task.Name,
-		alloc:      alloc,
-		task:       task,
-		envBuilder: taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
+		identityTokens: identitytoken.NewTokens(),
+		taskName:       task.Name,
+		alloc:          alloc,
+		task:           task,
+		envBuilder:     taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
 	}
 	hook := newIdentityHook(tr, testlog.HCLogger(t))
 	taskDir := t.TempDir()
@@ -133,7 +136,7 @@ func TestIdentityHook_Prestart_FilepathSymlinkEscape(t *testing.T) {
 	alloc := mock.BatchAlloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Identities = []*structs.WorkloadIdentity{{Name: "reporter", File: true, Filepath: "local/d/token"}}
-	alloc.SignedNamedIdentities = map[string]map[string]string{task.Name: {"reporter": "reporter-token"}}
+	testSetNamedTokens(alloc, task.Name, map[string]string{"reporter": "reporter-token"})
 
 	allocDir := t.TempDir()
 	taskDir := filepath.Join(allocDir, task.Name)
@@ -142,10 +145,11 @@ func TestIdentityHook_Prestart_FilepathSymlinkEscape(t *testing.T) {
 	must.NoError(t, os.Symlink(outside, filepath.Join(taskDir, "local", "d")))
 
 	tr := &TaskRunner{
-		taskName:   task.Name,
-		alloc:      alloc,
-		task:       task,
-		envBuilder: taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
+		identityTokens: identitytoken.NewTokens(),
+		taskName:       task.Name,
+		alloc:          alloc,
+		task:           task,
+		envBuilder:     taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
 	}
 	hook := newIdentityHook(tr, testlog.HCLogger(t))
 	req := &interfaces.TaskPrestartRequest{TaskDir: &allocdir.TaskDir{
@@ -169,7 +173,7 @@ func TestIdentityHook_Prestart_SiblingTaskSymlink(t *testing.T) {
 	alloc := mock.BatchAlloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Identities = []*structs.WorkloadIdentity{{Name: "reporter", File: true, Filepath: "local/d/token"}}
-	alloc.SignedNamedIdentities = map[string]map[string]string{task.Name: {"reporter": "reporter-token"}}
+	testSetNamedTokens(alloc, task.Name, map[string]string{"reporter": "reporter-token"})
 
 	allocDir := t.TempDir()
 	taskDir := filepath.Join(allocDir, task.Name)
@@ -179,10 +183,11 @@ func TestIdentityHook_Prestart_SiblingTaskSymlink(t *testing.T) {
 	must.NoError(t, os.Symlink(filepath.Join("..", "..", "sibling", "local"), filepath.Join(taskDir, "local", "d")))
 
 	tr := &TaskRunner{
-		taskName:   task.Name,
-		alloc:      alloc,
-		task:       task,
-		envBuilder: taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
+		identityTokens: identitytoken.NewTokens(),
+		taskName:       task.Name,
+		alloc:          alloc,
+		task:           task,
+		envBuilder:     taskenv.NewBuilder(mock.Node(), alloc, task, "global"),
 	}
 	hook := newIdentityHook(tr, testlog.HCLogger(t))
 	req := &interfaces.TaskPrestartRequest{TaskDir: &allocdir.TaskDir{
@@ -227,6 +232,15 @@ func (f *fakeLifecycle) IsRunning() bool {
 	return f.running
 }
 
+// testSetNamedTokens stores tokens, keyed by identity name, on the alloc as the
+// plan applier signs them for the task.
+func testSetNamedTokens(alloc *structs.Allocation, task string, tokens map[string]string) {
+	for name, token := range tokens {
+		ref := structs.WorkloadIdentityRef{Owner: structs.TaskIdentityOwner(task), IdentityName: name}
+		alloc.SetNamedIdentityToken(ref, token)
+	}
+}
+
 // testExpiringToken returns a token signed with a throwaway Ed25519 key that
 // expires at exp.
 func testExpiringToken(t *testing.T, exp time.Time) string {
@@ -262,11 +276,10 @@ func testStartedHook(t *testing.T, changeMode, changeSignal string, exp time.Tim
 		ChangeMode:   changeMode,
 		ChangeSignal: changeSignal,
 	}}
-	alloc.SignedNamedIdentities = map[string]map[string]string{
-		task.Name: {"vault_default": testExpiringToken(t, exp)},
-	}
+	testSetNamedTokens(alloc, task.Name, map[string]string{"vault_default": testExpiringToken(t, exp)})
 
 	tr := &TaskRunner{
+		identityTokens:  identitytoken.NewTokens(),
 		allocID:         alloc.ID,
 		taskName:        task.Name,
 		alloc:           alloc,
@@ -296,7 +309,7 @@ func testStartedHook(t *testing.T, changeMode, changeSignal string, exp time.Tim
 func testUpdateToken(t *testing.T, hook *identityHook, alloc *structs.Allocation, token string) {
 	t.Helper()
 	updated := alloc.Copy()
-	updated.SignedNamedIdentities[hook.taskName]["vault_default"] = token
+	updated.SetNamedIdentityToken(structs.WorkloadIdentityRef{Owner: hook.owner(), IdentityName: "vault_default"}, token)
 	req := &interfaces.TaskUpdateRequest{Alloc: updated}
 	must.NoError(t, hook.Update(context.Background(), req, &interfaces.TaskUpdateResponse{}))
 }
@@ -349,13 +362,13 @@ func TestIdentityHook_PublishesTokens(t *testing.T) {
 	ci.Parallel(t)
 
 	hook, _, alloc, _ := testRenewableHook(t, structs.ChangeModeNoop, "")
-	first := alloc.SignedNamedIdentities[hook.taskName]["vault_default"]
-	must.Eq(t, first, hook.tr.getIdentityToken("vault_default"))
+	first := alloc.NamedIdentityToken(structs.WorkloadIdentityRef{Owner: hook.owner(), IdentityName: "vault_default"})
+	must.Eq(t, first, hook.tr.identityTokens.Get("vault_default"))
 
 	renewed := testExpiringToken(t, time.Now().Add(2*time.Hour))
 	testUpdateToken(t, hook, alloc, renewed)
-	must.Eq(t, renewed, hook.tr.getIdentityToken("vault_default"))
-	must.Eq(t, "", hook.tr.getIdentityToken("unknown"))
+	must.Eq(t, renewed, hook.tr.identityTokens.Get("vault_default"))
+	must.Eq(t, "", hook.tr.identityTokens.Get("unknown"))
 }
 
 // TestIdentityHook_Update_OlderToken updates a running task with a token that
@@ -365,7 +378,7 @@ func TestIdentityHook_Update_OlderToken(t *testing.T) {
 	ci.Parallel(t)
 
 	hook, lc, alloc, taskDir := testRenewableHook(t, structs.ChangeModeSignal, "SIGHUP")
-	current := alloc.SignedNamedIdentities[hook.taskName]["vault_default"]
+	current := alloc.NamedIdentityToken(structs.WorkloadIdentityRef{Owner: hook.owner(), IdentityName: "vault_default"})
 	testUpdateToken(t, hook, alloc, testExpiringToken(t, time.Now().Add(30*time.Minute)))
 
 	file, env := testTokenState(t, hook, taskDir)
@@ -460,7 +473,7 @@ func TestIdentityHook_Renew_BeforeExpiry(t *testing.T) {
 	testWaitRenewed(t, renewer, taskDir)
 	calls, refs, renewed := renewer.state()
 	must.Eq(t, 1, calls)
-	must.Eq(t, []*structs.WorkloadIdentityRef{{TaskName: hook.taskName, IdentityName: "vault_default"}}, refs)
+	must.Eq(t, []*structs.WorkloadIdentityRef{{Owner: hook.owner(), TaskName: hook.owner().Name, IdentityName: "vault_default"}}, refs)
 
 	req := &interfaces.TaskPrestartRequest{
 		TaskDir: &allocdir.TaskDir{AllocDir: filepath.Dir(taskDir), Dir: taskDir, SecretsDir: filepath.Join(taskDir, "secrets")},

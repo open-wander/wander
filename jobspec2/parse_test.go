@@ -453,6 +453,23 @@ func TestParse_Identities(t *testing.T) {
 	}, task.Identities)
 }
 
+// TestParse_ConsulIdentities parses a task's consul block and identity blocks
+// on a group and a task service. Each arrives on the api type as written.
+func TestParse_ConsulIdentities(t *testing.T) {
+	ci.Parallel(t)
+
+	body, err := os.ReadFile("../jobspec/test-fixtures/consul-identities.hcl")
+	must.NoError(t, err)
+	job, err := ParseWithConfig(&ParseConfig{Path: "consul-identities.hcl", Body: body})
+	must.NoError(t, err)
+
+	group := job.TaskGroups[0]
+	must.Eq(t, &api.WorkloadIdentity{Audience: []string{"consul.io"}, TTL: time.Hour}, group.Services[0].Identity)
+	task := group.Tasks[0]
+	must.Eq(t, &api.Consul{Namespace: "team"}, task.Consul)
+	must.Eq(t, &api.WorkloadIdentity{Name: "custom", Audience: []string{"consul.io"}, TTL: 30 * time.Minute}, task.Services[0].Identity)
+}
+
 func TestParseDynamic(t *testing.T) {
 	ci.Parallel(t)
 

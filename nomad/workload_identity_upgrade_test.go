@@ -6,8 +6,9 @@
 //
 // Project: Wander
 //
-// Restores a synthetic snapshot shaped the way Wander 0.1.x writes one, and
-// checks that the keyring and the allocations' identity tokens survive it.
+// Restores a synthetic snapshot shaped the way Wander 0.1.x writes one and a
+// snapshot saved by Wander 0.2.3, and checks that the keyring and the
+// allocations' identity tokens survive them.
 // -------------------------------------------------------------------------------
 
 package nomad
@@ -16,11 +17,13 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"io"
+	"os"
 	"testing"
 
 	"github.com/hashicorp/go-msgpack/codec"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/open-wander/wander/ci"
+	"github.com/open-wander/wander/helper/snapshot"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
@@ -146,7 +149,7 @@ func TestServer_Restore_0_1_Snapshot_ReadsVariable(t *testing.T) {
 
 	alloc := mock.Alloc()
 	alloc.ClientStatus = structs.AllocClientStatusRunning
-	token, _, err := srv.encrypter.SignClaims(alloc.ToTaskIdentityClaims(alloc.Job, "web"))
+	token, _, err := srv.encrypter.SignClaims(alloc.ToWorkloadIdentityClaims(alloc.Job, structs.TaskIdentityOwner("web"), nil, ""))
 	must.NoError(t, err)
 	alloc.SignedIdentities = map[string]string{"web": token}
 
@@ -183,4 +186,58 @@ func TestServer_Restore_0_1_Snapshot_ReadsVariable(t *testing.T) {
 	must.NoError(t, msgpackrpc.CallWithCodec(rpcCodec, "Variables.Read", read, &resp))
 	must.NotNil(t, resp.Data)
 	must.Eq(t, "synthetic", resp.Data.Items["password"])
+}
+
+// TestServer_Restore_0_2_3_Snapshot restores a snapshot saved by Wander 0.2.3
+// from a cluster running one job whose tasks have named identities, and reads
+// every signed token back through the alloc.
+func TestServer_Restore_0_2_3_Snapshot(t *testing.T) {
+	ci.Parallel(t)
+
+	archive, err := os.Open("testdata/snapshot-wander-0.2.3.snap")
+	must.NoError(t, err)
+	defer archive.Close()
+
+	// The archive holds the FSM snapshot inside a gzipped tar with metadata
+	r, w := io.Pipe()
+	copyErr := make(chan error, 1)
+	go func() {
+		_, err := snapshot.CopySnapshot(archive, w)
+		copyErr <- err
+	}()
+
+	fsm := testFSM(t)
+	must.NoError(t, fsm.Restore(r))
+	must.NoError(t, <-copyErr)
+
+	allocs, err := fsm.State().AllocsByJob(nil, structs.DefaultNamespace, "wi", true)
+	must.NoError(t, err)
+	must.Len(t, 1, allocs)
+	alloc := allocs[0]
+
+	cases := []struct {
+		task     string
+		identity string
+	}{
+		{task: "web", identity: "example"},
+		{task: "web", identity: "vault_default"},
+		{task: "side", identity: "example"},
+	}
+
+	seen := make(map[string]bool)
+	for _, tc := range cases {
+		t.Run(tc.task+"/"+tc.identity, func(t *testing.T) {
+			ref := structs.WorkloadIdentityRef{
+				Owner:        structs.TaskIdentityOwner(tc.task),
+				IdentityName: tc.identity,
+			}
+			token := alloc.NamedIdentityToken(ref)
+			must.NotEq(t, "", token)
+			must.False(t, seen[token], must.Sprint("token shared with another identity"))
+			seen[token] = true
+		})
+	}
+
+	must.MapLen(t, 2, alloc.NamedIdentityTokens(structs.TaskIdentityOwner("web")))
+	must.MapLen(t, 1, alloc.NamedIdentityTokens(structs.TaskIdentityOwner("side")))
 }

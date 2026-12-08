@@ -2202,7 +2202,7 @@ func taskUsesConnect(task *structs.Task) bool {
 	return task.UsesConnect()
 }
 
-// RenewWorkloadIdentities re-signs named identity tokens for tasks of an
+// RenewWorkloadIdentities re-signs named identity tokens for owners in an
 // allocation on the requesting node and returns them for the client to keep. It
 // writes to Raft only to record a signing key the alloc does not list yet.
 func (n *Node) RenewWorkloadIdentities(args *structs.RenewWorkloadIdentitiesRequest, reply *structs.RenewWorkloadIdentitiesResponse) error {
@@ -2252,6 +2252,10 @@ func (n *Node) RenewWorkloadIdentities(args *structs.RenewWorkloadIdentitiesRequ
 	signed := make([]*structs.SignedWorkloadIdentity, 0, len(args.Identities))
 	var newKeys []string
 	for _, ref := range args.Identities {
+		if ref != nil {
+			// 0.2.x clients name only the task, and read only TaskName back
+			ref.Canonicalize()
+		}
 		wi, err := renewableIdentity(alloc, ref)
 		if err != nil {
 			setError(err, false)
@@ -2259,12 +2263,12 @@ func (n *Node) RenewWorkloadIdentities(args *structs.RenewWorkloadIdentitiesRequ
 		}
 		// Distinct names bound the request by the identities the job defines
 		if seen[*ref] {
-			setError(fmt.Errorf("renewal request names identity %q of task %q more than once",
-				ref.IdentityName, ref.TaskName), false)
+			setError(fmt.Errorf("renewal request names identity %q of %s more than once",
+				ref.IdentityName, ref.Owner), false)
 			return nil
 		}
 		seen[*ref] = true
-		claims := alloc.ToWorkloadIdentityClaims(alloc.Job, ref.TaskName, wi, n.srv.config.OIDCIssuer)
+		claims := alloc.ToWorkloadIdentityClaims(alloc.Job, ref.Owner, wi, n.srv.config.OIDCIssuer)
 		token, keyID, err := n.srv.encrypter.SignClaims(claims)
 		if err != nil {
 			setError(err, true)
@@ -2295,30 +2299,20 @@ func (n *Node) RenewWorkloadIdentities(args *structs.RenewWorkloadIdentitiesRequ
 	return nil
 }
 
-// renewableIdentity looks up the named identity a renewal asks for on the
-// alloc's task and checks that it has a TTL to renew.
+// renewableIdentity looks up the named identity a renewal asks for in the
+// alloc's group and checks that it has a TTL to renew.
 func renewableIdentity(alloc *structs.Allocation, ref *structs.WorkloadIdentityRef) (*structs.WorkloadIdentity, error) {
 	if ref == nil {
 		return nil, errors.New("renewal request names an empty identity")
 	}
-	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
-	if tg == nil {
-		return nil, fmt.Errorf("Allocation %q does not contain TaskGroup %q", alloc.ID, alloc.TaskGroup)
+	wi := alloc.Job.LookupTaskGroup(alloc.TaskGroup).NamedIdentity(*ref)
+	if wi == nil {
+		return nil, fmt.Errorf("Allocation %q has no identity %q of %s", alloc.ID, ref.IdentityName, ref.Owner)
 	}
-	task := tg.LookupTask(ref.TaskName)
-	if task == nil {
-		return nil, fmt.Errorf("Allocation %q does not contain task %q", alloc.ID, ref.TaskName)
+	if wi.TTL <= 0 {
+		return nil, fmt.Errorf("Identity %q of %s has no TTL to renew", ref.IdentityName, ref.Owner)
 	}
-	for _, wi := range task.Identities {
-		if wi.Name != ref.IdentityName {
-			continue
-		}
-		if wi.TTL <= 0 {
-			return nil, fmt.Errorf("Identity %q of task %q has no TTL to renew", ref.IdentityName, ref.TaskName)
-		}
-		return wi, nil
-	}
-	return nil, fmt.Errorf("Task %q has no identity %q", ref.TaskName, ref.IdentityName)
+	return wi, nil
 }
 
 func (n *Node) EmitEvents(args *structs.EmitNodeEventsRequest, reply *structs.EmitNodeEventsResponse) error {

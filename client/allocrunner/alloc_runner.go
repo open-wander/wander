@@ -79,6 +79,9 @@ type allocRunner struct {
 	// managing SI tokens
 	sidsClient consul.ServiceIdentityAPI
 
+	// consulLogins logs the allocation's tasks and services in to Consul.
+	consulLogins *consul.Logins
+
 	// vaultClient is the used to manage Vault tokens
 	vaultClient vaultclient.VaultClient
 
@@ -222,6 +225,7 @@ func NewAllocRunner(config *config.AllocRunnerConfig) (interfaces.AllocRunner, e
 		consulClient:             config.Consul,
 		consulProxiesClient:      config.ConsulProxies,
 		sidsClient:               config.ConsulSI,
+		consulLogins:             config.ConsulLogins,
 		vaultClient:              config.Vault,
 		tasks:                    make(map[string]*taskrunner.TaskRunner, len(tg.Tasks)),
 		waitCh:                   make(chan struct{}),

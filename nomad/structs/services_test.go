@@ -5,6 +5,7 @@ package structs
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -1894,6 +1895,34 @@ func TestService_Validate(t *testing.T) {
 			},
 			expErr: false,
 		},
+		{
+			name:      "nomad service with unnamed identity",
+			input:     &Service{Name: "testservice", Provider: "nomad", Identity: &WorkloadIdentity{Audience: []string{"a.example"}}},
+			expErr:    true,
+			expErrStr: "Service testservice has an identity with an empty name",
+		},
+		{
+			name:  "nomad service with named identity",
+			input: &Service{Name: "testservice", Provider: "nomad", Identity: &WorkloadIdentity{Name: "reporter", Audience: []string{"a.example"}, TTL: time.Hour}},
+		},
+		{
+			name:      "consul service identity without aud",
+			input:     &Service{Name: "testservice", Identity: &WorkloadIdentity{Name: "consul-service_testtask-testservice-", TTL: time.Hour}},
+			expErr:    true,
+			expErrStr: `Identity "consul-service_testtask-testservice-" is invalid`,
+		},
+		{
+			name:  "consul service with named identity",
+			input: &Service{Name: "testservice", Identity: &WorkloadIdentity{Name: "consul-service_testtask-testservice-", Audience: []string{"consul.io"}, TTL: time.Hour}},
+		},
+		{
+			name:  "consul service identity with an interpolated name",
+			input: &Service{Name: "${NOMAD_META_svc}-grp", PortLabel: "http", Identity: &WorkloadIdentity{Name: "consul-service_${NOMAD_META_svc}-grp-http", Audience: []string{"consul.io"}, TTL: time.Hour}},
+		},
+		{
+			name:  "consul service identity past the name length",
+			input: &Service{Name: "testservice", Identity: &WorkloadIdentity{Name: "consul-service_" + strings.Repeat("t", 140), Audience: []string{"consul.io"}, TTL: time.Hour}},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -1993,6 +2022,9 @@ func TestService_Equal(t *testing.T) {
 	assertDiff()
 
 	o.TaggedAddresses = map[string]string{"foo": "bar"}
+	assertDiff()
+
+	o.Identity = &WorkloadIdentity{Name: "consul-service_testtask-testservice-", Audience: []string{"consul.io"}}
 	assertDiff()
 }
 

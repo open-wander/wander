@@ -175,6 +175,47 @@ func TestBoltStateDB_UpgradeOld_Ok(t *testing.T) {
 
 		require.NoError(t, db.Close())
 	})
+
+	// Wander 0.2.3 stored an alloc's named identity tokens by task name and
+	// identity name. The DB was saved from a client running one job whose
+	// tasks have named identities.
+	t.Run("testdata/state-wander-0.2.3.db.gz", func(t *testing.T) {
+		fn := "testdata/state-wander-0.2.3.db.gz"
+		dir := t.TempDir()
+
+		db := dbFromTestFile(t, dir, fn)
+		defer db.Close()
+
+		to09, to12, err := NeedsUpgrade(db.DB().BoltDB())
+		require.NoError(t, err)
+		require.False(t, to09)
+		require.False(t, to12)
+
+		allocs, errs, err := db.GetAllAllocations()
+		require.NoError(t, err)
+		require.Empty(t, errs)
+		require.Len(t, allocs, 1)
+		alloc := allocs[0]
+
+		cases := []struct {
+			task     string
+			identity string
+		}{
+			{task: "web", identity: "example"},
+			{task: "web", identity: "vault_default"},
+			{task: "side", identity: "example"},
+		}
+		for _, tc := range cases {
+			ref := structs.WorkloadIdentityRef{
+				Owner:        structs.TaskIdentityOwner(tc.task),
+				IdentityName: tc.identity,
+			}
+			require.NotEmpty(t, alloc.NamedIdentityToken(ref), "%s/%s", tc.task, tc.identity)
+		}
+
+		checkUpgradedAlloc(t, dir, db, alloc)
+		require.NoError(t, db.Close())
+	})
 }
 
 // checkUpgradedAlloc creates and restores an AllocRunner from an upgraded

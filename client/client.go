@@ -263,6 +263,10 @@ type Client struct {
 	// Service Identity tokens through Nomad Server.
 	tokensClient consulApi.ServiceIdentityAPI
 
+	// consulLogins logs tasks and services in to Consul with their workload
+	// identities.
+	consulLogins *consulApi.Logins
+
 	// vaultClient is used to interact with Vault for token and secret renewals
 	vaultClient vaultclient.VaultClient
 
@@ -1296,6 +1300,7 @@ func (c *Client) restoreState() error {
 			DeviceStatsReporter: c,
 			Consul:              c.consulService,
 			ConsulSI:            c.tokensClient,
+			ConsulLogins:        c.consulLogins,
 			ConsulProxies:       c.consulProxies,
 			Vault:               c.vaultClient,
 			PrevAllocWatcher:    prevAllocWatcher,
@@ -2794,6 +2799,7 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 		Consul:              c.consulService,
 		ConsulProxies:       c.consulProxies,
 		ConsulSI:            c.tokensClient,
+		ConsulLogins:        c.consulLogins,
 		Vault:               c.vaultClient,
 		StateUpdater:        c,
 		DeviceStatsReporter: c,
@@ -2828,11 +2834,16 @@ func (c *Client) addAlloc(alloc *structs.Allocation, migrateToken string) error 
 	return nil
 }
 
-// setupConsulTokenClient configures a tokenClient for managing consul service
-// identity tokens.
+// setupConsulTokenClient configures the clients for Consul tokens: service
+// identity tokens derived through the servers, and workload identity logins.
 func (c *Client) setupConsulTokenClient() error {
 	tc := consulApi.NewIdentitiesClient(c.logger, c.deriveSIToken)
 	c.tokensClient = tc
+	logins, err := consulApi.NewLogins(c.GetConfig().ConsulConfig)
+	if err != nil {
+		return fmt.Errorf("failed to set up Consul logins: %w", err)
+	}
+	c.consulLogins = logins
 	return nil
 }
 
@@ -3004,7 +3015,7 @@ func (c *Client) deriveSIToken(alloc *structs.Allocation, taskNames []string) (m
 }
 
 // renewIdentities asks the servers to re-sign the named identity tokens refs
-// lists for tasks of alloc, and returns the new tokens.
+// lists for owners in alloc, tasks or services, and returns the new tokens.
 func (c *Client) renewIdentities(alloc *structs.Allocation, refs []*structs.WorkloadIdentityRef) ([]*structs.SignedWorkloadIdentity, error) {
 	req := &structs.RenewWorkloadIdentitiesRequest{
 		NodeID:     c.NodeID(),

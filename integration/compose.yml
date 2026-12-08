@@ -3,7 +3,8 @@
 #
 # Project: Wander
 #
-# Three Consul servers (10.77.0.11-13), a dev Vault (10.77.0.20) and its
+# Three Consul servers (10.77.0.11-13) with ACLs on and deny by default, and
+# their one-shot setup (10.77.0.14), a dev Vault (10.77.0.20) and its
 # one-shot setup (10.77.0.21), a dev OpenBao (10.77.0.22), three Wander servers
 # (10.77.0.31-33) and three Wander clients (10.77.0.41-43). Client 3 uses
 # OpenBao in place of Vault. TestMain builds the node image, sets the image
@@ -18,7 +19,7 @@
 x-consul-server: &consul-server
   image: ${CONSUL_IMAGE:?set by TestMain}
   healthcheck:
-    test: ["CMD-SHELL", "consul operator raft list-peers | grep -q leader"]
+    test: ["CMD-SHELL", "CONSUL_HTTP_TOKEN=00000000-0000-4000-8000-000000000001 consul operator raft list-peers | grep -q leader"]
     interval: 2s
     timeout: 2s
     retries: 60
@@ -31,6 +32,7 @@ x-wander: &wander
   cgroup: private
   depends_on:
     consul-server-1: { condition: service_healthy }
+    consul-init:     { condition: service_completed_successfully }
     vault-init:      { condition: service_completed_successfully }
     openbao:         { condition: service_healthy }
 
@@ -54,6 +56,8 @@ x-wander-client: &wander-client
     timeout: 2s
     retries: 120
 
+# --- ACLs deny by default; the fixed management token is also every Consul
+# --- agent's token, and the one TestMain and consul-init use ---
 x-consul-args: &consul-args
   - agent
   - -server
@@ -62,6 +66,16 @@ x-consul-args: &consul-args
   - -retry-join=10.77.0.11
   - -retry-join=10.77.0.12
   - -retry-join=10.77.0.13
+  - |-
+    -hcl=acl {
+      enabled                  = true
+      default_policy           = "deny"
+      enable_token_persistence = true
+      tokens {
+        initial_management = "00000000-0000-4000-8000-000000000001"
+        agent              = "00000000-0000-4000-8000-000000000001"
+      }
+    }
 
 # -------------------------------------------------------------------------
 # SERVICES
@@ -88,6 +102,16 @@ services:
     command: *consul-args
     environment: { CONSUL_BIND_INTERFACE: eth0 }
     networks: { it: { ipv4_address: 10.77.0.13 } }
+
+  # --- the Wander clients' token, which the nodes wait for ---
+  consul-init:
+    image: ${CONSUL_IMAGE:?set by TestMain}
+    entrypoint: ["/bin/sh", "/init/init.sh"]
+    volumes:
+      - ./consul-init.sh:/init/init.sh:ro
+    networks: { it: { ipv4_address: 10.77.0.14 } }
+    depends_on:
+      consul-server-1: { condition: service_healthy }
 
   # --- Vault, and the one-shot setup the Wander nodes wait for ---
   vault:

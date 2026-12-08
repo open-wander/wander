@@ -360,6 +360,11 @@ type ClientTemplateConfig struct {
 	// the task directory.
 	DisableSandbox bool `hcl:"disable_file_sandbox"`
 
+	// UseClientConsulToken lets templates in a task without a Consul token of
+	// its own read Consul with the client agent's token. Without it their
+	// reads are refused, so a job cannot borrow the client's Consul access.
+	UseClientConsulToken bool `hcl:"use_client_consul_token"`
+
 	// This is the maximum interval to allow "stale" data. By default, only the
 	// Consul leader will respond to queries; any requests to a follower will
 	// forward to the leader. In large clusters with many requests, this is not as
@@ -465,6 +470,7 @@ func (c *ClientTemplateConfig) IsEmpty() bool {
 	}
 
 	return !c.DisableSandbox &&
+		!c.UseClientConsulToken &&
 		c.FunctionDenylist == nil &&
 		c.FunctionBlacklist == nil &&
 		c.BlockQueryWaitTime == nil &&
