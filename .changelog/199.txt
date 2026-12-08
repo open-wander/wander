@@ -1,0 +1,3 @@
+```release-note:bug
+server: Job admission validators check the job the mutators returned. Earlier versions validated the job as submitted, so a mutator that returned a new job instead of changing it in place had its changes stored without validation. None of the built-in mutators do this.
+```
