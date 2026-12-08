@@ -235,6 +235,58 @@ func TestServer_Reload_Vault(t *testing.T) {
 	}
 }
 
+// TestServer_Reload_VaultAdmission reloads a server from the token workflow to
+// default_identity with no Vault token. Jobs registered after the reload must
+// be admitted against the new settings: a role task gets vault_default, and a
+// policies task is refused because the server has no Vault token.
+func TestServer_Reload_VaultAdmission(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	s1.config.VaultConfig.Enabled = new(true)
+	s1.config.VaultConfig.Token = "server-token"
+	s1.config.VaultConfig.AllowUnauthenticated = new(true)
+	s1.vault = &TestVaultClient{}
+
+	register := func(vault *structs.Vault) (*structs.Job, error) {
+		job := mock.Job()
+		job.TaskGroups[0].Tasks[0].Vault = vault
+		req := &structs.JobRegisterRequest{
+			Job:    job,
+			Region: "global", Namespace: job.Namespace,
+		}
+		var resp structs.JobRegisterResponse
+		return job, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)
+	}
+
+	_, err := register(&structs.Vault{Policies: []string{"foo"}})
+	must.NoError(t, err)
+
+	conf := DefaultConfig()
+	conf.NumSchedulers = 0
+	conf.VaultConfig.Enabled = new(true)
+	conf.VaultConfig.DefaultIdentity = &config.WorkloadIdentityConfig{
+		Audience: []string{"vault.io"},
+		TTL:      time.Hour,
+	}
+	must.NoError(t, s1.Reload(conf))
+
+	_, err = register(&structs.Vault{Policies: []string{"foo"}})
+	must.ErrorContains(t, err, "this server has no Vault token")
+
+	job, err := register(&structs.Vault{Role: "workloads"})
+	must.NoError(t, err)
+	out, err := s1.fsm.State().JobByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.NotNil(t, out.TaskGroups[0].Tasks[0].GetIdentity("vault_default"))
+}
+
 func connectionReset(msg string) bool {
 	return strings.Contains(msg, "EOF") || strings.Contains(msg, "connection reset by peer")
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -252,6 +253,14 @@ var basicConfig = &Config{
 		TLSSkipVerify:        &trueValue,
 		TaskTokenTTL:         "1s",
 		Token:                "12345",
+		JWTAuthBackendPath:   "jwt-test",
+		DefaultIdentity: &config.WorkloadIdentityConfig{
+			Audience: []string{"vault.io"},
+			Env:      &trueValue,
+			File:     &falseValue,
+			TTL:      time.Hour,
+			TTLHCL:   "1h",
+		},
 	},
 	TLSConfig: &config.TLSConfig{
 		EnableHTTP:                  true,
@@ -459,6 +468,116 @@ func TestConfig_ParseMerge(t *testing.T) {
 	}
 	merged := oldDefault.Merge(actual)
 	require.Equal(t, basicConfig, merged)
+}
+
+// TestConfig_Parse_VaultDefaultIdentityErrors parses vault blocks whose
+// default_identity is wrong. extra_claims, unknown keys and a bad ttl are
+// errors, and a config without the block leaves it nil.
+func TestConfig_Parse_VaultDefaultIdentityErrors(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name string
+		hcl  string
+		err  string
+	}{
+		{
+			name: "extra claims",
+			hcl:  `vault { default_identity { extra_claims = { a = "b" } } }`,
+			err:  "vault.default_identity: extra_claims is not supported",
+		},
+		{
+			name: "unknown key",
+			hcl:  `vault { default_identity { bogus = true } }`,
+			err:  "bogus",
+		},
+		{
+			name: "bad ttl",
+			hcl:  `vault { default_identity { ttl = "soon" } }`,
+			err:  "vault.default_identity.ttl can't parse time duration soon",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "agent.hcl")
+			must.NoError(t, os.WriteFile(path, []byte(tc.hcl), 0o600))
+			_, err := ParseConfigFile(path)
+			must.ErrorContains(t, err, tc.err)
+		})
+	}
+
+	path := filepath.Join(t.TempDir(), "agent.hcl")
+	must.NoError(t, os.WriteFile(path, []byte(`vault { enabled = true }`), 0o600))
+	c, err := ParseConfigFile(path)
+	must.NoError(t, err)
+	must.Nil(t, c.Vault.DefaultIdentity)
+}
+
+// TestConfig_Parse_VaultDefaultIdentityJSON parses default_identity from JSON
+// in both block forms. Each gives the same identity with no unexpected keys.
+func TestConfig_Parse_VaultDefaultIdentityJSON(t *testing.T) {
+	ci.Parallel(t)
+
+	exp := &config.WorkloadIdentityConfig{
+		Audience: []string{"vault.io"},
+		File:     new(true),
+		TTL:      time.Hour,
+		TTLHCL:   "1h",
+	}
+	forms := map[string]string{
+		"list":   `{"vault": [{"default_identity": [{"aud": ["vault.io"], "file": true, "ttl": "1h"}]}]}`,
+		"object": `{"vault": {"default_identity": {"aud": ["vault.io"], "file": true, "ttl": "1h"}}}`,
+	}
+
+	for name, body := range forms {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "agent.json")
+			must.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+			c, err := ParseConfigFile(path)
+			must.NoError(t, err)
+			must.Eq(t, exp, c.Vault.DefaultIdentity)
+		})
+	}
+}
+
+// TestConfig_Parse_VaultDefaultIdentityStray parses configs, in HCL and both
+// JSON forms, with a default_identity at the top level beside the one in the
+// vault block. Each is refused with the stray key named.
+func TestConfig_Parse_VaultDefaultIdentityStray(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name string
+		file string
+		body string
+	}{
+		{
+			name: "hcl",
+			file: "agent.hcl",
+			body: `default_identity { aud = ["vault.io"] }
+vault { default_identity { aud = ["vault.io"] } }`,
+		},
+		{
+			name: "json list",
+			file: "agent.json",
+			body: `{"default_identity": [{"aud": ["vault.io"]}], "vault": [{"default_identity": [{"aud": ["vault.io"]}]}]}`,
+		},
+		{
+			name: "json object",
+			file: "agent.json",
+			body: `{"default_identity": {"aud": ["vault.io"]}, "vault": {"default_identity": {"aud": ["vault.io"]}}}`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), tc.file)
+			must.NoError(t, os.WriteFile(path, []byte(tc.body), 0o600))
+			_, err := ParseConfigFile(path)
+			must.ErrorContains(t, err, "default_identity")
+		})
+	}
 }
 
 func TestConfig_Parse(t *testing.T) {

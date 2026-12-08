@@ -7,12 +7,12 @@
 // Project: Wander
 //
 // TestMain owns the cluster every test runs against. It clears the operator's
-// NOMAD_*, WANDER_*, CONSUL_* and VAULT_* variables, builds the node image from
-// the checkout's linux binary for the host's architecture, starts compose.yml
-// through Testcontainers, bootstraps ACLs on the servers and gives every client
-// in servers the management token, and removes the stack when the run ends. A
-// failed run saves each container's log, and the Consul and dockerd logs from
-// inside the nodes, under results/.
+// NOMAD_*, WANDER_*, CONSUL_*, VAULT_* and BAO_* variables, builds the node
+// image from the checkout's linux binary for the host's architecture, starts
+// compose.yml through Testcontainers, bootstraps ACLs on the servers and gives
+// every client in servers the management token, and removes the stack when the
+// run ends. A failed run saves each container's log, and the Consul and dockerd
+// logs from inside the nodes, under results/.
 // -------------------------------------------------------------------------------
 
 //go:build integration
@@ -44,6 +44,7 @@ import (
 const (
 	consulImage    = "hashicorp/consul:2.1.0@sha256:259fd02f2544fe1aa03fa49efd3b105c8dd67106d710a72f5e898110266356f7"
 	vaultImage     = "hashicorp/vault:2.2.2@sha256:dfa48c2fa2b0099ccb47681ec5c4804bf5aec9d6879ecfee07ad4b92a5427ad6"
+	openbaoImage   = "openbao/openbao:2.7.3@sha256:ba4b133eb9586630024e71a617e66f37f29cc3534cdd46a6233e098ceded8dc9"
 	vaultRootToken = "root"
 	nodeRepo       = "wander-it-node"
 	nodeTag        = "local"
@@ -54,7 +55,7 @@ const (
 
 // clusterEnvPrefixes are the variable prefixes that can point a client at a
 // real cluster.
-var clusterEnvPrefixes = []string{"NOMAD_", "WANDER_", "CONSUL_", "VAULT_"}
+var clusterEnvPrefixes = []string{"NOMAD_", "WANDER_", "CONSUL_", "VAULT_", "BAO_"}
 
 // serverNames lists the Wander server services in compose.yml.
 var serverNames = []string{"wander-server-1", "wander-server-2", "wander-server-3"}
@@ -70,11 +71,13 @@ var serverAddrs map[string]string
 // cluster is the running stack, for tests that run a command in a node.
 var cluster *compose.DockerCompose
 
-// consulClient and vaultClient reach the Consul servers and the dev Vault,
-// which tests read to see what Wander registered and derived.
+// consulClient, vaultClient and openbaoClient reach the Consul servers, the dev
+// Vault and the dev OpenBao, which tests read to see what Wander registered
+// and what tokens it got. The two secrets clients carry the root token.
 var (
-	consulClient *consulapi.Client
-	vaultClient  *vaultapi.Client
+	consulClient  *consulapi.Client
+	vaultClient   *vaultapi.Client
+	openbaoClient *vaultapi.Client
 )
 
 // -------------------------------------------------------------------------
@@ -104,9 +107,10 @@ func run(m *testing.M) int {
 		return fail(fmt.Errorf("load compose.yml: %w", err))
 	}
 	stack.WithEnv(map[string]string{
-		"CONSUL_IMAGE": consulImage,
-		"VAULT_IMAGE":  vaultImage,
-		"NODE_IMAGE":   stackNodeImage,
+		"CONSUL_IMAGE":  consulImage,
+		"VAULT_IMAGE":   vaultImage,
+		"OPENBAO_IMAGE": openbaoImage,
+		"NODE_IMAGE":    stackNodeImage,
 	})
 
 	cluster = stack
@@ -228,8 +232,8 @@ func copyExecutable(src, dst string) error {
 // API CLIENTS
 // -------------------------------------------------------------------------
 
-// connectClients fills servers, consulClient and vaultClient, each built from
-// the host port Docker published for the service.
+// connectClients fills servers, consulClient, vaultClient and openbaoClient,
+// each built from the host port Docker published for the service.
 func connectClients(ctx context.Context, stack *compose.DockerCompose) error {
 	servers = make(map[string]*api.Client, len(serverNames))
 	serverAddrs = make(map[string]string, len(serverNames))
@@ -255,14 +259,28 @@ func connectClients(ctx context.Context, stack *compose.DockerCompose) error {
 		return fmt.Errorf("consul client: %w", err)
 	}
 
-	if addr, err = publishedAddr(ctx, stack, "vault", "8200/tcp"); err != nil {
+	if vaultClient, err = rootSecretsClient(ctx, stack, "vault"); err != nil {
 		return err
 	}
-	if vaultClient, err = vaultapi.NewClient(&vaultapi.Config{Address: addr}); err != nil {
-		return fmt.Errorf("vault client: %w", err)
+	if openbaoClient, err = rootSecretsClient(ctx, stack, "openbao"); err != nil {
+		return err
 	}
-	vaultClient.SetToken(vaultRootToken)
 	return nil
+}
+
+// rootSecretsClient returns a Vault API client with the dev root token for the
+// compose service svc, Vault or OpenBao, which both publish 8200.
+func rootSecretsClient(ctx context.Context, stack *compose.DockerCompose, svc string) (*vaultapi.Client, error) {
+	addr, err := publishedAddr(ctx, stack, svc, "8200/tcp")
+	if err != nil {
+		return nil, err
+	}
+	c, err := vaultapi.NewClient(&vaultapi.Config{Address: addr})
+	if err != nil {
+		return nil, fmt.Errorf("%s client: %w", svc, err)
+	}
+	c.SetToken(vaultRootToken)
+	return c, nil
 }
 
 // publishedAddr returns the http://host:port address Docker published for

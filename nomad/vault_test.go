@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/ci"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/time/rate"
@@ -167,15 +168,98 @@ func TestVaultClient_BadConfig(t *testing.T) {
 	tr := true
 	conf.Enabled = &tr
 	_, err = NewVaultClient(conf, logger, nil, nil)
-	if err == nil || !strings.Contains(err.Error(), "token must be set") {
-		t.Fatalf("Expected token unset error: %v", err)
-	}
+	must.NoError(t, err)
 
 	conf.Token = "123"
 	_, err = NewVaultClient(conf, logger, nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "address must be set") {
 		t.Fatalf("Expected address unset error: %v", err)
 	}
+}
+
+// TestVaultClient_NoToken builds the client with Vault enabled and no token. It
+// starts no background work, token creation and lookup fail with an error that
+// is not recoverable, and revocation has nothing to do.
+func TestVaultClient_NoToken(t *testing.T) {
+	ci.Parallel(t)
+
+	conf := &config.VaultConfig{Enabled: new(true), Addr: "http://127.0.0.1:8200"}
+	client, err := NewVaultClient(conf, testlog.HCLogger(t), nil, nil)
+	must.NoError(t, err)
+	defer client.Stop()
+	client.SetActive(true)
+
+	must.False(t, client.Running())
+
+	alloc := mock.Alloc()
+	_, err = client.CreateToken(context.Background(), alloc, alloc.Job.TaskGroups[0].Tasks[0].Name)
+	must.ErrorIs(t, err, errNoVaultToken)
+	must.False(t, structs.IsRecoverable(err))
+
+	_, err = client.LookupToken(context.Background(), "token")
+	must.ErrorIs(t, err, errNoVaultToken)
+	must.False(t, structs.IsRecoverable(err))
+
+	must.NoError(t, client.RevokeTokens(context.Background(), []*structs.VaultAccessor{{Accessor: "a"}}, true))
+
+	must.NoError(t, client.SetConfig(conf.Copy()))
+	must.False(t, client.Running())
+}
+
+// TestVaultClient_SetConfig_TokenRemoved reloads a client that has a token waiting
+// for revocation, first without its Vault token and then with it again. The
+// queued token survives both reloads, so the revocation daemon still revokes it
+// once the token workflow is back.
+func TestVaultClient_SetConfig_TokenRemoved(t *testing.T) {
+	ci.Parallel(t)
+
+	v := testutil.NewTestVault(t)
+	defer v.Stop()
+
+	client, err := NewVaultClient(v.Config, testlog.HCLogger(t), nil, nil)
+	must.NoError(t, err)
+	defer client.Stop()
+	client.SetActive(true)
+	waitForConnection(client, t)
+
+	must.NoError(t, client.MarkForRevocation([]*structs.VaultAccessor{mock.VaultAccessor()}))
+	must.Eq(t, 1, client.stats().TrackedForRevoke)
+
+	noToken := v.Config.Copy()
+	noToken.Token = ""
+	must.NoError(t, client.SetConfig(noToken))
+	must.False(t, client.Running())
+	must.Eq(t, 1, client.stats().TrackedForRevoke)
+
+	must.NoError(t, client.SetConfig(v.Config.Copy()))
+	must.True(t, client.Running())
+	waitForConnection(client, t)
+	must.Eq(t, 1, client.stats().TrackedForRevoke)
+}
+
+// TestVaultClient_SetConfig_IdentityOnly reloads a running client with a config
+// that changes only the workload identity settings. The token workflow keeps
+// running on its existing connection instead of restarting.
+func TestVaultClient_SetConfig_IdentityOnly(t *testing.T) {
+	ci.Parallel(t)
+
+	v := testutil.NewTestVault(t)
+	defer v.Stop()
+
+	client, err := NewVaultClient(v.Config, testlog.HCLogger(t), nil, nil)
+	must.NoError(t, err)
+	defer client.Stop()
+	waitForConnection(client, t)
+
+	tomb := client.tomb
+	conf := v.Config.Copy()
+	conf.JWTAuthBackendPath = "jwt-test"
+	conf.DefaultIdentity = &config.WorkloadIdentityConfig{Audience: []string{"vault.io"}}
+	must.NoError(t, client.SetConfig(conf))
+
+	must.True(t, client.Running())
+	must.Eq(t, tomb, client.tomb)
+	must.Eq(t, "jwt-test", client.GetConfig().JWTAuthBackendPath)
 }
 
 // TestVaultClient_WithNamespaceSupport tests that the Vault namespace config, if present, will result in the

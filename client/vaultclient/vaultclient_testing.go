@@ -4,6 +4,8 @@
 package vaultclient
 
 import (
+	"context"
+	"maps"
 	"sync"
 
 	vaultapi "github.com/hashicorp/vault/api"
@@ -12,7 +14,8 @@ import (
 )
 
 // MockVaultClient is used for testing the vaultclient integration and is safe
-// for concurrent access.
+// for concurrent access. LoginWithJWTFn and LookupSelfFn, when set, control
+// LoginWithJWT and LookupSelf; otherwise they return a renewable service token.
 type MockVaultClient struct {
 	// stoppedTokens tracks the tokens that have stopped renewing
 	stoppedTokens []string
@@ -33,6 +36,10 @@ type MockVaultClient struct {
 	// not set an error is returned if found in DeriveTokenErrors and otherwise
 	// a token is generated and returned
 	DeriveTokenFn func(a *structs.Allocation, tasks []string) (map[string]string, error)
+
+	LoginWithJWTFn  func(ctx context.Context, jwt, role string) (*vaultapi.SecretAuth, error)
+	LookupSelfFn    func(ctx context.Context, token string) (*vaultapi.Secret, error)
+	renewIncrements map[string]int
 
 	mu sync.Mutex
 }
@@ -90,9 +97,19 @@ func (vc *MockVaultClient) RenewToken(token string, interval int) (<-chan error,
 	renewCh := make(chan error)
 	if vc.renewTokens == nil {
 		vc.renewTokens = make(map[string]chan error, 10)
+		vc.renewIncrements = make(map[string]int, 10)
 	}
 	vc.renewTokens[token] = renewCh
+	vc.renewIncrements[token] = interval
 	return renewCh, nil
+}
+
+// RenewTokenIncrements returns the increment each token's renewal was started
+// with, keyed by token.
+func (vc *MockVaultClient) RenewTokenIncrements() map[string]int {
+	vc.mu.Lock()
+	defer vc.mu.Unlock()
+	return maps.Clone(vc.renewIncrements)
 }
 
 func (vc *MockVaultClient) SetRenewTokenError(token string, err error) {
@@ -119,6 +136,30 @@ func (vc *MockVaultClient) Start() {}
 func (vc *MockVaultClient) Stop() {}
 
 func (vc *MockVaultClient) GetConsulACL(string, string) (*vaultapi.Secret, error) { return nil, nil }
+
+// LoginWithJWT calls LoginWithJWTFn when set, and otherwise returns a new
+// renewable service token with a one-minute lease.
+func (vc *MockVaultClient) LoginWithJWT(ctx context.Context, jwt, role string) (*vaultapi.SecretAuth, error) {
+	vc.mu.Lock()
+	fn := vc.LoginWithJWTFn
+	vc.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, jwt, role)
+	}
+	return &vaultapi.SecretAuth{ClientToken: uuid.Generate(), Renewable: true, LeaseDuration: 60}, nil
+}
+
+// LookupSelf calls LookupSelfFn when set, and otherwise reports a renewable
+// service token with a one-minute ttl.
+func (vc *MockVaultClient) LookupSelf(ctx context.Context, token string) (*vaultapi.Secret, error) {
+	vc.mu.Lock()
+	fn := vc.LookupSelfFn
+	vc.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, token)
+	}
+	return &vaultapi.Secret{Data: map[string]any{"renewable": true, "ttl": 60, "type": "service"}}, nil
+}
 
 // StoppedTokens tracks the tokens that have stopped renewing
 func (vc *MockVaultClient) StoppedTokens() []string {

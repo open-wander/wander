@@ -5,13 +5,17 @@ package agent
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/hashicorp/hcl"
+	"github.com/hashicorp/hcl/hcl/ast"
 	client "github.com/open-wander/wander/client/config"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/structs/config"
@@ -150,6 +154,11 @@ func ParseConfigFile(path string) (*Config, error) {
 			fmt.Sprintf("audit.sink.%d", i), &sink.RotateDuration, &sink.RotateDurationHCL, nil})
 	}
 
+	// The default identity is nil unless set, since a set block turns injection on
+	if di := c.Vault.DefaultIdentity; di != nil {
+		tds = append(tds, durationConversionMap{"vault.default_identity.ttl", &di.TTL, &di.TTLHCL, nil})
+	}
+
 	// convert strings to time.Durations
 	err = convertDurations(tds)
 	if err != nil {
@@ -159,6 +168,9 @@ func ParseConfigFile(path string) (*Config, error) {
 	// report unexpected keys
 	err = extraKeys(c)
 	if err != nil {
+		return nil, err
+	}
+	if err := topLevelDefaultIdentity(buf.String()); err != nil {
 		return nil, err
 	}
 
@@ -261,7 +273,33 @@ func extraKeys(c *Config) error {
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, "telemetry")
 	}
 
+	// JSON leaves the default identity's key behind on the top level
+	if c.Vault.DefaultIdentity != nil {
+		helper.RemoveEqualFold(&c.ExtraKeysHCL, "default_identity")
+	}
+
+	// extra_claims names namespace claims, which Wander does not support yet
+	if di := c.Vault.DefaultIdentity; di != nil && slices.ContainsFunc(di.ExtraKeysHCL, func(k string) bool {
+		return strings.EqualFold(k, "extra_claims")
+	}) {
+		return errors.New("vault.default_identity: extra_claims is not supported")
+	}
+
 	return helper.UnusedKeys(c)
+}
+
+// topLevelDefaultIdentity refuses a default_identity outside the vault block.
+// extraKeys cannot tell one from the key JSON leaks for vault.default_identity,
+// so this reads the top level of the parsed file itself.
+func topLevelDefaultIdentity(body string) error {
+	file, err := hcl.Parse(body)
+	if err != nil {
+		return err
+	}
+	if list, ok := file.Node.(*ast.ObjectList); ok && len(list.Filter("default_identity").Items) > 0 {
+		return errors.New("unexpected keys default_identity")
+	}
+	return nil
 }
 
 // hcl.Decode will error if the ClientTemplateConfig isn't initialized with empty

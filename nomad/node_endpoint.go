@@ -1875,6 +1875,21 @@ func (n *Node) DeriveVaultToken(args *structs.DeriveVaultTokenRequest, reply *st
 		return nil
 	}
 
+	// A task with a Vault identity logs in itself, so it never gets a legacy token
+	var identityTasks []string
+	for _, name := range args.Tasks {
+		task := alloc.Job.LookupTaskGroup(alloc.TaskGroup).LookupTask(name)
+		if task != nil && task.GetIdentity(structs.VaultIdentityName(tg[name].Cluster)) != nil {
+			identityTasks = append(identityTasks, name)
+		}
+	}
+	if len(identityTasks) != 0 {
+		e := fmt.Errorf("Requested Vault tokens for tasks that log in with a workload identity: %s",
+			strings.Join(identityTasks, ", "))
+		setError(e, false)
+		return nil
+	}
+
 	// At this point the request is valid and we should contact Vault for
 	// tokens.
 
@@ -1889,6 +1904,7 @@ func (n *Node) DeriveVaultToken(args *structs.DeriveVaultTokenRequest, reply *st
 	// Create the Vault Tokens
 	input := make(chan string, handlers)
 	results := make(map[string]*vapi.Secret, len(args.Tasks))
+	var resultsLock sync.Mutex
 	for range handlers {
 		g.Go(func() error {
 			for {
@@ -1903,7 +1919,9 @@ func (n *Node) DeriveVaultToken(args *structs.DeriveVaultTokenRequest, reply *st
 						return err
 					}
 
+					resultsLock.Lock()
 					results[task] = secret
+					resultsLock.Unlock()
 				case <-ctx.Done():
 					return nil
 				}

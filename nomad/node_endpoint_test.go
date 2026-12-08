@@ -4003,6 +4003,96 @@ func TestClientEndpoint_DeriveVaultToken(t *testing.T) {
 	}
 }
 
+// TestClientEndpoint_DeriveVaultToken_IdentityTask asks for a legacy token for
+// a task that has policies and a vault_default identity. The request is refused,
+// since the task logs in to Vault with its identity instead.
+func TestClientEndpoint_DeriveVaultToken_IdentityTask(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	state := s1.fsm.State()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	s1.config.VaultConfig.Enabled = new(true)
+	s1.config.VaultConfig.Token = "server-token"
+	s1.vault = &TestVaultClient{}
+
+	node := mock.Node()
+	must.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 2, node))
+
+	alloc := mock.Alloc()
+	alloc.NodeID = node.ID
+	task := alloc.Job.TaskGroups[0].Tasks[0]
+	task.Vault = &structs.Vault{Policies: []string{"a"}, Cluster: structs.VaultDefaultCluster}
+	task.Identities = []*structs.WorkloadIdentity{{Name: "vault_default", Audience: []string{"vault.io"}}}
+	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
+
+	req := &structs.DeriveVaultTokenRequest{
+		NodeID:   node.ID,
+		SecretID: node.SecretID,
+		AllocID:  alloc.ID,
+		Tasks:    []string{task.Name},
+		Region:   "global",
+	}
+	var resp structs.DeriveVaultTokenResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveVaultToken", req, &resp))
+	must.NotNil(t, resp.Error)
+	must.StrContains(t, resp.Error.Error(), "Requested Vault tokens for tasks that log in with a workload identity: web")
+}
+
+// TestClientEndpoint_DeriveVaultToken_ManyTasks derives tokens for eight tasks
+// in one request. Every task gets a token, and under -race the parallel
+// derivations record their results without a data race.
+func TestClientEndpoint_DeriveVaultToken_ManyTasks(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	state := s1.fsm.State()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	s1.config.VaultConfig.Enabled = new(true)
+	s1.config.VaultConfig.AllowUnauthenticated = new(true)
+	tvc := &TestVaultClient{}
+	s1.vault = tvc
+
+	node := mock.Node()
+	must.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 2, node))
+
+	alloc := mock.Alloc()
+	alloc.NodeID = node.ID
+	base := alloc.Job.TaskGroups[0].Tasks[0]
+	var tasks []*structs.Task
+	var names []string
+	for i := range 8 {
+		task := base.Copy()
+		task.Name = fmt.Sprintf("task%d", i)
+		task.Vault = &structs.Vault{Policies: []string{"a"}}
+		tasks = append(tasks, task)
+		names = append(names, task.Name)
+		tvc.SetCreateTokenSecret(alloc.ID, task.Name, &vapi.Secret{
+			WrapInfo: &vapi.SecretWrapInfo{Token: uuid.Generate(), WrappedAccessor: uuid.Generate(), TTL: 10},
+		})
+	}
+	alloc.Job.TaskGroups[0].Tasks = tasks
+	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
+
+	req := &structs.DeriveVaultTokenRequest{
+		NodeID:   node.ID,
+		SecretID: node.SecretID,
+		AllocID:  alloc.ID,
+		Tasks:    names,
+		Region:   "global",
+	}
+	var resp structs.DeriveVaultTokenResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.DeriveVaultToken", req, &resp))
+	must.Nil(t, resp.Error)
+	must.MapLen(t, len(names), resp.Tasks)
+}
+
 func TestClientEndpoint_DeriveVaultToken_VaultError(t *testing.T) {
 	ci.Parallel(t)
 

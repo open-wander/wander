@@ -9,10 +9,12 @@
 # Clients have no servers list: they discover the servers through the local
 # Consul agent (consul.client_auto_join, default true). docker, exec and
 # raw_exec are enabled, bridge networking uses the Debian CNI plugins, and
-# templates read Vault with the task tokens the servers derive. ACLs are on
-# for the servers only: the tests that need them go through the servers, and a
-# client with ACLs off keeps its health and metrics endpoints open to the
-# container's own curl.
+# templates read Vault with the task tokens the servers derive or the tasks
+# log in for. Client 3 adds client-openbao.hcl, which points it at OpenBao;
+# meta.vault_backend says which one a client uses. ACLs are on for the servers
+# only: the tests that need them go through the servers, and a client with
+# ACLs off keeps its health and metrics endpoints open to the container's own
+# curl.
 # -------------------------------------------------------------------------------
 
 datacenter = "dc1"
@@ -36,6 +38,11 @@ client {
   # --- the two must differ; the tests look for volumes under the first ---
   host_volumes_dir       = "/var/lib/wander/host_volumes"
   host_volume_plugin_dir = "/var/lib/wander/host_volume_plugins"
+
+  # --- client-openbao.hcl overrides this on client 3 ---
+  meta {
+    vault_backend = "vault"
+  }
 }
 
 # --- the host volume tests read the plugin operation counter from here ---

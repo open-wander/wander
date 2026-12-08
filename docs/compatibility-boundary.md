@@ -40,7 +40,11 @@ retained so existing 1.6-era clients, jobs, plugins, and state continue to work:
   written for the reference binary depend on: the `NOMAD_TOKEN` and
   `NOMAD_TOKEN_<name>` environment variables, the `secrets/nomad_token` and
   `secrets/nomad_<name>.jwt` files, the `nomad_*` token claims, and
-  `nomadproject.io` as the default identity's audience.
+  `nomadproject.io` as the default identity's audience;
+- the Vault login names that job files and Vault or OpenBao auth setups
+  written for the reference binary depend on: `vault_default` as the name of
+  the identity a task logs in with, the `vault_role` token claim, and
+  `jwt-nomad` as the default JWT auth mount.
 
 These identifiers are compatibility surface, not an indication that Wander
 tracks later Nomad source. New Wander-specific APIs should use Wander names,

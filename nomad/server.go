@@ -258,7 +258,8 @@ type Server struct {
 	consulACLs ConsulACLsAPI
 
 	// vault is the client for communicating with Vault.
-	vault VaultClient
+	vault       VaultClient
+	vaultConfig atomic.Pointer[config.VaultConfig]
 
 	// Worker used for processing
 	workers          []*Worker
@@ -845,6 +846,10 @@ func (s *Server) Reload(newConfig *Config) error {
 			_ = multierror.Append(&mErr, err)
 		}
 	}
+	// Admission must see a removed token or a new default_identity, as the Vault client does
+	if newConfig.VaultConfig != nil {
+		s.vaultConfig.Store(newConfig.VaultConfig)
+	}
 
 	shouldReloadTLS, err := tlsutil.ShouldReloadRPCConnections(s.config.TLSConfig, newConfig.TLSConfig)
 	if err != nil {
@@ -887,6 +892,18 @@ func (s *Server) Reload(newConfig *Config) error {
 	}
 
 	return mErr.ErrorOrNil()
+}
+
+// currentVaultConfig returns the Vault config that job admission checks
+// against: the last one a reload applied, or else the one the server started with.
+func (s *Server) currentVaultConfig() *config.VaultConfig {
+	if c := s.vaultConfig.Load(); c != nil {
+		return c
+	}
+	if s.config == nil {
+		return nil
+	}
+	return s.config.VaultConfig
 }
 
 // setupBootstrapHandler() creates the closure necessary to support a Consul

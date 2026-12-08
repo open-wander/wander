@@ -535,6 +535,13 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		conf.DefaultSchedulerConfig = *agentConfig.Server.DefaultSchedulerConfig
 	}
 
+	if di := agentConfig.Vault.DefaultIdentity; di != nil {
+		wi := di.WorkloadIdentity(structs.VaultIdentityName(structs.VaultDefaultCluster))
+		if err := wi.Validate(); err != nil {
+			return nil, fmt.Errorf("vault.default_identity: %w", err)
+		}
+	}
+
 	// Add the Consul and Vault configs
 	conf.ConsulConfig = agentConfig.Consul
 	conf.VaultConfig = agentConfig.Vault
@@ -707,7 +714,20 @@ func (a *Agent) finalizeClientConfig(c *clientconfig.Config) error {
 		to configure Wander to work with Consul.`)
 	}
 
+	if sharedVaultRole(c.VaultConfig, a.server != nil) {
+		a.logger.Warn("vault.create_from_role is the JWT auth role tasks without vault.role log in with on this client, "+
+			"and the token role of the token workflow on servers; make sure it names a JWT auth role",
+			"create_from_role", c.VaultConfig.Role)
+	}
+
 	return nil
+}
+
+// sharedVaultRole reports whether a client's create_from_role is also the
+// servers' token role, which it is when the agent is a server too. A token in
+// the vault block proves nothing, since the agent copies VAULT_TOKEN into it.
+func sharedVaultRole(vc *config.VaultConfig, server bool) bool {
+	return server && vc != nil && vc.IsEnabled() && vc.Role != ""
 }
 
 // convertClientConfig takes an agent config and log output and returns a client

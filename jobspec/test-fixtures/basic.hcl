@@ -362,11 +362,14 @@ job "binstore-storagelocker" {
       }
 
       vault {
-        policies      = ["foo", "bar"]
-        env           = false
-        disable_file  = false
-        change_mode   = "signal"
-        change_signal = "SIGUSR1"
+        policies               = ["foo", "bar"]
+        env                    = false
+        disable_file           = false
+        change_mode            = "signal"
+        change_signal          = "SIGUSR1"
+        role                   = "workloads"
+        cluster                = "default"
+        allow_token_expiration = true
       }
     }
 

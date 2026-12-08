@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
-	jwt "github.com/golang-jwt/jwt/v5"
 	log "github.com/hashicorp/go-hclog"
 
 	"github.com/open-wander/wander/client/allocdir"
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	"github.com/open-wander/wander/client/allocrunner/taskrunner/changemode"
 	ti "github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
+	"github.com/open-wander/wander/client/identitytoken"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/users"
 	"github.com/open-wander/wander/nomad/structs"
@@ -311,12 +311,13 @@ func (h *identityHook) setNamedTokens(alloc *structs.Allocation, task *structs.T
 // with a TTL it also sets when to renew the token.
 func (h *identityHook) accept(wi *structs.WorkloadIdentity, token string) bool {
 	current, ok := h.named[wi.Name]
-	if token == "" || token == current || (ok && !tokenExpiry(token).After(tokenExpiry(current))) {
+	if token == "" || token == current || (ok && !identitytoken.Expiry(token).After(identitytoken.Expiry(current))) {
 		return false
 	}
 	h.named[wi.Name] = token
+	h.tr.setIdentityToken(wi.Name, token)
 	if wi.TTL > 0 {
-		h.renewAt[wi.Name] = time.Now().Add(helper.RenewalTime(rand.Intn, time.Until(tokenExpiry(token))))
+		h.renewAt[wi.Name] = time.Now().Add(helper.RenewalTime(rand.Intn, time.Until(identitytoken.Expiry(token))))
 	}
 	return true
 }
@@ -341,17 +342,6 @@ func (h *identityHook) namedEnv(task *structs.Task) map[string]string {
 		}
 	}
 	return env
-}
-
-// tokenExpiry reads a token's expiry without verifying it, which is safe for
-// tokens the servers handed this client. It returns the zero time when the
-// token has no expiry or can't be read.
-func tokenExpiry(token string) time.Time {
-	claims := &jwt.RegisteredClaims{}
-	if _, _, err := jwt.NewParser().ParseUnverified(token, claims); err != nil || claims.ExpiresAt == nil {
-		return time.Time{}
-	}
-	return claims.ExpiresAt.Time
 }
 
 // tokenPath returns where an identity's token file goes: its filepath inside

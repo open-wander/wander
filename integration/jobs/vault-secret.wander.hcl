@@ -15,6 +15,12 @@
 job "vault-secret" {
   datacenters = ["dc1"]
 
+  # --- the servers derive from Vault, so not client 3, which uses OpenBao ---
+  constraint {
+    attribute = "${meta.vault_backend}"
+    value     = "vault"
+  }
+
   # ---------------------------------------------------------------------------
   # Task Group: secret
   # ---------------------------------------------------------------------------

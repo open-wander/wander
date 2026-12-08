@@ -6,8 +6,8 @@
 #
 # Project: Wander
 #
-# The task holds a named identity for the vault.io audience with a 30 second
-# TTL, so the client renews it about 15 seconds after it is issued. The test
+# The task holds a named identity for the vault.io audience with a 1 minute
+# TTL, so the client renews it about 30 seconds after it is issued. The test
 # logs in to Vault with the token, waits for the renewed one, and logs in
 # again.
 # -------------------------------------------------------------------------------
