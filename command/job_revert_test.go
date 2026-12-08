@@ -26,7 +26,7 @@ func TestJobRevertCommand_Implements(t *testing.T) {
 func TestJobRevertCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobRevertCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRevertCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -54,7 +54,7 @@ func TestJobRevertCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobRevertCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobRevertCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -150,7 +150,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobRevertCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobRevertCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

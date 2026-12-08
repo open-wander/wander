@@ -32,14 +32,20 @@ const (
 )
 
 // Helper functions below are only used by this test suite
+//
+//go:fix inline
 func int8ToPtr(i int8) *int8 {
-	return &i
+	return new(i)
 }
+
+//go:fix inline
 func uint64ToPtr(u uint64) *uint64 {
-	return &u
+	return new(u)
 }
+
+//go:fix inline
 func int64ToPtr(i int64) *int64 {
-	return &i
+	return new(i)
 }
 
 func TestParse(t *testing.T) {
@@ -53,17 +59,17 @@ func TestParse(t *testing.T) {
 		{
 			"basic.hcl",
 			&api.Job{
-				ID:          stringToPtr("binstore-storagelocker"),
-				Name:        stringToPtr("binstore-storagelocker"),
-				Type:        stringToPtr("batch"),
-				Priority:    intToPtr(52),
-				AllAtOnce:   boolToPtr(true),
+				ID:          new("binstore-storagelocker"),
+				Name:        new("binstore-storagelocker"),
+				Type:        new("batch"),
+				Priority:    new(52),
+				AllAtOnce:   new(true),
 				Datacenters: []string{"us2", "eu1"},
-				Region:      stringToPtr("fooregion"),
-				Namespace:   stringToPtr("foonamespace"),
-				NodePool:    stringToPtr("dev"),
-				ConsulToken: stringToPtr("abc"),
-				VaultToken:  stringToPtr("foo"),
+				Region:      new("fooregion"),
+				Namespace:   new("foonamespace"),
+				NodePool:    new("dev"),
+				ConsulToken: new("abc"),
+				VaultToken:  new("foo"),
 
 				Meta: map[string]string{
 					"foo": "bar",
@@ -87,14 +93,14 @@ func TestParse(t *testing.T) {
 						LTarget: "${meta.team}",
 						RTarget: "mobile",
 						Operand: "=",
-						Weight:  int8ToPtr(50),
+						Weight:  new(int8(50)),
 					},
 				},
 
 				Spreads: []*api.Spread{
 					{
 						Attribute: "${meta.rack}",
-						Weight:    int8ToPtr(100),
+						Weight:    new(int8(100)),
 						SpreadTarget: []*api.SpreadTarget{
 							{
 								Value:   "r1",
@@ -109,26 +115,26 @@ func TestParse(t *testing.T) {
 				},
 
 				Update: &api.UpdateStrategy{
-					Stagger:          timeToPtr(60 * time.Second),
-					MaxParallel:      intToPtr(2),
-					HealthCheck:      stringToPtr("manual"),
-					MinHealthyTime:   timeToPtr(10 * time.Second),
-					HealthyDeadline:  timeToPtr(10 * time.Minute),
-					ProgressDeadline: timeToPtr(10 * time.Minute),
-					AutoRevert:       boolToPtr(true),
-					AutoPromote:      boolToPtr(true),
-					Canary:           intToPtr(1),
+					Stagger:          new(60 * time.Second),
+					MaxParallel:      new(2),
+					HealthCheck:      new("manual"),
+					MinHealthyTime:   new(10 * time.Second),
+					HealthyDeadline:  new(10 * time.Minute),
+					ProgressDeadline: new(10 * time.Minute),
+					AutoRevert:       new(true),
+					AutoPromote:      new(true),
+					Canary:           new(1),
 				},
 
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("outside"),
+						Name: new("outside"),
 
 						Tasks: []*api.Task{
 							{
 								Name:   "outside",
 								Driver: "java",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"jar_path": "s3://my-cool-store/foo.jar",
 								},
 								Meta: map[string]string{
@@ -139,8 +145,8 @@ func TestParse(t *testing.T) {
 					},
 
 					{
-						Name:  stringToPtr("binsl"),
-						Count: intToPtr(5),
+						Name:  new("binsl"),
+						Count: new(5),
 						Constraints: []*api.Constraint{
 							{
 								LTarget: "kernel.os",
@@ -185,7 +191,7 @@ func TestParse(t *testing.T) {
 								LTarget: "${node.datacenter}",
 								RTarget: "dc2",
 								Operand: "=",
-								Weight:  int8ToPtr(100),
+								Weight:  new(int8(100)),
 							},
 						},
 						Meta: map[string]string{
@@ -194,16 +200,16 @@ func TestParse(t *testing.T) {
 							"elb_checks":   "3",
 						},
 						RestartPolicy: &api.RestartPolicy{
-							Interval:        timeToPtr(10 * time.Minute),
-							Attempts:        intToPtr(5),
-							Delay:           timeToPtr(15 * time.Second),
-							Mode:            stringToPtr("delay"),
-							RenderTemplates: boolToPtr(false),
+							Interval:        new(10 * time.Minute),
+							Attempts:        new(5),
+							Delay:           new(15 * time.Second),
+							Mode:            new("delay"),
+							RenderTemplates: new(false),
 						},
 						Spreads: []*api.Spread{
 							{
 								Attribute: "${node.datacenter}",
-								Weight:    int8ToPtr(50),
+								Weight:    new(int8(50)),
 								SpreadTarget: []*api.SpreadTarget{
 									{
 										Value:   "dc1",
@@ -220,31 +226,31 @@ func TestParse(t *testing.T) {
 								},
 							},
 						},
-						StopAfterClientDisconnect: timeToPtr(120 * time.Second),
-						MaxClientDisconnect:       timeToPtr(120 * time.Hour),
+						StopAfterClientDisconnect: new(120 * time.Second),
+						MaxClientDisconnect:       new(120 * time.Hour),
 						ReschedulePolicy: &api.ReschedulePolicy{
-							Interval: timeToPtr(12 * time.Hour),
-							Attempts: intToPtr(5),
+							Interval: new(12 * time.Hour),
+							Attempts: new(5),
 						},
 						EphemeralDisk: &api.EphemeralDisk{
-							Sticky: boolToPtr(true),
-							SizeMB: intToPtr(150),
+							Sticky: new(true),
+							SizeMB: new(150),
 						},
 						Update: &api.UpdateStrategy{
-							MaxParallel:      intToPtr(3),
-							HealthCheck:      stringToPtr("checks"),
-							MinHealthyTime:   timeToPtr(1 * time.Second),
-							HealthyDeadline:  timeToPtr(1 * time.Minute),
-							ProgressDeadline: timeToPtr(1 * time.Minute),
-							AutoRevert:       boolToPtr(false),
-							AutoPromote:      boolToPtr(false),
-							Canary:           intToPtr(2),
+							MaxParallel:      new(3),
+							HealthCheck:      new("checks"),
+							MinHealthyTime:   new(1 * time.Second),
+							HealthyDeadline:  new(1 * time.Minute),
+							ProgressDeadline: new(1 * time.Minute),
+							AutoRevert:       new(false),
+							AutoPromote:      new(false),
+							Canary:           new(2),
 						},
 						Migrate: &api.MigrateStrategy{
-							MaxParallel:     intToPtr(2),
-							HealthCheck:     stringToPtr("task_states"),
-							MinHealthyTime:  timeToPtr(11 * time.Second),
-							HealthyDeadline: timeToPtr(11 * time.Minute),
+							MaxParallel:     new(2),
+							HealthCheck:     new("task_states"),
+							MinHealthyTime:  new(11 * time.Second),
+							HealthyDeadline: new(11 * time.Minute),
 						},
 						Tasks: []*api.Task{
 							{
@@ -252,9 +258,9 @@ func TestParse(t *testing.T) {
 								Driver: "docker",
 								User:   "bob",
 								Kind:   "connect-proxy:test",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "hashicorp/binstore",
-									"labels": []map[string]interface{}{
+									"labels": []map[string]any{
 										{
 											"FOO": "bar",
 										},
@@ -262,8 +268,8 @@ func TestParse(t *testing.T) {
 								},
 								VolumeMounts: []*api.VolumeMount{
 									{
-										Volume:      stringToPtr("foo"),
-										Destination: stringToPtr("/mnt/foo"),
+										Volume:      new("foo"),
+										Destination: new("/mnt/foo"),
 									},
 								},
 								Affinities: []*api.Affinity{
@@ -271,11 +277,11 @@ func TestParse(t *testing.T) {
 										LTarget: "${meta.foo}",
 										RTarget: "a,b,c",
 										Operand: "set_contains",
-										Weight:  int8ToPtr(25),
+										Weight:  new(int8(25)),
 									},
 								},
 								RestartPolicy: &api.RestartPolicy{
-									Attempts: intToPtr(10),
+									Attempts: new(10),
 								},
 								Services: []*api.Service{
 									{
@@ -299,7 +305,7 @@ func TestParse(t *testing.T) {
 												GRPCUseTLS:  true,
 												CheckRestart: &api.CheckRestart{
 													Limit:          3,
-													Grace:          timeToPtr(10 * time.Second),
+													Grace:          new(10 * time.Second),
 													IgnoreWarnings: true,
 												},
 											},
@@ -311,12 +317,12 @@ func TestParse(t *testing.T) {
 									"LOREM": "ipsum",
 								},
 								Resources: &api.Resources{
-									CPU:         intToPtr(500),
-									MemoryMB:    intToPtr(128),
-									MemoryMaxMB: intToPtr(256),
+									CPU:         new(500),
+									MemoryMB:    new(128),
+									MemoryMaxMB: new(256),
 									Networks: []*api.NetworkResource{
 										{
-											MBits:         intToPtr(100),
+											MBits:         new(100),
 											ReservedPorts: []api.Port{{Label: "one", Value: 1}, {Label: "two", Value: 2}, {Label: "three", Value: 3}},
 											DynamicPorts:  []api.Port{{Label: "http", Value: 0}, {Label: "https", Value: 0}, {Label: "admin", Value: 0}},
 										},
@@ -324,7 +330,7 @@ func TestParse(t *testing.T) {
 									Devices: []*api.RequestedDevice{
 										{
 											Name:  "nvidia/gpu",
-											Count: uint64ToPtr(10),
+											Count: new(uint64(10)),
 											Constraints: []*api.Constraint{
 												{
 													LTarget: "${device.attr.memory}",
@@ -337,7 +343,7 @@ func TestParse(t *testing.T) {
 													LTarget: "${device.model}",
 													RTarget: "1080ti",
 													Operand: "=",
-													Weight:  int8ToPtr(50),
+													Weight:  new(int8(50)),
 												},
 											},
 										},
@@ -347,67 +353,67 @@ func TestParse(t *testing.T) {
 										},
 									},
 								},
-								KillTimeout:   timeToPtr(22 * time.Second),
+								KillTimeout:   new(22 * time.Second),
 								ShutdownDelay: 11 * time.Second,
 								LogConfig: &api.LogConfig{
-									MaxFiles:      intToPtr(14),
-									MaxFileSizeMB: intToPtr(101),
-									Disabled:      boolToPtr(false),
+									MaxFiles:      new(14),
+									MaxFileSizeMB: new(101),
+									Disabled:      new(false),
 								},
 								Artifacts: []*api.TaskArtifact{
 									{
-										GetterSource: stringToPtr("http://foo.com/artifact"),
+										GetterSource: new("http://foo.com/artifact"),
 										GetterOptions: map[string]string{
 											"checksum": "md5:b8a4f3f72ecab0510a6a31e997461c5f",
 										},
 									},
 									{
-										GetterSource: stringToPtr("http://bar.com/artifact"),
-										RelativeDest: stringToPtr("test/foo/"),
+										GetterSource: new("http://bar.com/artifact"),
+										RelativeDest: new("test/foo/"),
 										GetterOptions: map[string]string{
 											"checksum": "md5:ff1cc0d3432dad54d607c1505fb7245c",
 										},
-										GetterMode: stringToPtr("file"),
+										GetterMode: new("file"),
 									},
 								},
 								Vault: &api.Vault{
-									Namespace:   stringToPtr("ns1"),
+									Namespace:   new("ns1"),
 									Policies:    []string{"foo", "bar"},
-									Env:         boolToPtr(true),
-									DisableFile: boolToPtr(false),
-									ChangeMode:  stringToPtr(vaultChangeModeRestart),
+									Env:         new(true),
+									DisableFile: new(false),
+									ChangeMode:  new(vaultChangeModeRestart),
 								},
 								Templates: []*api.Template{
 									{
-										SourcePath:    stringToPtr("foo"),
-										DestPath:      stringToPtr("foo"),
-										ChangeMode:    stringToPtr("foo"),
-										ChangeSignal:  stringToPtr("foo"),
-										Splay:         timeToPtr(10 * time.Second),
-										Perms:         stringToPtr("0644"),
-										Envvars:       boolToPtr(true),
-										Uid:           intToPtr(-1),
-										Gid:           intToPtr(-1),
-										VaultGrace:    timeToPtr(33 * time.Second),
-										ErrMissingKey: boolToPtr(true),
+										SourcePath:    new("foo"),
+										DestPath:      new("foo"),
+										ChangeMode:    new("foo"),
+										ChangeSignal:  new("foo"),
+										Splay:         new(10 * time.Second),
+										Perms:         new("0644"),
+										Envvars:       new(true),
+										Uid:           new(-1),
+										Gid:           new(-1),
+										VaultGrace:    new(33 * time.Second),
+										ErrMissingKey: new(true),
 									},
 									{
-										SourcePath: stringToPtr("bar"),
-										DestPath:   stringToPtr("bar"),
-										ChangeMode: stringToPtr(templateChangeModeScript),
+										SourcePath: new("bar"),
+										DestPath:   new("bar"),
+										ChangeMode: new(templateChangeModeScript),
 										ChangeScript: &api.ChangeScript{
 											Args:        []string{"-debug", "-verbose"},
-											Command:     stringToPtr("/bin/foo"),
-											Timeout:     timeToPtr(5 * time.Second),
-											FailOnError: boolToPtr(false),
+											Command:     new("/bin/foo"),
+											Timeout:     new(5 * time.Second),
+											FailOnError: new(false),
 										},
-										Splay:         timeToPtr(5 * time.Second),
-										Perms:         stringToPtr("777"),
-										Uid:           intToPtr(1001),
-										Gid:           intToPtr(20),
-										LeftDelim:     stringToPtr("--"),
-										RightDelim:    stringToPtr("__"),
-										ErrMissingKey: boolToPtr(false),
+										Splay:         new(5 * time.Second),
+										Perms:         new("777"),
+										Uid:           new(1001),
+										Gid:           new(20),
+										LeftDelim:     new("--"),
+										RightDelim:    new("__"),
+										ErrMissingKey: new(false),
 									},
 								},
 								Leader:     true,
@@ -421,12 +427,12 @@ func TestParse(t *testing.T) {
 									Hook:    "prestart",
 									Sidecar: true,
 								},
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "hashicorp/storagelocker",
 								},
 								Resources: &api.Resources{
-									CPU:      intToPtr(500),
-									MemoryMB: intToPtr(128),
+									CPU:      new(500),
+									MemoryMB: new(128),
 								},
 								Constraints: []*api.Constraint{
 									{
@@ -437,10 +443,10 @@ func TestParse(t *testing.T) {
 								},
 								Vault: &api.Vault{
 									Policies:     []string{"foo", "bar"},
-									Env:          boolToPtr(false),
-									DisableFile:  boolToPtr(false),
-									ChangeMode:   stringToPtr(vaultChangeModeSignal),
-									ChangeSignal: stringToPtr("SIGUSR1"),
+									Env:          new(false),
+									DisableFile:  new(false),
+									ChangeMode:   new(vaultChangeModeSignal),
+									ChangeSignal: new("SIGUSR1"),
 								},
 							},
 						},
@@ -471,8 +477,8 @@ func TestParse(t *testing.T) {
 		{
 			"default-job.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 			},
 			false,
 		},
@@ -481,10 +487,10 @@ func TestParse(t *testing.T) {
 			// The unnamed identity is the default and the named ones are listed in order.
 			"identities.hcl",
 			&api.Job{
-				ID:   stringToPtr("identities"),
-				Name: stringToPtr("identities"),
+				ID:   new("identities"),
+				Name: new("identities"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("g"),
+					Name: new("g"),
 					Tasks: []*api.Task{{
 						Name:     "t",
 						Identity: &api.WorkloadIdentity{Env: true, File: true},
@@ -515,8 +521,8 @@ func TestParse(t *testing.T) {
 		{
 			"version-constraint.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				Constraints: []*api.Constraint{
 					{
 						LTarget: "$attr.kernel.version",
@@ -531,8 +537,8 @@ func TestParse(t *testing.T) {
 		{
 			"regexp-constraint.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				Constraints: []*api.Constraint{
 					{
 						LTarget: "$attr.kernel.version",
@@ -547,8 +553,8 @@ func TestParse(t *testing.T) {
 		{
 			"set-contains-constraint.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				Constraints: []*api.Constraint{
 					{
 						LTarget: "$meta.data",
@@ -563,8 +569,8 @@ func TestParse(t *testing.T) {
 		{
 			"distinctHosts-constraint.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				Constraints: []*api.Constraint{
 					{
 						Operand: api.ConstraintDistinctHosts,
@@ -577,8 +583,8 @@ func TestParse(t *testing.T) {
 		{
 			"distinctProperty-constraint.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				Constraints: []*api.Constraint{
 					{
 						Operand: api.ConstraintDistinctProperty,
@@ -592,13 +598,13 @@ func TestParse(t *testing.T) {
 		{
 			"periodic-cron.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				Periodic: &api.PeriodicConfig{
-					SpecType:        stringToPtr(api.PeriodicSpecCron),
-					Spec:            stringToPtr("*/5 * * *"),
-					ProhibitOverlap: boolToPtr(true),
-					TimeZone:        stringToPtr("Europe/Minsk"),
+					SpecType:        new(api.PeriodicSpecCron),
+					Spec:            new("*/5 * * *"),
+					ProhibitOverlap: new(true),
+					TimeZone:        new("Europe/Minsk"),
 				},
 			},
 			false,
@@ -607,13 +613,13 @@ func TestParse(t *testing.T) {
 		{
 			"periodic-crons.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				Periodic: &api.PeriodicConfig{
-					SpecType:        stringToPtr(api.PeriodicSpecCron),
+					SpecType:        new(api.PeriodicSpecCron),
 					Specs:           []string{"*/5 * * *", "*/7 * * *"},
-					ProhibitOverlap: boolToPtr(true),
-					TimeZone:        stringToPtr("Europe/Minsk"),
+					ProhibitOverlap: new(true),
+					TimeZone:        new("Europe/Minsk"),
 				},
 			},
 			false,
@@ -622,8 +628,8 @@ func TestParse(t *testing.T) {
 		{
 			"specify-job.hcl",
 			&api.Job{
-				ID:   stringToPtr("job1"),
-				Name: stringToPtr("My Job"),
+				ID:   new("job1"),
+				Name: new("My Job"),
 			},
 			false,
 		},
@@ -631,18 +637,18 @@ func TestParse(t *testing.T) {
 		{
 			"task-nested-config.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("bar"),
+						Name: new("bar"),
 						Tasks: []*api.Task{
 							{
 								Name:   "bar",
 								Driver: "docker",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "hashicorp/image",
-									"port_map": []map[string]interface{}{
+									"port_map": []map[string]any{
 										{
 											"db": 1234,
 										},
@@ -665,33 +671,33 @@ func TestParse(t *testing.T) {
 		{
 			"artifacts.hcl",
 			&api.Job{
-				ID:   stringToPtr("binstore-storagelocker"),
-				Name: stringToPtr("binstore-storagelocker"),
+				ID:   new("binstore-storagelocker"),
+				Name: new("binstore-storagelocker"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("binsl"),
+						Name: new("binsl"),
 						Tasks: []*api.Task{
 							{
 								Name:   "binstore",
 								Driver: "docker",
 								Artifacts: []*api.TaskArtifact{
 									{
-										GetterSource:  stringToPtr("http://foo.com/bar"),
+										GetterSource:  new("http://foo.com/bar"),
 										GetterOptions: map[string]string{"foo": "bar"},
-										RelativeDest:  stringToPtr(""),
+										RelativeDest:  new(""),
 									},
 									{
-										GetterSource:  stringToPtr("http://foo.com/baz"),
+										GetterSource:  new("http://foo.com/baz"),
 										GetterOptions: nil,
 										RelativeDest:  nil,
 									},
 									{
-										GetterSource:  stringToPtr("http://foo.com/bam"),
+										GetterSource:  new("http://foo.com/bam"),
 										GetterOptions: nil,
-										RelativeDest:  stringToPtr("var/foo"),
+										RelativeDest:  new("var/foo"),
 									},
 									{
-										GetterSource: stringToPtr("https://example.com/file.txt"),
+										GetterSource: new("https://example.com/file.txt"),
 										GetterHeaders: map[string]string{
 											"User-Agent":    "nomad",
 											"X-Nomad-Alloc": "alloc",
@@ -708,11 +714,11 @@ func TestParse(t *testing.T) {
 		{
 			"csi-plugin.hcl",
 			&api.Job{
-				ID:   stringToPtr("binstore-storagelocker"),
-				Name: stringToPtr("binstore-storagelocker"),
+				ID:   new("binstore-storagelocker"),
+				Name: new("binstore-storagelocker"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("binsl"),
+						Name: new("binsl"),
 						Tasks: []*api.Task{
 							{
 								Name:   "binstore",
@@ -733,13 +739,13 @@ func TestParse(t *testing.T) {
 		{
 			"service-check-initial-status.hcl",
 			&api.Job{
-				ID:   stringToPtr("check_initial_status"),
-				Name: stringToPtr("check_initial_status"),
-				Type: stringToPtr("service"),
+				ID:   new("check_initial_status"),
+				Name: new("check_initial_status"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  stringToPtr("group"),
-						Count: intToPtr(1),
+						Name:  new("group"),
+						Count: new(1),
 						Tasks: []*api.Task{
 							{
 								Name: "task",
@@ -773,12 +779,12 @@ func TestParse(t *testing.T) {
 		{
 			"service-check-pass-fail.hcl",
 			&api.Job{
-				ID:   stringToPtr("check_pass_fail"),
-				Name: stringToPtr("check_pass_fail"),
-				Type: stringToPtr("service"),
+				ID:   new("check_pass_fail"),
+				Name: new("check_pass_fail"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name:  stringToPtr("group"),
-					Count: intToPtr(1),
+					Name:  new("group"),
+					Count: new(1),
 					Tasks: []*api.Task{{
 						Name: "task",
 						Services: []*api.Service{{
@@ -804,12 +810,12 @@ func TestParse(t *testing.T) {
 		{
 			"service-check-pass-fail.hcl",
 			&api.Job{
-				ID:   stringToPtr("check_pass_fail"),
-				Name: stringToPtr("check_pass_fail"),
-				Type: stringToPtr("service"),
+				ID:   new("check_pass_fail"),
+				Name: new("check_pass_fail"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name:  stringToPtr("group"),
-					Count: intToPtr(1),
+					Name:  new("group"),
+					Count: new(1),
 					Tasks: []*api.Task{{
 						Name: "task",
 						Services: []*api.Service{{
@@ -846,42 +852,42 @@ func TestParse(t *testing.T) {
 			// TODO This should be pushed into the API
 			"vault_inheritance.hcl",
 			&api.Job{
-				ID:   stringToPtr("example"),
-				Name: stringToPtr("example"),
+				ID:   new("example"),
+				Name: new("example"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("cache"),
+						Name: new("cache"),
 						Tasks: []*api.Task{
 							{
 								Name: "redis",
 								Vault: &api.Vault{
 									Policies:    []string{"group"},
-									Env:         boolToPtr(true),
-									DisableFile: boolToPtr(false),
-									ChangeMode:  stringToPtr(vaultChangeModeRestart),
+									Env:         new(true),
+									DisableFile: new(false),
+									ChangeMode:  new(vaultChangeModeRestart),
 								},
 							},
 							{
 								Name: "redis2",
 								Vault: &api.Vault{
 									Policies:    []string{"task"},
-									Env:         boolToPtr(false),
-									DisableFile: boolToPtr(true),
-									ChangeMode:  stringToPtr(vaultChangeModeRestart),
+									Env:         new(false),
+									DisableFile: new(true),
+									ChangeMode:  new(vaultChangeModeRestart),
 								},
 							},
 						},
 					},
 					{
-						Name: stringToPtr("cache2"),
+						Name: new("cache2"),
 						Tasks: []*api.Task{
 							{
 								Name: "redis",
 								Vault: &api.Vault{
 									Policies:    []string{"job"},
-									Env:         boolToPtr(true),
-									DisableFile: boolToPtr(false),
-									ChangeMode:  stringToPtr(vaultChangeModeRestart),
+									Env:         new(true),
+									DisableFile: new(false),
+									ChangeMode:  new(vaultChangeModeRestart),
 								},
 							},
 						},
@@ -893,8 +899,8 @@ func TestParse(t *testing.T) {
 		{
 			"parameterized_job.hcl",
 			&api.Job{
-				ID:   stringToPtr("parameterized_job"),
-				Name: stringToPtr("parameterized_job"),
+				ID:   new("parameterized_job"),
+				Name: new("parameterized_job"),
 
 				ParameterizedJob: &api.ParameterizedJobConfig{
 					Payload:      "required",
@@ -904,7 +910,7 @@ func TestParse(t *testing.T) {
 
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("foo"),
+						Name: new("foo"),
 						Tasks: []*api.Task{
 							{
 								Name:   "bar",
@@ -922,17 +928,17 @@ func TestParse(t *testing.T) {
 		{
 			"job-with-kill-signal.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("bar"),
+						Name: new("bar"),
 						Tasks: []*api.Task{
 							{
 								Name:       "bar",
 								Driver:     "docker",
 								KillSignal: "SIGQUIT",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "hashicorp/image",
 								},
 							},
@@ -945,12 +951,12 @@ func TestParse(t *testing.T) {
 		{
 			"service-tagged-address.hcl",
 			&api.Job{
-				ID:   stringToPtr("service_tagged_address"),
-				Name: stringToPtr("service_tagged_address"),
-				Type: stringToPtr("service"),
+				ID:   new("service_tagged_address"),
+				Name: new("service_tagged_address"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("group"),
+						Name: new("group"),
 						Services: []*api.Service{
 							{
 								Name: "service1",
@@ -967,12 +973,12 @@ func TestParse(t *testing.T) {
 		{
 			"service-check-driver-address.hcl",
 			&api.Job{
-				ID:   stringToPtr("address_mode_driver"),
-				Name: stringToPtr("address_mode_driver"),
-				Type: stringToPtr("service"),
+				ID:   new("address_mode_driver"),
+				Name: new("address_mode_driver"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("group"),
+						Name: new("group"),
 						Tasks: []*api.Task{
 							{
 								Name: "task",
@@ -1015,12 +1021,12 @@ func TestParse(t *testing.T) {
 		{
 			"service-check-restart.hcl",
 			&api.Job{
-				ID:   stringToPtr("service_check_restart"),
-				Name: stringToPtr("service_check_restart"),
-				Type: stringToPtr("service"),
+				ID:   new("service_check_restart"),
+				Name: new("service_check_restart"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("group"),
+						Name: new("group"),
 						Tasks: []*api.Task{
 							{
 								Name: "task",
@@ -1029,7 +1035,7 @@ func TestParse(t *testing.T) {
 										Name: "http-service",
 										CheckRestart: &api.CheckRestart{
 											Limit:          3,
-											Grace:          timeToPtr(10 * time.Second),
+											Grace:          new(10 * time.Second),
 											IgnoreWarnings: true,
 										},
 										Checks: []api.ServiceCheck{
@@ -1051,12 +1057,12 @@ func TestParse(t *testing.T) {
 		{
 			"service-meta.hcl",
 			&api.Job{
-				ID:   stringToPtr("service_meta"),
-				Name: stringToPtr("service_meta"),
-				Type: stringToPtr("service"),
+				ID:   new("service_meta"),
+				Name: new("service_meta"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("group"),
+						Name: new("group"),
 						Tasks: []*api.Task{
 							{
 								Name: "task",
@@ -1078,11 +1084,11 @@ func TestParse(t *testing.T) {
 		{
 			"service-enable-tag-override.hcl",
 			&api.Job{
-				ID:   stringToPtr("service_eto"),
-				Name: stringToPtr("service_eto"),
-				Type: stringToPtr("service"),
+				ID:   new("service_eto"),
+				Name: new("service_eto"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Tasks: []*api.Task{{
 						Name: "task",
 						Services: []*api.Service{{
@@ -1097,27 +1103,27 @@ func TestParse(t *testing.T) {
 		{
 			"reschedule-job.hcl",
 			&api.Job{
-				ID:          stringToPtr("foo"),
-				Name:        stringToPtr("foo"),
-				Type:        stringToPtr("batch"),
+				ID:          new("foo"),
+				Name:        new("foo"),
+				Type:        new("batch"),
 				Datacenters: []string{"dc1"},
 				Reschedule: &api.ReschedulePolicy{
-					Attempts:      intToPtr(15),
-					Interval:      timeToPtr(30 * time.Minute),
-					DelayFunction: stringToPtr("constant"),
-					Delay:         timeToPtr(10 * time.Second),
+					Attempts:      new(15),
+					Interval:      new(30 * time.Minute),
+					DelayFunction: new("constant"),
+					Delay:         new(10 * time.Second),
 				},
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  stringToPtr("bar"),
-						Count: intToPtr(3),
+						Name:  new("bar"),
+						Count: new(3),
 						Tasks: []*api.Task{
 							{
 								Name:   "bar",
 								Driver: "raw_exec",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"command": "bash",
-									"args":    []interface{}{"-c", "echo hi"},
+									"args":    []any{"-c", "echo hi"},
 								},
 							},
 						},
@@ -1129,27 +1135,27 @@ func TestParse(t *testing.T) {
 		{
 			"reschedule-job-unlimited.hcl",
 			&api.Job{
-				ID:          stringToPtr("foo"),
-				Name:        stringToPtr("foo"),
-				Type:        stringToPtr("batch"),
+				ID:          new("foo"),
+				Name:        new("foo"),
+				Type:        new("batch"),
 				Datacenters: []string{"dc1"},
 				Reschedule: &api.ReschedulePolicy{
-					DelayFunction: stringToPtr("exponential"),
-					Delay:         timeToPtr(10 * time.Second),
-					MaxDelay:      timeToPtr(120 * time.Second),
-					Unlimited:     boolToPtr(true),
+					DelayFunction: new("exponential"),
+					Delay:         new(10 * time.Second),
+					MaxDelay:      new(120 * time.Second),
+					Unlimited:     new(true),
 				},
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  stringToPtr("bar"),
-						Count: intToPtr(3),
+						Name:  new("bar"),
+						Count: new(3),
 						Tasks: []*api.Task{
 							{
 								Name:   "bar",
 								Driver: "raw_exec",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"command": "bash",
-									"args":    []interface{}{"-c", "echo hi"},
+									"args":    []any{"-c", "echo hi"},
 								},
 							},
 						},
@@ -1161,33 +1167,33 @@ func TestParse(t *testing.T) {
 		{
 			"migrate-job.hcl",
 			&api.Job{
-				ID:          stringToPtr("foo"),
-				Name:        stringToPtr("foo"),
-				Type:        stringToPtr("batch"),
+				ID:          new("foo"),
+				Name:        new("foo"),
+				Type:        new("batch"),
 				Datacenters: []string{"dc1"},
 				Migrate: &api.MigrateStrategy{
-					MaxParallel:     intToPtr(2),
-					HealthCheck:     stringToPtr("task_states"),
-					MinHealthyTime:  timeToPtr(11 * time.Second),
-					HealthyDeadline: timeToPtr(11 * time.Minute),
+					MaxParallel:     new(2),
+					HealthCheck:     new("task_states"),
+					MinHealthyTime:  new(11 * time.Second),
+					HealthyDeadline: new(11 * time.Minute),
 				},
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  stringToPtr("bar"),
-						Count: intToPtr(3),
+						Name:  new("bar"),
+						Count: new(3),
 						Migrate: &api.MigrateStrategy{
-							MaxParallel:     intToPtr(3),
-							HealthCheck:     stringToPtr("checks"),
-							MinHealthyTime:  timeToPtr(1 * time.Second),
-							HealthyDeadline: timeToPtr(1 * time.Minute),
+							MaxParallel:     new(3),
+							HealthCheck:     new("checks"),
+							MinHealthyTime:  new(1 * time.Second),
+							HealthyDeadline: new(1 * time.Minute),
 						},
 						Tasks: []*api.Task{
 							{
 								Name:   "bar",
 								Driver: "raw_exec",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"command": "bash",
-									"args":    []interface{}{"-c", "echo hi"},
+									"args":    []any{"-c", "echo hi"},
 								},
 							},
 						},
@@ -1199,14 +1205,14 @@ func TestParse(t *testing.T) {
 		{
 			"tg-network.hcl",
 			&api.Job{
-				ID:          stringToPtr("foo"),
-				Name:        stringToPtr("foo"),
+				ID:          new("foo"),
+				Name:        new("foo"),
 				Datacenters: []string{"dc1"},
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:          stringToPtr("bar"),
-						ShutdownDelay: timeToPtr(14 * time.Second),
-						Count:         intToPtr(3),
+						Name:          new("bar"),
+						ShutdownDelay: new(14 * time.Second),
+						Count:         new(3),
 						Networks: []*api.NetworkResource{
 							{
 								Mode: "bridge",
@@ -1255,13 +1261,13 @@ func TestParse(t *testing.T) {
 									},
 									SidecarTask: &api.SidecarTask{
 										Resources: &api.Resources{
-											CPU:      intToPtr(500),
-											MemoryMB: intToPtr(1024),
+											CPU:      new(500),
+											MemoryMB: new(1024),
 										},
 										Env: map[string]string{
 											"FOO": "abc",
 										},
-										ShutdownDelay: timeToPtr(5 * time.Second),
+										ShutdownDelay: new(5 * time.Second),
 									},
 								},
 							},
@@ -1270,14 +1276,14 @@ func TestParse(t *testing.T) {
 							{
 								Name:   "bar",
 								Driver: "raw_exec",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"command": "bash",
-									"args":    []interface{}{"-c", "echo hi"},
+									"args":    []any{"-c", "echo hi"},
 								},
 								Resources: &api.Resources{
 									Networks: []*api.NetworkResource{
 										{
-											MBits: intToPtr(10),
+											MBits: new(10),
 										},
 									},
 								},
@@ -1291,12 +1297,12 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-check.hcl",
 			&api.Job{
-				ID:   stringToPtr("group_service_check_script"),
-				Name: stringToPtr("group_service_check_script"),
+				ID:   new("group_service_check_script"),
+				Name: new("group_service_check_script"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name:  stringToPtr("group"),
-						Count: intToPtr(1),
+						Name:  new("group"),
+						Count: new(1),
 						Networks: []*api.NetworkResource{
 							{
 								Mode: "bridge",
@@ -1338,10 +1344,10 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-proxy-expose.hcl",
 			&api.Job{
-				ID:   stringToPtr("group_service_proxy_expose"),
-				Name: stringToPtr("group_service_proxy_expose"),
+				ID:   new("group_service_proxy_expose"),
+				Name: new("group_service_proxy_expose"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
@@ -1371,11 +1377,11 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-sidecar_task-name.hcl",
 			&api.Job{
-				ID:   stringToPtr("sidecar_task_name"),
-				Name: stringToPtr("sidecar_task_name"),
-				Type: stringToPtr("service"),
+				ID:   new("sidecar_task_name"),
+				Name: new("sidecar_task_name"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
@@ -1393,11 +1399,11 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-sidecar_disablecheck.hcl",
 			&api.Job{
-				ID:   stringToPtr("sidecar_disablecheck"),
-				Name: stringToPtr("sidecar_disablecheck"),
-				Type: stringToPtr("service"),
+				ID:   new("sidecar_disablecheck"),
+				Name: new("sidecar_disablecheck"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
@@ -1414,11 +1420,11 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-sidecar_meta.hcl",
 			&api.Job{
-				ID:   stringToPtr("sidecar_meta"),
-				Name: stringToPtr("sidecar_meta"),
-				Type: stringToPtr("service"),
+				ID:   new("sidecar_meta"),
+				Name: new("sidecar_meta"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
@@ -1439,19 +1445,19 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-resources.hcl",
 			&api.Job{
-				ID:   stringToPtr("sidecar_task_resources"),
-				Name: stringToPtr("sidecar_task_resources"),
-				Type: stringToPtr("service"),
+				ID:   new("sidecar_task_resources"),
+				Name: new("sidecar_task_resources"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
 							SidecarTask: &api.SidecarTask{
 								Resources: &api.Resources{
-									CPU:         intToPtr(111),
-									MemoryMB:    intToPtr(222),
-									MemoryMaxMB: intToPtr(333),
+									CPU:         new(111),
+									MemoryMB:    new(222),
+									MemoryMaxMB: new(333),
 								},
 							},
 						},
@@ -1463,11 +1469,11 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-proxy.hcl",
 			&api.Job{
-				ID:   stringToPtr("service-connect-proxy"),
-				Name: stringToPtr("service-connect-proxy"),
-				Type: stringToPtr("service"),
+				ID:   new("service-connect-proxy"),
+				Name: new("service-connect-proxy"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
@@ -1496,7 +1502,7 @@ func TestParse(t *testing.T) {
 										DestinationName: "upstream2",
 										LocalBindPort:   2002,
 									}},
-									Config: map[string]interface{}{
+									Config: map[string]any{
 										"foo": "bar",
 									},
 								},
@@ -1510,11 +1516,11 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-local-service.hcl",
 			&api.Job{
-				ID:   stringToPtr("connect-proxy-local-service"),
-				Name: stringToPtr("connect-proxy-local-service"),
-				Type: stringToPtr("service"),
+				ID:   new("connect-proxy-local-service"),
+				Name: new("connect-proxy-local-service"),
+				Type: new("service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
@@ -1534,10 +1540,10 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-check-expose.hcl",
 			&api.Job{
-				ID:   stringToPtr("group_service_proxy_expose"),
-				Name: stringToPtr("group_service_proxy_expose"),
+				ID:   new("group_service_proxy_expose"),
+				Name: new("group_service_proxy_expose"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "example",
 						Connect: &api.ConsulConnect{
@@ -1560,10 +1566,10 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-native.hcl",
 			&api.Job{
-				ID:   stringToPtr("connect_native_service"),
-				Name: stringToPtr("connect_native_service"),
+				ID:   new("connect_native_service"),
+				Name: new("connect_native_service"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name:     "example",
 						TaskName: "task1",
@@ -1578,10 +1584,10 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-enable-tag-override.hcl",
 			&api.Job{
-				ID:   stringToPtr("group_service_eto"),
-				Name: stringToPtr("group_service_eto"),
+				ID:   new("group_service_eto"),
+				Name: new("group_service_eto"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name:              "example",
 						EnableTagOverride: true,
@@ -1593,28 +1599,28 @@ func TestParse(t *testing.T) {
 		{
 			"tg-scaling-policy.hcl",
 			&api.Job{
-				ID:   stringToPtr("elastic"),
-				Name: stringToPtr("elastic"),
+				ID:   new("elastic"),
+				Name: new("elastic"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("group"),
+						Name: new("group"),
 						Scaling: &api.ScalingPolicy{
 							Type: "horizontal",
-							Min:  int64ToPtr(5),
-							Max:  int64ToPtr(100),
-							Policy: map[string]interface{}{
+							Min:  new(int64(5)),
+							Max:  new(int64(100)),
+							Policy: map[string]any{
 								"foo": "bar",
 								"b":   true,
 								"val": 5,
 								"f":   .1,
 
-								"check": []map[string]interface{}{
-									{"foo": []map[string]interface{}{
+								"check": []map[string]any{
+									{"foo": []map[string]any{
 										{"query": "some_query"},
 									}},
 								},
 							},
-							Enabled: boolToPtr(false),
+							Enabled: new(false),
 						},
 					},
 				},
@@ -1624,11 +1630,11 @@ func TestParse(t *testing.T) {
 		{
 			"task-scaling-policy.hcl",
 			&api.Job{
-				ID:   stringToPtr("foo"),
-				Name: stringToPtr("foo"),
+				ID:   new("foo"),
+				Name: new("foo"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("bar"),
+						Name: new("bar"),
 						Tasks: []*api.Task{
 							{
 								Name:   "bar",
@@ -1637,22 +1643,22 @@ func TestParse(t *testing.T) {
 									{
 										Type:   "vertical_cpu",
 										Target: nil,
-										Min:    int64ToPtr(50),
-										Max:    int64ToPtr(1000),
-										Policy: map[string]interface{}{
+										Min:    new(int64(50)),
+										Max:    new(int64(1000)),
+										Policy: map[string]any{
 											"test": "cpu",
 										},
-										Enabled: boolToPtr(true),
+										Enabled: new(true),
 									},
 									{
 										Type:   "vertical_mem",
 										Target: nil,
-										Min:    int64ToPtr(128),
-										Max:    int64ToPtr(1024),
-										Policy: map[string]interface{}{
+										Min:    new(int64(128)),
+										Max:    new(int64(1024)),
+										Policy: map[string]any{
 											"test": "mem",
 										},
-										Enabled: boolToPtr(false),
+										Enabled: new(false),
 									},
 								},
 							},
@@ -1665,23 +1671,23 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-gateway-ingress.hcl",
 			&api.Job{
-				ID:   stringToPtr("connect_gateway_ingress"),
-				Name: stringToPtr("connect_gateway_ingress"),
+				ID:   new("connect_gateway_ingress"),
+				Name: new("connect_gateway_ingress"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "ingress-gateway-service",
 						Connect: &api.ConsulConnect{
 							Gateway: &api.ConsulGateway{
 								Proxy: &api.ConsulGatewayProxy{
-									ConnectTimeout:                  timeToPtr(3 * time.Second),
+									ConnectTimeout:                  new(3 * time.Second),
 									EnvoyGatewayBindTaggedAddresses: true,
 									EnvoyGatewayBindAddresses: map[string]*api.ConsulGatewayBindAddress{
 										"listener1": {Name: "listener1", Address: "10.0.0.1", Port: 8888},
 										"listener2": {Name: "listener2", Address: "10.0.0.2", Port: 8889},
 									},
 									EnvoyGatewayNoDefaultBind: true,
-									Config:                    map[string]interface{}{"foo": "bar"},
+									Config:                    map[string]any{"foo": "bar"},
 								},
 								Ingress: &api.ConsulIngressConfigEntry{
 									TLS: &api.ConsulGatewayTLSConfig{
@@ -1724,16 +1730,16 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-gateway-terminating.hcl",
 			&api.Job{
-				ID:   stringToPtr("connect_gateway_terminating"),
-				Name: stringToPtr("connect_gateway_terminating"),
+				ID:   new("connect_gateway_terminating"),
+				Name: new("connect_gateway_terminating"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "terminating-gateway-service",
 						Connect: &api.ConsulConnect{
 							Gateway: &api.ConsulGateway{
 								Proxy: &api.ConsulGatewayProxy{
-									ConnectTimeout:                  timeToPtr(3 * time.Second),
+									ConnectTimeout:                  new(3 * time.Second),
 									EnvoyGatewayBindTaggedAddresses: true,
 									EnvoyGatewayBindAddresses: map[string]*api.ConsulGatewayBindAddress{
 										"listener1": {Name: "listener1", Address: "10.0.0.1", Port: 8888},
@@ -1741,7 +1747,7 @@ func TestParse(t *testing.T) {
 									},
 									EnvoyGatewayNoDefaultBind: true,
 									EnvoyDNSDiscoveryType:     "LOGICAL_DNS",
-									Config:                    map[string]interface{}{"foo": "bar"},
+									Config:                    map[string]any{"foo": "bar"},
 								},
 								Terminating: &api.ConsulTerminatingConfigEntry{
 									Services: []*api.ConsulLinkedService{{
@@ -1764,16 +1770,16 @@ func TestParse(t *testing.T) {
 		{
 			"tg-service-connect-gateway-mesh.hcl",
 			&api.Job{
-				ID:   stringToPtr("connect_gateway_mesh"),
-				Name: stringToPtr("connect_gateway_mesh"),
+				ID:   new("connect_gateway_mesh"),
+				Name: new("connect_gateway_mesh"),
 				TaskGroups: []*api.TaskGroup{{
-					Name: stringToPtr("group"),
+					Name: new("group"),
 					Services: []*api.Service{{
 						Name: "mesh-gateway-service",
 						Connect: &api.ConsulConnect{
 							Gateway: &api.ConsulGateway{
 								Proxy: &api.ConsulGatewayProxy{
-									Config: map[string]interface{}{"foo": "bar"},
+									Config: map[string]any{"foo": "bar"},
 								},
 								Mesh: &api.ConsulMeshConfigEntry{},
 							},
@@ -1786,15 +1792,15 @@ func TestParse(t *testing.T) {
 		{
 			"tg-scaling-policy-minimal.hcl",
 			&api.Job{
-				ID:   stringToPtr("elastic"),
-				Name: stringToPtr("elastic"),
+				ID:   new("elastic"),
+				Name: new("elastic"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("group"),
+						Name: new("group"),
 						Scaling: &api.ScalingPolicy{
 							Type:    "horizontal",
 							Min:     nil,
-							Max:     int64ToPtr(10),
+							Max:     new(int64(10)),
 							Policy:  nil,
 							Enabled: nil,
 						},
@@ -1851,11 +1857,11 @@ func TestParse(t *testing.T) {
 		{
 			"consul-namespace.hcl",
 			&api.Job{
-				ID:   stringToPtr("consul-namespace"),
-				Name: stringToPtr("consul-namespace"),
+				ID:   new("consul-namespace"),
+				Name: new("consul-namespace"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Name: stringToPtr("group"),
+						Name: new("group"),
 						Consul: &api.Consul{
 							Namespace: "foo",
 						},
@@ -1867,23 +1873,23 @@ func TestParse(t *testing.T) {
 		{
 			"multiregion.hcl",
 			&api.Job{
-				ID:   stringToPtr("multiregion_job"),
-				Name: stringToPtr("multiregion_job"),
+				ID:   new("multiregion_job"),
+				Name: new("multiregion_job"),
 				Multiregion: &api.Multiregion{
 					Strategy: &api.MultiregionStrategy{
-						MaxParallel: intToPtr(1),
-						OnFailure:   stringToPtr("fail_all"),
+						MaxParallel: new(1),
+						OnFailure:   new("fail_all"),
 					},
 					Regions: []*api.MultiregionRegion{
 						{
 							Name:        "west",
-							Count:       intToPtr(2),
+							Count:       new(2),
 							Datacenters: []string{"west-1"},
 							Meta:        map[string]string{"region_code": "W"},
 						},
 						{
 							Name:        "east",
-							Count:       intToPtr(1),
+							Count:       new(1),
 							Datacenters: []string{"east-1", "east-2"},
 							Meta:        map[string]string{"region_code": "E"},
 						},
@@ -1895,19 +1901,19 @@ func TestParse(t *testing.T) {
 		{
 			"resources-cores.hcl",
 			&api.Job{
-				ID:   stringToPtr("cores-test"),
-				Name: stringToPtr("cores-test"),
+				ID:   new("cores-test"),
+				Name: new("cores-test"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Count: intToPtr(5),
-						Name:  stringToPtr("group"),
+						Count: new(5),
+						Name:  new("group"),
 						Tasks: []*api.Task{
 							{
 								Name:   "task",
 								Driver: "docker",
 								Resources: &api.Resources{
-									Cores:    intToPtr(4),
-									MemoryMB: intToPtr(128),
+									Cores:    new(4),
+									MemoryMB: new(128),
 								},
 							},
 						},
@@ -1919,12 +1925,12 @@ func TestParse(t *testing.T) {
 		{
 			"service-provider.hcl",
 			&api.Job{
-				ID:   stringToPtr("service-provider"),
-				Name: stringToPtr("service-provider"),
+				ID:   new("service-provider"),
+				Name: new("service-provider"),
 				TaskGroups: []*api.TaskGroup{
 					{
-						Count: intToPtr(5),
-						Name:  stringToPtr("group"),
+						Count: new(5),
+						Name:  new("group"),
 						Tasks: []*api.Task{
 							{
 								Name:   "task",

@@ -82,7 +82,7 @@ func TestAllocExecCommand_Fails(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &AllocExecCommand{Meta: Meta{Ui: ui}}
+			cmd := &AllocExecCommand{Ui: ui}
 
 			code := cmd.Run(c.args)
 			must.One(t, code)
@@ -100,7 +100,7 @@ func TestAllocExecCommand_Fails(t *testing.T) {
 
 	t.Run("non existent task", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &AllocExecCommand{Meta: Meta{Ui: ui}}
+		cmd := &AllocExecCommand{Ui: ui}
 
 		jobID := "job1_sfx"
 		job1 := testJob(jobID)
@@ -148,7 +148,7 @@ func TestAllocExecCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocExecCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocExecCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()
@@ -174,9 +174,9 @@ func TestAllocExecCommand_Run(t *testing.T) {
 
 	jobID := uuid.Generate()
 	job := testJob(jobID)
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "10s",
-		"exec_command": map[string]interface{}{
+		"exec_command": map[string]any{
 			"run_for":       "1ms",
 			"exit_code":     21,
 			"stdout_string": "sample stdout output\n",
@@ -243,7 +243,7 @@ func TestAllocExecCommand_Run(t *testing.T) {
 			var stdout, stderr bufferCloser
 
 			cmd := &AllocExecCommand{
-				Meta:   Meta{Ui: ui},
+				Ui:     ui,
 				Stdin:  strings.NewReader(c.stdin),
 				Stdout: &stdout,
 				Stderr: &stderr,
@@ -259,7 +259,7 @@ func TestAllocExecCommand_Run(t *testing.T) {
 			var stdout, stderr bufferCloser
 
 			cmd := &AllocExecCommand{
-				Meta:   Meta{Ui: ui},
+				Ui:     ui,
 				Stdin:  strings.NewReader(c.stdin),
 				Stdout: &stdout,
 				Stderr: &stderr,

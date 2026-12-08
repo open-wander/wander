@@ -198,7 +198,7 @@ func (e *Encrypter) SignClaims(claim *structs.IdentityClaims) (string, string, e
 // it before returning the claim
 func (e *Encrypter) VerifyClaim(tokenString string) (*structs.IdentityClaims, error) {
 
-	token, err := jwt.ParseWithClaims(tokenString, &structs.IdentityClaims{}, func(token *jwt.Token) (interface{}, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &structs.IdentityClaims{}, func(token *jwt.Token) (any, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodEd25519); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Method.Alg())
 		}
@@ -512,11 +512,9 @@ func (krr *KeyringReplicator) replicateKey(ctx context.Context, keyMeta *structs
 	krr.logger.Debug("replicating new key", "id", keyID)
 
 	getReq := &structs.KeyringGetRootKeyRequest{
-		KeyID: keyID,
-		QueryOptions: structs.QueryOptions{
-			Region:        krr.srv.config.Region,
-			MinQueryIndex: keyMeta.ModifyIndex - 1,
-		},
+		KeyID:         keyID,
+		Region:        krr.srv.config.Region,
+		MinQueryIndex: keyMeta.ModifyIndex - 1,
 	}
 	getResp := &structs.KeyringGetRootKeyResponse{}
 	err := krr.srv.RPC("Keyring.Get", getReq, getResp)

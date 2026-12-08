@@ -2,8 +2,8 @@
 # Copyright (c) HashiCorp, Inc.
 # SPDX-License-Identifier: MPL-2.0
 
-# Install Go templ for template generation
-go install github.com/a-h/templ/cmd/templ@latest
+# templ needs no install: the ui make targets run the version pinned in go.mod
+# with go tool.
 
 # Install air for hot-reload development
 go install github.com/air-verse/air@latest

@@ -4,7 +4,9 @@
 package fingerprint
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 
@@ -27,7 +29,7 @@ func NewCNIFingerprint(logger hclog.Logger) Fingerprint {
 func (f *CNIFingerprint) Fingerprint(req *FingerprintRequest, resp *FingerprintResponse) error {
 	confDir := req.Config.CNIConfigDir
 	networks := map[string]struct{}{}
-	if _, err := os.Stat(confDir); os.IsNotExist(err) {
+	if _, err := os.Stat(confDir); errors.Is(err, fs.ErrNotExist) {
 		f.logger.Debug("CNI config dir is not set or does not exist, skipping", "cni_config_dir", confDir)
 		resp.Detected = false
 		return nil

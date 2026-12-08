@@ -206,13 +206,13 @@ func TestAllocations_RescheduleInfo(t *testing.T) {
 
 	// Create a job, task group and alloc
 	job := &Job{
-		Name:      pointerOf("foo"),
-		Namespace: pointerOf(DefaultNamespace),
-		ID:        pointerOf("bar"),
-		ParentID:  pointerOf("lol"),
+		Name:      new("foo"),
+		Namespace: new(DefaultNamespace),
+		ID:        new("bar"),
+		ParentID:  new("lol"),
 		TaskGroups: []*TaskGroup{
 			{
-				Name: pointerOf("bar"),
+				Name: new("bar"),
 				Tasks: []*Task{
 					{
 						Name: "task1",
@@ -252,7 +252,7 @@ func TestAllocations_RescheduleInfo(t *testing.T) {
 		{
 			desc: "no reschedule events",
 			reschedulePolicy: &ReschedulePolicy{
-				Attempts: pointerOf(3),
+				Attempts: new(3),
 				Interval: pointerOf(15 * time.Minute),
 			},
 			expAttempted: 0,
@@ -261,7 +261,7 @@ func TestAllocations_RescheduleInfo(t *testing.T) {
 		{
 			desc: "all reschedule events within interval",
 			reschedulePolicy: &ReschedulePolicy{
-				Attempts: pointerOf(3),
+				Attempts: new(3),
 				Interval: pointerOf(15 * time.Minute),
 			},
 			time: time.Now(),
@@ -278,7 +278,7 @@ func TestAllocations_RescheduleInfo(t *testing.T) {
 		{
 			desc: "some reschedule events outside interval",
 			reschedulePolicy: &ReschedulePolicy{
-				Attempts: pointerOf(3),
+				Attempts: new(3),
 				Interval: pointerOf(15 * time.Minute),
 			},
 			time: time.Now(),
@@ -358,13 +358,13 @@ func TestAllocations_ExecErrors(t *testing.T) {
 	a := c.Allocations()
 
 	job := &Job{
-		Name:      pointerOf("foo"),
-		Namespace: pointerOf(DefaultNamespace),
-		ID:        pointerOf("bar"),
-		ParentID:  pointerOf("lol"),
+		Name:      new("foo"),
+		Namespace: new(DefaultNamespace),
+		ID:        new("bar"),
+		ParentID:  new("lol"),
 		TaskGroups: []*TaskGroup{
 			{
-				Name: pointerOf("bar"),
+				Name: new("bar"),
 				Tasks: []*Task{
 					{
 						Name: "task1",
@@ -475,9 +475,9 @@ func TestAllocation_ClientTerminalStatus(t *testing.T) {
 func TestAllocations_ShouldMigrate(t *testing.T) {
 	testutil.Parallel(t)
 
-	must.True(t, DesiredTransition{Migrate: pointerOf(true)}.ShouldMigrate())
+	must.True(t, DesiredTransition{Migrate: new(true)}.ShouldMigrate())
 	must.False(t, DesiredTransition{}.ShouldMigrate())
-	must.False(t, DesiredTransition{Migrate: pointerOf(false)}.ShouldMigrate())
+	must.False(t, DesiredTransition{Migrate: new(false)}.ShouldMigrate())
 }
 
 func TestAllocations_Services(t *testing.T) {

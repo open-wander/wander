@@ -40,7 +40,7 @@ func TestACLAuthMethodListCommand(t *testing.T) {
 	must.NoError(t, state.UpsertACLAuthMethods(1000, []*structs.ACLAuthMethod{method}))
 
 	ui := cli.NewMockUi()
-	cmd := &ACLAuthMethodListCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLAuthMethodListCommand{Ui: ui, flagAddress: url}
 
 	// List with an invalid token works fine
 	invalidToken := mock.ACLToken()

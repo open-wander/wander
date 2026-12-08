@@ -5,8 +5,11 @@ package taskrunner
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 
@@ -82,9 +85,7 @@ func (connectNativeHook) Name() string {
 
 // merge b into a, overwriting on conflicts
 func merge(a, b map[string]string) {
-	for k, v := range b {
-		a[k] = v
-	}
+	maps.Copy(a, b)
 }
 
 func (h *connectNativeHook) Prestart(
@@ -274,7 +275,7 @@ func (h *connectNativeHook) maybeSetSITokenEnv(dir, task string, env map[string]
 
 	token, err := os.ReadFile(filepath.Join(dir, sidsTokenFile)) // #nosec G304 -- path is the SI token file name inside the agent-built task secrets dir
 	if err != nil {
-		if !os.IsNotExist(err) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("failed to load SI token for native task %s: %w", task, err)
 		}
 		h.logger.Trace("no SI token to load for native task", "task", task)

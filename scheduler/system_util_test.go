@@ -321,7 +321,7 @@ func TestDiffSystemAllocsForNode_DrainingNode(t *testing.T) {
 			Name:   "my-job.web[0]",
 			Job:    oldJob,
 			DesiredTransition: structs.DesiredTransition{
-				Migrate: pointer.Of(true),
+				Migrate: new(true),
 			},
 		},
 		{ // allocs not marked for drain should be ignored
@@ -570,7 +570,7 @@ func TestDiffSystemAllocs(t *testing.T) {
 			Name:   "my-job.web[0]",
 			Job:    oldJob,
 			DesiredTransition: structs.DesiredTransition{
-				Migrate: pointer.Of(true),
+				Migrate: new(true),
 			},
 		},
 		// Mark as lost on a dead node

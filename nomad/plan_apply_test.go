@@ -42,8 +42,8 @@ func planWaitFuture(future raft.ApplyFuture) (uint64, error) {
 func testRegisterNode(t *testing.T, s *Server, n *structs.Node) {
 	// Create the register request
 	req := &structs.NodeRegisterRequest{
-		Node:         n,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   n,
+		Region: "global",
 	}
 
 	// Fetch the response
@@ -59,8 +59,8 @@ func testRegisterNode(t *testing.T, s *Server, n *structs.Node) {
 func testRegisterJob(t *testing.T, s *Server, j *structs.Job) {
 	// Create the register request
 	req := &structs.JobRegisterRequest{
-		Job:          j,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Job:    j,
+		Region: "global",
 	}
 
 	// Fetch the response

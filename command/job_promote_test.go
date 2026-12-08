@@ -27,7 +27,7 @@ func TestJobPromoteCommand_Implements(t *testing.T) {
 func TestJobPromoteCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobPromoteCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobPromoteCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -55,7 +55,7 @@ func TestJobPromoteCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobPromoteCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobPromoteCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -147,7 +147,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobPromoteCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobPromoteCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 				"-detach",

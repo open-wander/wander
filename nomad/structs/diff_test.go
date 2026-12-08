@@ -3124,7 +3124,7 @@ func TestTaskGroupDiff(t *testing.T) {
 								Env: map[string]string{
 									"FOO": "BAR",
 								},
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"foo": "baz",
 								},
 							},
@@ -3140,7 +3140,7 @@ func TestTaskGroupDiff(t *testing.T) {
 									},
 									EnvoyDNSDiscoveryType:     "STRICT_DNS",
 									EnvoyGatewayNoDefaultBind: false,
-									Config: map[string]interface{}{
+									Config: map[string]any{
 										"foo": 1,
 									},
 								},
@@ -3217,7 +3217,7 @@ func TestTaskGroupDiff(t *testing.T) {
 											},
 										},
 									},
-									Config: map[string]interface{}{
+									Config: map[string]any{
 										"foo": "qux",
 									},
 								},
@@ -3234,7 +3234,7 @@ func TestTaskGroupDiff(t *testing.T) {
 									},
 									EnvoyDNSDiscoveryType:     "LOGICAL_DNS",
 									EnvoyGatewayNoDefaultBind: true,
-									Config: map[string]interface{}{
+									Config: map[string]any{
 										"foo": 2,
 									},
 								},
@@ -4512,7 +4512,7 @@ func TestTaskGroupDiff(t *testing.T) {
 					Enabled: true,
 					Max:     10,
 					Min:     1,
-					Policy: map[string]interface{}{
+					Policy: map[string]any{
 						"cooldown":            "1m",
 						"evaluation_interval": "5s",
 					},
@@ -4575,7 +4575,7 @@ func TestTaskGroupDiff(t *testing.T) {
 					Enabled: true,
 					Max:     10,
 					Min:     1,
-					Policy: map[string]interface{}{
+					Policy: map[string]any{
 						"cooldown":            "1m",
 						"evaluation_interval": "5s",
 					},
@@ -4639,7 +4639,7 @@ func TestTaskGroupDiff(t *testing.T) {
 					Enabled: true,
 					Max:     10,
 					Min:     1,
-					Policy: map[string]interface{}{
+					Policy: map[string]any{
 						"cooldown":            "1m",
 						"evaluation_interval": "5s",
 					},
@@ -4650,7 +4650,7 @@ func TestTaskGroupDiff(t *testing.T) {
 					Enabled: true,
 					Max:     15,
 					Min:     5,
-					Policy: map[string]interface{}{
+					Policy: map[string]any{
 						"cooldown":            "2m",
 						"evaluation_interval": "10s",
 					},
@@ -6046,7 +6046,7 @@ func TestTaskDiff(t *testing.T) {
 		{
 			Name: "Config same",
 			Old: &Task{
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"foo": 1,
 					"bar": "bar",
 					"bam": []string{"a", "b"},
@@ -6060,7 +6060,7 @@ func TestTaskDiff(t *testing.T) {
 				},
 			},
 			New: &Task{
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"foo": 1,
 					"bar": "bar",
 					"bam": []string{"a", "b"},
@@ -6080,7 +6080,7 @@ func TestTaskDiff(t *testing.T) {
 		{
 			Name: "Config edited",
 			Old: &Task{
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"foo": 1,
 					"bar": "baz",
 					"bam": []string{"a", "b"},
@@ -6094,7 +6094,7 @@ func TestTaskDiff(t *testing.T) {
 				},
 			},
 			New: &Task{
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"foo": 2,
 					"bar": "baz",
 					"bam": []string{"a", "c", "d"},
@@ -6165,7 +6165,7 @@ func TestTaskDiff(t *testing.T) {
 			Name:       "Config edited with context",
 			Contextual: true,
 			Old: &Task{
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"foo": 1,
 					"bar": "baz",
 					"bam": []string{"a", "b"},
@@ -6179,7 +6179,7 @@ func TestTaskDiff(t *testing.T) {
 				},
 			},
 			New: &Task{
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"foo": 2,
 					"bar": "baz",
 					"bam": []string{"a", "c", "d"},
@@ -7812,8 +7812,8 @@ func TestTaskDiff(t *testing.T) {
 						},
 						Splay: 1,
 						Perms: "0644",
-						Uid:   pointer.Of(1001),
-						Gid:   pointer.Of(21),
+						Uid:   new(1001),
+						Gid:   new(21),
 						Wait: &WaitConfig{
 							Min: pointer.Of(5 * time.Second),
 							Max: pointer.Of(5 * time.Second),
@@ -7834,8 +7834,8 @@ func TestTaskDiff(t *testing.T) {
 						},
 						Splay:   2,
 						Perms:   "0666",
-						Uid:     pointer.Of(1000),
-						Gid:     pointer.Of(20),
+						Uid:     new(1000),
+						Gid:     new(20),
 						Envvars: true,
 					},
 				},
@@ -7856,8 +7856,8 @@ func TestTaskDiff(t *testing.T) {
 						},
 						Splay: 1,
 						Perms: "0644",
-						Uid:   pointer.Of(1001),
-						Gid:   pointer.Of(21),
+						Uid:   new(1001),
+						Gid:   new(21),
 						Wait: &WaitConfig{
 							Min: pointer.Of(5 * time.Second),
 							Max: pointer.Of(10 * time.Second),
@@ -7878,8 +7878,8 @@ func TestTaskDiff(t *testing.T) {
 						},
 						Splay: 3,
 						Perms: "0776",
-						Uid:   pointer.Of(1002),
-						Gid:   pointer.Of(22),
+						Uid:   new(1002),
+						Gid:   new(22),
 						Wait: &WaitConfig{
 							Min: pointer.Of(5 * time.Second),
 							Max: pointer.Of(10 * time.Second),

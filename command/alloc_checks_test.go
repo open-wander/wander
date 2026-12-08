@@ -27,7 +27,7 @@ func TestAllocChecksCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocChecksCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocChecksCommand{Ui: ui}
 
 	// fails on misuse t.Run("fails on misuse", func(t *testing.T) {
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -69,7 +69,7 @@ func TestAllocChecksCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocChecksCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocChecksCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()
@@ -112,7 +112,7 @@ func TestAllocChecksCommand_Run(t *testing.T) {
 	// health-check will never pass
 
 	// Run command
-	cmd := &AllocChecksCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocChecksCommand{Ui: ui, flagAddress: url}
 	code = cmd.Run([]string{"-address=" + url, allocID})
 	must.Zero(t, code)
 
@@ -127,7 +127,7 @@ func TestAllocChecksCommand_Run(t *testing.T) {
 	ui.OutputWriter.Reset()
 
 	// List json
-	cmd = &AllocChecksCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd = &AllocChecksCommand{Ui: ui, flagAddress: url}
 	must.Zero(t, cmd.Run([]string{"-address=" + url, "-json", allocID}))
 
 	outJson := api.AllocCheckStatuses{}

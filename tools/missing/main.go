@@ -98,7 +98,7 @@ func runVerify(manifest Manifest) error {
 
 func runGroups(manifest Manifest, group string) error {
 	list := manifest[group]
-	for i := 0; i < len(list); i++ {
+	for i := range list {
 		list[i] = "./" + list[i]
 	}
 	s := strings.Join(list, " ")
@@ -124,8 +124,8 @@ func isCoveredOne(p string, pkg string) bool {
 		return true
 	}
 
-	if strings.HasSuffix(p, "/...") {
-		prefix := strings.TrimSuffix(p, "/...")
+	if before, ok := strings.CutSuffix(p, "/..."); ok {
+		prefix := before
 		if strings.HasPrefix(pkg, prefix) {
 			return true
 		}

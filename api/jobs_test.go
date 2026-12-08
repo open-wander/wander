@@ -4,6 +4,7 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"testing"
@@ -61,23 +62,23 @@ func TestJobs_Register_PreserveCounts(t *testing.T) {
 	task := NewTask("task", "exec").
 		SetConfig("command", "/bin/sleep").
 		Require(&Resources{
-			CPU:      pointerOf(100),
-			MemoryMB: pointerOf(256),
+			CPU:      new(100),
+			MemoryMB: new(256),
 		}).
 		SetLogConfig(&LogConfig{
-			MaxFiles:      pointerOf(1),
-			MaxFileSizeMB: pointerOf(2),
+			MaxFiles:      new(1),
+			MaxFileSizeMB: new(2),
 		})
 
 	group1 := NewTaskGroup("group1", 1).
 		AddTask(task).
 		RequireDisk(&EphemeralDisk{
-			SizeMB: pointerOf(25),
+			SizeMB: new(25),
 		})
 	group2 := NewTaskGroup("group2", 2).
 		AddTask(task).
 		RequireDisk(&EphemeralDisk{
-			SizeMB: pointerOf(25),
+			SizeMB: new(25),
 		})
 
 	job := NewBatchJob("job", "redis", "global", 1).
@@ -94,11 +95,11 @@ func TestJobs_Register_PreserveCounts(t *testing.T) {
 
 	// Update the job, new groups to test PreserveCounts
 	group1.Count = nil
-	group2.Count = pointerOf(0)
+	group2.Count = new(0)
 	group3 := NewTaskGroup("group3", 3).
 		AddTask(task).
 		RequireDisk(&EphemeralDisk{
-			SizeMB: pointerOf(25),
+			SizeMB: new(25),
 		})
 	job.AddTaskGroup(group3)
 
@@ -132,23 +133,23 @@ func TestJobs_Register_NoPreserveCounts(t *testing.T) {
 	task := NewTask("task", "exec").
 		SetConfig("command", "/bin/sleep").
 		Require(&Resources{
-			CPU:      pointerOf(100),
-			MemoryMB: pointerOf(256),
+			CPU:      new(100),
+			MemoryMB: new(256),
 		}).
 		SetLogConfig(&LogConfig{
-			MaxFiles:      pointerOf(1),
-			MaxFileSizeMB: pointerOf(2),
+			MaxFiles:      new(1),
+			MaxFileSizeMB: new(2),
 		})
 
 	group1 := NewTaskGroup("group1", 1).
 		AddTask(task).
 		RequireDisk(&EphemeralDisk{
-			SizeMB: pointerOf(25),
+			SizeMB: new(25),
 		})
 	group2 := NewTaskGroup("group2", 2).
 		AddTask(task).
 		RequireDisk(&EphemeralDisk{
-			SizeMB: pointerOf(25),
+			SizeMB: new(25),
 		})
 
 	job := NewBatchJob("job", "redis", "global", 1).
@@ -164,12 +165,12 @@ func TestJobs_Register_NoPreserveCounts(t *testing.T) {
 	assertWriteMeta(t, wm)
 
 	// Update the job, new groups to test PreserveCounts
-	group1.Count = pointerOf(0)
+	group1.Count = new(0)
 	group2.Count = nil
 	group3 := NewTaskGroup("group3", 3).
 		AddTask(task).
 		RequireDisk(&EphemeralDisk{
-			SizeMB: pointerOf(25),
+			SizeMB: new(25),
 		})
 	job.AddTaskGroup(group3)
 
@@ -277,76 +278,76 @@ func TestJobs_Canonicalize(t *testing.T) {
 				},
 			},
 			expected: &Job{
-				ID:                pointerOf(""),
-				Name:              pointerOf(""),
-				Region:            pointerOf("global"),
-				Namespace:         pointerOf(DefaultNamespace),
-				Type:              pointerOf("service"),
-				ParentID:          pointerOf(""),
-				Priority:          pointerOf(JobDefaultPriority),
-				NodePool:          pointerOf(""),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				ID:                new(""),
+				Name:              new(""),
+				Region:            new("global"),
+				Namespace:         new(DefaultNamespace),
+				Type:              new("service"),
+				ParentID:          new(""),
+				Priority:          new(JobDefaultPriority),
+				NodePool:          new(""),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Status:            new(""),
+				StatusDescription: new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(30 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(5 * time.Minute),
 					ProgressDeadline: pointerOf(10 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(false),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(false),
 				},
 				TaskGroups: []*TaskGroup{
 					{
-						Name:  pointerOf(""),
-						Count: pointerOf(1),
+						Name:  new(""),
+						Count: new(1),
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						RestartPolicy: &RestartPolicy{
 							Delay:           pointerOf(15 * time.Second),
-							Attempts:        pointerOf(2),
+							Attempts:        new(2),
 							Interval:        pointerOf(30 * time.Minute),
-							Mode:            pointerOf("fail"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("fail"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(0),
+							Attempts:      new(0),
 							Interval:      pointerOf(time.Duration(0)),
-							DelayFunction: pointerOf("exponential"),
+							DelayFunction: new("exponential"),
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
-							Unlimited:     pointerOf(true),
+							Unlimited:     new(true),
 						},
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
-							MaxParallel:      pointerOf(1),
-							HealthCheck:      pointerOf("checks"),
+							MaxParallel:      new(1),
+							HealthCheck:      new("checks"),
 							MinHealthyTime:   pointerOf(10 * time.Second),
 							HealthyDeadline:  pointerOf(5 * time.Minute),
 							ProgressDeadline: pointerOf(10 * time.Minute),
-							AutoRevert:       pointerOf(false),
-							Canary:           pointerOf(0),
-							AutoPromote:      pointerOf(false),
+							AutoRevert:       new(false),
+							Canary:           new(0),
+							AutoPromote:      new(false),
 						},
 						Migrate: DefaultMigrateStrategy(),
 						Tasks: []*Task{
@@ -364,7 +365,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 		{
 			name: "batch",
 			input: &Job{
-				Type: pointerOf("batch"),
+				Type: new("batch"),
 				TaskGroups: []*TaskGroup{
 					{
 						Tasks: []*Task{
@@ -374,51 +375,51 @@ func TestJobs_Canonicalize(t *testing.T) {
 				},
 			},
 			expected: &Job{
-				ID:                pointerOf(""),
-				Name:              pointerOf(""),
-				Region:            pointerOf("global"),
-				Namespace:         pointerOf(DefaultNamespace),
-				Type:              pointerOf("batch"),
-				ParentID:          pointerOf(""),
-				Priority:          pointerOf(JobDefaultPriority),
-				NodePool:          pointerOf(""),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				ID:                new(""),
+				Name:              new(""),
+				Region:            new("global"),
+				Namespace:         new(DefaultNamespace),
+				Type:              new("batch"),
+				ParentID:          new(""),
+				Priority:          new(JobDefaultPriority),
+				NodePool:          new(""),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Status:            new(""),
+				StatusDescription: new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				TaskGroups: []*TaskGroup{
 					{
-						Name:  pointerOf(""),
-						Count: pointerOf(1),
+						Name:  new(""),
+						Count: new(1),
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						RestartPolicy: &RestartPolicy{
 							Delay:           pointerOf(15 * time.Second),
-							Attempts:        pointerOf(3),
+							Attempts:        new(3),
 							Interval:        pointerOf(24 * time.Hour),
-							Mode:            pointerOf("fail"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("fail"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(1),
+							Attempts:      new(1),
 							Interval:      pointerOf(24 * time.Hour),
-							DelayFunction: pointerOf("constant"),
+							DelayFunction: new("constant"),
 							Delay:         pointerOf(5 * time.Second),
 							MaxDelay:      pointerOf(time.Duration(0)),
-							Unlimited:     pointerOf(false),
+							Unlimited:     new(false),
 						},
 						Consul: &Consul{
 							Namespace: "",
@@ -438,13 +439,13 @@ func TestJobs_Canonicalize(t *testing.T) {
 		{
 			name: "partial",
 			input: &Job{
-				Name:      pointerOf("foo"),
-				Namespace: pointerOf("bar"),
-				ID:        pointerOf("bar"),
-				ParentID:  pointerOf("lol"),
+				Name:      new("foo"),
+				Namespace: new("bar"),
+				ID:        new("bar"),
+				ParentID:  new("lol"),
 				TaskGroups: []*TaskGroup{
 					{
-						Name: pointerOf("bar"),
+						Name: new("bar"),
 						Tasks: []*Task{
 							{
 								Name: "task1",
@@ -454,76 +455,76 @@ func TestJobs_Canonicalize(t *testing.T) {
 				},
 			},
 			expected: &Job{
-				Namespace:         pointerOf("bar"),
-				ID:                pointerOf("bar"),
-				Name:              pointerOf("foo"),
-				Region:            pointerOf("global"),
-				Type:              pointerOf("service"),
-				ParentID:          pointerOf("lol"),
-				Priority:          pointerOf(JobDefaultPriority),
-				NodePool:          pointerOf(""),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				Namespace:         new("bar"),
+				ID:                new("bar"),
+				Name:              new("foo"),
+				Region:            new("global"),
+				Type:              new("service"),
+				ParentID:          new("lol"),
+				Priority:          new(JobDefaultPriority),
+				NodePool:          new(""),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				Status:            new(""),
+				StatusDescription: new(""),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(30 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(5 * time.Minute),
 					ProgressDeadline: pointerOf(10 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(false),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(false),
 				},
 				TaskGroups: []*TaskGroup{
 					{
-						Name:  pointerOf("bar"),
-						Count: pointerOf(1),
+						Name:  new("bar"),
+						Count: new(1),
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						RestartPolicy: &RestartPolicy{
 							Delay:           pointerOf(15 * time.Second),
-							Attempts:        pointerOf(2),
+							Attempts:        new(2),
 							Interval:        pointerOf(30 * time.Minute),
-							Mode:            pointerOf("fail"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("fail"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(0),
+							Attempts:      new(0),
 							Interval:      pointerOf(time.Duration(0)),
-							DelayFunction: pointerOf("exponential"),
+							DelayFunction: new("exponential"),
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
-							Unlimited:     pointerOf(true),
+							Unlimited:     new(true),
 						},
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
-							MaxParallel:      pointerOf(1),
-							HealthCheck:      pointerOf("checks"),
+							MaxParallel:      new(1),
+							HealthCheck:      new("checks"),
 							MinHealthyTime:   pointerOf(10 * time.Second),
 							HealthyDeadline:  pointerOf(5 * time.Minute),
 							ProgressDeadline: pointerOf(10 * time.Minute),
-							AutoRevert:       pointerOf(false),
-							Canary:           pointerOf(0),
-							AutoPromote:      pointerOf(false),
+							AutoRevert:       new(false),
+							Canary:           new(0),
+							AutoPromote:      new(false),
 						},
 						Migrate: DefaultMigrateStrategy(),
 						Tasks: []*Task{
@@ -542,35 +543,35 @@ func TestJobs_Canonicalize(t *testing.T) {
 		{
 			name: "example_template",
 			input: &Job{
-				ID:          pointerOf("example_template"),
-				Name:        pointerOf("example_template"),
+				ID:          new("example_template"),
+				Name:        new("example_template"),
 				Datacenters: []string{"dc1"},
-				Type:        pointerOf("service"),
+				Type:        new("service"),
 				Update: &UpdateStrategy{
-					MaxParallel: pointerOf(1),
-					AutoPromote: pointerOf(true),
+					MaxParallel: new(1),
+					AutoPromote: new(true),
 				},
 				TaskGroups: []*TaskGroup{
 					{
-						Name:  pointerOf("cache"),
-						Count: pointerOf(1),
+						Name:  new("cache"),
+						Count: new(1),
 						RestartPolicy: &RestartPolicy{
 							Interval: pointerOf(5 * time.Minute),
-							Attempts: pointerOf(10),
+							Attempts: new(10),
 							Delay:    pointerOf(25 * time.Second),
-							Mode:     pointerOf("delay"),
+							Mode:     new("delay"),
 						},
 						Update: &UpdateStrategy{
-							AutoRevert: pointerOf(true),
+							AutoRevert: new(true),
 						},
 						EphemeralDisk: &EphemeralDisk{
-							SizeMB: pointerOf(300),
+							SizeMB: new(300),
 						},
 						Tasks: []*Task{
 							{
 								Name:   "redis",
 								Driver: "docker",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "redis:7",
 									"port_map": []map[string]int{{
 										"db": 6379,
@@ -578,14 +579,14 @@ func TestJobs_Canonicalize(t *testing.T) {
 								},
 								RestartPolicy: &RestartPolicy{
 									// inherit other values from TG
-									Attempts: pointerOf(20),
+									Attempts: new(20),
 								},
 								Resources: &Resources{
-									CPU:      pointerOf(500),
-									MemoryMB: pointerOf(256),
+									CPU:      new(500),
+									MemoryMB: new(256),
 									Networks: []*NetworkResource{
 										{
-											MBits: pointerOf(10),
+											MBits: new(10),
 											DynamicPorts: []Port{
 												{
 													Label: "db",
@@ -612,13 +613,13 @@ func TestJobs_Canonicalize(t *testing.T) {
 								},
 								Templates: []*Template{
 									{
-										EmbeddedTmpl: pointerOf("---"),
-										DestPath:     pointerOf("local/file.yml"),
+										EmbeddedTmpl: new("---"),
+										DestPath:     new("local/file.yml"),
 									},
 									{
-										EmbeddedTmpl: pointerOf("FOO=bar\n"),
-										DestPath:     pointerOf("local/file.env"),
-										Envvars:      pointerOf(true),
+										EmbeddedTmpl: new("FOO=bar\n"),
+										DestPath:     new("local/file.env"),
+										Envvars:      new(true),
 									},
 								},
 							},
@@ -627,84 +628,84 @@ func TestJobs_Canonicalize(t *testing.T) {
 				},
 			},
 			expected: &Job{
-				Namespace:         pointerOf(DefaultNamespace),
-				ID:                pointerOf("example_template"),
-				Name:              pointerOf("example_template"),
-				ParentID:          pointerOf(""),
-				Priority:          pointerOf(JobDefaultPriority),
-				NodePool:          pointerOf(""),
-				Region:            pointerOf("global"),
-				Type:              pointerOf("service"),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				Namespace:         new(DefaultNamespace),
+				ID:                new("example_template"),
+				Name:              new("example_template"),
+				ParentID:          new(""),
+				Priority:          new(JobDefaultPriority),
+				NodePool:          new(""),
+				Region:            new("global"),
+				Type:              new("service"),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				Status:            new(""),
+				StatusDescription: new(""),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				Datacenters:       []string{"dc1"},
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(30 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(5 * time.Minute),
 					ProgressDeadline: pointerOf(10 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(true),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(true),
 				},
 				TaskGroups: []*TaskGroup{
 					{
-						Name:  pointerOf("cache"),
-						Count: pointerOf(1),
+						Name:  new("cache"),
+						Count: new(1),
 						RestartPolicy: &RestartPolicy{
 							Interval:        pointerOf(5 * time.Minute),
-							Attempts:        pointerOf(10),
+							Attempts:        new(10),
 							Delay:           pointerOf(25 * time.Second),
-							Mode:            pointerOf("delay"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("delay"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(0),
+							Attempts:      new(0),
 							Interval:      pointerOf(time.Duration(0)),
-							DelayFunction: pointerOf("exponential"),
+							DelayFunction: new("exponential"),
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
-							Unlimited:     pointerOf(true),
+							Unlimited:     new(true),
 						},
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
-							MaxParallel:      pointerOf(1),
-							HealthCheck:      pointerOf("checks"),
+							MaxParallel:      new(1),
+							HealthCheck:      new("checks"),
 							MinHealthyTime:   pointerOf(10 * time.Second),
 							HealthyDeadline:  pointerOf(5 * time.Minute),
 							ProgressDeadline: pointerOf(10 * time.Minute),
-							AutoRevert:       pointerOf(true),
-							Canary:           pointerOf(0),
-							AutoPromote:      pointerOf(true),
+							AutoRevert:       new(true),
+							Canary:           new(0),
+							AutoPromote:      new(true),
 						},
 						Migrate: DefaultMigrateStrategy(),
 						Tasks: []*Task{
 							{
 								Name:   "redis",
 								Driver: "docker",
-								Config: map[string]interface{}{
+								Config: map[string]any{
 									"image": "redis:7",
 									"port_map": []map[string]int{{
 										"db": 6379,
@@ -712,18 +713,18 @@ func TestJobs_Canonicalize(t *testing.T) {
 								},
 								RestartPolicy: &RestartPolicy{
 									Interval:        pointerOf(5 * time.Minute),
-									Attempts:        pointerOf(20),
+									Attempts:        new(20),
 									Delay:           pointerOf(25 * time.Second),
-									Mode:            pointerOf("delay"),
-									RenderTemplates: pointerOf(false),
+									Mode:            new("delay"),
+									RenderTemplates: new(false),
 								},
 								Resources: &Resources{
-									CPU:      pointerOf(500),
-									Cores:    pointerOf(0),
-									MemoryMB: pointerOf(256),
+									CPU:      new(500),
+									Cores:    new(0),
+									MemoryMB: new(256),
 									Networks: []*NetworkResource{
 										{
-											MBits: pointerOf(10),
+											MBits: new(10),
 											DynamicPorts: []Port{
 												{
 													Label: "db",
@@ -756,32 +757,32 @@ func TestJobs_Canonicalize(t *testing.T) {
 								LogConfig:   DefaultLogConfig(),
 								Templates: []*Template{
 									{
-										SourcePath:    pointerOf(""),
-										DestPath:      pointerOf("local/file.yml"),
-										EmbeddedTmpl:  pointerOf("---"),
-										ChangeMode:    pointerOf("restart"),
-										ChangeSignal:  pointerOf(""),
+										SourcePath:    new(""),
+										DestPath:      new("local/file.yml"),
+										EmbeddedTmpl:  new("---"),
+										ChangeMode:    new("restart"),
+										ChangeSignal:  new(""),
 										Splay:         pointerOf(5 * time.Second),
-										Perms:         pointerOf("0644"),
-										LeftDelim:     pointerOf("{{"),
-										RightDelim:    pointerOf("}}"),
-										Envvars:       pointerOf(false),
+										Perms:         new("0644"),
+										LeftDelim:     new("{{"),
+										RightDelim:    new("}}"),
+										Envvars:       new(false),
 										VaultGrace:    pointerOf(time.Duration(0)),
-										ErrMissingKey: pointerOf(false),
+										ErrMissingKey: new(false),
 									},
 									{
-										SourcePath:    pointerOf(""),
-										DestPath:      pointerOf("local/file.env"),
-										EmbeddedTmpl:  pointerOf("FOO=bar\n"),
-										ChangeMode:    pointerOf("restart"),
-										ChangeSignal:  pointerOf(""),
+										SourcePath:    new(""),
+										DestPath:      new("local/file.env"),
+										EmbeddedTmpl:  new("FOO=bar\n"),
+										ChangeMode:    new("restart"),
+										ChangeSignal:  new(""),
 										Splay:         pointerOf(5 * time.Second),
-										Perms:         pointerOf("0644"),
-										LeftDelim:     pointerOf("{{"),
-										RightDelim:    pointerOf("}}"),
-										Envvars:       pointerOf(true),
+										Perms:         new("0644"),
+										LeftDelim:     new("{{"),
+										RightDelim:    new("}}"),
+										Envvars:       new(true),
 										VaultGrace:    pointerOf(time.Duration(0)),
-										ErrMissingKey: pointerOf(false),
+										ErrMissingKey: new(false),
 									},
 								},
 							},
@@ -794,84 +795,84 @@ func TestJobs_Canonicalize(t *testing.T) {
 		{
 			name: "periodic",
 			input: &Job{
-				ID:       pointerOf("bar"),
+				ID:       new("bar"),
 				Periodic: &PeriodicConfig{},
 			},
 			expected: &Job{
-				Namespace:         pointerOf(DefaultNamespace),
-				ID:                pointerOf("bar"),
-				ParentID:          pointerOf(""),
-				Name:              pointerOf("bar"),
-				Region:            pointerOf("global"),
-				Type:              pointerOf("service"),
-				Priority:          pointerOf(JobDefaultPriority),
-				NodePool:          pointerOf(""),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				Namespace:         new(DefaultNamespace),
+				ID:                new("bar"),
+				ParentID:          new(""),
+				Name:              new("bar"),
+				Region:            new("global"),
+				Type:              new("service"),
+				Priority:          new(JobDefaultPriority),
+				NodePool:          new(""),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				Status:            new(""),
+				StatusDescription: new(""),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(30 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(5 * time.Minute),
 					ProgressDeadline: pointerOf(10 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(false),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(false),
 				},
 				Periodic: &PeriodicConfig{
-					Enabled:         pointerOf(true),
-					Spec:            pointerOf(""),
+					Enabled:         new(true),
+					Spec:            new(""),
 					Specs:           []string{},
-					SpecType:        pointerOf(PeriodicSpecCron),
-					ProhibitOverlap: pointerOf(false),
-					TimeZone:        pointerOf("UTC"),
+					SpecType:        new(PeriodicSpecCron),
+					ProhibitOverlap: new(false),
+					TimeZone:        new("UTC"),
 				},
 			},
 		},
 		{
 			name: "update_merge",
 			input: &Job{
-				Name:     pointerOf("foo"),
-				ID:       pointerOf("bar"),
-				ParentID: pointerOf("lol"),
+				Name:     new("foo"),
+				ID:       new("bar"),
+				ParentID: new("lol"),
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(1 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(6 * time.Minute),
 					ProgressDeadline: pointerOf(7 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(false),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(false),
 				},
 				TaskGroups: []*TaskGroup{
 					{
-						Name: pointerOf("bar"),
+						Name: new("bar"),
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:        pointerOf(2 * time.Second),
-							MaxParallel:    pointerOf(2),
-							HealthCheck:    pointerOf("manual"),
+							MaxParallel:    new(2),
+							HealthCheck:    new("manual"),
 							MinHealthyTime: pointerOf(1 * time.Second),
-							AutoRevert:     pointerOf(true),
-							Canary:         pointerOf(1),
-							AutoPromote:    pointerOf(true),
+							AutoRevert:     new(true),
+							Canary:         new(1),
+							AutoPromote:    new(true),
 						},
 						Tasks: []*Task{
 							{
@@ -880,7 +881,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 						},
 					},
 					{
-						Name: pointerOf("baz"),
+						Name: new("baz"),
 						Tasks: []*Task{
 							{
 								Name: "task1",
@@ -890,76 +891,76 @@ func TestJobs_Canonicalize(t *testing.T) {
 				},
 			},
 			expected: &Job{
-				Namespace:         pointerOf(DefaultNamespace),
-				ID:                pointerOf("bar"),
-				Name:              pointerOf("foo"),
-				Region:            pointerOf("global"),
-				Type:              pointerOf("service"),
-				ParentID:          pointerOf("lol"),
-				Priority:          pointerOf(JobDefaultPriority),
-				NodePool:          pointerOf(""),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				Namespace:         new(DefaultNamespace),
+				ID:                new("bar"),
+				Name:              new("foo"),
+				Region:            new("global"),
+				Type:              new("service"),
+				ParentID:          new("lol"),
+				Priority:          new(JobDefaultPriority),
+				NodePool:          new(""),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				Status:            new(""),
+				StatusDescription: new(""),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(1 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(6 * time.Minute),
 					ProgressDeadline: pointerOf(7 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(false),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(false),
 				},
 				TaskGroups: []*TaskGroup{
 					{
-						Name:  pointerOf("bar"),
-						Count: pointerOf(1),
+						Name:  new("bar"),
+						Count: new(1),
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						RestartPolicy: &RestartPolicy{
 							Delay:           pointerOf(15 * time.Second),
-							Attempts:        pointerOf(2),
+							Attempts:        new(2),
 							Interval:        pointerOf(30 * time.Minute),
-							Mode:            pointerOf("fail"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("fail"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(0),
+							Attempts:      new(0),
 							Interval:      pointerOf(time.Duration(0)),
-							DelayFunction: pointerOf("exponential"),
+							DelayFunction: new("exponential"),
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
-							Unlimited:     pointerOf(true),
+							Unlimited:     new(true),
 						},
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(2 * time.Second),
-							MaxParallel:      pointerOf(2),
-							HealthCheck:      pointerOf("manual"),
+							MaxParallel:      new(2),
+							HealthCheck:      new("manual"),
 							MinHealthyTime:   pointerOf(1 * time.Second),
 							HealthyDeadline:  pointerOf(6 * time.Minute),
 							ProgressDeadline: pointerOf(7 * time.Minute),
-							AutoRevert:       pointerOf(true),
-							Canary:           pointerOf(1),
-							AutoPromote:      pointerOf(true),
+							AutoRevert:       new(true),
+							Canary:           new(1),
+							AutoPromote:      new(true),
 						},
 						Migrate: DefaultMigrateStrategy(),
 						Tasks: []*Task{
@@ -973,41 +974,41 @@ func TestJobs_Canonicalize(t *testing.T) {
 						},
 					},
 					{
-						Name:  pointerOf("baz"),
-						Count: pointerOf(1),
+						Name:  new("baz"),
+						Count: new(1),
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						RestartPolicy: &RestartPolicy{
 							Delay:           pointerOf(15 * time.Second),
-							Attempts:        pointerOf(2),
+							Attempts:        new(2),
 							Interval:        pointerOf(30 * time.Minute),
-							Mode:            pointerOf("fail"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("fail"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(0),
+							Attempts:      new(0),
 							Interval:      pointerOf(time.Duration(0)),
-							DelayFunction: pointerOf("exponential"),
+							DelayFunction: new("exponential"),
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
-							Unlimited:     pointerOf(true),
+							Unlimited:     new(true),
 						},
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(1 * time.Second),
-							MaxParallel:      pointerOf(1),
-							HealthCheck:      pointerOf("checks"),
+							MaxParallel:      new(1),
+							HealthCheck:      new("checks"),
 							MinHealthyTime:   pointerOf(10 * time.Second),
 							HealthyDeadline:  pointerOf(6 * time.Minute),
 							ProgressDeadline: pointerOf(7 * time.Minute),
-							AutoRevert:       pointerOf(false),
-							Canary:           pointerOf(0),
-							AutoPromote:      pointerOf(false),
+							AutoRevert:       new(false),
+							Canary:           new(0),
+							AutoPromote:      new(false),
 						},
 						Migrate: DefaultMigrateStrategy(),
 						Tasks: []*Task{
@@ -1026,36 +1027,36 @@ func TestJobs_Canonicalize(t *testing.T) {
 		{
 			name: "restart_merge",
 			input: &Job{
-				Name:     pointerOf("foo"),
-				ID:       pointerOf("bar"),
-				ParentID: pointerOf("lol"),
+				Name:     new("foo"),
+				ID:       new("bar"),
+				ParentID: new("lol"),
 				TaskGroups: []*TaskGroup{
 					{
-						Name: pointerOf("bar"),
+						Name: new("bar"),
 						RestartPolicy: &RestartPolicy{
 							Delay:    pointerOf(15 * time.Second),
-							Attempts: pointerOf(2),
+							Attempts: new(2),
 							Interval: pointerOf(30 * time.Minute),
-							Mode:     pointerOf("fail"),
+							Mode:     new("fail"),
 						},
 						Tasks: []*Task{
 							{
 								Name: "task1",
 								RestartPolicy: &RestartPolicy{
-									Attempts:        pointerOf(5),
+									Attempts:        new(5),
 									Delay:           pointerOf(1 * time.Second),
-									RenderTemplates: pointerOf(true),
+									RenderTemplates: new(true),
 								},
 							},
 						},
 					},
 					{
-						Name: pointerOf("baz"),
+						Name: new("baz"),
 						RestartPolicy: &RestartPolicy{
 							Delay:    pointerOf(20 * time.Second),
-							Attempts: pointerOf(2),
+							Attempts: new(2),
 							Interval: pointerOf(30 * time.Minute),
-							Mode:     pointerOf("fail"),
+							Mode:     new("fail"),
 						},
 						Consul: &Consul{
 							Namespace: "",
@@ -1069,76 +1070,76 @@ func TestJobs_Canonicalize(t *testing.T) {
 				},
 			},
 			expected: &Job{
-				Namespace:         pointerOf(DefaultNamespace),
-				ID:                pointerOf("bar"),
-				Name:              pointerOf("foo"),
-				Region:            pointerOf("global"),
-				Type:              pointerOf("service"),
-				ParentID:          pointerOf("lol"),
-				NodePool:          pointerOf(""),
-				Priority:          pointerOf(JobDefaultPriority),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				Namespace:         new(DefaultNamespace),
+				ID:                new("bar"),
+				Name:              new("foo"),
+				Region:            new("global"),
+				Type:              new("service"),
+				ParentID:          new("lol"),
+				NodePool:          new(""),
+				Priority:          new(JobDefaultPriority),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				Status:            new(""),
+				StatusDescription: new(""),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(30 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(5 * time.Minute),
 					ProgressDeadline: pointerOf(10 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(false),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(false),
 				},
 				TaskGroups: []*TaskGroup{
 					{
-						Name:  pointerOf("bar"),
-						Count: pointerOf(1),
+						Name:  new("bar"),
+						Count: new(1),
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						RestartPolicy: &RestartPolicy{
 							Delay:           pointerOf(15 * time.Second),
-							Attempts:        pointerOf(2),
+							Attempts:        new(2),
 							Interval:        pointerOf(30 * time.Minute),
-							Mode:            pointerOf("fail"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("fail"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(0),
+							Attempts:      new(0),
 							Interval:      pointerOf(time.Duration(0)),
-							DelayFunction: pointerOf("exponential"),
+							DelayFunction: new("exponential"),
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
-							Unlimited:     pointerOf(true),
+							Unlimited:     new(true),
 						},
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
-							MaxParallel:      pointerOf(1),
-							HealthCheck:      pointerOf("checks"),
+							MaxParallel:      new(1),
+							HealthCheck:      new("checks"),
 							MinHealthyTime:   pointerOf(10 * time.Second),
 							HealthyDeadline:  pointerOf(5 * time.Minute),
 							ProgressDeadline: pointerOf(10 * time.Minute),
-							AutoRevert:       pointerOf(false),
-							Canary:           pointerOf(0),
-							AutoPromote:      pointerOf(false),
+							AutoRevert:       new(false),
+							Canary:           new(0),
+							AutoPromote:      new(false),
 						},
 						Migrate: DefaultMigrateStrategy(),
 						Tasks: []*Task{
@@ -1148,51 +1149,51 @@ func TestJobs_Canonicalize(t *testing.T) {
 								Resources:   DefaultResources(),
 								KillTimeout: pointerOf(5 * time.Second),
 								RestartPolicy: &RestartPolicy{
-									Attempts:        pointerOf(5),
+									Attempts:        new(5),
 									Delay:           pointerOf(1 * time.Second),
 									Interval:        pointerOf(30 * time.Minute),
-									Mode:            pointerOf("fail"),
-									RenderTemplates: pointerOf(true),
+									Mode:            new("fail"),
+									RenderTemplates: new(true),
 								},
 							},
 						},
 					},
 					{
-						Name:  pointerOf("baz"),
-						Count: pointerOf(1),
+						Name:  new("baz"),
+						Count: new(1),
 						EphemeralDisk: &EphemeralDisk{
-							Sticky:  pointerOf(false),
-							Migrate: pointerOf(false),
-							SizeMB:  pointerOf(300),
+							Sticky:  new(false),
+							Migrate: new(false),
+							SizeMB:  new(300),
 						},
 						RestartPolicy: &RestartPolicy{
 							Delay:           pointerOf(20 * time.Second),
-							Attempts:        pointerOf(2),
+							Attempts:        new(2),
 							Interval:        pointerOf(30 * time.Minute),
-							Mode:            pointerOf("fail"),
-							RenderTemplates: pointerOf(false),
+							Mode:            new("fail"),
+							RenderTemplates: new(false),
 						},
 						ReschedulePolicy: &ReschedulePolicy{
-							Attempts:      pointerOf(0),
+							Attempts:      new(0),
 							Interval:      pointerOf(time.Duration(0)),
-							DelayFunction: pointerOf("exponential"),
+							DelayFunction: new("exponential"),
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
-							Unlimited:     pointerOf(true),
+							Unlimited:     new(true),
 						},
 						Consul: &Consul{
 							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
-							MaxParallel:      pointerOf(1),
-							HealthCheck:      pointerOf("checks"),
+							MaxParallel:      new(1),
+							HealthCheck:      new("checks"),
 							MinHealthyTime:   pointerOf(10 * time.Second),
 							HealthyDeadline:  pointerOf(5 * time.Minute),
 							ProgressDeadline: pointerOf(10 * time.Minute),
-							AutoRevert:       pointerOf(false),
-							Canary:           pointerOf(0),
-							AutoPromote:      pointerOf(false),
+							AutoRevert:       new(false),
+							Canary:           new(0),
+							AutoPromote:      new(false),
 						},
 						Migrate: DefaultMigrateStrategy(),
 						Tasks: []*Task{
@@ -1203,10 +1204,10 @@ func TestJobs_Canonicalize(t *testing.T) {
 								KillTimeout: pointerOf(5 * time.Second),
 								RestartPolicy: &RestartPolicy{
 									Delay:           pointerOf(20 * time.Second),
-									Attempts:        pointerOf(2),
+									Attempts:        new(2),
 									Interval:        pointerOf(30 * time.Minute),
-									Mode:            pointerOf("fail"),
-									RenderTemplates: pointerOf(false),
+									Mode:            new("fail"),
+									RenderTemplates: new(false),
 								},
 							},
 						},
@@ -1218,14 +1219,14 @@ func TestJobs_Canonicalize(t *testing.T) {
 		{
 			name: "multiregion",
 			input: &Job{
-				Name:     pointerOf("foo"),
-				ID:       pointerOf("bar"),
-				ParentID: pointerOf("lol"),
+				Name:     new("foo"),
+				ID:       new("bar"),
+				ParentID: new("lol"),
 				Multiregion: &Multiregion{
 					Regions: []*MultiregionRegion{
 						{
 							Name:  "west",
-							Count: pointerOf(1),
+							Count: new(1),
 						},
 					},
 				},
@@ -1233,50 +1234,50 @@ func TestJobs_Canonicalize(t *testing.T) {
 			expected: &Job{
 				Multiregion: &Multiregion{
 					Strategy: &MultiregionStrategy{
-						MaxParallel: pointerOf(0),
-						OnFailure:   pointerOf(""),
+						MaxParallel: new(0),
+						OnFailure:   new(""),
 					},
 					Regions: []*MultiregionRegion{
 						{
 							Name:        "west",
-							Count:       pointerOf(1),
+							Count:       new(1),
 							Datacenters: []string{},
 							Meta:        map[string]string{},
 						},
 					},
 				},
-				Namespace:         pointerOf(DefaultNamespace),
-				ID:                pointerOf("bar"),
-				Name:              pointerOf("foo"),
-				Region:            pointerOf("global"),
-				Type:              pointerOf("service"),
-				ParentID:          pointerOf("lol"),
-				Priority:          pointerOf(JobDefaultPriority),
-				NodePool:          pointerOf(""),
-				AllAtOnce:         pointerOf(false),
-				ConsulToken:       pointerOf(""),
-				ConsulNamespace:   pointerOf(""),
-				VaultToken:        pointerOf(""),
-				VaultNamespace:    pointerOf(""),
-				NomadTokenID:      pointerOf(""),
-				Stop:              pointerOf(false),
-				Stable:            pointerOf(false),
-				Version:           pointerOf(uint64(0)),
-				Status:            pointerOf(""),
-				StatusDescription: pointerOf(""),
-				CreateIndex:       pointerOf(uint64(0)),
-				ModifyIndex:       pointerOf(uint64(0)),
-				JobModifyIndex:    pointerOf(uint64(0)),
+				Namespace:         new(DefaultNamespace),
+				ID:                new("bar"),
+				Name:              new("foo"),
+				Region:            new("global"),
+				Type:              new("service"),
+				ParentID:          new("lol"),
+				Priority:          new(JobDefaultPriority),
+				NodePool:          new(""),
+				AllAtOnce:         new(false),
+				ConsulToken:       new(""),
+				ConsulNamespace:   new(""),
+				VaultToken:        new(""),
+				VaultNamespace:    new(""),
+				NomadTokenID:      new(""),
+				Stop:              new(false),
+				Stable:            new(false),
+				Version:           new(uint64(0)),
+				Status:            new(""),
+				StatusDescription: new(""),
+				CreateIndex:       new(uint64(0)),
+				ModifyIndex:       new(uint64(0)),
+				JobModifyIndex:    new(uint64(0)),
 				Update: &UpdateStrategy{
 					Stagger:          pointerOf(30 * time.Second),
-					MaxParallel:      pointerOf(1),
-					HealthCheck:      pointerOf("checks"),
+					MaxParallel:      new(1),
+					HealthCheck:      new("checks"),
 					MinHealthyTime:   pointerOf(10 * time.Second),
 					HealthyDeadline:  pointerOf(5 * time.Minute),
 					ProgressDeadline: pointerOf(10 * time.Minute),
-					AutoRevert:       pointerOf(false),
-					Canary:           pointerOf(0),
-					AutoPromote:      pointerOf(false),
+					AutoRevert:       new(false),
+					Canary:           new(0),
+					AutoPromote:      new(false),
 				},
 			},
 		},
@@ -1355,11 +1356,11 @@ func TestJobs_Revert(t *testing.T) {
 	assertWriteMeta(t, wm)
 
 	// Fail revert at incorrect enforce
-	_, _, err = jobs.Revert(*job.ID, 0, pointerOf(uint64(10)), nil, "", "")
+	_, _, err = jobs.Revert(*job.ID, 0, new(uint64(10)), nil, "", "")
 	must.ErrorContains(t, err, "enforcing version")
 
 	// Works at correct index
-	revertResp, wm, err := jobs.Revert(*job.ID, 0, pointerOf(uint64(1)), nil, "", "")
+	revertResp, wm, err := jobs.Revert(*job.ID, 0, new(uint64(1)), nil, "", "")
 	must.NoError(t, err)
 	must.UUIDv4(t, revertResp.EvalID)
 	must.Positive(t, revertResp.EvalCreateIndex)
@@ -1422,13 +1423,13 @@ func TestJobs_ScaleInvalidAction(t *testing.T) {
 
 	// Register test job
 	job := testJob()
-	job.ID = pointerOf("TestJobs_Scale")
+	job.ID = new("TestJobs_Scale")
 	_, wm, err := jobs.Register(job, nil)
 	must.NoError(t, err)
 	assertWriteMeta(t, wm)
 
 	// Perform a scaling action with bad group name, verify error
-	_, _, err = jobs.Scale(*job.ID, "incorrect-group-name", pointerOf(2),
+	_, _, err = jobs.Scale(*job.ID, "incorrect-group-name", new(2),
 		"because", false, nil, nil)
 	must.ErrorContains(t, err, "does not exist")
 }
@@ -1518,8 +1519,8 @@ func TestJobs_Submission_versions(t *testing.T) {
 	jobs := c.Jobs()
 
 	job := testJob()
-	jobID := *job.ID                       // job1
-	job.TaskGroups[0].Count = pointerOf(0) // no need to actually run
+	jobID := *job.ID                 // job1
+	job.TaskGroups[0].Count = new(0) // no need to actually run
 
 	// trying to retrieve a version before job is submitted returns a Not Found
 	_, _, nfErr := jobs.Submission(jobID, 0, nil)
@@ -1619,8 +1620,8 @@ func TestJobs_Submission_namespaces(t *testing.T) {
 	commonJobID := "common"
 
 	job := testJob()
-	job.ID = pointerOf(commonJobID)
-	job.TaskGroups[0].Count = pointerOf(0)
+	job.ID = new(commonJobID)
+	job.TaskGroups[0].Count = new(0)
 
 	// register our test job into first namespace
 	_, wm, err := jobs.RegisterOpts(job, &RegisterOptions{
@@ -1649,9 +1650,9 @@ func TestJobs_Submission_namespaces(t *testing.T) {
 
 	// create a second test job for our second namespace
 	job2 := testJob()
-	job2.ID = pointerOf(commonJobID)
+	job2.ID = new(commonJobID)
 	// keep job name redis to prove we write to correct namespace
-	job.TaskGroups[0].Count = pointerOf(0)
+	job.TaskGroups[0].Count = new(0)
 
 	// register our second job into the second namespace
 	_, wm, err = jobs.RegisterOpts(job2, &RegisterOptions{
@@ -1707,7 +1708,7 @@ func TestJobs_Submission_delete(t *testing.T) {
 	jobs := c.Jobs()
 	job := testJob()
 	jobID := *job.ID
-	job.TaskGroups[0].Count = pointerOf(0)
+	job.TaskGroups[0].Count = new(0)
 	job.Meta = map[string]string{"version": "0"}
 
 	// register our test job into first namespace
@@ -2023,7 +2024,7 @@ func TestJobs_PeriodicForce(t *testing.T) {
 			return fmt.Errorf("failed to get jobs info: %w", err)
 		}
 		if out == nil {
-			return fmt.Errorf("jobs info response is nil")
+			return errors.New("jobs info response is nil")
 		}
 		if *out.ID != *job.ID {
 			return fmt.Errorf("expected job ids to match, out: %s, job: %s", *out.ID, *job.ID)
@@ -2134,11 +2135,11 @@ func TestJobs_NewBatchJob(t *testing.T) {
 
 	job := NewBatchJob("job1", "myjob", "global", 5)
 	expect := &Job{
-		Region:   pointerOf("global"),
-		ID:       pointerOf("job1"),
-		Name:     pointerOf("myjob"),
-		Type:     pointerOf(JobTypeBatch),
-		Priority: pointerOf(5),
+		Region:   new("global"),
+		ID:       new("job1"),
+		Name:     new("myjob"),
+		Type:     new(JobTypeBatch),
+		Priority: new(5),
 	}
 	must.Eq(t, expect, job)
 }
@@ -2148,11 +2149,11 @@ func TestJobs_NewServiceJob(t *testing.T) {
 
 	job := NewServiceJob("job1", "myjob", "global", 5)
 	expect := &Job{
-		Region:   pointerOf("global"),
-		ID:       pointerOf("job1"),
-		Name:     pointerOf("myjob"),
-		Type:     pointerOf(JobTypeService),
-		Priority: pointerOf(5),
+		Region:   new("global"),
+		ID:       new("job1"),
+		Name:     new("myjob"),
+		Type:     new(JobTypeService),
+		Priority: new(5),
 	}
 	must.Eq(t, expect, job)
 }
@@ -2162,11 +2163,11 @@ func TestJobs_NewSystemJob(t *testing.T) {
 
 	job := NewSystemJob("job1", "myjob", "global", 5)
 	expect := &Job{
-		Region:   pointerOf("global"),
-		ID:       pointerOf("job1"),
-		Name:     pointerOf("myjob"),
-		Type:     pointerOf(JobTypeSystem),
-		Priority: pointerOf(5),
+		Region:   new("global"),
+		ID:       new("job1"),
+		Name:     new("myjob"),
+		Type:     new(JobTypeSystem),
+		Priority: new(5),
 	}
 	must.Eq(t, expect, job)
 }
@@ -2176,11 +2177,11 @@ func TestJobs_NewSysbatchJob(t *testing.T) {
 
 	job := NewSysbatchJob("job1", "myjob", "global", 5)
 	expect := &Job{
-		Region:   pointerOf("global"),
-		ID:       pointerOf("job1"),
-		Name:     pointerOf("myjob"),
-		Type:     pointerOf(JobTypeSysbatch),
-		Priority: pointerOf(5),
+		Region:   new("global"),
+		ID:       new("job1"),
+		Name:     new("myjob"),
+		Type:     new(JobTypeSysbatch),
+		Priority: new(5),
 	}
 	must.Eq(t, expect, job)
 }
@@ -2250,13 +2251,13 @@ func TestJobs_AddAffinity(t *testing.T) {
 			LTarget: "kernel.version",
 			RTarget: "4.6",
 			Operand: "=",
-			Weight:  pointerOf(int8(100)),
+			Weight:  new(int8(100)),
 		},
 		{
 			LTarget: "${node.datacenter}",
 			RTarget: "dc2",
 			Operand: "=",
-			Weight:  pointerOf(int8(50)),
+			Weight:  new(int8(50)),
 		},
 	}
 	must.Eq(t, expect, job.Affinities)
@@ -2304,7 +2305,7 @@ func TestJobs_AddSpread(t *testing.T) {
 	expect := []*Spread{
 		{
 			Attribute: "${meta.rack}",
-			Weight:    pointerOf(int8(100)),
+			Weight:    new(int8(100)),
 			SpreadTarget: []*SpreadTarget{
 				{
 					Value:   "r1",
@@ -2314,7 +2315,7 @@ func TestJobs_AddSpread(t *testing.T) {
 		},
 		{
 			Attribute: "${node.datacenter}",
-			Weight:    pointerOf(int8(100)),
+			Weight:    new(int8(100)),
 			SpreadTarget: []*SpreadTarget{
 				{
 					Value:   "dc1",
@@ -2342,7 +2343,7 @@ func TestJobs_ScaleAction(t *testing.T) {
 	newCount := origCount + 1
 
 	// Trying to scale against a target before it exists returns an error
-	_, _, err := jobs.Scale(id, "missing", pointerOf(newCount), "this won't work", false, nil, nil)
+	_, _, err := jobs.Scale(id, "missing", new(newCount), "this won't work", false, nil, nil)
 	must.ErrorContains(t, err, "not found")
 
 	// Register the job
@@ -2352,8 +2353,8 @@ func TestJobs_ScaleAction(t *testing.T) {
 
 	// Perform scaling action
 	scalingResp, wm, err := jobs.Scale(id, groupName,
-		pointerOf(newCount), "need more instances", false,
-		map[string]interface{}{
+		new(newCount), "need more instances", false,
+		map[string]any{
 			"meta": "data",
 		}, nil)
 
@@ -2376,7 +2377,7 @@ func TestJobs_ScaleAction(t *testing.T) {
 	scalingEvent := status.TaskGroups[groupName].Events[0]
 	must.False(t, scalingEvent.Error)
 	must.Eq(t, "need more instances", scalingEvent.Message)
-	must.MapEq(t, map[string]interface{}{"meta": "data"}, scalingEvent.Meta)
+	must.MapEq(t, map[string]any{"meta": "data"}, scalingEvent.Meta)
 	must.Positive(t, scalingEvent.Time)
 	must.UUIDv4(t, *scalingEvent.EvalID)
 	must.Eq(t, scalingResp.EvalID, *scalingEvent.EvalID)
@@ -2403,7 +2404,7 @@ func TestJobs_ScaleAction_Error(t *testing.T) {
 
 	// Perform scaling action
 	scaleResp, wm, err := jobs.Scale(id, groupName, nil, "something bad happened", true,
-		map[string]interface{}{
+		map[string]any{
 			"meta": "data",
 		}, nil)
 
@@ -2427,7 +2428,7 @@ func TestJobs_ScaleAction_Error(t *testing.T) {
 	errEvent := status.TaskGroups[groupName].Events[0]
 	must.True(t, errEvent.Error)
 	must.Eq(t, "something bad happened", errEvent.Message)
-	must.Eq(t, map[string]interface{}{"meta": "data"}, errEvent.Meta)
+	must.Eq(t, map[string]any{"meta": "data"}, errEvent.Meta)
 	must.Positive(t, errEvent.Time)
 	must.Nil(t, errEvent.EvalID)
 }
@@ -2452,7 +2453,7 @@ func TestJobs_ScaleAction_Noop(t *testing.T) {
 
 	// Perform scaling action
 	scaleResp, wm, err := jobs.Scale(id, groupName, nil, "no count, just informative",
-		false, map[string]interface{}{
+		false, map[string]any{
 			"meta": "data",
 		}, nil)
 
@@ -2476,7 +2477,7 @@ func TestJobs_ScaleAction_Noop(t *testing.T) {
 	noopEvent := status.TaskGroups[groupName].Events[0]
 	must.False(t, noopEvent.Error)
 	must.Eq(t, "no count, just informative", noopEvent.Message)
-	must.MapEq(t, map[string]interface{}{"meta": "data"}, noopEvent.Meta)
+	must.MapEq(t, map[string]any{"meta": "data"}, noopEvent.Meta)
 	must.Positive(t, noopEvent.Time)
 	must.Nil(t, noopEvent.EvalID)
 }

@@ -30,7 +30,7 @@ func TestPlanCommand_Fails(t *testing.T) {
 	defer s.Stop()
 
 	ui := cli.NewMockUi()
-	cmd := &JobPlanCommand{Meta: Meta{Ui: ui, flagAddress: "http://" + s.HTTPAddr}}
+	cmd := &JobPlanCommand{Ui: ui, flagAddress: "http://" + s.HTTPAddr}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 255 {
@@ -123,7 +123,7 @@ func TestPlanCommand_hcl1_hcl2_strict(t *testing.T) {
 
 	t.Run("-hcl1 implies -hcl2-strict is false", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobPlanCommand{Ui: ui}
 		got := cmd.Run([]string{
 			"-hcl1", "-hcl2-strict",
 			"-address", addr,
@@ -146,11 +146,9 @@ func TestPlanCommand_From_STDIN(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &JobPlanCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: addr,
-		},
-		JobGetter: JobGetter{testStdin: stdinR},
+		Ui:          ui,
+		flagAddress: addr,
+		testStdin:   stdinR,
 	}
 
 	go func() {
@@ -195,7 +193,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 
 	t.Run("fail to place", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobPlanCommand{Ui: ui}
 		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-basic.nomad"}
 		code := cmd.Run(args)
 		require.Equal(t, 1, code) // no client running, fail to place
@@ -204,7 +202,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 
 	t.Run("vault no token", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobPlanCommand{Ui: ui}
 		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
 		code := cmd.Run(args)
 		must.Eq(t, 255, code)
@@ -213,7 +211,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 
 	t.Run("vault bad token via flag", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobPlanCommand{Ui: ui}
 		args := []string{"-address", "http://" + s.HTTPAddr, "-vault-token=abc123", "testdata/example-vault.nomad"}
 		code := cmd.Run(args)
 		must.Eq(t, 255, code)
@@ -223,7 +221,7 @@ func TestPlanCommand_From_Files(t *testing.T) {
 	t.Run("vault bad token via env", func(t *testing.T) {
 		t.Setenv("VAULT_TOKEN", "abc123")
 		ui := cli.NewMockUi()
-		cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobPlanCommand{Ui: ui}
 		args := []string{"-address", "http://" + s.HTTPAddr, "testdata/example-vault.nomad"}
 		code := cmd.Run(args)
 		must.Eq(t, 255, code)
@@ -235,7 +233,7 @@ func TestPlanCommand_From_URL(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
 	cmd := &JobPlanCommand{
-		Meta: Meta{Ui: ui},
+		Ui: ui,
 	}
 
 	args := []string{"https://example.com/foo/bar"}
@@ -251,7 +249,7 @@ func TestPlanCommand_From_URL(t *testing.T) {
 func TestPlanCommand_Preemptions(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobPlanCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobPlanCommand{Ui: ui}
 	require := require.New(t)
 
 	// Only one preempted alloc
@@ -275,7 +273,7 @@ func TestPlanCommand_Preemptions(t *testing.T) {
 
 	// Less than 10 unique job ids
 	var preemptedAllocs []*api.AllocationListStub
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		job_id := "job" + strconv.Itoa(i%4)
 		alloc := &api.AllocationListStub{
 			ID:        "alloc",
@@ -301,7 +299,7 @@ func TestPlanCommand_Preemptions(t *testing.T) {
 	// More than 10 unique job IDs
 	preemptedAllocs = make([]*api.AllocationListStub, 0)
 	var job_type string
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		job_id := "job" + strconv.Itoa(i)
 		if i%2 == 0 {
 			job_type = "service"
@@ -334,7 +332,7 @@ func TestPlanCommand_Preemptions(t *testing.T) {
 func TestPlanCommand_JSON(t *testing.T) {
 	ui := cli.NewMockUi()
 	cmd := &JobPlanCommand{
-		Meta: Meta{Ui: ui},
+		Ui: ui,
 	}
 
 	args := []string{

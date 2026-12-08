@@ -278,7 +278,7 @@ func TestDynamicHostVolumeValidationAggregationAndRedaction(t *testing.T) {
 		messages[index] = inner.Error()
 	}
 	require.Equal(t, []string{"Name: required", "Namespace: required", "Type: required", "RequestedCapabilities: required", "PluginID: required"}, messages)
-	for index := 0; index < 10; index++ {
+	for range 10 {
 		require.Equal(t, err.Error(), volume.ValidateCreate().Error(), "aggregation order is deterministic")
 	}
 	registerErr := volume.ValidateRegister()

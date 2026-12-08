@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	metrics "github.com/armon/go-metrics"
@@ -73,7 +74,7 @@ func (n *NodePool) List(args *structs.NodePoolListRequest, reply *structs.NodePo
 			filters := []paginator.Filter{
 				// Filter out node pools based on ACL token capabilities.
 				paginator.GenericFilter{
-					Allow: func(raw interface{}) (bool, error) {
+					Allow: func(raw any) (bool, error) {
 						pool := raw.(*structs.NodePool)
 						return aclObj.AllowNodePoolOperation(pool.Name, acl.NodePoolCapabilityRead), nil
 					},
@@ -82,7 +83,7 @@ func (n *NodePool) List(args *structs.NodePoolListRequest, reply *structs.NodePo
 
 			var pools []*structs.NodePool
 			pager, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					pool := raw.(*structs.NodePool)
 					pools = append(pools, pool)
 					return nil
@@ -266,10 +267,8 @@ func (n *NodePool) DeleteNodePools(args *structs.NodePoolDeleteRequest, reply *s
 	if len(args.Names) == 0 {
 		return structs.NewErrRPCCodedf(http.StatusBadRequest, "must specify at least one node pool to delete")
 	}
-	for _, name := range args.Names {
-		if name == "" {
-			return structs.NewErrRPCCodedf(http.StatusBadRequest, "node pool name is empty")
-		}
+	if slices.Contains(args.Names, "") {
+		return structs.NewErrRPCCodedf(http.StatusBadRequest, "node pool name is empty")
 	}
 
 	// Verify that the node pools we're deleting do not have nodes or
@@ -358,13 +357,11 @@ func (n *NodePool) nodePoolRegionsInUse(token, poolName string) ([]string, []str
 		}
 
 		jobsReq := &structs.NodePoolJobsRequest{
-			Name: poolName,
-			QueryOptions: structs.QueryOptions{
-				Region:    region,
-				AuthToken: token,
-				PerPage:   1, // we only care if there are any
-				Filter:    `Status != "dead"`,
-			},
+			Name:      poolName,
+			Region:    region,
+			AuthToken: token,
+			PerPage:   1, // we only care if there are any
+			Filter:    `Status != "dead"`,
 		}
 		var jobsResp structs.NodePoolJobsResponse
 		err = n.srv.RPC("NodePool.ListJobs", jobsReq, &jobsResp)
@@ -444,7 +441,7 @@ func (n *NodePool) ListJobs(args *structs.NodePoolJobsRequest, reply *structs.No
 					iter, err = store.JobsByNamespace(ws, namespace)
 					filters = append(filters,
 						paginator.GenericFilter{
-							Allow: func(raw interface{}) (bool, error) {
+							Allow: func(raw any) (bool, error) {
 								job := raw.(*structs.Job)
 								if job == nil || job.NodePool != args.Name {
 									return false, nil
@@ -468,7 +465,7 @@ func (n *NodePool) ListJobs(args *structs.NodePoolJobsRequest, reply *structs.No
 				var jobs []*structs.JobListStub
 
 				paginator, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-					func(raw interface{}) error {
+					func(raw any) error {
 						job := raw.(*structs.Job)
 						summary, err := store.JobSummaryByID(ws, job.Namespace, job.ID)
 						if err != nil || summary == nil {
@@ -569,7 +566,7 @@ func (n *NodePool) ListNodes(args *structs.NodePoolNodesRequest, reply *structs.
 
 			var nodes []*structs.NodeListStub
 			pager, err := paginator.NewPaginator(iter, tokenizer, nil, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					node := raw.(*structs.Node)
 					stub := node.Stub(args.Fields)
 					vols, _, err := nodeHostVolumesForRead(aclObj, store, node.ID, stub.HostVolumes)

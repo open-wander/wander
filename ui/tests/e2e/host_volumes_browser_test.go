@@ -5,7 +5,9 @@ package e2e
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -60,7 +62,7 @@ func TestHostVolumeBrowserStates(t *testing.T) {
 	if _, err := exec.LookPath("npx"); err != nil {
 		t.Skip("npx not found - skipping e2e tests")
 	}
-	if _, err := os.Stat("node_modules"); os.IsNotExist(err) {
+	if _, err := os.Stat("node_modules"); errors.Is(err, fs.ErrNotExist) {
 		t.Skip("node_modules not found - run 'npm install' first")
 	}
 
@@ -161,7 +163,7 @@ func serveSyntheticHostVolumeAPI() http.HandlerFunc {
 				writeBrowserJSON(w, &api.HostVolumeWriteResponse{Volume: &stored})
 			}
 		case strings.HasPrefix(path, "/v1/volume/host/"):
-			id := strings.Split(strings.TrimPrefix(path, "/v1/volume/host/"), "/")[0]
+			id, _, _ := strings.Cut(strings.TrimPrefix(path, "/v1/volume/host/"), "/")
 			if id == browserInUse {
 				http.Error(w, "volume has live claims", http.StatusConflict)
 				return

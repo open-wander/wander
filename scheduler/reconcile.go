@@ -11,6 +11,7 @@ package scheduler
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -164,20 +165,21 @@ type delayedRescheduleInfo struct {
 }
 
 func (r *reconcileResults) GoString() string {
-	base := fmt.Sprintf("Total changes: (place %d) (destructive %d) (inplace %d) (stop %d) (disconnect %d) (reconnect %d)",
-		len(r.place), len(r.destructiveUpdate), len(r.inplaceUpdate), len(r.stop), len(r.disconnectUpdates), len(r.reconnectUpdates))
+	var base strings.Builder
+	base.WriteString(fmt.Sprintf("Total changes: (place %d) (destructive %d) (inplace %d) (stop %d) (disconnect %d) (reconnect %d)",
+		len(r.place), len(r.destructiveUpdate), len(r.inplaceUpdate), len(r.stop), len(r.disconnectUpdates), len(r.reconnectUpdates)))
 
 	if r.deployment != nil {
-		base += fmt.Sprintf("\nCreated Deployment: %q", r.deployment.ID)
+		base.WriteString(fmt.Sprintf("\nCreated Deployment: %q", r.deployment.ID))
 	}
 	for _, u := range r.deploymentUpdates {
-		base += fmt.Sprintf("\nDeployment Update for ID %q: Status %q; Description %q",
-			u.DeploymentID, u.Status, u.StatusDescription)
+		base.WriteString(fmt.Sprintf("\nDeployment Update for ID %q: Status %q; Description %q",
+			u.DeploymentID, u.Status, u.StatusDescription))
 	}
 	for tg, u := range r.desiredTGUpdates {
-		base += fmt.Sprintf("\nDesired Changes for %q: %#v", tg, u)
+		base.WriteString(fmt.Sprintf("\nDesired Changes for %q: %#v", tg, u))
 	}
-	return base
+	return base.String()
 }
 
 // NewAllocReconciler creates a new reconciler that should be used to determine

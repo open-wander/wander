@@ -22,7 +22,7 @@ func TestOperator_Raft_ListPeers(t *testing.T) {
 	defer s.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorRaftListCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorRaftListCommand{Ui: ui}
 	args := []string{"-address=" + addr}
 
 	code := c.Run(args)

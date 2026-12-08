@@ -29,7 +29,7 @@ func TestInspectCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobInspectCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobInspectCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -75,7 +75,7 @@ func TestInspectCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobInspectCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobInspectCommand{Ui: ui, flagAddress: url}
 
 	state := srv.Agent.Server().State()
 	j := mock.Job()
@@ -157,7 +157,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobInspectCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobInspectCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

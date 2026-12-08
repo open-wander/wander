@@ -112,8 +112,8 @@ func TestClient_SelfDrain_FailLocal(t *testing.T) {
 	// server marks the drain successful.
 	go func() {
 		req := structs.NodeSpecificRequest{
-			NodeID:       c1.Node().ID,
-			QueryOptions: structs.QueryOptions{Region: "global"},
+			NodeID: c1.Node().ID,
+			Region: "global",
 		}
 		var out structs.SingleNodeResponse
 		for {
@@ -147,8 +147,8 @@ func TestClient_SelfDrain_FailLocal(t *testing.T) {
 
 func testSelfDrainSetup(t *testing.T, srv *nomad.Server, nodeID, jobID, sysJobID string) {
 	req := structs.NodeSpecificRequest{
-		NodeID:       nodeID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		NodeID: nodeID,
+		Region: "global",
 	}
 	var out structs.SingleNodeResponse
 
@@ -175,7 +175,7 @@ func testSelfDrainSetup(t *testing.T, srv *nomad.Server, nodeID, jobID, sysJobID
 	job.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:      "mock",
 		Driver:    "mock_driver",
-		Config:    map[string]interface{}{"run_for": "1m"},
+		Config:    map[string]any{"run_for": "1m"},
 		LogConfig: structs.DefaultLogConfig(),
 		Resources: &structs.Resources{
 			CPU:      50,
@@ -192,7 +192,7 @@ func testSelfDrainSetup(t *testing.T, srv *nomad.Server, nodeID, jobID, sysJobID
 	sysJob.TaskGroups[0].Tasks[0] = &structs.Task{
 		Name:      "mock",
 		Driver:    "mock_driver",
-		Config:    map[string]interface{}{"run_for": "1m"},
+		Config:    map[string]any{"run_for": "1m"},
 		LogConfig: structs.DefaultLogConfig(),
 		Resources: &structs.Resources{
 			CPU:      50,

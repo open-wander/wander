@@ -32,7 +32,7 @@ const (
 // RPCer is the interface needed by a prevAllocWatcher to make RPC calls.
 type RPCer interface {
 	// RPC allows retrieving remote allocs.
-	RPC(method string, args interface{}, reply interface{}) error
+	RPC(method string, args any, reply any) error
 }
 
 // terminated is the interface needed by a prevAllocWatcher to check if an
@@ -351,14 +351,12 @@ func (p *remotePrevAlloc) Wait(ctx context.Context) error {
 
 	p.logger.Debug("waiting for remote previous alloc to terminate")
 	req := structs.AllocSpecificRequest{
-		AllocID: p.prevAllocID,
-		QueryOptions: structs.QueryOptions{
-			Region:    p.config.Region,
-			AuthToken: p.config.Node.SecretID,
+		AllocID:   p.prevAllocID,
+		Region:    p.config.Region,
+		AuthToken: p.config.Node.SecretID,
 
-			// Initially get response from leader, then switch to stale
-			AllowStale: false,
-		},
+		// Initially get response from leader, then switch to stale
+		AllowStale: false,
 	}
 
 	done := func() bool {
@@ -474,12 +472,10 @@ func (p *remotePrevAlloc) Migrate(ctx context.Context, dest *allocdir.AllocDir) 
 // getNodeAddr gets the node from the server with the given Node ID
 func (p *remotePrevAlloc) getNodeAddr(ctx context.Context, nodeID string) (string, error) {
 	req := structs.NodeSpecificRequest{
-		NodeID: nodeID,
-		QueryOptions: structs.QueryOptions{
-			Region:     p.config.Region,
-			AllowStale: true,
-			AuthToken:  p.config.Node.SecretID,
-		},
+		NodeID:     nodeID,
+		Region:     p.config.Region,
+		AllowStale: true,
+		AuthToken:  p.config.Node.SecretID,
 	}
 
 	resp := structs.SingleNodeResponse{}

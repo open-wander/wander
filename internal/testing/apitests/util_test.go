@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/helper/pointer"
 )
 
 func assertQueryMeta(t *testing.T, qm *api.QueryMeta) {
@@ -31,18 +30,18 @@ func testJob() *api.Job {
 	task := api.NewTask("task1", "exec").
 		SetConfig("command", "/bin/sleep").
 		Require(&api.Resources{
-			CPU:      pointer.Of(100),
-			MemoryMB: pointer.Of(256),
+			CPU:      new(100),
+			MemoryMB: new(256),
 		}).
 		SetLogConfig(&api.LogConfig{
-			MaxFiles:      pointer.Of(1),
-			MaxFileSizeMB: pointer.Of(2),
+			MaxFiles:      new(1),
+			MaxFileSizeMB: new(2),
 		})
 
 	group := api.NewTaskGroup("group1", 1).
 		AddTask(task).
 		RequireDisk(&api.EphemeralDisk{
-			SizeMB: pointer.Of(25),
+			SizeMB: new(25),
 		})
 
 	job := api.NewBatchJob("job1", "redis", "global", 1).
@@ -56,11 +55,15 @@ func testJob() *api.Job {
 // added here to avoid linter warning
 
 // int64ToPtr returns the pointer to an int
+//
+//go:fix inline
 func int64ToPtr(i int64) *int64 {
-	return &i
+	return new(i)
 }
 
 // float64ToPtr returns the pointer to an float64
+//
+//go:fix inline
 func float64ToPtr(f float64) *float64 {
-	return &f
+	return new(f)
 }

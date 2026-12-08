@@ -74,7 +74,7 @@ func TestSystemSched_JobRegister(t *testing.T) {
 	allocNames := helper.ConvertSlice(out,
 		func(alloc *structs.Allocation) string { return alloc.Name })
 	expectAllocNames := []string{}
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		expectAllocNames = append(expectAllocNames, fmt.Sprintf("%s.web[0]", job.Name))
 	}
 	must.SliceContainsAll(t, expectAllocNames, allocNames)
@@ -326,7 +326,7 @@ func TestSystemSched_JobRegister_Annotate(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		node := mock.Node()
 		if i < 9 {
 			node.NodeClass = "foo"
@@ -559,7 +559,7 @@ func TestSystemSched_JobModify(t *testing.T) {
 
 	// Add a few terminal status allocations, these should be ignored
 	var terminal []*structs.Allocation
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -1035,7 +1035,7 @@ func TestSystemSched_NodeDown(t *testing.T) {
 	alloc.JobID = job.ID
 	alloc.NodeID = node.ID
 	alloc.Name = "my-job.web[0]"
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
 
 	// Create a mock evaluation to deal with drain
@@ -1149,7 +1149,7 @@ func TestSystemSched_NodeDrain(t *testing.T) {
 	alloc.JobID = job.ID
 	alloc.NodeID = node.ID
 	alloc.Name = "my-job.web[0]"
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
 
 	// Create a mock evaluation to deal with drain
@@ -1666,7 +1666,7 @@ func TestSystemSched_ChainedAlloc(t *testing.T) {
 	require.NoError(t, h1.State.UpsertJob(structs.MsgTypeTestSetup, h1.NextIndex(), nil, job1))
 
 	// Insert two more nodes
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -1750,7 +1750,7 @@ func TestSystemSched_PlanWithDrainedNode(t *testing.T) {
 	alloc.JobID = job.ID
 	alloc.NodeID = node.ID
 	alloc.Name = "my-job.web[0]"
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	alloc.TaskGroup = "web"
 
 	alloc2 := mock.Alloc()
@@ -1859,7 +1859,7 @@ func TestSystemSched_Preemption(t *testing.T) {
 
 	// Create nodes
 	nodes := make([]*structs.Node, 0)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		node := mock.Node()
 		// TODO: remove in 0.11
 		node.Resources = &structs.Resources{
@@ -2910,7 +2910,7 @@ func TestSystemSched_NodeDisconnected(t *testing.T) {
 			alloc.TaskGroup = job.TaskGroups[0].Name
 			alloc.ClientStatus = tc.clientStatus
 			alloc.DesiredStatus = tc.desiredStatus
-			alloc.DesiredTransition.Migrate = pointer.Of(tc.migrate)
+			alloc.DesiredTransition.Migrate = new(tc.migrate)
 			alloc.AllocStates = tc.allocState
 			alloc.TaskStates = tc.taskState
 
@@ -3014,7 +3014,7 @@ func TestSystemSched_CSITopology(t *testing.T) {
 
 	// Create some nodes, each running a CSI plugin with topology for
 	// a different "zone"
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		node := mock.Node()
 		node.Datacenter = zones[i%4]
 		node.CSINodePlugins = map[string]*structs.CSIInfo{

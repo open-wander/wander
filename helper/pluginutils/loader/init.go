@@ -5,7 +5,10 @@ package loader
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -223,7 +226,7 @@ func (l *PluginLoader) scan() ([]os.FileInfo, error) {
 	f, err := os.Open(l.pluginDir)
 	if err != nil {
 		// There are no plugins to scan
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			l.logger.Warn("skipping external plugins since plugin_dir doesn't exist")
 			return nil, nil
 		}
@@ -395,9 +398,7 @@ func (l *PluginLoader) mergePlugins(internal, external map[PluginID]*pluginInfo)
 	finalized := make(map[PluginID]*pluginInfo, len(internal))
 
 	// Load the internal plugins
-	for k, v := range internal {
-		finalized[k] = v
-	}
+	maps.Copy(finalized, internal)
 
 	for k, extPlugin := range external {
 		internal, ok := finalized[k]
@@ -460,7 +461,7 @@ func (l *PluginLoader) validatePluginConfig(id PluginID, info *pluginInfo) error
 	// If there is no config, initialize it to an empty map so we can still
 	// handle defaults
 	if info.config == nil {
-		info.config = map[string]interface{}{}
+		info.config = map[string]any{}
 	}
 
 	// Parse the config using the spec

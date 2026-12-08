@@ -19,7 +19,6 @@ import (
 	"github.com/mitchellh/mapstructure"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/stream"
 	"github.com/open-wander/wander/nomad/structs"
@@ -39,9 +38,7 @@ func TestEventStream(t *testing.T) {
 	// Create request for all topics and keys
 	req := structs.EventStreamRequest{
 		Topics: map[structs.Topic][]string{"*": {"*"}},
-		QueryOptions: structs.QueryOptions{
-			Region: s1.Region(),
-		},
+		Region: s1.Region(),
 	}
 
 	handler, err := s1.StreamingRpcHandler("Event.Stream")
@@ -144,9 +141,7 @@ func TestEventStream_StreamErr(t *testing.T) {
 
 	req := structs.EventStreamRequest{
 		Topics: map[structs.Topic][]string{"*": {"*"}},
-		QueryOptions: structs.QueryOptions{
-			Region: s1.Region(),
-		},
+		Region: s1.Region(),
 	}
 
 	handler, err := s1.StreamingRpcHandler("Event.Stream")
@@ -233,9 +228,7 @@ func TestEventStream_RegionForward(t *testing.T) {
 	// Create request targed for region foo
 	req := structs.EventStreamRequest{
 		Topics: map[structs.Topic][]string{"*": {"*"}},
-		QueryOptions: structs.QueryOptions{
-			Region: "foo",
-		},
+		Region: "foo",
 	}
 
 	// Query s1 handler
@@ -430,12 +423,10 @@ func TestEventStream_ACL(t *testing.T) {
 			}
 			// Create request for all topics and keys
 			req := structs.EventStreamRequest{
-				Topics: tc.Topics,
-				QueryOptions: structs.QueryOptions{
-					Region:    s.Region(),
-					Namespace: ns,
-					AuthToken: tc.Token,
-				},
+				Topics:    tc.Topics,
+				Region:    s.Region(),
+				Namespace: ns,
+				AuthToken: tc.Token,
 			}
 
 			handler, err := s.StreamingRpcHandler("Event.Stream")
@@ -524,12 +515,10 @@ func TestEventStream_ACL_Update_Close_Stream(t *testing.T) {
 	tokenNsFoo := mock.CreatePolicyAndToken(t, s1.State(), 1006, "valid", policyNsGood)
 
 	req := structs.EventStreamRequest{
-		Topics: map[structs.Topic][]string{"Job": {"*"}},
-		QueryOptions: structs.QueryOptions{
-			Region:    s1.Region(),
-			Namespace: structs.DefaultNamespace,
-			AuthToken: tokenNsFoo.SecretID,
-		},
+		Topics:    map[structs.Topic][]string{"Job": {"*"}},
+		Region:    s1.Region(),
+		Namespace: structs.DefaultNamespace,
+		AuthToken: tokenNsFoo.SecretID,
 	}
 
 	handler, err := s1.StreamingRpcHandler("Event.Stream")
@@ -578,11 +567,9 @@ func TestEventStream_ACL_Update_Close_Stream(t *testing.T) {
 	// RPC to delete token
 	aclDelReq := &structs.ACLTokenDeleteRequest{
 		AccessorIDs: []string{tokenNsFoo.AccessorID},
-		WriteRequest: structs.WriteRequest{
-			Region:    s1.Region(),
-			Namespace: structs.DefaultNamespace,
-			AuthToken: root.SecretID,
-		},
+		Region:      s1.Region(),
+		Namespace:   structs.DefaultNamespace,
+		AuthToken:   root.SecretID,
 	}
 	var aclResp structs.GenericResponse
 
@@ -643,18 +630,16 @@ func TestEventStream_ACLTokenExpiry(t *testing.T) {
 
 	// Create and upsert and ACL token which has a short expiry set.
 	aclTokenWithExpiry := mock.ACLManagementToken()
-	aclTokenWithExpiry.ExpirationTime = pointer.Of(time.Now().Add(2 * time.Second))
+	aclTokenWithExpiry.ExpirationTime = new(time.Now().Add(2 * time.Second))
 
 	must.NoError(t, testServer.fsm.State().UpsertACLTokens(
 		structs.MsgTypeTestSetup, 10, []*structs.ACLToken{aclTokenWithExpiry}))
 
 	req := structs.EventStreamRequest{
-		Topics: map[structs.Topic][]string{"Job": {"*"}},
-		QueryOptions: structs.QueryOptions{
-			Region:    testServer.Region(),
-			Namespace: structs.DefaultNamespace,
-			AuthToken: aclTokenWithExpiry.SecretID,
-		},
+		Topics:    map[structs.Topic][]string{"Job": {"*"}},
+		Region:    testServer.Region(),
+		Namespace: structs.DefaultNamespace,
+		AuthToken: aclTokenWithExpiry.SecretID,
 	}
 
 	handler, err := testServer.StreamingRpcHandler("Event.Stream")

@@ -5,13 +5,13 @@ package api
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
 	"errors"
 	"hash"
 	"io"
-	"math/rand"
 	"testing"
 	"testing/iotest"
 

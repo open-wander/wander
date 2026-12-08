@@ -63,8 +63,7 @@ func TestRawExecDriver_SetConfig(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	logger := testlog.HCLogger(t)
 
@@ -247,13 +246,11 @@ func TestRawExecDriver_StartWaitRecoverWaitStop(t *testing.T) {
 
 	var waitDone bool
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		result := <-ch
 		require.Error(result.Err)
 		waitDone = true
-	}()
+	})
 
 	originalStatus, err := d.InspectTask(task.ID)
 	require.NoError(err)
@@ -407,9 +404,7 @@ func TestRawExecDriver_Start_Kill_Wait_Cgroup(t *testing.T) {
 	require.NoError(process.Signal(syscall.Signal(0)))
 
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		time.Sleep(1 * time.Second)
 		err := harness.StopTask(task.ID, 0, "")
 
@@ -417,7 +412,7 @@ func TestRawExecDriver_Start_Kill_Wait_Cgroup(t *testing.T) {
 		if !testutil.IsCI() {
 			require.NoError(err)
 		}
-	}()
+	})
 
 	// Task should terminate quickly
 	waitCh, err := harness.WaitTask(context.Background(), task.ID)

@@ -160,18 +160,14 @@ func (i *instanceManager) run() {
 	var wg sync.WaitGroup
 
 	// Start the fingerprinter
-	wg.Add(1)
-	go func() {
+	wg.Go(func() {
 		i.fingerprint()
-		wg.Done()
-	}()
+	})
 
 	// Start event handler
-	wg.Add(1)
-	go func() {
+	wg.Go(func() {
 		i.handleEvents()
-		wg.Done()
-	}()
+	})
 
 	// Do a final cleanup
 	wg.Wait()
@@ -329,10 +325,7 @@ func (i *instanceManager) fingerprint() {
 				i.handleFingerprintError()
 
 				// Calculate the new backoff
-				backoff = (1 << (2 * uint64(retry))) * driverFPBackoffBaseline
-				if backoff > driverFPBackoffLimit {
-					backoff = driverFPBackoffLimit
-				}
+				backoff = min((1<<(2*uint64(retry)))*driverFPBackoffBaseline, driverFPBackoffLimit)
 				// Increment retry counter
 				retry++
 				continue
@@ -453,10 +446,7 @@ func (i *instanceManager) handleEvents() {
 				i.logger.Warn("failed to receive task events, retrying", "error", err, "retry", retry)
 
 				// Calculate the new backoff
-				backoff = (1 << (2 * uint64(retry))) * driverFPBackoffBaseline
-				if backoff > driverFPBackoffLimit {
-					backoff = driverFPBackoffLimit
-				}
+				backoff = min((1<<(2*uint64(retry)))*driverFPBackoffBaseline, driverFPBackoffLimit)
 				retry++
 				continue
 			}

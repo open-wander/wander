@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,8 +32,6 @@ import (
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/version"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 // Config is the configuration for the Nomad agent.
@@ -1255,7 +1255,7 @@ func DevConfig(mode *devModeConfig) *Config {
 	conf.Server.BootstrapExpect = 1
 	conf.EnableDebug = true
 	conf.DisableAnonymousSignature = true
-	conf.Consul.AutoAdvertise = pointer.Of(true)
+	conf.Consul.AutoAdvertise = new(true)
 	conf.Client.NetworkInterface = mode.iface
 	conf.Client.Options = map[string]string{
 		"driver.raw_exec.enable": "true",
@@ -1271,7 +1271,7 @@ func DevConfig(mode *devModeConfig) *Config {
 	}
 	conf.Client.Options[fingerprint.TightenNetworkTimeoutsConfig] = "true"
 	conf.Client.BindWildcardDefaultHostNetwork = true
-	conf.Client.NomadServiceDiscovery = pointer.Of(true)
+	conf.Client.NomadServiceDiscovery = new(true)
 	conf.Telemetry.PrometheusMetrics = true
 	conf.Telemetry.PublishAllocationMetrics = true
 	conf.Telemetry.PublishNodeMetrics = true
@@ -1310,7 +1310,7 @@ func DefaultConfig() *Config {
 			GCDiskUsageThreshold:  80,
 			GCInodeUsageThreshold: 70,
 			GCMaxAllocs:           50,
-			NoHostUUID:            pointer.Of(true),
+			NoHostUUID:            new(true),
 			DisableRemoteExec:     false,
 			ServerJoin: &ServerJoin{
 				RetryJoin:        []string{},
@@ -1324,18 +1324,18 @@ func DefaultConfig() *Config {
 			BindWildcardDefaultHostNetwork: true,
 			CNIPath:                        "/opt/cni/bin",
 			CNIConfigDir:                   "/opt/cni/config",
-			NomadServiceDiscovery:          pointer.Of(true),
+			NomadServiceDiscovery:          new(true),
 			Artifact:                       config.DefaultArtifactConfig(),
 			Drain:                          nil,
 		},
 		Server: &ServerConfig{
 			Enabled:           false,
-			EnableEventBroker: pointer.Of(true),
-			EventBufferSize:   pointer.Of(100),
+			EnableEventBroker: new(true),
+			EventBufferSize:   new(100),
 			RaftProtocol:      3,
 			StartJoin:         []string{},
 			PlanRejectionTracker: &PlanRejectionTracker{
-				Enabled:       pointer.Of(false),
+				Enabled:       new(false),
 				NodeThreshold: 100,
 				NodeWindow:    5 * time.Minute,
 			},
@@ -1350,8 +1350,8 @@ func DefaultConfig() *Config {
 				LimitResults:  100,
 				MinTermLength: 2,
 			},
-			JobMaxSourceSize:   pointer.Of("1M"),
-			JobTrackedVersions: pointer.Of(structs.JobDefaultTrackedVersions),
+			JobMaxSourceSize:   new("1M"),
+			JobTrackedVersions: new(structs.JobDefaultTrackedVersions),
 		},
 		ACL: &ACLConfig{
 			Enabled:   false,
@@ -1372,7 +1372,7 @@ func DefaultConfig() *Config {
 		// DisableUpdateCheck: pointer.Of(false),
 		// Setting this to true by default for now
 		// TODO: Remove this once we have a proper way to handle updates
-		DisableUpdateCheck: pointer.Of(true),
+		DisableUpdateCheck: new(true),
 		Limits:             config.DefaultLimits(),
 	}
 }
@@ -1461,7 +1461,7 @@ func (c *Config) Merge(b *Config) *Config {
 		result.SyslogFacility = b.SyslogFacility
 	}
 	if b.DisableUpdateCheck != nil {
-		result.DisableUpdateCheck = pointer.Of(*b.DisableUpdateCheck)
+		result.DisableUpdateCheck = new(*b.DisableUpdateCheck)
 	}
 	if b.DisableAnonymousSignature {
 		result.DisableAnonymousSignature = true
@@ -1593,9 +1593,7 @@ func (c *Config) Merge(b *Config) *Config {
 	if result.HTTPAPIResponseHeaders == nil {
 		result.HTTPAPIResponseHeaders = make(map[string]string)
 	}
-	for k, v := range b.HTTPAPIResponseHeaders {
-		result.HTTPAPIResponseHeaders[k] = v
-	}
+	maps.Copy(result.HTTPAPIResponseHeaders, b.HTTPAPIResponseHeaders)
 
 	result.Limits = c.Limits.Merge(b.Limits)
 
@@ -1920,7 +1918,7 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 		result.RaftMultiplier = &c
 	}
 	if b.NumSchedulers != nil {
-		result.NumSchedulers = pointer.Of(*b.NumSchedulers)
+		result.NumSchedulers = new(*b.NumSchedulers)
 	}
 	if b.NodeGCThreshold != "" {
 		result.NodeGCThreshold = b.NodeGCThreshold
@@ -1932,10 +1930,10 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 		result.JobGCThreshold = b.JobGCThreshold
 	}
 	if b.JobDefaultPriority != nil {
-		result.JobDefaultPriority = pointer.Of(*b.JobDefaultPriority)
+		result.JobDefaultPriority = new(*b.JobDefaultPriority)
 	}
 	if b.JobMaxPriority != nil {
-		result.JobMaxPriority = pointer.Of(*b.JobMaxPriority)
+		result.JobMaxPriority = new(*b.JobMaxPriority)
 	}
 	if b.EvalGCThreshold != "" {
 		result.EvalGCThreshold = b.EvalGCThreshold
@@ -2065,15 +2063,15 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	}
 
 	if b.RaftSnapshotThreshold != nil {
-		result.RaftSnapshotThreshold = pointer.Of(*b.RaftSnapshotThreshold)
+		result.RaftSnapshotThreshold = new(*b.RaftSnapshotThreshold)
 	}
 
 	if b.RaftSnapshotInterval != nil {
-		result.RaftSnapshotInterval = pointer.Of(*b.RaftSnapshotInterval)
+		result.RaftSnapshotInterval = new(*b.RaftSnapshotInterval)
 	}
 
 	if b.RaftTrailingLogs != nil {
-		result.RaftTrailingLogs = pointer.Of(*b.RaftTrailingLogs)
+		result.RaftTrailingLogs = new(*b.RaftTrailingLogs)
 	}
 
 	if b.JobTrackedVersions != nil {
@@ -2224,25 +2222,19 @@ func (a *ClientConfig) Merge(b *ClientConfig) *ClientConfig {
 	if result.Options == nil {
 		result.Options = make(map[string]string)
 	}
-	for k, v := range b.Options {
-		result.Options[k] = v
-	}
+	maps.Copy(result.Options, b.Options)
 
 	// Add the meta map values
 	if result.Meta == nil {
 		result.Meta = make(map[string]string)
 	}
-	for k, v := range b.Meta {
-		result.Meta[k] = v
-	}
+	maps.Copy(result.Meta, b.Meta)
 
 	// Add the chroot_env map values
 	if result.ChrootEnv == nil {
 		result.ChrootEnv = make(map[string]string)
 	}
-	for k, v := range b.ChrootEnv {
-		result.ChrootEnv[k] = v
-	}
+	maps.Copy(result.ChrootEnv, b.ChrootEnv)
 
 	if b.ServerJoin != nil {
 		result.ServerJoin = result.ServerJoin.Merge(b.ServerJoin)

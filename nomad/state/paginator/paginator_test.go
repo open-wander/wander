@@ -70,7 +70,7 @@ func TestPaginator(t *testing.T) {
 
 			results := []string{}
 			paginator, err := NewPaginator(iter, tokenizer, nil, opts,
-				func(raw interface{}) error {
+				func(raw any) error {
 					if tc.expectedError != "" {
 						return errors.New(tc.expectedError)
 					}
@@ -167,7 +167,7 @@ func requirePagesInOrder(t *testing.T, mocks []*mockObject, tokenOpts StructsTok
 		opts := structs.QueryOptions{PerPage: 2, NextToken: nextToken, Reverse: reverse}
 
 		paginator, err := NewPaginator(iter, NewStructsTokenizer(iter, tokenOpts), nil, opts,
-			func(raw interface{}) error {
+			func(raw any) error {
 				got = append(got, tokenizer.GetToken(raw))
 				return nil
 			},
@@ -193,10 +193,10 @@ func reversed(mocks []*mockObject) []*mockObject {
 
 // implements Iterator interface
 type testResultIterator struct {
-	results chan interface{}
+	results chan any
 }
 
-func (i testResultIterator) Next() interface{} {
+func (i testResultIterator) Next() any {
 	select {
 	case raw := <-i.results:
 		if raw == nil {
@@ -229,7 +229,7 @@ func (m *mockObject) GetID() string {
 }
 
 func newTestIterator(ids []string) testResultIterator {
-	iter := testResultIterator{results: make(chan interface{}, 20)}
+	iter := testResultIterator{results: make(chan any, 20)}
 	for _, id := range ids {
 		iter.results <- &mockObject{id: id}
 	}
@@ -237,7 +237,7 @@ func newTestIterator(ids []string) testResultIterator {
 }
 
 func newTestIteratorWithMocks(mocks []*mockObject) testResultIterator {
-	iter := testResultIterator{results: make(chan interface{}, 20)}
+	iter := testResultIterator{results: make(chan any, 20)}
 	for _, m := range mocks {
 		iter.results <- m
 	}
@@ -247,6 +247,6 @@ func newTestIteratorWithMocks(mocks []*mockObject) testResultIterator {
 // implements Tokenizer interface
 type testTokenizer struct{}
 
-func (t testTokenizer) GetToken(raw interface{}) string {
+func (t testTokenizer) GetToken(raw any) string {
 	return raw.(*mockObject).id
 }

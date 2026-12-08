@@ -4,8 +4,10 @@
 package command
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -105,7 +107,7 @@ func (c *OperatorSnapshotSaveCommand) Run(args []string) int {
 		c.Ui.Error(fmt.Sprintf("Destination file already exists: %q", filename))
 		c.Ui.Error(commandErrorText(c))
 		return 1
-	} else if !os.IsNotExist(err) {
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		c.Ui.Error(fmt.Sprintf("Unexpected failure checking %q: %v", filename, err))
 		return 1
 	}

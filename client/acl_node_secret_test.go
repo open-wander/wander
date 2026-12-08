@@ -53,7 +53,7 @@ func TestClient_ACLEnabled_NodeSecretRPCs(t *testing.T) {
 	job.TaskGroups[0].Networks = nil
 	task := job.TaskGroups[0].Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{"run_for": "1m"}
+	task.Config = map[string]any{"run_for": "1m"}
 	task.Services = nil
 	task.Resources = &structs.Resources{CPU: 50, MemoryMB: 25}
 

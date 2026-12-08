@@ -256,8 +256,7 @@ func hostVolumeStateError(code int, prefix string, st structs.DynamicHostVolumeS
 // and a mode is not a secret.
 func hostVolumeValidationError(err error) error {
 	errs := []error{err}
-	var merr *multierror.Error
-	if errors.As(err, &merr) {
+	if merr, ok := errors.AsType[*multierror.Error](err); ok {
 		errs = merr.Errors
 	}
 	codes := []struct {
@@ -273,8 +272,7 @@ func hostVolumeValidationError(err error) error {
 	for _, e := range errs {
 		field, _, _ := strings.Cut(e.Error(), ":")
 		part := field
-		var mode *structs.DynamicHostVolumeModeError
-		if errors.As(e, &mode) {
+		if mode, ok := errors.AsType[*structs.DynamicHostVolumeModeError](e); ok {
 			parts = append(parts, field+": "+mode.Error())
 			continue
 		}
@@ -469,15 +467,16 @@ func (v *HostVolume) recordNoNode(vol *structs.DynamicHostVolume, diag *DynamicH
 // by the codes and counts of the filtered nodes, for example
 // "no_eligible_node: node_pool=1".
 func dynamicHostVolumeDiagnosticText(diag *DynamicHostVolumeNodeDiagnostic) string {
-	text := diag.Reason
+	var text strings.Builder
+	text.WriteString(diag.Reason)
 	for i, f := range diag.Filtered {
 		sep := ","
 		if i == 0 {
 			sep = ": "
 		}
-		text += fmt.Sprintf("%s%s=%d", sep, f.Reason, f.Count)
+		text.WriteString(fmt.Sprintf("%s%s=%d", sep, f.Reason, f.Count))
 	}
-	return text
+	return text.String()
 }
 
 // registerHostVolumeNode checks the node a registration names. Register names

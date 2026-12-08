@@ -77,10 +77,8 @@ type MockVariablesEncrypted map[string]*structs.VariableEncrypted
 func VariableEncrypted() *structs.VariableEncrypted {
 	return &structs.VariableEncrypted{
 		VariableMetadata: mockVariableMetadata(),
-		VariableData: structs.VariableData{
-			KeyID: "foo",
-			Data:  []byte("foo"),
-		},
+		KeyID:            "foo",
+		Data:             []byte("foo"),
 	}
 }
 

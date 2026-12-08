@@ -41,10 +41,8 @@ func TestServiceInfoCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ServiceInfoCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Run the command without any arguments to ensure we are performing this

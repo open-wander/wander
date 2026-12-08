@@ -7,16 +7,16 @@ package paginator
 // the Paginator.
 type Filter interface {
 	// Evaluate returns true if the element should be added to the page.
-	Evaluate(interface{}) (bool, error)
+	Evaluate(any) (bool, error)
 }
 
 // GenericFilter wraps a function that can be used to provide simple or in
 // scope filtering.
 type GenericFilter struct {
-	Allow func(interface{}) (bool, error)
+	Allow func(any) (bool, error)
 }
 
-func (f GenericFilter) Evaluate(raw interface{}) (bool, error) {
+func (f GenericFilter) Evaluate(raw any) (bool, error) {
 	return f.Allow(raw)
 }
 
@@ -26,7 +26,7 @@ type NamespaceFilter struct {
 	AllowableNamespaces map[string]bool
 }
 
-func (f NamespaceFilter) Evaluate(raw interface{}) (bool, error) {
+func (f NamespaceFilter) Evaluate(raw any) (bool, error) {
 	if raw == nil {
 		return false, nil
 	}

@@ -4,7 +4,9 @@
 package allocdir
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -172,7 +174,7 @@ func (t *TaskDir) embedDirs(entries map[string]string) error {
 
 		// Check to see if directory exists on host.
 		s, err := os.Stat(source)
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 

@@ -168,16 +168,16 @@ func TestServer_Restore_0_1_Snapshot_ReadsVariable(t *testing.T) {
 	apply := &structs.VariablesApplyRequest{
 		Op: structs.VarOpSet,
 		Var: &structs.VariableDecrypted{
-			VariableMetadata: structs.VariableMetadata{Namespace: alloc.Namespace, Path: path},
-			Items:            structs.VariableItems{"password": "synthetic"},
+			Namespace: alloc.Namespace, Path: path,
+			Items: structs.VariableItems{"password": "synthetic"},
 		},
-		WriteRequest: structs.WriteRequest{Region: "global", Namespace: alloc.Namespace, AuthToken: root.SecretID},
+		Region: "global", Namespace: alloc.Namespace, AuthToken: root.SecretID,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(rpcCodec, "Variables.Apply", apply, &structs.VariablesApplyResponse{}))
 
 	read := &structs.VariablesReadRequest{
-		Path:         path,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: alloc.Namespace, AuthToken: token},
+		Path:   path,
+		Region: "global", Namespace: alloc.Namespace, AuthToken: token,
 	}
 	var resp structs.VariablesReadResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(rpcCodec, "Variables.Read", read, &resp))

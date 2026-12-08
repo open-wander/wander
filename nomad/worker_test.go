@@ -32,7 +32,7 @@ type NoopScheduler struct {
 	state    scheduler.State
 	planner  scheduler.Planner
 	eval     *structs.Evaluation
-	eventsCh chan<- interface{}
+	eventsCh chan<- any
 	err      error
 }
 
@@ -48,7 +48,7 @@ func (n *NoopScheduler) Process(eval *structs.Evaluation) error {
 }
 
 func init() {
-	scheduler.BuiltinSchedulers["noop"] = func(logger log.Logger, eventsCh chan<- interface{}, s scheduler.State, p scheduler.Planner) scheduler.Scheduler {
+	scheduler.BuiltinSchedulers["noop"] = func(logger log.Logger, eventsCh chan<- any, s scheduler.State, p scheduler.Planner) scheduler.Scheduler {
 		n := &NoopScheduler{
 			state:   s,
 			planner: p,

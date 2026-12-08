@@ -5,6 +5,7 @@ package nomad
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/open-wander/wander/nomad/structs"
 )
@@ -55,17 +56,11 @@ func taskValidateDriver(task *structs.Task, ns *structs.Namespace) bool {
 		return true
 	}
 	allow := len(ns.Capabilities.EnabledTaskDrivers) == 0
-	for _, d := range ns.Capabilities.EnabledTaskDrivers {
-		if task.Driver == d {
-			allow = true
-			break
-		}
+	if slices.Contains(ns.Capabilities.EnabledTaskDrivers, task.Driver) {
+		allow = true
 	}
-	for _, d := range ns.Capabilities.DisabledTaskDrivers {
-		if task.Driver == d {
-			allow = false
-			break
-		}
+	if slices.Contains(ns.Capabilities.DisabledTaskDrivers, task.Driver) {
+		allow = false
 	}
 	return allow
 }

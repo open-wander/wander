@@ -62,18 +62,16 @@ func TestNetworkHook_Prerun_Postrun_group(t *testing.T) {
 
 	destroyCalled := false
 	nm := &testutils.MockDriver{
-		MockNetworkManager: testutils.MockNetworkManager{
-			CreateNetworkF: func(allocID string, req *drivers.NetworkCreateRequest) (*drivers.NetworkIsolationSpec, bool, error) {
-				test.Eq(t, alloc.ID, allocID)
-				return spec, false, nil
-			},
+		CreateNetworkF: func(allocID string, req *drivers.NetworkCreateRequest) (*drivers.NetworkIsolationSpec, bool, error) {
+			test.Eq(t, alloc.ID, allocID)
+			return spec, false, nil
+		},
 
-			DestroyNetworkF: func(allocID string, netSpec *drivers.NetworkIsolationSpec) error {
-				destroyCalled = true
-				test.Eq(t, alloc.ID, allocID)
-				test.Eq(t, spec, netSpec)
-				return nil
-			},
+		DestroyNetworkF: func(allocID string, netSpec *drivers.NetworkIsolationSpec) error {
+			destroyCalled = true
+			test.Eq(t, alloc.ID, allocID)
+			test.Eq(t, spec, netSpec)
+			return nil
 		},
 	}
 	setter := &mockNetworkIsolationSetter{
@@ -106,17 +104,15 @@ func TestNetworkHook_Prerun_Postrun_host(t *testing.T) {
 
 	destroyCalled := false
 	nm := &testutils.MockDriver{
-		MockNetworkManager: testutils.MockNetworkManager{
-			CreateNetworkF: func(allocID string, req *drivers.NetworkCreateRequest) (*drivers.NetworkIsolationSpec, bool, error) {
-				test.Unreachable(t, test.Sprintf("should not call CreateNetwork for host network"))
-				return nil, false, nil
-			},
+		CreateNetworkF: func(allocID string, req *drivers.NetworkCreateRequest) (*drivers.NetworkIsolationSpec, bool, error) {
+			test.Unreachable(t, test.Sprintf("should not call CreateNetwork for host network"))
+			return nil, false, nil
+		},
 
-			DestroyNetworkF: func(allocID string, netSpec *drivers.NetworkIsolationSpec) error {
-				destroyCalled = true
-				test.Nil(t, netSpec)
-				return nil
-			},
+		DestroyNetworkF: func(allocID string, netSpec *drivers.NetworkIsolationSpec) error {
+			destroyCalled = true
+			test.Nil(t, netSpec)
+			return nil
 		},
 	}
 	setter := &mockNetworkIsolationSetter{

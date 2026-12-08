@@ -203,11 +203,9 @@ func (c *CoreScheduler) partitionJobReap(jobs []*structs.Job, leaderACL string, 
 	submittedJobs := 0
 	for submittedJobs != len(jobs) {
 		req := &structs.JobBatchDeregisterRequest{
-			Jobs: make(map[structs.NamespacedID]*structs.JobDeregisterOptions),
-			WriteRequest: structs.WriteRequest{
-				Region:    c.srv.config.Region,
-				AuthToken: leaderACL,
-			},
+			Jobs:      make(map[structs.NamespacedID]*structs.JobDeregisterOptions),
+			Region:    c.srv.config.Region,
+			AuthToken: leaderACL,
 		}
 		requests = append(requests, req)
 		available := batchSize
@@ -382,9 +380,7 @@ func (c *CoreScheduler) partitionEvalReap(evals, allocs []string, batchSize int)
 	submittedEvals, submittedAllocs := 0, 0
 	for submittedEvals != len(evals) || submittedAllocs != len(allocs) {
 		req := &structs.EvalReapRequest{
-			WriteRequest: structs.WriteRequest{
-				Region: c.srv.config.Region,
-			},
+			Region: c.srv.config.Region,
 		}
 		requests = append(requests, req)
 		available := batchSize
@@ -483,11 +479,9 @@ func (c *CoreScheduler) nodeReap(eval *structs.Evaluation, nodeIDs []string) err
 	if !ServersMeetMinimumVersion(c.srv.Members(), c.srv.Region(), minVersionBatchNodeDeregister, true) {
 		for _, id := range nodeIDs {
 			req := structs.NodeDeregisterRequest{
-				NodeID: id,
-				WriteRequest: structs.WriteRequest{
-					Region:    c.srv.config.Region,
-					AuthToken: eval.LeaderACL,
-				},
+				NodeID:    id,
+				Region:    c.srv.config.Region,
+				AuthToken: eval.LeaderACL,
 			}
 			var resp structs.NodeUpdateResponse
 			if err := c.srv.RPC("Node.Deregister", &req, &resp); err != nil {
@@ -501,11 +495,9 @@ func (c *CoreScheduler) nodeReap(eval *structs.Evaluation, nodeIDs []string) err
 	// Call to the leader to issue the reap
 	for _, ids := range partitionAll(structs.MaxUUIDsPerWriteRequest, nodeIDs) {
 		req := structs.NodeBatchDeregisterRequest{
-			NodeIDs: ids,
-			WriteRequest: structs.WriteRequest{
-				Region:    c.srv.config.Region,
-				AuthToken: eval.LeaderACL,
-			},
+			NodeIDs:   ids,
+			Region:    c.srv.config.Region,
+			AuthToken: eval.LeaderACL,
 		}
 		var resp structs.NodeUpdateResponse
 		if err := c.srv.RPC("Node.BatchDeregister", &req, &resp); err != nil {
@@ -594,9 +586,7 @@ func (c *CoreScheduler) partitionDeploymentReap(deployments []string, batchSize 
 	submittedDeployments := 0
 	for submittedDeployments != len(deployments) {
 		req := &structs.DeploymentDeleteRequest{
-			WriteRequest: structs.WriteRequest{
-				Region: c.srv.config.Region,
-			},
+			Region: c.srv.config.Region,
 		}
 		requests = append(requests, req)
 		available := batchSize
@@ -686,14 +676,12 @@ func (c *CoreScheduler) csiVolumeClaimGC(eval *structs.Evaluation) error {
 
 	gcClaims := func(ns, volID string) error {
 		req := &structs.CSIVolumeClaimRequest{
-			VolumeID: volID,
-			Claim:    structs.CSIVolumeClaimGC,
-			State:    structs.CSIVolumeClaimStateUnpublishing,
-			WriteRequest: structs.WriteRequest{
-				Namespace: ns,
-				Region:    c.srv.Region(),
-				AuthToken: eval.LeaderACL,
-			},
+			VolumeID:  volID,
+			Claim:     structs.CSIVolumeClaimGC,
+			State:     structs.CSIVolumeClaimStateUnpublishing,
+			Namespace: ns,
+			Region:    c.srv.Region(),
+			AuthToken: eval.LeaderACL,
 		}
 		err := c.srv.RPC("CSIVolume.Claim", req, &structs.CSIVolumeClaimResponse{})
 		return err
@@ -769,10 +757,8 @@ func (c *CoreScheduler) csiPluginGC(eval *structs.Evaluation) error {
 		}
 
 		req := &structs.CSIPluginDeleteRequest{ID: plugin.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    c.srv.Region(),
-				AuthToken: eval.LeaderACL,
-			}}
+			Region:    c.srv.Region(),
+			AuthToken: eval.LeaderACL}
 		err := c.srv.RPC("CSIPlugin.Delete", req, &structs.CSIPluginDeleteResponse{})
 		if err != nil {
 			if strings.Contains(err.Error(), "plugin in use") {
@@ -787,10 +773,8 @@ func (c *CoreScheduler) csiPluginGC(eval *structs.Evaluation) error {
 
 func (c *CoreScheduler) expiredOneTimeTokenGC(eval *structs.Evaluation) error {
 	req := &structs.OneTimeTokenExpireRequest{
-		WriteRequest: structs.WriteRequest{
-			Region:    c.srv.Region(),
-			AuthToken: eval.LeaderACL,
-		},
+		Region:    c.srv.Region(),
+		AuthToken: eval.LeaderACL,
 	}
 	return c.srv.RPC("ACL.ExpireOneTimeTokens", req, &structs.GenericResponse{})
 }
@@ -888,10 +872,8 @@ func (c *CoreScheduler) expiredACLTokenGC(eval *structs.Evaluation, global bool)
 	// the deletion.
 	req := structs.ACLTokenDeleteRequest{
 		AccessorIDs: expiredAccessorIDs,
-		WriteRequest: structs.WriteRequest{
-			Region:    c.srv.Region(),
-			AuthToken: eval.LeaderACL,
-		},
+		Region:      c.srv.Region(),
+		AuthToken:   eval.LeaderACL,
 	}
 	return c.srv.RPC(structs.ACLDeleteTokensRPCMethod, req, &structs.GenericResponse{})
 }
@@ -953,11 +935,9 @@ func (c *CoreScheduler) rootKeyGC(eval *structs.Evaluation) error {
 		}
 
 		req := &structs.KeyringDeleteRootKeyRequest{
-			KeyID: keyMeta.KeyID,
-			WriteRequest: structs.WriteRequest{
-				Region:    c.srv.config.Region,
-				AuthToken: eval.LeaderACL,
-			},
+			KeyID:     keyMeta.KeyID,
+			Region:    c.srv.config.Region,
+			AuthToken: eval.LeaderACL,
 		}
 		if err := c.srv.RPC("Keyring.Delete",
 			req, &structs.KeyringDeleteRootKeyResponse{}); err != nil {
@@ -1012,10 +992,8 @@ func (c *CoreScheduler) rootKeyRotate(eval *structs.Evaluation) (bool, error) {
 	}
 
 	req := &structs.KeyringRotateRootKeyRequest{
-		WriteRequest: structs.WriteRequest{
-			Region:    c.srv.config.Region,
-			AuthToken: eval.LeaderACL,
-		},
+		Region:    c.srv.config.Region,
+		AuthToken: eval.LeaderACL,
 	}
 
 	// Age counts from activation rather than the time table, which only spans 72h
@@ -1092,11 +1070,9 @@ func (c *CoreScheduler) variablesRekey(eval *structs.Evaluation) error {
 func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs.Evaluation) error {
 
 	args := &structs.VariablesApplyRequest{
-		Op: structs.VarOpCAS,
-		WriteRequest: structs.WriteRequest{
-			Region:    c.srv.config.Region,
-			AuthToken: eval.LeaderACL,
-		},
+		Op:        structs.VarOpCAS,
+		Region:    c.srv.config.Region,
+		AuthToken: eval.LeaderACL,
 	}
 
 	// We may have to work on a very large number of variables. There's no
@@ -1134,10 +1110,8 @@ func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs
 			return c.srv.RPC("Eval.Create", &structs.EvalUpdateRequest{
 				Evals:     []*structs.Evaluation{newEval},
 				EvalToken: uuid.Generate(),
-				WriteRequest: structs.WriteRequest{
-					Region:    c.srv.config.Region,
-					AuthToken: eval.LeaderACL,
-				},
+				Region:    c.srv.config.Region,
+				AuthToken: eval.LeaderACL,
 			}, &structs.GenericResponse{})
 
 		default:

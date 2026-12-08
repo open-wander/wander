@@ -19,7 +19,7 @@ func TestDeploymentListCommand_Implements(t *testing.T) {
 func TestDeploymentListCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &DeploymentListCommand{Meta: Meta{Ui: ui}}
+	cmd := &DeploymentListCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {

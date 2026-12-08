@@ -6,11 +6,15 @@ package allocdir
 import (
 	"archive/tar"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -460,11 +464,11 @@ func (d *AllocDir) ReadAt(path string, offset int64) (io.ReadCloser, error) {
 	// Check if it is trying to read into a secret directory
 	d.mu.RLock()
 	for _, dir := range d.TaskDirs {
-		if filepath.HasPrefix(p, dir.SecretsDir) {
+		if pathWithin(p, dir.SecretsDir, foldPathCase) {
 			d.mu.RUnlock()
 			return nil, fmt.Errorf("Reading secret file prohibited: %s", path)
 		}
-		if filepath.HasPrefix(p, dir.PrivateDir) {
+		if pathWithin(p, dir.PrivateDir, foldPathCase) {
 			d.mu.RUnlock()
 			return nil, fmt.Errorf("Reading private file prohibited: %s", path)
 		}
@@ -479,6 +483,20 @@ func (d *AllocDir) ReadAt(path string, offset int64) (io.ReadCloser, error) {
 		return nil, fmt.Errorf("can't seek to offset %d: %v", offset, err)
 	}
 	return f, nil
+}
+
+// foldPathCase is true where the default file system ignores case, so a path
+// spelled with different case still names the same directory.
+var foldPathCase = runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+
+// pathWithin reports whether the clean path p is dir itself or lies under it.
+// Unlike a plain prefix test, a sibling such as "secrets2" is not inside
+// "secrets".
+func pathWithin(p, dir string, foldCase bool) bool {
+	if foldCase {
+		p, dir = strings.ToLower(p), strings.ToLower(dir)
+	}
+	return p == dir || strings.HasPrefix(p, dir+string(filepath.Separator))
 }
 
 // BlockUntilExists blocks until the passed file relative the allocation
@@ -565,7 +583,7 @@ func fileCopy(src, dst string, uid, gid int, perm os.FileMode) error {
 // pathExists is a helper function to check if the path exists.
 func pathExists(path string) bool {
 	if _, err := os.Stat(path); err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return false
 		}
 	}
@@ -598,8 +616,7 @@ func createDir(basePath, relPath string) error {
 
 	// We are going backwards since we create the root of the directory first
 	// and then create the entire nested structure.
-	for i := len(filePerms) - 1; i >= 0; i-- {
-		fi := filePerms[i]
+	for _, fi := range slices.Backward(filePerms) {
 		destDir := filepath.Join(basePath, fi.Name)
 		if err := os.MkdirAll(destDir, fi.Perm); err != nil {
 			return err

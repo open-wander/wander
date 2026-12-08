@@ -66,8 +66,7 @@ func settle(timeout time.Duration, check func() error) error {
 
 // httpStatus returns the status code of an API error, or 0 if err is not one.
 func httpStatus(err error) int {
-	var resp api.UnexpectedResponseError
-	if errors.As(err, &resp) {
+	if resp, ok := errors.AsType[api.UnexpectedResponseError](err); ok {
 		return resp.StatusCode()
 	}
 	return 0

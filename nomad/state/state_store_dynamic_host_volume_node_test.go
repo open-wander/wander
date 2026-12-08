@@ -230,7 +230,7 @@ func TestStateStore_DynamicHostVolumeNode_NoChangeLeavesIndexes(t *testing.T) {
 	dhvReupsert(t, store, node, 20, structs.NodeStatusReady, "volume-a")
 	must.NoError(t, store.UpdateNodeEligibility(structs.NodeUpdateEligibilityRequestType, 21, dhvNodeA, structs.NodeSchedulingIneligible, 1, nil))
 	must.NoError(t, store.UpdateNodeDrain(structs.NodeUpdateDrainRequestType, 22, dhvNodeA,
-		&structs.DrainStrategy{DrainSpec: structs.DrainSpec{Deadline: time.Hour}}, false, 1, nil, nil, ""))
+		&structs.DrainStrategy{Deadline: time.Hour}, false, 1, nil, nil, ""))
 
 	must.Eq(t, before, dhvNodeGet(t, store, "volume-a"))
 	must.Eq(t, dhvNodeSeedIndex, dhvNodeTableIndex(t, store))

@@ -22,7 +22,7 @@ func TestLogsCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocLogsCommand{Meta: Meta{Ui: ui}}
+	cmd := &AllocLogsCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -75,7 +75,7 @@ func TestLogsCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AllocLogsCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &AllocLogsCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()

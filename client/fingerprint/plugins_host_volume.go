@@ -92,13 +92,11 @@ func (f *PluginsHostVolumeFingerprint) Fingerprint(req *FingerprintRequest, resp
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for range min(hostVolumePluginWorkers, len(cands)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i := range jobs {
 				results[i] = f.runner.Fingerprint(context.Background(), cands[i])
 			}
-		}()
+		})
 	}
 	for i := range cands {
 		jobs <- i

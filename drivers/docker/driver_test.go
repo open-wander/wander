@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -132,7 +133,7 @@ func dockerTask(t *testing.T) (*drivers.TaskConfig, *TaskConfig, []int) {
 //
 // If there is a problem during setup this function will abort or skip the test
 // and indicate the reason.
-func dockerSetup(t *testing.T, task *drivers.TaskConfig, driverCfg map[string]interface{}) (*docker.Client, *dtestutil.DriverHarness, *taskHandle, func()) {
+func dockerSetup(t *testing.T, task *drivers.TaskConfig, driverCfg map[string]any) (*docker.Client, *dtestutil.DriverHarness, *taskHandle, func()) {
 	client := newTestDockerClient(t)
 	driver := dockerDriverHarness(t, driverCfg)
 	cleanup := driver.MkAllocDir(task, loggingIsEnabled(&DriverConfig{}, task))
@@ -179,14 +180,14 @@ func cleanSlate(client *docker.Client, imageID string) {
 
 // dockerDriverHarness wires up everything needed to launch a task with a docker driver.
 // A driver plugin interface and cleanup function is returned
-func dockerDriverHarness(t *testing.T, cfg map[string]interface{}) *dtestutil.DriverHarness {
+func dockerDriverHarness(t *testing.T, cfg map[string]any) *dtestutil.DriverHarness {
 	logger := testlog.HCLogger(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel() })
 	harness := dtestutil.NewDriverHarness(t, NewDockerDriver(ctx, logger))
 	if cfg == nil {
-		cfg = map[string]interface{}{
-			"gc": map[string]interface{}{
+		cfg = map[string]any{
+			"gc": map[string]any{
 				"image":       false,
 				"image_delay": "1s",
 			},
@@ -207,7 +208,7 @@ func dockerDriverHarness(t *testing.T, cfg map[string]interface{}) *dtestutil.Dr
 		InternalPlugins: map[loader.PluginID]*loader.InternalPluginConfig{
 			PluginID: {
 				Config: cfg,
-				Factory: func(context.Context, hclog.Logger) interface{} {
+				Factory: func(context.Context, hclog.Logger) any {
 					return harness
 				},
 			},
@@ -779,7 +780,7 @@ func TestDockerDriver_Labels(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -799,14 +800,14 @@ func TestDockerDriver_ExtraLabels(t *testing.T) {
 
 	require.NoError(t, task.EncodeConcreteDriverConfig(cfg))
 
-	dockerClientConfig := make(map[string]interface{})
+	dockerClientConfig := make(map[string]any)
 
 	dockerClientConfig["extra_labels"] = []string{"task*", "job_name"}
 	client, d, handle, cleanup := dockerSetup(t, task, dockerClientConfig)
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -833,7 +834,7 @@ func TestDockerDriver_LoggingConfiguration(t *testing.T) {
 
 	require.NoError(t, task.EncodeConcreteDriverConfig(cfg))
 
-	dockerClientConfig := make(map[string]interface{})
+	dockerClientConfig := make(map[string]any)
 	loggerConfig := map[string]string{"gelf-address": "udp://1.2.3.4:12201", "tag": "gelf"}
 
 	dockerClientConfig["logging"] = LoggingConfig{
@@ -844,7 +845,7 @@ func TestDockerDriver_LoggingConfiguration(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.Equal(t, "gelf", container.HostConfig.LogConfig.Type)
@@ -864,7 +865,7 @@ func TestDockerDriver_LogCollectionDisabled(t *testing.T) {
 
 	must.NoError(t, task.EncodeConcreteDriverConfig(cfg))
 
-	dockerClientConfig := make(map[string]interface{})
+	dockerClientConfig := make(map[string]any)
 	loggerConfig := map[string]string{"gelf-address": "udp://1.2.3.4:12201", "tag": "gelf"}
 
 	dockerClientConfig["logging"] = LoggingConfig{
@@ -874,7 +875,7 @@ func TestDockerDriver_LogCollectionDisabled(t *testing.T) {
 	client, d, handle, cleanup := dockerSetup(t, task, dockerClientConfig)
 	t.Cleanup(cleanup)
 	must.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	must.NoError(t, err)
 	must.Nil(t, handle.dlogger)
 
@@ -895,7 +896,7 @@ func TestDockerDriver_HealthchecksDisable(t *testing.T) {
 	defer cleanup()
 	must.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	must.NoError(t, err)
 
 	must.NotNil(t, container.Config.Healthcheck)
@@ -916,7 +917,7 @@ func TestDockerDriver_ForcePull(t *testing.T) {
 
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	_, err := client.InspectContainer(handle.containerID)
+	_, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -944,7 +945,7 @@ func TestDockerDriver_ForcePull_RepoDigest(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	image, err := client.InspectImage(cfg.Image)
@@ -977,7 +978,7 @@ func TestDockerDriver_SecurityOptUnconfined(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1001,7 +1002,7 @@ func TestDockerDriver_SecurityOptFromFile(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.Contains(t, container.HostConfig.SecurityOpt[0], "reboot")
@@ -1020,7 +1021,7 @@ func TestDockerDriver_Runtime(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -1365,7 +1366,7 @@ func TestDockerDriver_CreateContainerConfigWithRuntimes(t *testing.T) {
 		t.Run(testCase.description, func(t *testing.T) {
 			task, cfg, _ := dockerTask(t)
 
-			dh := dockerDriverHarness(t, map[string]interface{}{
+			dh := dockerDriverHarness(t, map[string]any{
 				"allow_runtimes": []string{"runc", "nvidia", "nvidia-runtime-modified-name"},
 			})
 			driver := dh.Impl().(*Driver)
@@ -1492,7 +1493,7 @@ func TestDockerDriver_Capabilities(t *testing.T) {
 
 			require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-			container, err := client.InspectContainer(handle.containerID)
+			container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 			require.NoError(t, err)
 
 			require.Exactly(t, tc.CapAdd, container.HostConfig.CapAdd)
@@ -1562,7 +1563,7 @@ func TestDockerDriver_Init(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.Equal(t, cfg.Init, container.HostConfig.Init)
@@ -1602,7 +1603,7 @@ func TestDockerDriver_CPUSetCPUs(t *testing.T) {
 			defer cleanup()
 			require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-			container, err := client.InspectContainer(handle.containerID)
+			container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 			require.NoError(t, err)
 
 			require.Equal(t, cfg.CPUSetCPUs, container.HostConfig.CPUSetCPUs)
@@ -1626,7 +1627,7 @@ func TestDockerDriver_MemoryHardLimit(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.Equal(t, task.Resources.LinuxResources.MemoryLimitBytes, container.HostConfig.MemoryReservation)
@@ -1649,7 +1650,7 @@ func TestDockerDriver_MACAddress(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	macAddress := container.NetworkSettings.MacAddress
@@ -1677,18 +1678,13 @@ func TestDockerWorkDir(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 	require.Equal(t, cfg.WorkDir, filepath.ToSlash(container.Config.WorkingDir))
 }
 
 func inSlice(needle string, haystack []string) bool {
-	for _, h := range haystack {
-		if h == needle {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(haystack, needle)
 }
 
 func TestDockerDriver_PortsNoMap(t *testing.T) {
@@ -1703,7 +1699,7 @@ func TestDockerDriver_PortsNoMap(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	// Verify that the correct ports are EXPOSED
@@ -1749,7 +1745,7 @@ func TestDockerDriver_PortsMapping(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	// Verify that the port environment variables are set
@@ -1885,7 +1881,7 @@ func TestDockerDriver_CleanupContainer(t *testing.T) {
 		time.Sleep(3 * time.Second)
 
 		// Ensure that the container isn't present
-		_, err := client.InspectContainer(handle.containerID)
+		_, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 		if err == nil {
 			t.Fatalf("expected to not get container")
 		}
@@ -1905,8 +1901,8 @@ func TestDockerDriver_EnableImageGC(t *testing.T) {
 	require.NoError(t, task.EncodeConcreteDriverConfig(cfg))
 
 	client := newTestDockerClient(t)
-	driver := dockerDriverHarness(t, map[string]interface{}{
-		"gc": map[string]interface{}{
+	driver := dockerDriverHarness(t, map[string]any{
+		"gc": map[string]any{
 			"container":   true,
 			"image":       true,
 			"image_delay": "2s",
@@ -1971,8 +1967,8 @@ func TestDockerDriver_DisableImageGC(t *testing.T) {
 	require.NoError(t, task.EncodeConcreteDriverConfig(cfg))
 
 	client := newTestDockerClient(t)
-	driver := dockerDriverHarness(t, map[string]interface{}{
-		"gc": map[string]interface{}{
+	driver := dockerDriverHarness(t, map[string]any{
+		"gc": map[string]any{
 			"container":   true,
 			"image":       false,
 			"image_delay": "1s",
@@ -2034,8 +2030,8 @@ func TestDockerDriver_MissingContainer_Cleanup(t *testing.T) {
 	require.NoError(t, task.EncodeConcreteDriverConfig(cfg))
 
 	client := newTestDockerClient(t)
-	driver := dockerDriverHarness(t, map[string]interface{}{
-		"gc": map[string]interface{}{
+	driver := dockerDriverHarness(t, map[string]any{
+		"gc": map[string]any{
 			"container":   true,
 			"image":       true,
 			"image_delay": "0s",
@@ -2130,7 +2126,7 @@ func TestDockerDriver_Stats(t *testing.T) {
 	}
 }
 
-func setupDockerVolumes(t *testing.T, cfg map[string]interface{}, hostpath string) (*drivers.TaskConfig, *dtestutil.DriverHarness, *TaskConfig, string, func()) {
+func setupDockerVolumes(t *testing.T, cfg map[string]any, hostpath string) (*drivers.TaskConfig, *dtestutil.DriverHarness, *TaskConfig, string, func()) {
 	testutil.DockerCompatible(t)
 
 	randfn := fmt.Sprintf("test-%d", rand.Int())
@@ -2167,11 +2163,11 @@ func TestDockerDriver_VolumesDisabled(t *testing.T) {
 	ci.Parallel(t)
 	testutil.DockerCompatible(t)
 
-	cfg := map[string]interface{}{
-		"volumes": map[string]interface{}{
+	cfg := map[string]any{
+		"volumes": map[string]any{
 			"enabled": false,
 		},
-		"gc": map[string]interface{}{
+		"gc": map[string]any{
 			"image": false,
 		},
 	}
@@ -2234,11 +2230,11 @@ func TestDockerDriver_VolumesEnabled(t *testing.T) {
 	ci.Parallel(t)
 	testutil.DockerCompatible(t)
 
-	cfg := map[string]interface{}{
-		"volumes": map[string]interface{}{
+	cfg := map[string]any{
+		"volumes": map[string]any{
 			"enabled": true,
 		},
-		"gc": map[string]interface{}{
+		"gc": map[string]any{
 			"image": false,
 		},
 	}
@@ -2580,7 +2576,7 @@ func TestDockerDriver_Device_Success(t *testing.T) {
 			defer cleanup()
 			require.NoError(t, driver.WaitUntilStarted(task.ID, 5*time.Second))
 
-			container, err := client.InspectContainer(handle.containerID)
+			container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 			require.NoError(t, err)
 
 			require.NotEmpty(t, container.HostConfig.Devices, "Expected one device")
@@ -2607,7 +2603,7 @@ func TestDockerDriver_Entrypoint(t *testing.T) {
 
 	require.NoError(t, driver.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.Len(t, container.Config.Entrypoint, 2, "Expected one entrypoint")
@@ -2631,7 +2627,7 @@ func TestDockerDriver_ReadonlyRootfs(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, driver.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.True(t, container.HostConfig.ReadonlyRootfs, "ReadonlyRootfs option not set")
@@ -2711,7 +2707,7 @@ func TestDockerDriver_AdvertiseIPv6Address(t *testing.T) {
 
 	require.NoError(t, driver.WaitUntilStarted(task.ID, time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	if !strings.HasPrefix(container.NetworkSettings.GlobalIPv6Address, expectedPrefix) {
@@ -2762,7 +2758,7 @@ func TestDockerImageRef(t *testing.T) {
 
 func waitForExist(t *testing.T, client *docker.Client, containerID string) {
 	tu.WaitForResult(func() (bool, error) {
-		container, err := client.InspectContainer(containerID)
+		container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: containerID})
 		if err != nil {
 			if _, ok := err.(*docker.NoSuchContainer); !ok {
 				return false, err
@@ -2820,7 +2816,7 @@ func TestDockerDriver_CreationIdempotent(t *testing.T) {
 	require.NotEqual(t, c.ID, c2.ID)
 	// old container was destroyed
 	{
-		_, err := client.InspectContainer(c.ID)
+		_, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: c.ID})
 		require.Error(t, err)
 		require.Contains(t, err.Error(), NoSuchContainerError)
 	}
@@ -2830,7 +2826,7 @@ func TestDockerDriver_CreationIdempotent(t *testing.T) {
 	require.NoError(t, d.startContainer(c2))
 
 	tu.WaitForResult(func() (bool, error) {
-		c, err := client.InspectContainer(c2.ID)
+		c, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: c2.ID})
 		if err != nil {
 			return false, fmt.Errorf("failed to get container status: %v", err)
 		}
@@ -2857,7 +2853,7 @@ func TestDockerDriver_CreateContainerConfig_CPUHardLimit(t *testing.T) {
 	schema, _ := driver.TaskConfigSchema()
 	spec, _ := hclspecutils.Convert(schema)
 
-	val, _, _ := hclutils.ParseHclInterface(map[string]interface{}{
+	val, _, _ := hclutils.ParseHclInterface(map[string]any{
 		"image":          "foo/bar",
 		"cpu_hard_limit": true,
 	}, spec, nil)
@@ -3126,7 +3122,7 @@ func TestDockerDriver_GroupAdd(t *testing.T) {
 	defer cleanup()
 	require.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
 
-	container, err := client.InspectContainer(handle.containerID)
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
 	require.NoError(t, err)
 
 	require.Exactly(t, cfg.GroupAdd, container.HostConfig.GroupAdd)

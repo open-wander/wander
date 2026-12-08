@@ -6,12 +6,12 @@ package nomad
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	vapi "github.com/hashicorp/vault/api"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/structs"
-	"golang.org/x/exp/slices"
 )
 
 // jobVaultHook is an job registration admission controller for Vault blocks.

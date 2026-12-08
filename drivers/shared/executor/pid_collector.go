@@ -4,6 +4,7 @@
 package executor
 
 import (
+	"maps"
 	"os"
 	"strconv"
 	"sync"
@@ -45,7 +46,7 @@ func newPidCollector(logger hclog.Logger) *pidCollector {
 
 // collectPids collects the pids of the child processes that the executor is
 // running every 5 seconds
-func (c *pidCollector) collectPids(stopCh chan interface{}, pidGetter allPidGetter) {
+func (c *pidCollector) collectPids(stopCh chan any, pidGetter allPidGetter) {
 	// Fire the timer right away when the executor starts from there on the pids
 	// are collected every scan interval
 	timer := time.NewTimer(0)
@@ -130,9 +131,7 @@ func (c *pidCollector) pidStats() (map[string]*drivers.ResourceUsage, error) {
 	stats := make(map[string]*drivers.ResourceUsage)
 	c.pidLock.RLock()
 	pids := make(map[int]*resources.PID, len(c.pids))
-	for k, v := range c.pids {
-		pids[k] = v
-	}
+	maps.Copy(pids, c.pids)
 	c.pidLock.RUnlock()
 	for pid, np := range pids {
 		p, err := process.NewProcess(int32(pid)) // #nosec G115 -- pids fit in int32 on supported platforms

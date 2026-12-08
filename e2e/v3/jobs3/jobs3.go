@@ -16,7 +16,6 @@ import (
 	"github.com/hashicorp/go-set"
 	nomadapi "github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/e2e/v3/util3"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/jobspec2"
 	"github.com/shoenig/test"
 	"github.com/shoenig/test/must"
@@ -198,7 +197,7 @@ func (sub *Submission) run() {
 	must.NotNil(sub.t, job)
 
 	if job.Type == nil {
-		job.Type = pointer.Of("service")
+		job.Type = new("service")
 	}
 
 	writeOpts := &nomadapi.WriteOptions{

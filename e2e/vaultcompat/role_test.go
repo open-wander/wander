@@ -4,7 +4,7 @@
 package vaultcompat
 
 // role is the recommended nomad cluster role
-var role = map[string]interface{}{
+var role = map[string]any{
 	"disallowed_policies": "nomad-server",
 	"explicit_max_ttl":    0, // use old name for vault compatibility
 	"name":                "nomad-cluster",

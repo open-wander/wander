@@ -31,7 +31,7 @@ func TestGenericNotifier(t *testing.T) {
 	var timeoutWG sync.WaitGroup
 	timeoutWG.Add(6)
 
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		go func(wg *sync.WaitGroup) {
 			defer wg.Done()
 			msg := notifier.WaitForChange(100 * time.Millisecond)
@@ -45,7 +45,7 @@ func TestGenericNotifier(t *testing.T) {
 	var notifiedWG sync.WaitGroup
 	notifiedWG.Add(6)
 
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		go func(wg *sync.WaitGroup) {
 			defer wg.Done()
 			msg := notifier.WaitForChange(3 * time.Second)

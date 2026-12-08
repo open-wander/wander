@@ -7,13 +7,13 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"text/template"
 	"time"
 
 	"github.com/kr/pretty"
 	api "github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/jobspec2"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
@@ -63,7 +63,7 @@ func stringToPtrOrNil(s string) *string {
 	if s == "" {
 		return nil
 	}
-	return pointer.Of(s)
+	return new(s)
 }
 
 func Parse2(t *testing.T, jobFile string) (*api.Job, error) {
@@ -79,7 +79,7 @@ func RegisterAllocs(t *testing.T, nomadClient *api.Client, jobFile, jobID, cToke
 	require.NoError(t, err)
 
 	// Set custom job ID (distinguish among tests)
-	job.ID = pointer.Of(jobID)
+	job.ID = new(jobID)
 
 	// Set a Consul "operator" token for the job, if provided.
 	job.ConsulToken = stringToPtrOrNil(cToken)
@@ -127,12 +127,13 @@ func RegisterAndWaitForAllocs(t *testing.T, nomadClient *api.Client, jobFile, jo
 
 		return true, nil
 	}, func(e error) {
-		msg := fmt.Sprintf("allocations not placed for %s", jobID)
+		var msg strings.Builder
+		msg.WriteString(fmt.Sprintf("allocations not placed for %s", jobID))
 		for _, eval := range evals {
-			msg += fmt.Sprintf("\n  %s - %s", eval.Status, eval.StatusDescription)
+			msg.WriteString(fmt.Sprintf("\n  %s - %s", eval.Status, eval.StatusDescription))
 		}
 
-		require.Fail(t, msg, "full evals: %v", pretty.Sprint(evals))
+		require.Fail(t, msg.String(), "full evals: %v", pretty.Sprint(evals))
 	})
 
 	require.NoError(t, err) // we only care about the last error
@@ -332,7 +333,7 @@ func DumpEvals(c *api.Client, jobID string) string {
 	}
 	buf := bytes.NewBuffer(nil)
 	for i, e := range evals {
-		err := EvalTemplate.Execute(buf, map[string]interface{}{
+		err := EvalTemplate.Execute(buf, map[string]any{
 			"Index": i + 1,
 			"Total": len(evals),
 			"Eval":  e,

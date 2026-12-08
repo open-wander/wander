@@ -29,7 +29,7 @@ func TestACLTokenSelfCommand_ViaEnvVar(t *testing.T) {
 	must.NotNil(t, token)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLTokenSelfCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLTokenSelfCommand{Ui: ui, flagAddress: url}
 
 	// Create a valid token
 	mockToken := mock.ACLToken()

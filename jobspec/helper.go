@@ -9,6 +9,7 @@ package jobspec
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,7 +20,7 @@ import (
 
 // decodeWithDurations decodes a parsed HCL1 map into out, weakly typed, and
 // accepts duration strings such as "1h" for time.Duration fields.
-func decodeWithDurations(m map[string]interface{}, out interface{}) error {
+func decodeWithDurations(m map[string]any, out any) error {
 	dec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		DecodeHook:       mapstructure.StringToTimeDurationHookFunc(),
 		WeaklyTypedInput: true,
@@ -32,18 +33,24 @@ func decodeWithDurations(m map[string]interface{}, out interface{}) error {
 }
 
 // stringToPtr returns the pointer to a string
+//
+//go:fix inline
 func stringToPtr(str string) *string {
-	return &str
+	return new(str)
 }
 
 // timeToPtr returns the pointer to a time.Duration.
+//
+//go:fix inline
 func timeToPtr(t time.Duration) *time.Duration {
-	return &t
+	return new(t)
 }
 
 // boolToPtr returns the pointer to a boolean
+//
+//go:fix inline
 func boolToPtr(b bool) *bool {
-	return &b
+	return new(b)
 }
 
 func checkHCLKeys(node ast.Node, valid []string) error {
@@ -75,7 +82,7 @@ func checkHCLKeys(node ast.Node, valid []string) error {
 }
 
 // UnusedKeys returns a pretty-printed error if any `hcl:",unusedKeys"` is not empty
-func unusedKeys(obj interface{}) error {
+func unusedKeys(obj any) error {
 	val := reflect.ValueOf(obj)
 	if val.Kind() == reflect.Pointer {
 		val = reflect.Indirect(val)
@@ -106,13 +113,7 @@ func unusedKeysImpl(path []string, val reflect.Value) error {
 		}
 
 		// Search the hcl tags for "unusedKeys"
-		unusedKeys := false
-		for _, p := range tags {
-			if p == "unusedKeys" {
-				unusedKeys = true
-				break
-			}
-		}
+		unusedKeys := slices.Contains(tags, "unusedKeys")
 
 		if unusedKeys {
 			ks, ok := fval.Interface().([]string)

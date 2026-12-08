@@ -28,7 +28,7 @@ func TestVarPutCommand_Fails(t *testing.T) {
 	t.Run("bad_args", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPutCommand{Ui: ui}
 		code := cmd.Run([]string{"-bad-flag"})
 		out := ui.ErrorWriter.String()
 		require.Equal(t, 1, code, "expected exit code 1, got: %d")
@@ -37,7 +37,7 @@ func TestVarPutCommand_Fails(t *testing.T) {
 	t.Run("bad_address", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPutCommand{Ui: ui}
 		code := cmd.Run([]string{"-address=nope", "foo", "-"})
 		out := ui.ErrorWriter.String()
 		require.Equal(t, 1, code, "expected exit code 1, got: %d")
@@ -46,7 +46,7 @@ func TestVarPutCommand_Fails(t *testing.T) {
 	t.Run("missing_template", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPutCommand{Ui: ui}
 		code := cmd.Run([]string{`-out=go-template`, "foo", "-"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -55,7 +55,7 @@ func TestVarPutCommand_Fails(t *testing.T) {
 	t.Run("unexpected_template", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPutCommand{Ui: ui}
 		code := cmd.Run([]string{`-out=json`, `-template="bad"`, "foo", "-"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -64,7 +64,7 @@ func TestVarPutCommand_Fails(t *testing.T) {
 	t.Run("bad_in", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPutCommand{Ui: ui}
 		code := cmd.Run([]string{`-in=bad`, "foo", "-"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -73,7 +73,7 @@ func TestVarPutCommand_Fails(t *testing.T) {
 	t.Run("wildcard_namespace", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarPutCommand{Ui: ui}
 		code := cmd.Run([]string{`-namespace=*`, "foo", "-"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -89,7 +89,7 @@ func TestVarPutCommand_GoodJson(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+	cmd := &VarPutCommand{Ui: ui}
 
 	// Get the variable
 	code := cmd.Run([]string{"-address=" + url, "-out=json", "test/var", "k1=v1", "k2=v2"})
@@ -116,7 +116,7 @@ func TestVarPutCommand_FlagsWithSpec(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+	cmd := &VarPutCommand{Ui: ui}
 
 	// Create a temporary file and ensure the proper cleanup is run once the
 	// test ends.
@@ -148,7 +148,7 @@ func TestVarPutCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &VarPutCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &VarPutCommand{Ui: ui, flagAddress: url}
 
 	// Create a var
 	sv := testVariable()
@@ -240,7 +240,7 @@ func TestVarPutCommand_KeyWarning(t *testing.T) {
 			}
 
 			ui := cli.NewMockUi()
-			cmd := &VarPutCommand{Meta: Meta{Ui: ui}}
+			cmd := &VarPutCommand{Ui: ui}
 			args := append([]string{"-address=" + url, "-force", "-out=json", "test/var"}, keys...)
 			code := cmd.Run(args)
 			errOut := ui.ErrorWriter.String()

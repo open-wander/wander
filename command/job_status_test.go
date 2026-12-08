@@ -49,7 +49,7 @@ func TestJobStatusCommand_Run(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &JobStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobStatusCommand{Ui: ui}
 
 	// Should return blank for no jobs
 	if code := cmd.Run([]string{"-address=" + url}); code != 0 {
@@ -232,7 +232,7 @@ func TestJobStatusCommand_Run(t *testing.T) {
 func TestJobStatusCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobStatusCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -260,7 +260,7 @@ func TestJobStatusCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobStatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -315,7 +315,7 @@ func TestJobStatusCommand_WithAccessPolicy(t *testing.T) {
 	invalidToken := mock.ACLToken()
 
 	ui := cli.NewMockUi()
-	cmd := &JobStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobStatusCommand{Ui: ui, flagAddress: url}
 
 	// registering a job without a token fails
 	client.SetSecretID(invalidToken.SecretID)
@@ -365,7 +365,7 @@ func TestJobStatusCommand_RescheduleEvals(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &JobStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobStatusCommand{Ui: ui, flagAddress: url}
 
 	require := require.New(t)
 	state := srv.Agent.Server().State()
@@ -463,7 +463,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobStatusCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobStatusCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

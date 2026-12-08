@@ -74,7 +74,7 @@ func TestDockerLogger_Success(t *testing.T) {
 	require.NoError(err)
 
 	testutil.WaitForResult(func() (bool, error) {
-		container, err = client.InspectContainer(container.ID)
+		container, err = client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: container.ID})
 		if err != nil {
 			return false, err
 		}
@@ -156,7 +156,7 @@ func TestDockerLogger_Success_TTY(t *testing.T) {
 	require.NoError(err)
 
 	testutil.WaitForResult(func() (bool, error) {
-		container, err = client.InspectContainer(container.ID)
+		container, err = client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: container.ID})
 		if err != nil {
 			return false, err
 		}
@@ -256,7 +256,7 @@ func TestDockerLogger_LoggingNotSupported(t *testing.T) {
 	require.NoError(t, err)
 
 	testutil.WaitForResult(func() (bool, error) {
-		container, err = client.InspectContainer(container.ID)
+		container, err = client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: container.ID})
 		if err != nil {
 			return false, err
 		}

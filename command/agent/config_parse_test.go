@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
 	"github.com/stretchr/testify/require"
@@ -89,7 +88,7 @@ var basicConfig = &Config{
 		GCDiskUsageThreshold:  82,
 		GCInodeUsageThreshold: 91,
 		GCMaxAllocs:           50,
-		NoHostUUID:            pointer.Of(false),
+		NoHostUUID:            new(false),
 		DisableRemoteExec:     true,
 		HostVolumes: []*structs.ClientHostVolumeConfig{
 			{Name: "tmp", Path: "/tmp"},
@@ -105,8 +104,8 @@ var basicConfig = &Config{
 		BootstrapExpect:           5,
 		DataDir:                   "/tmp/data",
 		RaftProtocol:              3,
-		RaftMultiplier:            pointer.Of(4),
-		NumSchedulers:             pointer.Of(2),
+		RaftMultiplier:            new(4),
+		NumSchedulers:             new(2),
 		EnabledSchedulers:         []string{"test"},
 		NodeGCThreshold:           "12h",
 		EvalGCThreshold:           "12h",
@@ -134,10 +133,10 @@ var basicConfig = &Config{
 		RedundancyZone:            "foo",
 		UpgradeVersion:            "0.8.0",
 		EncryptKey:                "abc",
-		EnableEventBroker:         pointer.Of(false),
-		EventBufferSize:           pointer.Of(200),
+		EnableEventBroker:         new(false),
+		EventBufferSize:           new(200),
 		PlanRejectionTracker: &PlanRejectionTracker{
-			Enabled:       pointer.Of(true),
+			Enabled:       new(true),
 			NodeThreshold: 100,
 			NodeWindow:    41 * time.Minute,
 			NodeWindowHCL: "41m",
@@ -157,8 +156,8 @@ var basicConfig = &Config{
 			},
 		},
 		LicensePath:        "/tmp/nomad.hclic",
-		JobDefaultPriority: pointer.Of(100),
-		JobMaxPriority:     pointer.Of(200),
+		JobDefaultPriority: new(100),
+		JobMaxPriority:     new(200),
 	},
 	ACL: &ACLConfig{
 		Enabled:                  true,
@@ -175,7 +174,7 @@ var basicConfig = &Config{
 		ReplicationToken:         "foobar",
 	},
 	Audit: &config.AuditConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Sinks: []*config.AuditSink{
 			{
 				DeliveryGuarantee: "enforced",
@@ -214,7 +213,7 @@ var basicConfig = &Config{
 	LeaveOnTerm:               true,
 	EnableSyslog:              true,
 	SyslogFacility:            "LOCAL1",
-	DisableUpdateCheck:        pointer.Of(true),
+	DisableUpdateCheck:        new(true),
 	DisableAnonymousSignature: true,
 	Consul: &config.ConsulConfig{
 		ServerServiceName:    "nomad",
@@ -300,9 +299,9 @@ var basicConfig = &Config{
 		{
 			Name: "docker",
 			Args: []string{"foo", "bar"},
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"foo": "bar",
-				"nested": []map[string]interface{}{
+				"nested": []map[string]any{
 					{
 						"bam": 2,
 					},
@@ -311,7 +310,7 @@ var basicConfig = &Config{
 		},
 		{
 			Name: "exec",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"foo": true,
 			},
 		},
@@ -371,13 +370,13 @@ var pluginConfig = &Config{
 	Plugins: []*config.PluginConfig{
 		{
 			Name: "docker",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"allow_privileged": true,
 			},
 		},
 		{
 			Name: "raw_exec",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"enabled": true,
 			},
 		},
@@ -657,7 +656,7 @@ var sample0 = &Config{
 		Enabled: true,
 	},
 	Audit: &config.AuditConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Sinks: []*config.AuditSink{
 			{
 				DeliveryGuarantee: "enforced",
@@ -695,11 +694,11 @@ var sample0 = &Config{
 	SyslogFacility: "LOCAL0",
 	Consul: &config.ConsulConfig{
 		Token:          "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-		ServerAutoJoin: pointer.Of(false),
-		ClientAutoJoin: pointer.Of(false),
+		ServerAutoJoin: new(false),
+		ClientAutoJoin: new(false),
 	},
 	Vault: &config.VaultConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Role:    "nomad-cluster",
 		Addr:    "http://host.example.com:8200",
 	},
@@ -712,7 +711,7 @@ var sample0 = &Config{
 		KeyFile:              "/opt/data/nomad/certs/server-key.pem",
 	},
 	Autopilot: &config.AutopilotConfig{
-		CleanupDeadServers: pointer.Of(true),
+		CleanupDeadServers: new(true),
 	},
 }
 
@@ -752,7 +751,7 @@ var sample1 = &Config{
 		Enabled: true,
 	},
 	Audit: &config.AuditConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Sinks: []*config.AuditSink{
 			{
 				Name:              "file",
@@ -789,13 +788,13 @@ var sample1 = &Config{
 	EnableSyslog:   true,
 	SyslogFacility: "LOCAL0",
 	Consul: &config.ConsulConfig{
-		EnableSSL:      pointer.Of(true),
+		EnableSSL:      new(true),
 		Token:          "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
-		ServerAutoJoin: pointer.Of(false),
-		ClientAutoJoin: pointer.Of(false),
+		ServerAutoJoin: new(false),
+		ClientAutoJoin: new(false),
 	},
 	Vault: &config.VaultConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Role:    "nomad-cluster",
 		Addr:    "http://host.example.com:8200",
 	},
@@ -808,7 +807,7 @@ var sample1 = &Config{
 		KeyFile:              "/opt/data/nomad/certs/server-key.pem",
 	},
 	Autopilot: &config.AutopilotConfig{
-		CleanupDeadServers: pointer.Of(true),
+		CleanupDeadServers: new(true),
 	},
 }
 
@@ -892,7 +891,7 @@ func permutations(arr []string) [][]string {
 			copy(tmp, arr)
 			res = append(res, tmp)
 		} else {
-			for i := 0; i < n; i++ {
+			for i := range n {
 				helper(arr, n-1)
 				if n%2 == 1 {
 					tmp := arr[i]

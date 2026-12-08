@@ -626,14 +626,13 @@ func TestJobRestartCommand_Run(t *testing.T) {
 
 	for _, job := range []*api.Job{batchJob, serviceJob} {
 		for _, tc := range testCases {
-			tc := tc
 			t.Run(fmt.Sprintf("%s/%s", *job.Type, tc.name), func(t *testing.T) {
 				// Run each test case in parallel because they are fairly slow.
 				ci.Parallel(t)
 
 				// Initialize UI and command.
 				ui := cli.NewMockUi()
-				cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+				cmd := &JobRestartCommand{Ui: ui}
 
 				// Start client and server and wait for node to be ready.
 				// User separate cluster for each test case so they can run in
@@ -711,7 +710,7 @@ func TestJobRestartCommand_Run_system_reschedule(t *testing.T) {
 
 	// Initialize UI and command.
 	ui := cli.NewMockUi()
-	cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRestartCommand{Ui: ui}
 
 	// Register test job and wait for its allocs to be running.
 	resp, _, err := client.Jobs().Register(job, nil)
@@ -787,7 +786,7 @@ func TestJobRestartCommand_Run_rescheduleNotSupported(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Initialize UI and command.
 			ui := cli.NewMockUi()
-			cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobRestartCommand{Ui: ui}
 
 			// Register test job and wait for its allocs to be running.
 			resp, _, err := client.Jobs().Register(tc.job, nil)
@@ -841,13 +840,13 @@ func TestJobRestartCommand_jobPrefixAndNamespace(t *testing.T) {
 	evalIDs = append(evalIDs, resp.EvalID)
 
 	jobProd := testJob("test_job_restart")
-	jobProd.Namespace = pointer.Of("prod")
+	jobProd.Namespace = new("prod")
 	resp, _, err = client.Jobs().Register(jobProd, nil)
 	must.NoError(t, err)
 	evalIDs = append(evalIDs, resp.EvalID)
 
 	jobUniqueProd := testJob("test_job_restart_prod_ns")
-	jobUniqueProd.Namespace = pointer.Of("prod")
+	jobUniqueProd.Namespace = new("prod")
 	resp, _, err = client.Jobs().Register(jobUniqueProd, nil)
 	must.NoError(t, err)
 	evalIDs = append(evalIDs, resp.EvalID)
@@ -897,7 +896,7 @@ func TestJobRestartCommand_jobPrefixAndNamespace(t *testing.T) {
 			}()
 
 			cmd := &JobRestartCommand{
-				Meta: Meta{Ui: &cli.ConcurrentUi{Ui: ui}},
+				Ui: &cli.ConcurrentUi{Ui: ui},
 			}
 			args := append([]string{"-address", url, "-yes"}, tc.args...)
 			code := cmd.Run(args)
@@ -924,7 +923,7 @@ func TestJobRestartCommand_noAllocs(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRestartCommand{Ui: ui}
 
 	// Start client and server and wait for node to be ready.
 	srv, client, url := testServer(t, true, nil)
@@ -962,7 +961,7 @@ func TestJobRestartCommand_rescheduleFail(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRestartCommand{Ui: ui}
 
 	// Start client and server and wait for node to be ready.
 	srv, client, url := testServer(t, true, nil)
@@ -974,7 +973,7 @@ func TestJobRestartCommand_rescheduleFail(t *testing.T) {
 	jobID := "test_job_restart_reschedule_fail"
 	job := testJob(jobID)
 	job.Type = pointer.Of(api.JobTypeService)
-	job.TaskGroups[0].Count = pointer.Of(3)
+	job.TaskGroups[0].Count = new(3)
 	job.TaskGroups[0].Tasks[0].Config = map[string]any{"run_for": "10m"}
 
 	resp, _, err := client.Jobs().Register(job, nil)
@@ -1015,7 +1014,7 @@ func TestJobRestartCommand_monitorReplacementAlloc(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRestartCommand{Ui: ui}
 
 	srv, client, _ := testServer(t, true, nil)
 	defer srv.Shutdown()
@@ -1089,8 +1088,8 @@ func TestJobRestartCommand_activeDeployment(t *testing.T) {
 	job := testJob(jobID)
 	job.Type = pointer.Of(api.JobTypeService)
 	job.Update = &api.UpdateStrategy{
-		Canary:      pointer.Of(1),
-		AutoPromote: pointer.Of(false),
+		Canary:      new(1),
+		AutoPromote: new(false),
 	}
 
 	_, _, err := client.Jobs().Register(job, nil)
@@ -1118,7 +1117,7 @@ func TestJobRestartCommand_activeDeployment(t *testing.T) {
 
 	// Run job restart command and expect it to fail.
 	ui := cli.NewMockUi()
-	cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRestartCommand{Ui: ui}
 
 	code := cmd.Run([]string{
 		"-address", url,
@@ -1213,7 +1212,7 @@ namespace "default" {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobRestartCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 				"-yes",
@@ -1296,7 +1295,7 @@ func TestJobRestartCommand_shutdownDelay_reschedule(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobRestartCommand{Ui: ui}
 
 			// Register job with 2 allocations and shutdown_delay.
 			shutdownDelay := 3 * time.Second
@@ -1304,7 +1303,7 @@ func TestJobRestartCommand_shutdownDelay_reschedule(t *testing.T) {
 
 			job := testJob(jobID)
 			job.Type = pointer.Of(api.JobTypeService)
-			job.TaskGroups[0].Count = pointer.Of(2)
+			job.TaskGroups[0].Count = new(2)
 			job.TaskGroups[0].Tasks[0].Config = map[string]any{"run_for": "10m"}
 			job.TaskGroups[0].Tasks[0].ShutdownDelay = shutdownDelay
 			job.TaskGroups[0].Tasks[0].Services = []*api.Service{{
@@ -1403,7 +1402,7 @@ func TestJobRestartCommand_filterAllocs(t *testing.T) {
 			api.NewTaskGroup("group_3", 1).
 				AddTask(task3),
 		)
-	jobV1.Version = pointer.Of(uint64(1))
+	jobV1.Version = new(uint64(1))
 
 	jobV2 := api.NewServiceJob("example", "example", "global", 1).
 		AddTaskGroup(
@@ -1414,7 +1413,7 @@ func TestJobRestartCommand_filterAllocs(t *testing.T) {
 			api.NewTaskGroup("group_2", 1).
 				AddTask(task2),
 		)
-	jobV2.Version = pointer.Of(uint64(2))
+	jobV2.Version = new(uint64(2))
 
 	allAllocs := []AllocationListStubWithJob{}
 	allocs := map[string]AllocationListStubWithJob{}
@@ -1564,7 +1563,7 @@ func TestJobRestartCommand_filterAllocs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
 			cmd := &JobRestartCommand{
-				Meta: Meta{Ui: &cli.ConcurrentUi{Ui: ui}},
+				Ui: &cli.ConcurrentUi{Ui: ui},
 			}
 
 			args := append(tc.args, "-verbose", "-yes", "example")
@@ -1597,7 +1596,7 @@ func TestJobRestartCommand_onErrorFail(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	cmd := &JobRestartCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRestartCommand{Ui: ui}
 
 	// Start client and server and wait for node to be ready.
 	srv, client, url := testServer(t, true, nil)
@@ -1611,7 +1610,7 @@ func TestJobRestartCommand_onErrorFail(t *testing.T) {
 	// Register a job with 3 allocations.
 	jobID := "test_job_restart_command_fail_on_error"
 	job := testJob(jobID)
-	job.TaskGroups[0].Count = pointer.Of(3)
+	job.TaskGroups[0].Count = new(3)
 
 	resp, _, err := client.Jobs().Register(job, nil)
 	must.NoError(t, err)

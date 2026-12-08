@@ -5,8 +5,10 @@ package executor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -244,7 +246,7 @@ type UniversalExecutor struct {
 	commandCfg *ExecCommand
 
 	exitState     *ProcessState
-	processExited chan interface{}
+	processExited chan any
 
 	// containment is used to cleanup resources created by the executor
 	// currently only used for killing pids via freezer cgroup on linux
@@ -265,7 +267,7 @@ func NewExecutor(logger hclog.Logger, cpuTotalTicks uint64) Executor {
 
 	return &UniversalExecutor{
 		logger:         logger,
-		processExited:  make(chan interface{}),
+		processExited:  make(chan any),
 		totalCpuStats:  stats.NewCpuStats(),
 		userCpuStats:   stats.NewCpuStats(),
 		systemCpuStats: stats.NewCpuStats(),
@@ -686,7 +688,7 @@ func makeExecutable(binPath string) error {
 
 	fi, err := os.Stat(binPath)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("binary %q does not exist", binPath)
 		}
 		return fmt.Errorf("specified binary is invalid: %v", err)

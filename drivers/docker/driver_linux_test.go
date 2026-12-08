@@ -6,7 +6,9 @@
 package docker
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +16,6 @@ import (
 
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client/testutil"
-	"github.com/open-wander/wander/helper/pointer"
 	tu "github.com/open-wander/wander/testutil"
 	"github.com/stretchr/testify/require"
 )
@@ -40,7 +41,7 @@ func TestDockerDriver_authFromHelper(t *testing.T) {
 	require.Equal(t, "hashi", creds.Username)
 	require.Equal(t, "nomad", creds.Password)
 
-	if _, err := os.Stat(filepath.Join(dir, "helper-get.out")); os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(dir, "helper-get.out")); errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Expected helper-get.out to exist")
 	}
 	content, err := os.ReadFile(filepath.Join(dir, "helper-get.out"))
@@ -68,7 +69,7 @@ func TestDockerDriver_PluginConfig_PidsLimit(t *testing.T) {
 	cfg.PidsLimit = 3
 	opts, err := driver.createContainerConfig(task, cfg, "org/repo:0.1")
 	require.NoError(t, err)
-	require.Equal(t, pointer.Of(int64(3)), opts.HostConfig.PidsLimit)
+	require.Equal(t, new(int64(3)), opts.HostConfig.PidsLimit)
 }
 
 func TestDockerDriver_PidsLimit(t *testing.T) {

@@ -8,10 +8,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -36,7 +38,6 @@ import (
 	"github.com/open-wander/wander/plugins/drivers"
 	pstructs "github.com/open-wander/wander/plugins/shared/structs"
 	"github.com/ryanuber/go-glob"
-	"golang.org/x/exp/slices"
 )
 
 var (
@@ -911,10 +912,7 @@ func parseSecurityOpts(securityOpts []string) ([]string, error) {
 func memoryLimits(driverHardLimitMB int64, taskMemory drivers.MemoryResources) (memory, reserve int64) {
 	softBytes := taskMemory.MemoryMB * 1024 * 1024
 
-	hard := driverHardLimitMB
-	if taskMemory.MemoryMaxMB > hard {
-		hard = taskMemory.MemoryMaxMB
-	}
+	hard := max(taskMemory.MemoryMaxMB, driverHardLimitMB)
 
 	if hard <= 0 {
 		return softBytes, 0
@@ -1322,9 +1320,7 @@ func (d *Driver) createContainerConfig(task *drivers.TaskConfig, driverConfig *T
 	}
 
 	labels := make(map[string]string, len(driverConfig.Labels)+1)
-	for k, v := range driverConfig.Labels {
-		labels[k] = v
-	}
+	maps.Copy(labels, driverConfig.Labels)
 	// main mandatory label
 	labels[dockerLabelAllocID] = task.AllocID
 
@@ -1742,7 +1738,7 @@ func (d *Driver) ExecTaskStreaming(ctx context.Context, taskID string, opts *dri
 	defer opts.Stdout.Close()
 	defer opts.Stderr.Close()
 
-	done := make(chan interface{})
+	done := make(chan any)
 	defer close(done)
 
 	h, ok := d.tasks.Get(taskID)

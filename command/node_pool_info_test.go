@@ -149,7 +149,7 @@ No scheduler configuration`,
 		t.Run(tc.name, func(t *testing.T) {
 			// Initialize UI and command.
 			ui := cli.NewMockUi()
-			cmd := &NodePoolInfoCommand{Meta: Meta{Ui: ui}}
+			cmd := &NodePoolInfoCommand{Ui: ui}
 
 			// Run command.
 			args := []string{"-address", url}

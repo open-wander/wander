@@ -1,0 +1,11 @@
+```release-note:bug
+client: Browsing an allocation's files blocks a task's `secrets` and `private` directories by exact directory name, so a sibling such as `secrets-old` can be read, and on macOS a differently cased path such as `SECRETS/vault_token` is refused.
+```
+
+```release-note:bug
+api: The client the `api` package makes for talking to a single node keeps every setting of the caller's HTTP transport, and no longer shares or changes the caller's TLS settings.
+```
+
+```release-note:note
+config: `tls_prefer_server_cipher_suites` is accepted but has no effect, because Go has ignored the setting since 1.17. The agent logs a warning at start when a config sets it.
+```

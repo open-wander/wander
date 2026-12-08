@@ -59,15 +59,12 @@ jobs:
         run: |
           make deps
 
-      - name: Install templ
-        run: go install github.com/a-h/templ/cmd/templ@v0.3.977
-
       - name: Generate UI assets
         run: |
           cd ui
           npm ci
           make install-tailwind build-css
-          templ generate
+          go tool templ generate
 
       - name: Update version file
         run: |

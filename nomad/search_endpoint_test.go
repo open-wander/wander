@@ -5,6 +5,7 @@ package nomad
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,7 +20,6 @@ import (
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/exp/slices"
 )
 
 const jobIndex = 1000
@@ -57,12 +57,10 @@ func TestSearch_PrefixSearch_Job(t *testing.T) {
 	job := registerMockJob(s, t, prefix, 0)
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -116,12 +114,10 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 	must.NoError(t, resp.Error)
 
 	req := &structs.SearchRequest{
-		Prefix:  "",
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Prefix:    "",
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Try without a token and expect failure
@@ -286,11 +282,9 @@ func TestSearch_PrefixSearch_All_JobWithHyphen(t *testing.T) {
 	require.NoError(t, fsmState.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
 
 	req := &structs.SearchRequest{
-		Context: structs.All,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Context:   structs.All,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// req.Prefix = "example-te": 9
@@ -327,12 +321,10 @@ func TestSearch_PrefixSearch_All_LongJob(t *testing.T) {
 	require.NoError(t, fsmState.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.All,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.All,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -356,17 +348,15 @@ func TestSearch_PrefixSearch_Truncate(t *testing.T) {
 	codec := rpcClient(t, s)
 	testutil.WaitForLeader(t, s.RPC)
 
-	for counter := 0; counter < 25; counter++ {
+	for counter := range 25 {
 		registerMockJob(s, t, prefix, counter)
 	}
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "default",
-		},
+		Prefix:    prefix,
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: "default",
 	}
 
 	var resp structs.SearchResponse
@@ -396,12 +386,10 @@ func TestSearch_PrefixSearch_AllWithJob(t *testing.T) {
 	require.NoError(t, s.fsm.State().UpsertEvals(structs.MsgTypeTestSetup, 2000, []*structs.Evaluation{eval1}))
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.All,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.All,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -429,12 +417,10 @@ func TestSearch_PrefixSearch_Evals(t *testing.T) {
 	prefix := eval1.ID[:len(eval1.ID)-2]
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Evals,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: eval1.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Evals,
+		Region:    "global",
+		Namespace: eval1.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -466,12 +452,10 @@ func TestSearch_PrefixSearch_Allocation(t *testing.T) {
 	prefix := alloc.ID[:len(alloc.ID)-2]
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Allocs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: alloc.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Allocs,
+		Region:    "global",
+		Namespace: alloc.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -508,11 +492,9 @@ func TestSearch_PrefixSearch_All_UUID(t *testing.T) {
 	require.NoError(t, fsmState.UpsertEvals(structs.MsgTypeTestSetup, 1002, []*structs.Evaluation{eval1}))
 
 	req := &structs.SearchRequest{
-		Context: structs.All,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: eval1.Namespace,
-		},
+		Context:   structs.All,
+		Region:    "global",
+		Namespace: eval1.Namespace,
 	}
 
 	for i := 1; i < len(alloc.ID); i++ {
@@ -544,12 +526,10 @@ func TestSearch_PrefixSearch_Node(t *testing.T) {
 	prefix := node.ID[:len(node.ID)-2]
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Nodes,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Nodes,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 
 	var resp structs.SearchResponse
@@ -623,9 +603,7 @@ func TestSearch_PrefixSearch_NodePool(t *testing.T) {
 			req := &structs.SearchRequest{
 				Prefix:  tc.prefix,
 				Context: tc.context,
-				QueryOptions: structs.QueryOptions{
-					Region: "global",
-				},
+				Region:  "global",
 			}
 			var resp structs.SearchResponse
 			err := msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp)
@@ -735,12 +713,10 @@ func TestSearch_PrefixSearch_NodePool_ACL(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.SearchRequest{
-				Prefix:  tc.prefix,
-				Context: structs.NodePools,
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					AuthToken: tc.token,
-				},
+				Prefix:    tc.prefix,
+				Context:   structs.NodePools,
+				Region:    "global",
+				AuthToken: tc.token,
 			}
 			var resp structs.SearchResponse
 			err := msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp)
@@ -780,12 +756,10 @@ func TestSearch_PrefixSearch_Deployment(t *testing.T) {
 	prefix := deployment.ID[:len(deployment.ID)-2]
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Deployments,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: deployment.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Deployments,
+		Region:    "global",
+		Namespace: deployment.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -818,12 +792,10 @@ func TestSearch_PrefixSearch_AllContext(t *testing.T) {
 	prefix := node.ID[:len(node.ID)-2]
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.All,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: eval1.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.All,
+		Region:    "global",
+		Namespace: eval1.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -852,12 +824,10 @@ func TestSearch_PrefixSearch_NoPrefix(t *testing.T) {
 	job := registerMockJob(s, t, prefix, 0)
 
 	req := &structs.SearchRequest{
-		Prefix:  "",
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Prefix:    "",
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -882,12 +852,10 @@ func TestSearch_PrefixSearch_NoMatches(t *testing.T) {
 	testutil.WaitForLeader(t, s.RPC)
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 
 	var resp structs.SearchResponse
@@ -916,12 +884,10 @@ func TestSearch_PrefixSearch_RoundDownToEven(t *testing.T) {
 	registerMockJob(s, t, id2, 50)
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -953,12 +919,10 @@ func TestSearch_PrefixSearch_MultiRegion(t *testing.T) {
 	job := registerMockJob(s1, t, jobName, 0)
 
 	req := &structs.SearchRequest{
-		Prefix:  "",
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "foo",
-			Namespace: job.Namespace,
-		},
+		Prefix:    "",
+		Context:   structs.Jobs,
+		Region:    "foo",
+		Namespace: job.Namespace,
 	}
 
 	codec := rpcClient(t, s2)
@@ -989,9 +953,7 @@ func TestSearch_PrefixSearch_CSIPlugin(t *testing.T) {
 	req := &structs.SearchRequest{
 		Prefix:  prefix,
 		Context: structs.Plugins,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:  "global",
 	}
 
 	var resp structs.SearchResponse
@@ -1023,12 +985,10 @@ func TestSearch_PrefixSearch_CSIVolume(t *testing.T) {
 	prefix := id[:len(id)-2]
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.Volumes,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.Volumes,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 
 	var resp structs.SearchResponse
@@ -1057,9 +1017,7 @@ func TestSearch_PrefixSearch_Namespace(t *testing.T) {
 	req := &structs.SearchRequest{
 		Prefix:  prefix,
 		Context: structs.Namespaces,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:  "global",
 	}
 
 	var resp structs.SearchResponse
@@ -1097,12 +1055,10 @@ func TestSearch_PrefixSearch_Namespace_ACL(t *testing.T) {
 	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1001, node))
 
 	req := &structs.SearchRequest{
-		Prefix:  "",
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job1.Namespace,
-		},
+		Prefix:    "",
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: job1.Namespace,
 	}
 
 	// Try without a token and expect failure
@@ -1219,12 +1175,10 @@ func TestSearch_PrefixSearch_ScalingPolicy(t *testing.T) {
 	require.NoError(t, fsmState.UpsertJob(structs.MsgTypeTestSetup, jobIndex, nil, job))
 
 	req := &structs.SearchRequest{
-		Prefix:  prefix,
-		Context: structs.ScalingPolicies,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Prefix:    prefix,
+		Context:   structs.ScalingPolicies,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var resp structs.SearchResponse
@@ -1283,9 +1237,9 @@ func TestSearch_FuzzySearch_ACL(t *testing.T) {
 	must.NoError(t, resp.Error)
 
 	req := &structs.FuzzySearchRequest{
-		Text:         "set-this-in-test",
-		Context:      structs.Jobs,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: job.Namespace},
+		Text:    "set-this-in-test",
+		Context: structs.Jobs,
+		Region:  "global", Namespace: job.Namespace,
 	}
 
 	// Try without a token and expect failure
@@ -1428,9 +1382,9 @@ func TestSearch_FuzzySearch_NotEnabled(t *testing.T) {
 	require.NoError(t, fsmState.UpsertNode(structs.MsgTypeTestSetup, 1001, mock.Node()))
 
 	req := &structs.FuzzySearchRequest{
-		Text:         "foo", // min set to 5
-		Context:      structs.Jobs,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: job.Namespace},
+		Text:    "foo", // min set to 5
+		Context: structs.Jobs,
+		Region:  "global", Namespace: job.Namespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1456,9 +1410,9 @@ func TestSearch_FuzzySearch_ShortText(t *testing.T) {
 	require.NoError(t, fsmState.UpsertNode(structs.MsgTypeTestSetup, 1001, mock.Node()))
 
 	req := &structs.FuzzySearchRequest{
-		Text:         "foo", // min set to 5
-		Context:      structs.Jobs,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: job.Namespace},
+		Text:    "foo", // min set to 5
+		Context: structs.Jobs,
+		Region:  "global", Namespace: job.Namespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1480,12 +1434,12 @@ func TestSearch_FuzzySearch_TruncateLimitQuery(t *testing.T) {
 	require.NoError(t, fsmState.UpsertNode(structs.MsgTypeTestSetup, 1001, mock.Node()))
 
 	req := &structs.FuzzySearchRequest{
-		Text:         "job",
-		Context:      structs.Jobs,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: "default"},
+		Text:    "job",
+		Context: structs.Jobs,
+		Region:  "global", Namespace: "default",
 	}
 
-	for i := 0; i < 25; i++ {
+	for i := range 25 {
 		job := mock.Job()
 		job.Name = fmt.Sprintf("my-job-%d", i)
 		registerJob(s, t, job)
@@ -1515,12 +1469,12 @@ func TestSearch_FuzzySearch_TruncateLimitResults(t *testing.T) {
 	require.NoError(t, fsmState.UpsertNode(structs.MsgTypeTestSetup, 1001, mock.Node()))
 
 	req := &structs.FuzzySearchRequest{
-		Text:         "job",
-		Context:      structs.Jobs,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: "default"},
+		Text:    "job",
+		Context: structs.Jobs,
+		Region:  "global", Namespace: "default",
 	}
 
-	for i := 0; i < 25; i++ {
+	for i := range 25 {
 		job := mock.Job()
 		job.Name = fmt.Sprintf("my-job-%d", i)
 		registerJob(s, t, job)
@@ -1549,12 +1503,10 @@ func TestSearch_FuzzySearch_Evals(t *testing.T) {
 	require.NoError(t, s.fsm.State().UpsertEvals(structs.MsgTypeTestSetup, 2000, []*structs.Evaluation{eval1}))
 
 	req := &structs.FuzzySearchRequest{
-		Text:    "f7dee", // evals are prefix searched
-		Context: structs.Evals,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: eval1.Namespace,
-		},
+		Text:      "f7dee", // evals are prefix searched
+		Context:   structs.Evals,
+		Region:    "global",
+		Namespace: eval1.Namespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1584,12 +1536,10 @@ func TestSearch_FuzzySearch_Allocation(t *testing.T) {
 	require.NoError(t, fsmState.UpsertAllocs(structs.MsgTypeTestSetup, 90, []*structs.Allocation{alloc}))
 
 	req := &structs.FuzzySearchRequest{
-		Text:    "web",
-		Context: structs.Allocs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: alloc.Namespace,
-		},
+		Text:      "web",
+		Context:   structs.Allocs,
+		Region:    "global",
+		Namespace: alloc.Namespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1617,12 +1567,10 @@ func TestSearch_FuzzySearch_Node(t *testing.T) {
 	require.NoError(t, fsmState.UpsertNode(structs.MsgTypeTestSetup, 100, node))
 
 	req := &structs.FuzzySearchRequest{
-		Text:    "oo",
-		Context: structs.Nodes,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Text:      "oo",
+		Context:   structs.Nodes,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1691,9 +1639,7 @@ func TestSearch_FuzzySearch_NodePool(t *testing.T) {
 			req := &structs.FuzzySearchRequest{
 				Text:    tc.text,
 				Context: tc.context,
-				QueryOptions: structs.QueryOptions{
-					Region: "global",
-				},
+				Region:  "global",
 			}
 			var resp structs.FuzzySearchResponse
 			err := msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp)
@@ -1806,12 +1752,10 @@ func TestSearch_FuzzySearch_NodePool_ACL(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.FuzzySearchRequest{
-				Text:    tc.text,
-				Context: structs.NodePools,
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					AuthToken: tc.token,
-				},
+				Text:      tc.text,
+				Context:   structs.NodePools,
+				Region:    "global",
+				AuthToken: tc.token,
 			}
 			var resp structs.FuzzySearchResponse
 			err := msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp)
@@ -1853,12 +1797,10 @@ func TestSearch_FuzzySearch_Deployment(t *testing.T) {
 	require.NoError(t, s.fsm.State().UpsertDeployment(2000, deployment))
 
 	req := &structs.FuzzySearchRequest{
-		Text:    deployment.ID[0:3], // deployments are prefix searched
-		Context: structs.Deployments,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: deployment.Namespace,
-		},
+		Text:      deployment.ID[0:3], // deployments are prefix searched
+		Context:   structs.Deployments,
+		Region:    "global",
+		Namespace: deployment.Namespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1884,9 +1826,7 @@ func TestSearch_FuzzySearch_CSIPlugin(t *testing.T) {
 	req := &structs.FuzzySearchRequest{
 		Text:    "lug",
 		Context: structs.Plugins,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:  "global",
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1916,12 +1856,10 @@ func TestSearch_FuzzySearch_CSIVolume(t *testing.T) {
 	require.NoError(t, err)
 
 	req := &structs.FuzzySearchRequest{
-		Text:    id[0:3], // volumes are prefix searched
-		Context: structs.Volumes,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Text:      id[0:3], // volumes are prefix searched
+		Context:   structs.Volumes,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1948,9 +1886,7 @@ func TestSearch_FuzzySearch_Namespace(t *testing.T) {
 	req := &structs.FuzzySearchRequest{
 		Text:    "am", // mock is team-<uuid>
 		Context: structs.Namespaces,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:  "global",
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -1979,9 +1915,7 @@ func TestSearch_FuzzySearch_Namespace_caseInsensitive(t *testing.T) {
 	req := &structs.FuzzySearchRequest{
 		Text:    "foon",
 		Context: structs.Namespaces,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:  "global",
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -2009,12 +1943,10 @@ func TestSearch_FuzzySearch_ScalingPolicy(t *testing.T) {
 	require.NoError(t, fsmState.UpsertJob(structs.MsgTypeTestSetup, jobIndex, nil, job))
 
 	req := &structs.FuzzySearchRequest{
-		Text:    policy.ID[0:3], // scaling policies are prefix searched
-		Context: structs.ScalingPolicies,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Text:      policy.ID[0:3], // scaling policies are prefix searched
+		Context:   structs.ScalingPolicies,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var resp structs.FuzzySearchResponse
@@ -2058,12 +1990,10 @@ func TestSearch_FuzzySearch_Namespace_ACL(t *testing.T) {
 	require.NoError(t, fsmState.UpsertNode(structs.MsgTypeTestSetup, 1001, node))
 
 	req := &structs.FuzzySearchRequest{
-		Text:    "set-text-in-test",
-		Context: structs.Jobs,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job1.Namespace,
-		},
+		Text:      "set-text-in-test",
+		Context:   structs.Jobs,
+		Region:    "global",
+		Namespace: job1.Namespace,
 	}
 
 	// Try without a token and expect failure
@@ -2212,13 +2142,11 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 	// Create parameterized requests
 	request := func(text, namespace, token string, context structs.Context) *structs.FuzzySearchRequest {
 		return &structs.FuzzySearchRequest{
-			Text:    text,
-			Context: context,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: namespace,
-				AuthToken: token,
-			},
+			Text:      text,
+			Context:   context,
+			Region:    "global",
+			Namespace: namespace,
+			AuthToken: token,
 		}
 	}
 
@@ -2463,7 +2391,7 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 				Name: "some-sleepy-task-svc-one",
 			}},
 			Driver: "docker",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"image": "sleeper:latest",
 			},
 		}},
@@ -2472,13 +2400,13 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 		Tasks: []*structs.Task{{
 			Name:   "prod-sleep-task-one",
 			Driver: "exec",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"command": "/bin/sleep",
 			},
 		}, {
 			Name:   "prod-task-two",
 			Driver: "raw_exec",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"command": "/usr/sbin/sleep",
 			},
 			Services: []*structs.Service{{
@@ -2490,7 +2418,7 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 		Tasks: []*structs.Task{{
 			Name:   "prod-java-sleep",
 			Driver: "java",
-			Config: map[string]interface{}{
+			Config: map[string]any{
 				"class": "sleep.class",
 			},
 		}},
@@ -2504,12 +2432,10 @@ func TestSearch_FuzzySearch_Job(t *testing.T) {
 
 	t.Run("sleep", func(t *testing.T) {
 		req := &structs.FuzzySearchRequest{
-			Text:    "sleep",
-			Context: structs.Jobs,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Text:      "sleep",
+			Context:   structs.Jobs,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))

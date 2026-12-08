@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //go:build !windows
-// +build !windows
 
 package allocwatcher
 
@@ -10,8 +9,10 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -293,7 +294,7 @@ func TestPrevAlloc_StreamAllocDir_PathEscape(t *testing.T) {
 			must.Error(t, err)
 
 			_, statErr := os.Lstat(tc.escaped(outside, parent))
-			must.True(t, os.IsNotExist(statErr), must.Sprintf("escaped path exists: %v", statErr))
+			must.True(t, errors.Is(statErr, fs.ErrNotExist), must.Sprintf("escaped path exists: %v", statErr))
 			must.SliceEmpty(t, entries(t, outside))
 			// Only the dest and outside directories may exist next to each other.
 			must.SliceContainsAll(t, []string{"dest", "outside"}, entries(t, parent))

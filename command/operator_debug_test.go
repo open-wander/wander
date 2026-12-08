@@ -25,7 +25,6 @@ import (
 	clienttest "github.com/open-wander/wander/client/testutil"
 	"github.com/open-wander/wander/command/agent"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/testutil"
 	"github.com/stretchr/testify/assert"
@@ -49,7 +48,7 @@ func runTestCases(t *testing.T, cases testCases) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+			cmd := &OperatorDebugCommand{Ui: ui}
 
 			code := cmd.Run(c.args)
 			out := ui.OutputWriter.String()
@@ -400,7 +399,7 @@ func TestDebug_Bad_CSIPlugin_Names(t *testing.T) {
 
 	// Setup mock UI
 	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorDebugCommand{Ui: ui}
 	testDir := t.TempDir()
 	defer os.Remove(testDir)
 
@@ -491,7 +490,7 @@ func TestDebug_CapturedFiles(t *testing.T) {
 	}
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorDebugCommand{Ui: ui}
 	testDir := t.TempDir()
 	defer os.Remove(testDir)
 
@@ -543,7 +542,7 @@ func TestDebug_ExistingOutput(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorDebugCommand{Ui: ui}
 
 	// Fails existing output
 	format := "2006-01-02-150405Z"
@@ -572,7 +571,7 @@ func TestDebug_Fail_Pprof(t *testing.T) {
 
 	// Setup mock UI
 	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorDebugCommand{Ui: ui}
 
 	// Debug on server with endpoints disabled
 	code := cmd.Run([]string{"-address", url, "-duration", "250ms", "-interval", "250ms", "-server-id", "all"})
@@ -683,7 +682,7 @@ func TestDebug_WriteBytes_Nil(t *testing.T) {
 
 	// Setup mock UI
 	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorDebugCommand{Ui: ui}
 
 	testDir = t.TempDir()
 	defer os.Remove(testDir)
@@ -713,7 +712,7 @@ func TestDebug_WriteBytes_PathEscapesSandbox(t *testing.T) {
 
 	// Setup mock UI
 	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorDebugCommand{Ui: ui}
 
 	// Empty collectDir will always appear to be escaped
 	cmd.collectDir = ""
@@ -750,7 +749,7 @@ func TestDebug_CollectConsul(t *testing.T) {
 
 	// Setup mock UI
 	ui := cli.NewMockUi()
-	c := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorDebugCommand{Ui: ui}
 
 	// Setup Consul *external
 	ce := &external{}
@@ -792,7 +791,7 @@ func TestDebug_CollectVault(t *testing.T) {
 
 	// Setup mock UI
 	ui := cli.NewMockUi()
-	c := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorDebugCommand{Ui: ui}
 
 	// Setup Vault *external
 	ve := &external{}
@@ -891,7 +890,7 @@ func testServerWithoutLeader(t *testing.T, runClient bool, cb func(*agent.Config
 	a := agent.NewTestAgent(t, t.Name(), func(config *agent.Config) {
 		config.Client.Enabled = runClient
 		config.Server.Enabled = true
-		config.Server.NumSchedulers = pointer.Of(0)
+		config.Server.NumSchedulers = new(0)
 		config.Server.BootstrapExpect = 3
 
 		if cb != nil {
@@ -994,7 +993,7 @@ func TestDebug_EventStream(t *testing.T) {
 
 	// Setup mock UI
 	ui := cli.NewMockUi()
-	cmd := &OperatorDebugCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorDebugCommand{Ui: ui}
 
 	// Return command output back to the main test goroutine
 	chOutput := make(chan testOutput, 1)

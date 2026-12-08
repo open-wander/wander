@@ -65,11 +65,9 @@ func (s *Server) DispatchJob(job *structs.Job) (*structs.Evaluation, error) {
 	// Commit this update via Raft
 	job.SetSubmitTime()
 	req := structs.JobRegisterRequest{
-		Job:  job,
-		Eval: eval,
-		WriteRequest: structs.WriteRequest{
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Eval:      eval,
+		Namespace: job.Namespace,
 	}
 	_, index, err := s.raftApply(structs.JobRegisterRequestType, req)
 	if err != nil {
@@ -590,14 +588,14 @@ func (h periodicHeapImp) Swap(i, j int) {
 	h[j].index = j
 }
 
-func (h *periodicHeapImp) Push(x interface{}) {
+func (h *periodicHeapImp) Push(x any) {
 	n := len(*h)
 	job := x.(*periodicJob)
 	job.index = n
 	*h = append(*h, job)
 }
 
-func (h *periodicHeapImp) Pop() interface{} {
+func (h *periodicHeapImp) Pop() any {
 	old := *h
 	n := len(old)
 	job := old[n-1]

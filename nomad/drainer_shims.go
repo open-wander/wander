@@ -17,10 +17,10 @@ type drainerShim struct {
 
 func (d drainerShim) NodesDrainComplete(nodes []string, event *structs.NodeEvent) (uint64, error) {
 	args := &structs.BatchNodeUpdateDrainRequest{
-		Updates:      make(map[string]*structs.DrainUpdate, len(nodes)),
-		NodeEvents:   make(map[string]*structs.NodeEvent, len(nodes)),
-		WriteRequest: structs.WriteRequest{Region: d.s.config.Region},
-		UpdatedAt:    time.Now().Unix(),
+		Updates:    make(map[string]*structs.DrainUpdate, len(nodes)),
+		NodeEvents: make(map[string]*structs.NodeEvent, len(nodes)),
+		Region:     d.s.config.Region,
+		UpdatedAt:  time.Now().Unix(),
 	}
 
 	update := &structs.DrainUpdate{}
@@ -37,9 +37,9 @@ func (d drainerShim) NodesDrainComplete(nodes []string, event *structs.NodeEvent
 
 func (d drainerShim) AllocUpdateDesiredTransition(allocs map[string]*structs.DesiredTransition, evals []*structs.Evaluation) (uint64, error) {
 	args := &structs.AllocUpdateDesiredTransitionRequest{
-		Allocs:       allocs,
-		Evals:        evals,
-		WriteRequest: structs.WriteRequest{Region: d.s.config.Region},
+		Allocs: allocs,
+		Evals:  evals,
+		Region: d.s.config.Region,
 	}
 	_, index, err := d.s.raftApply(structs.AllocUpdateDesiredTransitionRequestType, args)
 	return index, err

@@ -48,11 +48,9 @@ func TestACLEndpoint_GetPolicy(t *testing.T) {
 
 	// Lookup the policy
 	get := &structs.ACLPolicySpecificRequest{
-		Name: policy.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Name:      policy.Name,
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.SingleACLPolicyResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.GetPolicy", get, &resp); err != nil {
@@ -71,11 +69,9 @@ func TestACLEndpoint_GetPolicy(t *testing.T) {
 
 	// Lookup the policy with the token
 	get = &structs.ACLPolicySpecificRequest{
-		Name: policy.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: token.SecretID,
-		},
+		Name:      policy.Name,
+		Region:    "global",
+		AuthToken: token.SecretID,
 	}
 	var resp2 structs.SingleACLPolicyResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.GetPolicy", get, &resp2); err != nil {
@@ -86,10 +82,8 @@ func TestACLEndpoint_GetPolicy(t *testing.T) {
 
 	// Lookup the anonymous policy with no token
 	get = &structs.ACLPolicySpecificRequest{
-		Name: anonymousPolicy.Name,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Name:   anonymousPolicy.Name,
+		Region: "global",
 	}
 	var resp3 structs.SingleACLPolicyResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.GetPolicy", get, &resp3); err != nil {
@@ -100,10 +94,8 @@ func TestACLEndpoint_GetPolicy(t *testing.T) {
 
 	// Lookup non-anonoymous policy with no token
 	get = &structs.ACLPolicySpecificRequest{
-		Name: policy.Name,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Name:   policy.Name,
+		Region: "global",
 	}
 	var resp4 structs.SingleACLPolicyResponse
 	err := msgpackrpc.CallWithCodec(codec, "ACL.GetPolicy", get, &resp4)
@@ -127,11 +119,9 @@ func TestACLEndpoint_GetPolicy(t *testing.T) {
 	// Use the newly created token to attempt to read the policy which is
 	// linked via a role, and not directly referenced within the policy array.
 	req5 := &structs.ACLPolicySpecificRequest{
-		Name: policy.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: mockTokenWithRole.SecretID,
-		},
+		Name:      policy.Name,
+		Region:    "global",
+		AuthToken: mockTokenWithRole.SecretID,
 	}
 
 	var resp5 structs.SingleACLPolicyResponse
@@ -171,12 +161,10 @@ func TestACLEndpoint_GetPolicy_Blocking(t *testing.T) {
 
 	// Lookup the policy
 	req := &structs.ACLPolicySpecificRequest{
-		Name: p2.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-			AuthToken:     root.SecretID,
-		},
+		Name:          p2.Name,
+		Region:        "global",
+		MinQueryIndex: 150,
+		AuthToken:     root.SecretID,
 	}
 	var resp structs.SingleACLPolicyResponse
 	start := time.Now()
@@ -235,11 +223,9 @@ func TestACLEndpoint_GetPolicies(t *testing.T) {
 
 	// Lookup the policy
 	get := &structs.ACLPolicySetRequest{
-		Names: []string{policy.Name, policy2.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Names:     []string{policy.Name, policy2.Name},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.ACLPolicySetResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.GetPolicies", get, &resp); err != nil {
@@ -279,11 +265,9 @@ func TestACLEndpoint_GetPolicies_TokenSubset(t *testing.T) {
 
 	// Lookup the policy which is a subset of our tokens
 	get := &structs.ACLPolicySetRequest{
-		Names: []string{policy.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: token.SecretID,
-		},
+		Names:     []string{policy.Name},
+		Region:    "global",
+		AuthToken: token.SecretID,
 	}
 	var resp structs.ACLPolicySetResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.GetPolicies", get, &resp))
@@ -313,11 +297,9 @@ func TestACLEndpoint_GetPolicies_TokenSubset(t *testing.T) {
 	// Use the newly created token to attempt to read the policy which is
 	// linked via a role, and not directly referenced within the policy array.
 	req1 := &structs.ACLPolicySetRequest{
-		Names: []string{policy.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: mockTokenWithRole.SecretID,
-		},
+		Names:     []string{policy.Name},
+		Region:    "global",
+		AuthToken: mockTokenWithRole.SecretID,
 	}
 
 	var resp1 structs.ACLPolicySetResponse
@@ -337,11 +319,9 @@ func TestACLEndpoint_GetPolicies_TokenSubset(t *testing.T) {
 	// Use the newly created token to attempt to read the policies which are
 	// linked directly, and by ACL roles.
 	req2 := &structs.ACLPolicySetRequest{
-		Names: []string{policy.Name, policy2.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: mockTokenWithRolePolicy.SecretID,
-		},
+		Names:     []string{policy.Name, policy2.Name},
+		Region:    "global",
+		AuthToken: mockTokenWithRolePolicy.SecretID,
 	}
 
 	var resp2 structs.ACLPolicySetResponse
@@ -357,11 +337,9 @@ func TestACLEndpoint_GetPolicies_TokenSubset(t *testing.T) {
 	must.NoError(t, s1.fsm.State().DeleteACLPolicies(structs.MsgTypeTestSetup, 1040, []string{policy.Name}))
 
 	req3 := &structs.ACLPolicySetRequest{
-		Names: []string{policy.Name, policy2.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: mockTokenWithRolePolicy.SecretID,
-		},
+		Names:     []string{policy.Name, policy2.Name},
+		Region:    "global",
+		AuthToken: mockTokenWithRolePolicy.SecretID,
 	}
 
 	var resp3 structs.ACLPolicySetResponse
@@ -402,12 +380,10 @@ func TestACLEndpoint_GetPolicies_Blocking(t *testing.T) {
 
 	// Lookup the policy
 	req := &structs.ACLPolicySetRequest{
-		Names: []string{p2.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-			AuthToken:     root.SecretID,
-		},
+		Names:         []string{p2.Name},
+		Region:        "global",
+		MinQueryIndex: 150,
+		AuthToken:     root.SecretID,
 	}
 	var resp structs.ACLPolicySetResponse
 	start := time.Now()
@@ -475,10 +451,8 @@ func TestACLEndpoint_ListPolicies(t *testing.T) {
 
 	// Lookup the policies
 	get := &structs.ACLPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.ACLPolicyListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.ListPolicies", get, &resp); err != nil {
@@ -489,11 +463,9 @@ func TestACLEndpoint_ListPolicies(t *testing.T) {
 
 	// Lookup the policies by prefix
 	get = &structs.ACLPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Prefix:    "aaaabb",
-			AuthToken: root.SecretID,
-		},
+		Region:    "global",
+		Prefix:    "aaaabb",
+		AuthToken: root.SecretID,
 	}
 	var resp2 structs.ACLPolicyListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.ListPolicies", get, &resp2); err != nil {
@@ -504,10 +476,8 @@ func TestACLEndpoint_ListPolicies(t *testing.T) {
 
 	// List policies using the created token
 	get = &structs.ACLPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: token.SecretID,
-		},
+		Region:    "global",
+		AuthToken: token.SecretID,
 	}
 	var resp3 structs.ACLPolicyListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.ListPolicies", get, &resp3); err != nil {
@@ -535,10 +505,8 @@ func TestACLEndpoint_ListPolicies(t *testing.T) {
 	// Use the newly created token to attempt to list the policies. We should
 	// get the single policy linked by the ACL role.
 	req4 := &structs.ACLPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: mockTokenWithRole.SecretID,
-		},
+		Region:    "global",
+		AuthToken: mockTokenWithRole.SecretID,
 	}
 
 	var resp4 structs.ACLPolicyListResponse
@@ -563,9 +531,7 @@ func TestACLEndpoint_ListPolicies_Unauthenticated(t *testing.T) {
 	listPolicies := func() (*structs.ACLPolicyListResponse, error) {
 		// Lookup the policies
 		get := &structs.ACLPolicyListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region: "global",
-			},
+			Region: "global",
 		}
 
 		var resp structs.ACLPolicyListResponse
@@ -621,11 +587,9 @@ func TestACLEndpoint_ListPolicies_Blocking(t *testing.T) {
 	})
 
 	req := &structs.ACLPolicyListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 1,
-			AuthToken:     root.SecretID,
-		},
+		Region:        "global",
+		MinQueryIndex: 1,
+		AuthToken:     root.SecretID,
 	}
 	start := time.Now()
 	var resp structs.ACLPolicyListResponse
@@ -676,11 +640,9 @@ func TestACLEndpoint_DeletePolicies(t *testing.T) {
 
 	// Lookup the policies
 	req := &structs.ACLPolicyDeleteRequest{
-		Names: []string{p1.Name},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Names:     []string{p1.Name},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.DeletePolicies", req, &resp); err != nil {
@@ -702,11 +664,9 @@ func TestACLEndpoint_UpsertPolicies(t *testing.T) {
 
 	// Lookup the policies
 	req := &structs.ACLPolicyUpsertRequest{
-		Policies: []*structs.ACLPolicy{p1},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Policies:  []*structs.ACLPolicy{p1},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.UpsertPolicies", req, &resp); err != nil {
@@ -734,11 +694,9 @@ func TestACLEndpoint_UpsertPolicies_Invalid(t *testing.T) {
 
 	// Lookup the policies
 	req := &structs.ACLPolicyUpsertRequest{
-		Policies: []*structs.ACLPolicy{p1},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Policies:  []*structs.ACLPolicy{p1},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec, "ACL.UpsertPolicies", req, &resp)
@@ -761,10 +719,8 @@ func TestACLEndpoint_GetToken(t *testing.T) {
 	// Lookup the token
 	get := &structs.ACLTokenSpecificRequest{
 		AccessorID: token.AccessorID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:     "global",
+		AuthToken:  root.SecretID,
 	}
 	var resp structs.SingleACLTokenResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.GetToken", get, &resp); err != nil {
@@ -823,12 +779,10 @@ func TestACLEndpoint_GetToken_Blocking(t *testing.T) {
 
 	// Lookup the token
 	req := &structs.ACLTokenSpecificRequest{
-		AccessorID: p2.AccessorID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-			AuthToken:     root.SecretID,
-		},
+		AccessorID:    p2.AccessorID,
+		Region:        "global",
+		MinQueryIndex: 150,
+		AuthToken:     root.SecretID,
 	}
 	var resp structs.SingleACLTokenResponse
 	start := time.Now()
@@ -888,10 +842,8 @@ func TestACLEndpoint_GetTokens(t *testing.T) {
 	// Lookup the token
 	get := &structs.ACLTokenSetRequest{
 		AccessorIDS: []string{token.AccessorID, token2.AccessorID},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:      "global",
+		AuthToken:   root.SecretID,
 	}
 	var resp structs.ACLTokenSetResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.GetTokens", get, &resp); err != nil {
@@ -942,12 +894,10 @@ func TestACLEndpoint_GetTokens_Blocking(t *testing.T) {
 
 	// Lookup the token
 	req := &structs.ACLTokenSetRequest{
-		AccessorIDS: []string{p2.AccessorID},
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-			AuthToken:     root.SecretID,
-		},
+		AccessorIDS:   []string{p2.AccessorID},
+		Region:        "global",
+		MinQueryIndex: 150,
+		AuthToken:     root.SecretID,
 	}
 	var resp structs.ACLTokenSetResponse
 	start := time.Now()
@@ -1010,10 +960,8 @@ func TestACLEndpoint_ListTokens(t *testing.T) {
 
 	// Lookup the tokens
 	get := &structs.ACLTokenListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.ACLTokenListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.ListTokens", get, &resp); err != nil {
@@ -1024,11 +972,9 @@ func TestACLEndpoint_ListTokens(t *testing.T) {
 
 	// Lookup the tokens by prefix
 	get = &structs.ACLTokenListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Prefix:    "aaaabb",
-			AuthToken: root.SecretID,
-		},
+		Region:    "global",
+		Prefix:    "aaaabb",
+		AuthToken: root.SecretID,
 	}
 	var resp2 structs.ACLTokenListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.ListTokens", get, &resp2); err != nil {
@@ -1040,10 +986,8 @@ func TestACLEndpoint_ListTokens(t *testing.T) {
 	// Lookup the global tokens
 	get = &structs.ACLTokenListRequest{
 		GlobalOnly: true,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:     "global",
+		AuthToken:  root.SecretID,
 	}
 	var resp3 structs.ACLTokenListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.ListTokens", get, &resp3); err != nil {
@@ -1212,13 +1156,11 @@ func TestACLEndpoint_ListTokens_PaginationFiltering(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.ACLTokenListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Prefix:    tc.prefix,
-					Filter:    tc.filter,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-				},
+				Region:    "global",
+				Prefix:    tc.prefix,
+				Filter:    tc.filter,
+				PerPage:   tc.pageSize,
+				NextToken: tc.nextToken,
 			}
 			req.AuthToken = bootstrapToken
 			var resp structs.ACLTokenListResponse
@@ -1282,9 +1224,7 @@ func TestACLEndpoint_ListTokens_Order(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		// Lookup the tokens in the default order (oldest first)
 		get := &structs.ACLTokenListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region: "global",
-			},
+			Region: "global",
 		}
 		get.AuthToken = bootstrapToken
 
@@ -1308,10 +1248,8 @@ func TestACLEndpoint_ListTokens_Order(t *testing.T) {
 	t.Run("reverse", func(t *testing.T) {
 		// Lookup the tokens in reverse order (newest first)
 		get := &structs.ACLTokenListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:  "global",
-				Reverse: true,
-			},
+			Region:  "global",
+			Reverse: true,
 		}
 		get.AuthToken = bootstrapToken
 
@@ -1353,11 +1291,9 @@ func TestACLEndpoint_ListTokens_Blocking(t *testing.T) {
 	})
 
 	req := &structs.ACLTokenListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 2,
-			AuthToken:     root.SecretID,
-		},
+		Region:        "global",
+		MinQueryIndex: 2,
+		AuthToken:     root.SecretID,
 	}
 	start := time.Now()
 	var resp structs.ACLTokenListResponse
@@ -1409,10 +1345,8 @@ func TestACLEndpoint_DeleteTokens(t *testing.T) {
 	// Lookup the tokens
 	req := &structs.ACLTokenDeleteRequest{
 		AccessorIDs: []string{p1.AccessorID},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:      "global",
+		AuthToken:   root.SecretID,
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.DeleteTokens", req, &resp); err != nil {
@@ -1435,10 +1369,8 @@ func TestACLEndpoint_DeleteTokens_WithNonexistentToken(t *testing.T) {
 	// Lookup the policies
 	req := &structs.ACLTokenDeleteRequest{
 		AccessorIDs: []string{nonexistentToken.AccessorID},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:      "global",
+		AuthToken:   root.SecretID,
 	}
 	var resp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec, "ACL.DeleteTokens", req, &resp)
@@ -1459,7 +1391,7 @@ func TestACLEndpoint_Bootstrap(t *testing.T) {
 
 	// Lookup the tokens
 	req := &structs.ACLTokenBootstrapRequest{
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var resp structs.ACLTokenUpsertResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.Bootstrap", req, &resp); err != nil {
@@ -1494,7 +1426,7 @@ func TestACLEndpoint_BootstrapOperator(t *testing.T) {
 
 	// Lookup the tokens
 	req := &structs.ACLTokenBootstrapRequest{
-		WriteRequest:    structs.WriteRequest{Region: "global"},
+		Region:          "global",
 		BootstrapSecret: "2b778dd9-f5f1-6f29-b4b4-9a5fa948757a",
 	}
 	var resp structs.ACLTokenUpsertResponse
@@ -1537,7 +1469,7 @@ func TestACLEndpoint_Bootstrap_Reset(t *testing.T) {
 
 	// Lookup the tokens
 	req := &structs.ACLTokenBootstrapRequest{
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 	}
 	var resp structs.ACLTokenUpsertResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.Bootstrap", req, &resp); err != nil {
@@ -1609,11 +1541,9 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 				p1.AccessorID = ""
 
 				req := &structs.ACLTokenUpsertRequest{
-					Tokens: []*structs.ACLToken{p1},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Tokens:    []*structs.ACLToken{p1},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 				var resp structs.ACLTokenUpsertResponse
 				require.NoError(t, msgpackrpc.CallWithCodec(codec, structs.ACLUpsertTokensRPCMethod, req, &resp))
@@ -1667,10 +1597,8 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 							ExpirationTTL: 10 * time.Minute,
 						},
 					},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 
 				// Send the RPC request and ensure the expiration time is as
@@ -1687,11 +1615,9 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 				// Create an ACL policy so this can be associated to our client
 				// token.
 				policyReq := &structs.ACLPolicyUpsertRequest{
-					Policies: []*structs.ACLPolicy{mock.ACLPolicy()},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Policies:  []*structs.ACLPolicy{mock.ACLPolicy()},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 
 				var policyResp structs.GenericResponse
@@ -1708,10 +1634,8 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 							ExpirationTTL: 10 * time.Minute,
 						},
 					},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 
 				// Send the RPC request and ensure the expiration time is as
@@ -1735,10 +1659,8 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 							Type: "blah",
 						},
 					},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 
 				// Send the RPC request and ensure the expiration time is as
@@ -1763,10 +1685,8 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 							Roles: []*structs.ACLTokenRoleLink{{Name: "cant-find-me"}},
 						},
 					},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 
 				// Send the RPC request and ensure the expiration time is as
@@ -1806,10 +1726,8 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 							},
 						},
 					},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 
 				// Send the RPC request and ensure the returned token is as
@@ -1853,10 +1771,8 @@ func TestACLEndpoint_UpsertTokens(t *testing.T) {
 							Roles:    []*structs.ACLTokenRoleLink{{ID: aclRole1.ID}},
 						},
 					},
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						AuthToken: aclToken.SecretID,
-					},
+					Region:    DefaultRegion,
+					AuthToken: aclToken.SecretID,
 				}
 
 				// Send the RPC request and ensure the returned token has
@@ -1894,8 +1810,8 @@ func TestACLEndpoint_ResolveToken(t *testing.T) {
 
 	// Lookup the token
 	get := &structs.ResolveACLTokenRequest{
-		SecretID:     token.SecretID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		SecretID: token.SecretID,
+		Region:   "global",
 	}
 	var resp structs.ResolveACLTokenResponse
 	if err := msgpackrpc.CallWithCodec(codec, "ACL.ResolveToken", get, &resp); err != nil {
@@ -1926,11 +1842,9 @@ func TestACLEndpoint_OneTimeToken(t *testing.T) {
 	p1 := mock.ACLToken()
 	p1.AccessorID = "" // has to be blank to create
 	aclReq := &structs.ACLTokenUpsertRequest{
-		Tokens: []*structs.ACLToken{p1},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Tokens:    []*structs.ACLToken{p1},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var aclResp structs.ACLTokenUpsertResponse
 	err := msgpackrpc.CallWithCodec(codec, "ACL.UpsertTokens", aclReq, &aclResp)
@@ -1939,10 +1853,8 @@ func TestACLEndpoint_OneTimeToken(t *testing.T) {
 
 	// Generate a one-time token for this ACL token
 	upReq := &structs.OneTimeTokenUpsertRequest{
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: aclToken.SecretID,
-		}}
+		Region:    "global",
+		AuthToken: aclToken.SecretID}
 
 	var upResp structs.OneTimeTokenUpsertResponse
 
@@ -2005,10 +1917,8 @@ func TestACLEndpoint_OneTimeToken(t *testing.T) {
 
 	// Call the delete RPC, should fail without proper auth
 	expReq := &structs.OneTimeTokenExpireRequest{
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: aclToken.SecretID,
-		},
+		Region:    "global",
+		AuthToken: aclToken.SecretID,
 	}
 	err = msgpackrpc.CallWithCodec(codec, "ACL.ExpireOneTimeTokens",
 		expReq, &structs.GenericResponse{})
@@ -2048,9 +1958,7 @@ func TestACL_UpsertRoles(t *testing.T) {
 	// fail.
 	aclRoleReq1 := &structs.ACLRolesUpsertRequest{
 		ACLRoles: []*structs.ACLRole{aclRole1},
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Region:   "global",
 	}
 	var aclRoleResp1 structs.ACLRolesUpsertResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLUpsertRolesRPCMethod, aclRoleReq1, &aclRoleResp1)
@@ -2059,11 +1967,9 @@ func TestACL_UpsertRoles(t *testing.T) {
 	// Attempt to upsert this role again, this time setting the ACL root token.
 	// This should fail because the linked policies do not exist within state.
 	aclRoleReq2 := &structs.ACLRolesUpsertRequest{
-		ACLRoles: []*structs.ACLRole{aclRole1},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		ACLRoles:  []*structs.ACLRole{aclRole1},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp2 structs.ACLRolesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertRolesRPCMethod, aclRoleReq2, &aclRoleResp2)
@@ -2080,11 +1986,9 @@ func TestACL_UpsertRoles(t *testing.T) {
 
 	// Try the upsert a third time, which should succeed.
 	aclRoleReq3 := &structs.ACLRolesUpsertRequest{
-		ACLRoles: []*structs.ACLRole{aclRole1},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		ACLRoles:  []*structs.ACLRole{aclRole1},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp3 structs.ACLRolesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertRolesRPCMethod, aclRoleReq3, &aclRoleResp3)
@@ -2100,11 +2004,9 @@ func TestACL_UpsertRoles(t *testing.T) {
 	aclRole1Copy.SetHash()
 
 	aclRoleReq4 := &structs.ACLRolesUpsertRequest{
-		ACLRoles: []*structs.ACLRole{aclRole1Copy},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		ACLRoles:  []*structs.ACLRole{aclRole1Copy},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp4 structs.ACLRolesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertRolesRPCMethod, aclRoleReq4, &aclRoleResp4)
@@ -2119,11 +2021,9 @@ func TestACL_UpsertRoles(t *testing.T) {
 	aclRole2.Policies = nil
 
 	aclRoleReq5 := &structs.ACLRolesUpsertRequest{
-		ACLRoles: []*structs.ACLRole{aclRole2},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		ACLRoles:  []*structs.ACLRole{aclRole2},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp5 structs.ACLRolesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertRolesRPCMethod, aclRoleReq5, &aclRoleResp5)
@@ -2136,11 +2036,9 @@ func TestACL_UpsertRoles(t *testing.T) {
 	aclRole3.Name = aclRole1.Name
 
 	aclRoleReq6 := &structs.ACLRolesUpsertRequest{
-		ACLRoles: []*structs.ACLRole{aclRole3},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		ACLRoles:  []*structs.ACLRole{aclRole3},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp6 structs.ACLRolesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertRolesRPCMethod, aclRoleReq6, &aclRoleResp6)
@@ -2172,9 +2070,7 @@ func TestACL_DeleteRolesByID(t *testing.T) {
 	// fail.
 	aclRoleReq1 := &structs.ACLRolesDeleteByIDRequest{
 		ACLRoleIDs: []string{aclRoles[0].ID},
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:     DefaultRegion,
 	}
 	var aclRoleResp1 structs.ACLRolesDeleteByIDResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLDeleteRolesByIDRPCMethod, aclRoleReq1, &aclRoleResp1)
@@ -2184,10 +2080,8 @@ func TestACL_DeleteRolesByID(t *testing.T) {
 	// should succeed.
 	aclRoleReq2 := &structs.ACLRolesDeleteByIDRequest{
 		ACLRoleIDs: []string{aclRoles[0].ID},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:     DefaultRegion,
+		AuthToken:  aclRootToken.SecretID,
 	}
 	var aclRoleResp2 structs.ACLRolesDeleteByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLDeleteRolesByIDRPCMethod, aclRoleReq2, &aclRoleResp2)
@@ -2209,10 +2103,8 @@ func TestACL_DeleteRolesByID(t *testing.T) {
 	// Try to delete the previously deleted ACL role, this should fail.
 	aclRoleReq3 := &structs.ACLRolesDeleteByIDRequest{
 		ACLRoleIDs: []string{aclRoles[0].ID},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:     DefaultRegion,
+		AuthToken:  aclRootToken.SecretID,
 	}
 	var aclRoleResp3 structs.ACLRolesDeleteByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLDeleteRolesByIDRPCMethod, aclRoleReq3, &aclRoleResp3)
@@ -2245,10 +2137,8 @@ func TestACL_ListRoles(t *testing.T) {
 
 	// Try listing roles without a valid ACL token.
 	aclRoleReq1 := &structs.ACLRolesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: uuid.Generate(),
-		},
+		Region:    DefaultRegion,
+		AuthToken: uuid.Generate(),
 	}
 	var aclRoleResp1 structs.ACLRolesListResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLListRolesRPCMethod, aclRoleReq1, &aclRoleResp1)
@@ -2256,10 +2146,8 @@ func TestACL_ListRoles(t *testing.T) {
 
 	// Try listing roles with a valid ACL token.
 	aclRoleReq2 := &structs.ACLRolesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp2 structs.ACLRolesListResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLListRolesRPCMethod, aclRoleReq2, &aclRoleResp2)
@@ -2269,11 +2157,9 @@ func TestACL_ListRoles(t *testing.T) {
 	// Try listing roles with a valid ACL token using a prefix that doesn't
 	// match anything.
 	aclRoleReq3 := &structs.ACLRolesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-			Prefix:    "please",
-		},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
+		Prefix:    "please",
 	}
 	var aclRoleResp3 structs.ACLRolesListResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLListRolesRPCMethod, aclRoleReq3, &aclRoleResp3)
@@ -2283,11 +2169,9 @@ func TestACL_ListRoles(t *testing.T) {
 	// Try listing roles with a valid ACL token using a prefix that matches two
 	// entries.
 	aclRoleReq4 := &structs.ACLRolesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-			Prefix:    "prefix-",
-		},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
+		Prefix:    "prefix-",
 	}
 	var aclRoleResp4 structs.ACLRolesListResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLListRolesRPCMethod, aclRoleReq4, &aclRoleResp4)
@@ -2304,10 +2188,8 @@ func TestACL_ListRoles(t *testing.T) {
 	require.NoError(t, err)
 
 	aclRoleReq5 := &structs.ACLRolesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclToken.SecretID,
-		},
+		Region:    DefaultRegion,
+		AuthToken: aclToken.SecretID,
 	}
 	var aclRoleResp5 structs.ACLRolesListResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLListRolesRPCMethod, aclRoleReq5, &aclRoleResp5)
@@ -2326,12 +2208,10 @@ func TestACL_ListRoles(t *testing.T) {
 
 	go func(resultCh chan *res) {
 		aclRoleReq6 := &structs.ACLRolesListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:        DefaultRegion,
-				AuthToken:     aclRootToken.SecretID,
-				MinQueryIndex: aclRoleResp4.Index,
-				MaxQueryTime:  10 * time.Second,
-			},
+			Region:        DefaultRegion,
+			AuthToken:     aclRootToken.SecretID,
+			MinQueryIndex: aclRoleResp4.Index,
+			MaxQueryTime:  10 * time.Second,
 		}
 		var aclRoleResp6 structs.ACLRolesListResponse
 		err = msgpackrpc.CallWithCodec(codec, structs.ACLListRolesRPCMethod, aclRoleReq6, &aclRoleResp6)
@@ -2360,9 +2240,7 @@ func TestACL_GetRolesByID(t *testing.T) {
 	// Try reading a role without setting a correct auth token.
 	aclRoleReq1 := &structs.ACLRolesByIDRequest{
 		ACLRoleIDs: []string{"nope"},
-		QueryOptions: structs.QueryOptions{
-			Region: DefaultRegion,
-		},
+		Region:     DefaultRegion,
 	}
 	var aclRoleResp1 structs.ACLRolesByIDResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLGetRolesByIDRPCMethod, aclRoleReq1, &aclRoleResp1)
@@ -2372,10 +2250,8 @@ func TestACL_GetRolesByID(t *testing.T) {
 	// Try reading a role that doesn't exist.
 	aclRoleReq2 := &structs.ACLRolesByIDRequest{
 		ACLRoleIDs: []string{"nope"},
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:     DefaultRegion,
+		AuthToken:  aclRootToken.SecretID,
 	}
 	var aclRoleResp2 structs.ACLRolesByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRolesByIDRPCMethod, aclRoleReq2, &aclRoleResp2)
@@ -2398,10 +2274,8 @@ func TestACL_GetRolesByID(t *testing.T) {
 	// Try reading both roles that are within state.
 	aclRoleReq3 := &structs.ACLRolesByIDRequest{
 		ACLRoleIDs: []string{aclRoles[0].ID, aclRoles[1].ID},
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:     DefaultRegion,
+		AuthToken:  aclRootToken.SecretID,
 	}
 	var aclRoleResp3 structs.ACLRolesByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRolesByIDRPCMethod, aclRoleReq3, &aclRoleResp3)
@@ -2428,10 +2302,8 @@ func TestACL_GetRolesByID(t *testing.T) {
 	// assigned to the token, and therefore should work.
 	aclRoleReq4 := &structs.ACLRolesByIDRequest{
 		ACLRoleIDs: []string{aclRoles[0].ID},
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: clientToken1.SecretID,
-		},
+		Region:     DefaultRegion,
+		AuthToken:  clientToken1.SecretID,
 	}
 	var aclRoleResp4 structs.ACLRolesByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRolesByIDRPCMethod, aclRoleReq4, &aclRoleResp4)
@@ -2443,10 +2315,8 @@ func TestACL_GetRolesByID(t *testing.T) {
 	// assigned to the token which should fail.
 	aclRoleReq5 := &structs.ACLRolesByIDRequest{
 		ACLRoleIDs: []string{aclRoles[1].ID},
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: clientToken1.SecretID,
-		},
+		Region:     DefaultRegion,
+		AuthToken:  clientToken1.SecretID,
 	}
 	var aclRoleResp5 structs.ACLRolesByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRolesByIDRPCMethod, aclRoleReq5, &aclRoleResp5)
@@ -2462,13 +2332,11 @@ func TestACL_GetRolesByID(t *testing.T) {
 
 	go func(resultCh chan *res) {
 		aclRoleReq6 := &structs.ACLRolesByIDRequest{
-			ACLRoleIDs: []string{aclRoles[0].ID, aclRoles[1].ID},
-			QueryOptions: structs.QueryOptions{
-				Region:        DefaultRegion,
-				AuthToken:     aclRootToken.SecretID,
-				MinQueryIndex: aclRoleResp3.Index,
-				MaxQueryTime:  10 * time.Second,
-			},
+			ACLRoleIDs:    []string{aclRoles[0].ID, aclRoles[1].ID},
+			Region:        DefaultRegion,
+			AuthToken:     aclRootToken.SecretID,
+			MinQueryIndex: aclRoleResp3.Index,
+			MaxQueryTime:  10 * time.Second,
 		}
 		var aclRoleResp6 structs.ACLRolesByIDResponse
 		err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRolesByIDRPCMethod, aclRoleReq6, &aclRoleResp6)
@@ -2510,9 +2378,7 @@ func TestACL_GetRoleByID(t *testing.T) {
 
 	// Try reading a role without setting a correct auth token.
 	aclRoleReq1 := &structs.ACLRoleByIDRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: DefaultRegion,
-		},
+		Region: DefaultRegion,
 	}
 	var aclRoleResp1 structs.ACLRoleByIDResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByIDRPCMethod, aclRoleReq1, &aclRoleResp1)
@@ -2520,11 +2386,9 @@ func TestACL_GetRoleByID(t *testing.T) {
 
 	// Try reading a role that doesn't exist.
 	aclRoleReq2 := &structs.ACLRoleByIDRequest{
-		RoleID: "nope",
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		RoleID:    "nope",
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp2 structs.ACLRoleByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByIDRPCMethod, aclRoleReq2, &aclRoleResp2)
@@ -2533,11 +2397,9 @@ func TestACL_GetRoleByID(t *testing.T) {
 
 	// Read both our available ACL roles using a valid auth token.
 	aclRoleReq3 := &structs.ACLRoleByIDRequest{
-		RoleID: aclRoles[0].ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		RoleID:    aclRoles[0].ID,
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp3 structs.ACLRoleByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByIDRPCMethod, aclRoleReq3, &aclRoleResp3)
@@ -2545,11 +2407,9 @@ func TestACL_GetRoleByID(t *testing.T) {
 	require.True(t, aclRoleResp3.ACLRole.Equal(aclRoles[0]))
 
 	aclRoleReq4 := &structs.ACLRoleByIDRequest{
-		RoleID: aclRoles[1].ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		RoleID:    aclRoles[1].ID,
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp4 structs.ACLRoleByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByIDRPCMethod, aclRoleReq4, &aclRoleResp4)
@@ -2567,11 +2427,9 @@ func TestACL_GetRoleByID(t *testing.T) {
 
 	// Try detailing the role that is tried to our ACL token.
 	aclRoleReq5 := &structs.ACLRoleByIDRequest{
-		RoleID: aclRoles[1].ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclToken.SecretID,
-		},
+		RoleID:    aclRoles[1].ID,
+		Region:    DefaultRegion,
+		AuthToken: aclToken.SecretID,
 	}
 	var aclRoleResp5 structs.ACLRoleByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByIDRPCMethod, aclRoleReq5, &aclRoleResp5)
@@ -2581,11 +2439,9 @@ func TestACL_GetRoleByID(t *testing.T) {
 
 	// Try detailing the role that is NOT tried to our ACL token.
 	aclRoleReq6 := &structs.ACLRoleByIDRequest{
-		RoleID: aclRoles[0].ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclToken.SecretID,
-		},
+		RoleID:    aclRoles[0].ID,
+		Region:    DefaultRegion,
+		AuthToken: aclToken.SecretID,
 	}
 	var aclRoleResp6 structs.ACLRoleByIDResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByIDRPCMethod, aclRoleReq6, &aclRoleResp6)
@@ -2615,9 +2471,7 @@ func TestACL_GetRoleByName(t *testing.T) {
 
 	// Try reading a role without setting a correct auth token.
 	aclRoleReq1 := &structs.ACLRoleByNameRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: DefaultRegion,
-		},
+		Region: DefaultRegion,
 	}
 	var aclRoleResp1 structs.ACLRoleByNameResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByNameRPCMethod, aclRoleReq1, &aclRoleResp1)
@@ -2625,11 +2479,9 @@ func TestACL_GetRoleByName(t *testing.T) {
 
 	// Try reading a role that doesn't exist.
 	aclRoleReq2 := &structs.ACLRoleByNameRequest{
-		RoleName: "nope",
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		RoleName:  "nope",
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp2 structs.ACLRoleByNameResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByNameRPCMethod, aclRoleReq2, &aclRoleResp2)
@@ -2638,11 +2490,9 @@ func TestACL_GetRoleByName(t *testing.T) {
 
 	// Read both our available ACL roles using a valid auth token.
 	aclRoleReq3 := &structs.ACLRoleByNameRequest{
-		RoleName: aclRoles[0].Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		RoleName:  aclRoles[0].Name,
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp3 structs.ACLRoleByNameResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByNameRPCMethod, aclRoleReq3, &aclRoleResp3)
@@ -2650,11 +2500,9 @@ func TestACL_GetRoleByName(t *testing.T) {
 	require.True(t, aclRoleResp3.ACLRole.Equal(aclRoles[0]))
 
 	aclRoleReq4 := &structs.ACLRoleByNameRequest{
-		RoleName: aclRoles[1].Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		RoleName:  aclRoles[1].Name,
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclRoleResp4 structs.ACLRoleByNameResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByNameRPCMethod, aclRoleReq4, &aclRoleResp4)
@@ -2672,11 +2520,9 @@ func TestACL_GetRoleByName(t *testing.T) {
 
 	// Try detailing the role that is tried to our ACL token.
 	aclRoleReq5 := &structs.ACLRoleByNameRequest{
-		RoleName: aclRoles[1].Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclToken.SecretID,
-		},
+		RoleName:  aclRoles[1].Name,
+		Region:    DefaultRegion,
+		AuthToken: aclToken.SecretID,
 	}
 	var aclRoleResp5 structs.ACLRoleByNameResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByNameRPCMethod, aclRoleReq5, &aclRoleResp5)
@@ -2687,11 +2533,9 @@ func TestACL_GetRoleByName(t *testing.T) {
 
 	// Try detailing the role that is NOT tried to our ACL token.
 	aclRoleReq6 := &structs.ACLRoleByNameRequest{
-		RoleName: aclRoles[0].Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclToken.SecretID,
-		},
+		RoleName:  aclRoles[0].Name,
+		Region:    DefaultRegion,
+		AuthToken: aclToken.SecretID,
 	}
 	var aclRoleResp6 structs.ACLRoleByNameResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetRoleByNameRPCMethod, aclRoleReq6, &aclRoleResp6)
@@ -2717,10 +2561,8 @@ func TestACLEndpoint_GetAuthMethod(t *testing.T) {
 	// Lookup the authMethod
 	get := &structs.ACLAuthMethodGetRequest{
 		MethodName: authMethod.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:     "global",
+		AuthToken:  root.SecretID,
 	}
 	var resp structs.ACLAuthMethodGetResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.ACLGetAuthMethodRPCMethod, get, &resp))
@@ -2759,12 +2601,10 @@ func TestACLEndpoint_GetAuthMethod_Blocking(t *testing.T) {
 
 	// Lookup the authMethod
 	req := &structs.ACLAuthMethodGetRequest{
-		MethodName: am2.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-			AuthToken:     root.SecretID,
-		},
+		MethodName:    am2.Name,
+		Region:        "global",
+		MinQueryIndex: 150,
+		AuthToken:     root.SecretID,
 	}
 	var resp structs.ACLAuthMethodGetResponse
 	start := time.Now()
@@ -2809,11 +2649,9 @@ func TestACLEndpoint_GetAuthMethods(t *testing.T) {
 
 	// Lookup the authMethod
 	get := &structs.ACLAuthMethodsGetRequest{
-		Names: []string{authMethod.Name, authMethod2.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Names:     []string{authMethod.Name, authMethod2.Name},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.ACLAuthMethodsGetResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.ACLGetAuthMethodsRPCMethod, get, &resp))
@@ -2855,12 +2693,10 @@ func TestACLEndpoint_GetAuthMethods_Blocking(t *testing.T) {
 
 	// Lookup the authMethod
 	req := &structs.ACLAuthMethodsGetRequest{
-		Names: []string{am2.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-			AuthToken:     root.SecretID,
-		},
+		Names:         []string{am2.Name},
+		Region:        "global",
+		MinQueryIndex: 150,
+		AuthToken:     root.SecretID,
 	}
 	var resp structs.ACLAuthMethodsGetResponse
 	start := time.Now()
@@ -2912,10 +2748,8 @@ func TestACLEndpoint_ListAuthMethods(t *testing.T) {
 
 	// Lookup the authMethods with a management token
 	get := &structs.ACLAuthMethodListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.ACLAuthMethodListResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.ACLListAuthMethodsRPCMethod, get, &resp))
@@ -2924,10 +2758,8 @@ func TestACLEndpoint_ListAuthMethods(t *testing.T) {
 
 	// List authMethods using the created token
 	get = &structs.ACLAuthMethodListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: token.SecretID,
-		},
+		Region:    "global",
+		AuthToken: token.SecretID,
 	}
 	var resp3 structs.ACLAuthMethodListResponse
 	if err := msgpackrpc.CallWithCodec(codec, structs.ACLListAuthMethodsRPCMethod, get, &resp3); err != nil {
@@ -2956,11 +2788,9 @@ func TestACLEndpoint_ListAuthMethods_Blocking(t *testing.T) {
 	})
 
 	req := &structs.ACLAuthMethodListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 1,
-			AuthToken:     root.SecretID,
-		},
+		Region:        "global",
+		MinQueryIndex: 1,
+		AuthToken:     root.SecretID,
 	}
 	start := time.Now()
 	var resp structs.ACLAuthMethodListResponse
@@ -3004,11 +2834,9 @@ func TestACLEndpoint_DeleteAuthMethods(t *testing.T) {
 
 	// Lookup the authMethods
 	req := &structs.ACLAuthMethodDeleteRequest{
-		Names: []string{am1.Name},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Names:     []string{am1.Name},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp structs.ACLAuthMethodDeleteResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.ACLDeleteAuthMethodsRPCMethod, req, &resp))
@@ -3016,11 +2844,9 @@ func TestACLEndpoint_DeleteAuthMethods(t *testing.T) {
 
 	// Try to delete a non-existing auth method
 	req = &structs.ACLAuthMethodDeleteRequest{
-		Names: []string{"non-existing-auth-method"},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Names:     []string{"non-existing-auth-method"},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 	var resp2 structs.ACLAuthMethodDeleteResponse
 	must.Error(t, msgpackrpc.CallWithCodec(codec, structs.ACLDeleteAuthMethodsRPCMethod, req, &resp2))
@@ -3047,10 +2873,8 @@ func TestACLEndpoint_UpsertACLAuthMethods(t *testing.T) {
 	// Lookup the authMethods
 	req := &structs.ACLAuthMethodUpsertRequest{
 		AuthMethods: []*structs.ACLAuthMethod{am1},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:      "global",
+		AuthToken:   root.SecretID,
 	}
 	var resp structs.ACLAuthMethodUpsertResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.ACLUpsertAuthMethodsRPCMethod, req, &resp))
@@ -3068,10 +2892,8 @@ func TestACLEndpoint_UpsertACLAuthMethods(t *testing.T) {
 	am2.Default = true
 	req = &structs.ACLAuthMethodUpsertRequest{
 		AuthMethods: []*structs.ACLAuthMethod{am2},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:      "global",
+		AuthToken:   root.SecretID,
 	}
 	// We expect this to err since there's already a default method of the same type
 	must.Error(t, msgpackrpc.CallWithCodec(codec, structs.ACLUpsertAuthMethodsRPCMethod, req, &resp))
@@ -3080,10 +2902,8 @@ func TestACLEndpoint_UpsertACLAuthMethods(t *testing.T) {
 	am3 := &structs.ACLAuthMethod{Name: am1.Name, TokenLocality: "global"}
 	req = &structs.ACLAuthMethodUpsertRequest{
 		AuthMethods: []*structs.ACLAuthMethod{am3},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:      "global",
+		AuthToken:   root.SecretID,
 	}
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.ACLUpsertAuthMethodsRPCMethod, req, &resp))
 	must.Eq(t, resp.AuthMethods[0].TokenLocality, am3.TokenLocality)
@@ -3106,9 +2926,7 @@ func TestACL_UpsertBindingRules(t *testing.T) {
 	// should fail.
 	aclBindingRuleReq1 := &structs.ACLBindingRulesUpsertRequest{
 		ACLBindingRules: []*structs.ACLBindingRule{aclBindingRule1},
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Region:          "global",
 	}
 	var aclBindingRuleResp1 structs.ACLBindingRulesUpsertResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLUpsertBindingRulesRPCMethod, aclBindingRuleReq1, &aclBindingRuleResp1)
@@ -3118,10 +2936,8 @@ func TestACL_UpsertBindingRules(t *testing.T) {
 	// does not exist in state.
 	aclBindingRuleReq2 := &structs.ACLBindingRulesUpsertRequest{
 		ACLBindingRules: []*structs.ACLBindingRule{aclBindingRule1},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:          "global",
+		AuthToken:       aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp2 structs.ACLBindingRulesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertBindingRulesRPCMethod, aclBindingRuleReq2, &aclBindingRuleResp2)
@@ -3136,10 +2952,8 @@ func TestACL_UpsertBindingRules(t *testing.T) {
 	// Try the upsert a third time, which should succeed.
 	aclBindingRuleReq3 := &structs.ACLBindingRulesUpsertRequest{
 		ACLBindingRules: []*structs.ACLBindingRule{aclBindingRule1},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:          "global",
+		AuthToken:       aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp3 structs.ACLBindingRulesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertBindingRulesRPCMethod, aclBindingRuleReq3, &aclBindingRuleResp3)
@@ -3152,10 +2966,8 @@ func TestACL_UpsertBindingRules(t *testing.T) {
 
 	aclBindingRuleReq4 := &structs.ACLBindingRulesUpsertRequest{
 		ACLBindingRules: []*structs.ACLBindingRule{aclBindingRule1},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:          "global",
+		AuthToken:       aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp4 structs.ACLBindingRulesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertBindingRulesRPCMethod, aclBindingRuleReq4, &aclBindingRuleResp4)
@@ -3171,10 +2983,8 @@ func TestACL_UpsertBindingRules(t *testing.T) {
 
 	aclBindingRuleReq5 := &structs.ACLBindingRulesUpsertRequest{
 		ACLBindingRules: []*structs.ACLBindingRule{aclBindingRule2},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:          DefaultRegion,
+		AuthToken:       aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp5 structs.ACLBindingRulesUpsertResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLUpsertBindingRulesRPCMethod, aclBindingRuleReq5, &aclBindingRuleResp5)
@@ -3198,9 +3008,7 @@ func TestACL_DeleteBindingRules(t *testing.T) {
 	// This should fail.
 	aclBindingRuleReq1 := &structs.ACLBindingRulesDeleteRequest{
 		ACLBindingRuleIDs: []string{aclBindingRules[0].ID},
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:            DefaultRegion,
 	}
 	var aclBindingRuleResp1 structs.ACLBindingRulesDeleteResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLDeleteBindingRulesRPCMethod, aclBindingRuleReq1, &aclBindingRuleResp1)
@@ -3210,10 +3018,8 @@ func TestACL_DeleteBindingRules(t *testing.T) {
 	// which should succeed.
 	aclBindingRuleReq2 := &structs.ACLBindingRulesDeleteRequest{
 		ACLBindingRuleIDs: []string{aclBindingRules[0].ID},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:            DefaultRegion,
+		AuthToken:         aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp2 structs.ACLBindingRulesDeleteResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLDeleteBindingRulesRPCMethod, aclBindingRuleReq2, &aclBindingRuleResp2)
@@ -3236,10 +3042,8 @@ func TestACL_DeleteBindingRules(t *testing.T) {
 	// Try to delete the previously deleted ACL binding rule, this should fail.
 	aclBindingRuleReq3 := &structs.ACLBindingRulesDeleteRequest{
 		ACLBindingRuleIDs: []string{aclBindingRules[0].ID},
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:            DefaultRegion,
+		AuthToken:         aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp3 structs.ACLBindingRulesDeleteResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLDeleteBindingRulesRPCMethod, aclBindingRuleReq3, &aclBindingRuleResp3)
@@ -3260,9 +3064,7 @@ func TestACL_ListBindingRules(t *testing.T) {
 
 	// Try listing binding rules without a valid ACL token.
 	aclBindingRuleReq1 := &structs.ACLBindingRulesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: DefaultRegion,
-		},
+		Region: DefaultRegion,
 	}
 	var aclBindingRuleResp1 structs.ACLBindingRulesListResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLListBindingRulesRPCMethod, aclBindingRuleReq1, &aclBindingRuleResp1)
@@ -3270,10 +3072,8 @@ func TestACL_ListBindingRules(t *testing.T) {
 
 	// Try listing roles with a valid ACL token.
 	aclBindingRuleReq2 := &structs.ACLBindingRulesListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:    DefaultRegion,
+		AuthToken: aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp2 structs.ACLBindingRulesListResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLListBindingRulesRPCMethod, aclBindingRuleReq2, &aclBindingRuleResp2)
@@ -3290,12 +3090,10 @@ func TestACL_ListBindingRules(t *testing.T) {
 
 	go func(resultCh chan *res) {
 		aclBindingRuleReq3 := &structs.ACLBindingRulesListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:        DefaultRegion,
-				AuthToken:     aclRootToken.SecretID,
-				MinQueryIndex: aclBindingRuleResp2.Index,
-				MaxQueryTime:  10 * time.Second,
-			},
+			Region:        DefaultRegion,
+			AuthToken:     aclRootToken.SecretID,
+			MinQueryIndex: aclBindingRuleResp2.Index,
+			MaxQueryTime:  10 * time.Second,
 		}
 		var aclBindingRuleResp3 structs.ACLBindingRulesListResponse
 		err = msgpackrpc.CallWithCodec(codec, structs.ACLListBindingRulesRPCMethod, aclBindingRuleReq3, &aclBindingRuleResp3)
@@ -3326,9 +3124,7 @@ func TestACL_GetBindingRules(t *testing.T) {
 	// Try reading a binding rule without setting a correct auth token.
 	aclBindingRuleReq1 := &structs.ACLBindingRulesRequest{
 		ACLBindingRuleIDs: []string{"nope"},
-		QueryOptions: structs.QueryOptions{
-			Region: DefaultRegion,
-		},
+		Region:            DefaultRegion,
 	}
 	var aclBindingRuleResp1 structs.ACLBindingRulesResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRulesRPCMethod, aclBindingRuleReq1, &aclBindingRuleResp1)
@@ -3338,10 +3134,8 @@ func TestACL_GetBindingRules(t *testing.T) {
 	// Try reading a binding rule that doesn't exist.
 	aclBindingRuleReq2 := &structs.ACLBindingRulesRequest{
 		ACLBindingRuleIDs: []string{"nope"},
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:            DefaultRegion,
+		AuthToken:         aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp2 structs.ACLBindingRulesResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRulesRPCMethod, aclBindingRuleReq2, &aclBindingRuleResp2)
@@ -3355,10 +3149,8 @@ func TestACL_GetBindingRules(t *testing.T) {
 	// Try reading both binding rules that are within state.
 	aclBindingRuleReq3 := &structs.ACLBindingRulesRequest{
 		ACLBindingRuleIDs: []string{aclBindingRules[0].ID, aclBindingRules[1].ID},
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:            DefaultRegion,
+		AuthToken:         aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp3 structs.ACLBindingRulesResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRulesRPCMethod, aclBindingRuleReq3, &aclBindingRuleResp3)
@@ -3377,12 +3169,10 @@ func TestACL_GetBindingRules(t *testing.T) {
 	go func(resultCh chan *res) {
 		aclBindingRuleReq4 := &structs.ACLBindingRulesRequest{
 			ACLBindingRuleIDs: []string{aclBindingRules[0].ID, aclBindingRules[1].ID},
-			QueryOptions: structs.QueryOptions{
-				Region:        DefaultRegion,
-				AuthToken:     aclRootToken.SecretID,
-				MinQueryIndex: aclBindingRuleResp3.Index,
-				MaxQueryTime:  10 * time.Second,
-			},
+			Region:            DefaultRegion,
+			AuthToken:         aclRootToken.SecretID,
+			MinQueryIndex:     aclBindingRuleResp3.Index,
+			MaxQueryTime:      10 * time.Second,
 		}
 		var aclBindingRuleResp4 structs.ACLBindingRulesResponse
 		err = msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRulesRPCMethod, aclBindingRuleReq4, &aclBindingRuleResp4)
@@ -3415,9 +3205,7 @@ func TestACL_GetBindingRule(t *testing.T) {
 
 	// Try reading a role without setting a correct auth token.
 	aclBindingRuleReq1 := &structs.ACLBindingRuleRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: DefaultRegion,
-		},
+		Region: DefaultRegion,
 	}
 	var aclBindingRuleResp1 structs.ACLBindingRuleResponse
 	err := msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRuleRPCMethod, aclBindingRuleReq1, &aclBindingRuleResp1)
@@ -3426,10 +3214,8 @@ func TestACL_GetBindingRule(t *testing.T) {
 	// Try reading a role that doesn't exist.
 	aclBindingRuleReq2 := &structs.ACLBindingRuleRequest{
 		ACLBindingRuleID: "nope",
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:           DefaultRegion,
+		AuthToken:        aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp2 structs.ACLBindingRuleResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRuleRPCMethod, aclBindingRuleReq2, &aclBindingRuleResp2)
@@ -3439,10 +3225,8 @@ func TestACL_GetBindingRule(t *testing.T) {
 	// Read both our available ACL roles using a valid auth token.
 	aclBindingRuleReq3 := &structs.ACLBindingRuleRequest{
 		ACLBindingRuleID: aclBindingRules[0].ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:           DefaultRegion,
+		AuthToken:        aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp3 structs.ACLBindingRuleResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRuleRPCMethod, aclBindingRuleReq3, &aclBindingRuleResp3)
@@ -3451,10 +3235,8 @@ func TestACL_GetBindingRule(t *testing.T) {
 
 	aclBindingRuleReq4 := &structs.ACLBindingRuleRequest{
 		ACLBindingRuleID: aclBindingRules[1].ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    DefaultRegion,
-			AuthToken: aclRootToken.SecretID,
-		},
+		Region:           DefaultRegion,
+		AuthToken:        aclRootToken.SecretID,
 	}
 	var aclBindingRuleResp4 structs.ACLBindingRuleResponse
 	err = msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRuleRPCMethod, aclBindingRuleReq4, &aclBindingRuleResp4)
@@ -3472,12 +3254,10 @@ func TestACL_GetBindingRule(t *testing.T) {
 	go func(resultCh chan *res) {
 		aclBindingRuleReq5 := &structs.ACLBindingRuleRequest{
 			ACLBindingRuleID: aclBindingRules[0].ID,
-			QueryOptions: structs.QueryOptions{
-				Region:        DefaultRegion,
-				AuthToken:     aclRootToken.SecretID,
-				MinQueryIndex: aclBindingRuleResp4.Index,
-				MaxQueryTime:  10 * time.Second,
-			},
+			Region:           DefaultRegion,
+			AuthToken:        aclRootToken.SecretID,
+			MinQueryIndex:    aclBindingRuleResp4.Index,
+			MaxQueryTime:     10 * time.Second,
 		}
 		var aclBindingRuleResp5 structs.ACLBindingRuleResponse
 		err = msgpackrpc.CallWithCodec(codec, structs.ACLGetBindingRuleRPCMethod, aclBindingRuleReq5, &aclBindingRuleResp5)
@@ -3515,9 +3295,7 @@ func TestACL_OIDCAuthURL(t *testing.T) {
 	// Send an empty request to ensure the RPC handler runs the validation
 	// func.
 	authURLReq1 := structs.ACLOIDCAuthURLRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region: DefaultRegion,
 	}
 
 	var authURLResp1 structs.ACLOIDCAuthURLResponse
@@ -3532,9 +3310,7 @@ func TestACL_OIDCAuthURL(t *testing.T) {
 		AuthMethodName: "test-oidc-auth-method",
 		RedirectURI:    "http://127.0.0.1:4649/oidc/callback",
 		ClientNonce:    "fsSPuaodKevKfDU3IeXa",
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var authURLResp2 structs.ACLOIDCAuthURLResponse
@@ -3559,9 +3335,7 @@ func TestACL_OIDCAuthURL(t *testing.T) {
 		AuthMethodName: mockedAuthMethod.Name,
 		RedirectURI:    mockedAuthMethod.Config.AllowedRedirectURIs[0],
 		ClientNonce:    "fsSPuaodKevKfDU3IeXa",
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var authURLResp3 structs.ACLOIDCAuthURLResponse
@@ -3595,9 +3369,7 @@ func TestACL_OIDCCompleteAuth(t *testing.T) {
 	// Send an empty request to ensure the RPC handler runs the validation
 	// func.
 	completeAuthReq1 := structs.ACLOIDCCompleteAuthRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region: DefaultRegion,
 	}
 
 	var completeAuthResp1 structs.ACLLoginResponse
@@ -3614,9 +3386,7 @@ func TestACL_OIDCCompleteAuth(t *testing.T) {
 		State:          "st_",
 		Code:           "idontknowthisyet",
 		RedirectURI:    "http://127.0.0.1:4649/oidc/callback",
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp2 structs.ACLLoginResponse
@@ -3648,7 +3418,7 @@ func TestACL_OIDCCompleteAuth(t *testing.T) {
 	oidcTestProvider.SetExpectedAuthCode("codeABC")
 	oidcTestProvider.SetCustomAudience("mock")
 	oidcTestProvider.SetExpectedState("st_someweirdstateid")
-	oidcTestProvider.SetCustomClaims(map[string]interface{}{
+	oidcTestProvider.SetCustomClaims(map[string]any{
 		"azp":                            "mock",
 		"http://nomad.internal/policies": []string{"engineering"},
 		"http://nomad.internal/roles":    []string{"engineering"},
@@ -3662,9 +3432,7 @@ func TestACL_OIDCCompleteAuth(t *testing.T) {
 		State:          "st_",
 		Code:           "codeABC",
 		RedirectURI:    mockedAuthMethod.Config.AllowedRedirectURIs[0],
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp3 structs.ACLLoginResponse
@@ -3705,9 +3473,7 @@ func TestACL_OIDCCompleteAuth(t *testing.T) {
 		State:          "st_someweirdstateid",
 		Code:           "codeABC",
 		RedirectURI:    mockedAuthMethod.Config.AllowedRedirectURIs[0],
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp4 structs.ACLLoginResponse
@@ -3738,9 +3504,7 @@ func TestACL_OIDCCompleteAuth(t *testing.T) {
 		State:          "st_someweirdstateid",
 		Code:           "codeABC",
 		RedirectURI:    mockedAuthMethod.Config.AllowedRedirectURIs[0],
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp5 structs.ACLLoginResponse
@@ -3777,9 +3541,7 @@ func TestACL_Login(t *testing.T) {
 
 	// send empty req to test validation
 	loginReq1 := structs.ACLLoginRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region: DefaultRegion,
 	}
 
 	var completeAuthResp1 structs.ACLLoginResponse
@@ -3792,9 +3554,7 @@ func TestACL_Login(t *testing.T) {
 	loginReq2 := structs.ACLLoginRequest{
 		AuthMethodName: "test-oidc-auth-method",
 		LoginToken:     testToken,
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp2 structs.ACLLoginResponse
@@ -3823,9 +3583,7 @@ func TestACL_Login(t *testing.T) {
 	loginReq3 := structs.ACLLoginRequest{
 		AuthMethodName: mockedAuthMethod.Name,
 		LoginToken:     testToken,
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp3 structs.ACLLoginResponse
@@ -3863,9 +3621,7 @@ func TestACL_Login(t *testing.T) {
 	loginReq4 := structs.ACLLoginRequest{
 		AuthMethodName: mockedAuthMethod.Name,
 		LoginToken:     testToken,
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp4 structs.ACLLoginResponse
@@ -3893,9 +3649,7 @@ func TestACL_Login(t *testing.T) {
 	loginReq5 := structs.ACLLoginRequest{
 		AuthMethodName: mockedAuthMethod.Name,
 		LoginToken:     testToken,
-		WriteRequest: structs.WriteRequest{
-			Region: DefaultRegion,
-		},
+		Region:         DefaultRegion,
 	}
 
 	var completeAuthResp5 structs.ACLLoginResponse

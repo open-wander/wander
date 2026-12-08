@@ -41,10 +41,8 @@ func TestServiceListCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ServiceListCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Run the command with some random arguments to ensure we are performing

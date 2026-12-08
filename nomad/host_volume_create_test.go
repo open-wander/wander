@@ -587,12 +587,10 @@ func TestHostVolumeCreate_NameConflict(t *testing.T) {
 		errs := make([]error, n)
 		var wg sync.WaitGroup
 		for i := range n {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				<-start
 				_, _, errs[i] = e.create(dhvReqVolume("data"))
-			}()
+			})
 		}
 		close(start)
 		wg.Wait()
@@ -618,12 +616,10 @@ func TestHostVolumeCreate_NameConflict(t *testing.T) {
 		errs := make([]error, n)
 		var wg sync.WaitGroup
 		for i := range n {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				<-start
 				_, _, errs[i] = e.register(dhvRegVolume("data", e.nodeID, fmt.Sprintf("/synthetic/p%d", i)))
-			}()
+			})
 		}
 		close(start)
 		wg.Wait()
@@ -780,9 +776,9 @@ func TestHostVolumeCreate_ClientOutcomes(t *testing.T) {
 				rec := e.records()[0]
 				_, _, err := e.s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeMarkDeletingRequestType,
 					&structs.DynamicHostVolumeMarkDeletingRequest{
-						Keys:         []structs.DynamicHostVolumeKey{{Namespace: rec.Namespace, ID: rec.ID}},
-						ModifyTime:   2,
-						WriteRequest: structs.WriteRequest{Region: "global"},
+						Keys:       []structs.DynamicHostVolumeKey{{Namespace: rec.Namespace, ID: rec.ID}},
+						ModifyTime: 2,
+						Region:     "global",
 					})
 				must.NoError(t, err)
 			}
@@ -801,9 +797,9 @@ func TestHostVolumeCreate_ClientOutcomes(t *testing.T) {
 			rec := e.records()[0]
 			_, _, err := e.s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeMarkDeletingRequestType,
 				&structs.DynamicHostVolumeMarkDeletingRequest{
-					Keys:         []structs.DynamicHostVolumeKey{{Namespace: rec.Namespace, ID: rec.ID}},
-					ModifyTime:   2,
-					WriteRequest: structs.WriteRequest{Region: "global"},
+					Keys:       []structs.DynamicHostVolumeKey{{Namespace: rec.Namespace, ID: rec.ID}},
+					ModifyTime: 2,
+					Region:     "global",
 				})
 			must.NoError(t, err)
 		})
@@ -816,7 +812,7 @@ func TestHostVolumeCreate_ClientOutcomes(t *testing.T) {
 		var resp structs.HostVolumeCreateResponse
 		err := e.rpc("HostVolume.Create", &structs.HostVolumeCreateRequest{
 			Volume: dhvReqVolume("data"), PolicyOverride: true,
-			WriteRequest: structs.WriteRequest{Region: "global", Namespace: "default"},
+			Region: "global", Namespace: "default",
 		}, &resp)
 		must.NoError(t, err)
 		must.True(t, usable(resp.Volume.State))
@@ -886,7 +882,7 @@ func TestHostVolumeRegister_NodeChecks(t *testing.T) {
 	must.NoError(t, e.s.State().UpsertNamespaces(30, []*structs.Namespace{{Name: "other"}}))
 	// A record in another namespace holds a name on the real node.
 	_, _, err := e.s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeUpsertRequestType, &structs.DynamicHostVolumeUpsertRequest{
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region: "global",
 		Volumes: []*structs.DynamicHostVolume{func() *structs.DynamicHostVolume {
 			v := dhvSeedVolume("held", "held-name", e.nodeID, structs.DynamicHostVolumeStatePending, structs.DynamicHostVolumeOriginRegistered)
 			v.Namespace, v.HostPath = "other", "/synthetic/held"
@@ -933,7 +929,7 @@ func TestRegisterHostVolumeNode_Draining(t *testing.T) {
 	node.NodePool = "default"
 	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 10, node))
 	must.NoError(t, store.UpdateNodeDrain(structs.MsgTypeTestSetup, 11, node.ID,
-		&structs.DrainStrategy{DrainSpec: structs.DrainSpec{Deadline: time.Hour}}, false, 0, nil, nil, ""))
+		&structs.DrainStrategy{Deadline: time.Hour}, false, 0, nil, nil, ""))
 	snap, err := store.Snapshot()
 	must.NoError(t, err)
 
@@ -1187,7 +1183,7 @@ func TestHostVolume_UpdateConflict(t *testing.T) {
 		cur.Parameters = map[string]string{"other": "writer"}
 		cur.ModifyTime++
 		_, _, err := e.s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeUpdateRequestType,
-			&structs.DynamicHostVolumeUpdateRequest{Volume: cur, WriteRequest: structs.WriteRequest{Region: "global"}})
+			&structs.DynamicHostVolumeUpdateRequest{Volume: cur, Region: "global"})
 		must.NoError(t, err)
 	})
 	upd := dhvReqVolume("data")

@@ -7,6 +7,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -26,7 +27,7 @@ var (
 	t1 = &structs.Task{
 		Name:   "web",
 		Driver: "exec",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"command": "/bin/date",
 			"args":    "+%s",
 		},
@@ -38,7 +39,7 @@ var (
 	t2 = &structs.Task{
 		Name:   "web2",
 		Driver: "exec",
-		Config: map[string]interface{}{
+		Config: map[string]any{
 			"command": "/bin/date",
 			"args":    "+%s",
 		},
@@ -63,7 +64,7 @@ func TestAllocDir_BuildAlloc(t *testing.T) {
 	}
 
 	// Check that the AllocDir and each of the task directories exist.
-	if _, err := os.Stat(d.AllocDir); os.IsNotExist(err) {
+	if _, err := os.Stat(d.AllocDir); errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Build() didn't create AllocDir %v", d.AllocDir)
 	}
 
@@ -347,6 +348,35 @@ func TestAllocDir_ReadAt_SecretDir(t *testing.T) {
 	require.EqualError(t, err, "Reading secret file prohibited: web/secrets/test_file")
 }
 
+func TestPathWithin(t *testing.T) {
+	ci.Parallel(t)
+
+	sep := string(filepath.Separator)
+	dir := filepath.Join(sep, "alloc", "web", "secrets")
+
+	cases := []struct {
+		name     string
+		path     string
+		foldCase bool
+		want     bool
+	}{
+		{name: "dir itself", path: dir, want: true},
+		{name: "file inside", path: filepath.Join(dir, "vault_token"), want: true},
+		{name: "nested file", path: filepath.Join(dir, "a", "b"), want: true},
+		{name: "sibling sharing the prefix", path: dir + "2", want: false},
+		{name: "file in sibling", path: filepath.Join(dir+"-old", "vault_token"), want: false},
+		{name: "parent", path: filepath.Dir(dir), want: false},
+		{name: "other case, case sensitive", path: filepath.Join(sep, "alloc", "web", "SECRETS", "vault_token"), want: false},
+		{name: "other case, case folded", path: filepath.Join(sep, "alloc", "web", "SECRETS", "vault_token"), foldCase: true, want: true},
+		{name: "sibling, case folded", path: filepath.Join(sep, "alloc", "web", "SECRETS2"), foldCase: true, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, pathWithin(tc.path, dir, tc.foldCase))
+		})
+	}
+}
+
 func TestAllocDir_SplitPath(t *testing.T) {
 	ci.Parallel(t)
 
@@ -505,7 +535,7 @@ func TestAllocDir_SkipAllocDir(t *testing.T) {
 
 	// Assert other directory *was* embedded
 	embeddedOtherDir := filepath.Join(clientAllocDir, "test", "testtask", "etc")
-	if _, err := os.Stat(embeddedOtherDir); os.IsNotExist(err) {
+	if _, err := os.Stat(embeddedOtherDir); errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("expected other directory to exist at: %q", embeddedOtherDir)
 	}
 
@@ -516,7 +546,7 @@ func TestAllocDir_SkipAllocDir(t *testing.T) {
 		t.Logf("somehow you managed to embed the chroot without causing infinite recursion!")
 		t.Fatalf("expected chroot to not exist at: %q", embeddedChroot)
 	}
-	if !os.IsNotExist(err) {
+	if !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("expected chroot to not exist but error is: %v", err)
 	}
 }

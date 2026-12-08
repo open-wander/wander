@@ -21,7 +21,7 @@ func TestOperatorSnapshotInspect_Works(t *testing.T) {
 	snapPath := generateSnapshotFile(t, nil)
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorSnapshotInspectCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorSnapshotInspectCommand{Ui: ui}
 
 	code := cmd.Run([]string{snapPath})
 	require.Zero(t, code)
@@ -51,7 +51,7 @@ func TestOperatorSnapshotInspect_HandlesFailure(t *testing.T) {
 
 	t.Run("not found", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &OperatorSnapshotInspectCommand{Meta: Meta{Ui: ui}}
+		cmd := &OperatorSnapshotInspectCommand{Ui: ui}
 
 		code := cmd.Run([]string{filepath.Join(tmpDir, "foo")})
 		require.NotZero(t, code)
@@ -60,7 +60,7 @@ func TestOperatorSnapshotInspect_HandlesFailure(t *testing.T) {
 
 	t.Run("invalid file", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &OperatorSnapshotInspectCommand{Meta: Meta{Ui: ui}}
+		cmd := &OperatorSnapshotInspectCommand{Ui: ui}
 
 		code := cmd.Run([]string{filepath.Join(tmpDir, "invalid.snap")})
 		require.NotZero(t, code)
@@ -87,7 +87,7 @@ func generateSnapshotFile(t *testing.T, prepare func(srv *agent.TestAgent, clien
 	}
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorSnapshotSaveCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorSnapshotSaveCommand{Ui: ui}
 
 	dest := filepath.Join(tmpDir, "backup.snap")
 	code := cmd.Run([]string{

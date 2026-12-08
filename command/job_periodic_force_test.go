@@ -28,7 +28,7 @@ func TestJobPeriodicForceCommand_Implements(t *testing.T) {
 func TestJobPeriodicForceCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobPeriodicForceCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobPeriodicForceCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -50,7 +50,7 @@ func TestJobPeriodicForceCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobPeriodicForceCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobPeriodicForceCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job, not periodic
 	state := srv.Agent.Server().State()
@@ -105,7 +105,7 @@ func TestJobPeriodicForceCommand_NonPeriodicJob(t *testing.T) {
 	j := testJob("job_not_periodic")
 
 	ui := cli.NewMockUi()
-	cmd := &JobPeriodicForceCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobPeriodicForceCommand{Ui: ui, flagAddress: url}
 
 	resp, _, err := client.Jobs().Register(j, nil)
 	require.NoError(t, err)
@@ -142,13 +142,13 @@ func TestJobPeriodicForceCommand_SuccessfulPeriodicForceDetach(t *testing.T) {
 	j := testJob("job1_is_periodic")
 	j.Periodic = &api.PeriodicConfig{
 		SpecType:        pointer.Of(api.PeriodicSpecCron),
-		Spec:            pointer.Of("*/15 * * * * *"),
-		ProhibitOverlap: pointer.Of(true),
-		TimeZone:        pointer.Of("Europe/Minsk"),
+		Spec:            new("*/15 * * * * *"),
+		ProhibitOverlap: new(true),
+		TimeZone:        new("Europe/Minsk"),
 	}
 
 	ui := cli.NewMockUi()
-	cmd := &JobPeriodicForceCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobPeriodicForceCommand{Ui: ui, flagAddress: url}
 
 	_, _, err := client.Jobs().Register(j, nil)
 	require.NoError(t, err)
@@ -184,13 +184,13 @@ func TestJobPeriodicForceCommand_SuccessfulPeriodicForce(t *testing.T) {
 	j := testJob("job2_is_periodic")
 	j.Periodic = &api.PeriodicConfig{
 		SpecType:        pointer.Of(api.PeriodicSpecCron),
-		Spec:            pointer.Of("*/15 * * * * *"),
-		ProhibitOverlap: pointer.Of(true),
-		TimeZone:        pointer.Of("Europe/Minsk"),
+		Spec:            new("*/15 * * * * *"),
+		ProhibitOverlap: new(true),
+		TimeZone:        new("Europe/Minsk"),
 	}
 
 	ui := cli.NewMockUi()
-	cmd := &JobPeriodicForceCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobPeriodicForceCommand{Ui: ui, flagAddress: url}
 
 	_, _, err := client.Jobs().Register(j, nil)
 	require.NoError(t, err)
@@ -225,20 +225,20 @@ func TestJobPeriodicForceCommand_SuccessfulIfJobIDEqualsPrefix(t *testing.T) {
 	j1 := testJob("periodic-prefix")
 	j1.Periodic = &api.PeriodicConfig{
 		SpecType:        pointer.Of(api.PeriodicSpecCron),
-		Spec:            pointer.Of("*/15 * * * * *"),
-		ProhibitOverlap: pointer.Of(true),
-		TimeZone:        pointer.Of("Europe/Minsk"),
+		Spec:            new("*/15 * * * * *"),
+		ProhibitOverlap: new(true),
+		TimeZone:        new("Europe/Minsk"),
 	}
 	j2 := testJob("periodic-prefix-another-job")
 	j2.Periodic = &api.PeriodicConfig{
 		SpecType:        pointer.Of(api.PeriodicSpecCron),
-		Spec:            pointer.Of("*/15 * * * * *"),
-		ProhibitOverlap: pointer.Of(true),
-		TimeZone:        pointer.Of("Europe/Minsk"),
+		Spec:            new("*/15 * * * * *"),
+		ProhibitOverlap: new(true),
+		TimeZone:        new("Europe/Minsk"),
 	}
 
 	ui := cli.NewMockUi()
-	cmd := &JobPeriodicForceCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobPeriodicForceCommand{Ui: ui, flagAddress: url}
 
 	_, _, err := client.Jobs().Register(j1, nil)
 	require.NoError(t, err)
@@ -267,7 +267,7 @@ func TestJobPeriodicForceCommand_ACL(t *testing.T) {
 	job := testJob(jobID)
 	job.Periodic = &api.PeriodicConfig{
 		SpecType: pointer.Of(api.PeriodicSpecCron),
-		Spec:     pointer.Of("*/15 * * * * *"),
+		Spec:     new("*/15 * * * * *"),
 	}
 
 	rootTokenOpts := &api.WriteOptions{
@@ -347,7 +347,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobPeriodicForceCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobPeriodicForceCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

@@ -148,12 +148,6 @@ type Config struct {
 	// these values for acceptable safe alternatives.
 	CipherSuites []uint16
 
-	// PreferServerCipherSuites controls whether the server selects the
-	// client's most preferred ciphersuite, or the server's most preferred
-	// ciphersuite. If true then the server's preference, as expressed in
-	// the order of elements in CipherSuites, is used.
-	PreferServerCipherSuites bool
-
 	// MinVersion contains the minimum SSL/TLS version that is accepted.
 	MinVersion uint16
 }
@@ -170,16 +164,15 @@ func NewTLSConfiguration(newConf *config.TLSConfig, verifyIncoming, verifyOutgoi
 	}
 
 	return &Config{
-		VerifyIncoming:           verifyIncoming,
-		VerifyOutgoing:           verifyOutgoing,
-		VerifyServerHostname:     newConf.VerifyServerHostname,
-		CAFile:                   newConf.CAFile,
-		CertFile:                 newConf.CertFile,
-		KeyFile:                  newConf.KeyFile,
-		KeyLoader:                newConf.GetKeyLoader(),
-		CipherSuites:             ciphers,
-		MinVersion:               minVersion,
-		PreferServerCipherSuites: newConf.TLSPreferServerCipherSuites,
+		VerifyIncoming:       verifyIncoming,
+		VerifyOutgoing:       verifyOutgoing,
+		VerifyServerHostname: newConf.VerifyServerHostname,
+		CAFile:               newConf.CAFile,
+		CertFile:             newConf.CertFile,
+		KeyFile:              newConf.KeyFile,
+		KeyLoader:            newConf.GetKeyLoader(),
+		CipherSuites:         ciphers,
+		MinVersion:           minVersion,
 	}, nil
 }
 
@@ -237,11 +230,10 @@ func (c *Config) OutgoingTLSConfig() (*tls.Config, error) {
 	}
 	// Create the tlsConfig
 	tlsConfig := &tls.Config{
-		RootCAs:                  x509.NewCertPool(),
-		InsecureSkipVerify:       true, // #nosec G402 -- WrapTLSClient performs explicit CA-chain verification without DNS-name verification.
-		CipherSuites:             c.CipherSuites,
-		MinVersion:               c.MinVersion,
-		PreferServerCipherSuites: c.PreferServerCipherSuites,
+		RootCAs:            x509.NewCertPool(),
+		InsecureSkipVerify: true, // #nosec G402 -- WrapTLSClient performs explicit CA-chain verification without DNS-name verification.
+		CipherSuites:       c.CipherSuites,
+		MinVersion:         c.MinVersion,
 	}
 	if c.VerifyServerHostname {
 		tlsConfig.InsecureSkipVerify = false
@@ -355,11 +347,10 @@ func WrapTLSClient(conn net.Conn, tlsConfig *tls.Config) (net.Conn, error) {
 func (c *Config) IncomingTLSConfig() (*tls.Config, error) {
 	// Create the tlsConfig
 	tlsConfig := &tls.Config{
-		ClientCAs:                x509.NewCertPool(),
-		ClientAuth:               tls.NoClientCert,
-		CipherSuites:             c.CipherSuites,
-		MinVersion:               c.MinVersion,
-		PreferServerCipherSuites: c.PreferServerCipherSuites, // #nosec G402 -- PreferServerCipherSuites is the operator TLS config option tls_prefer_server_cipher_suites; Go ignores it since 1.18
+		ClientCAs:    x509.NewCertPool(),
+		ClientAuth:   tls.NoClientCert,
+		CipherSuites: c.CipherSuites,
+		MinVersion:   c.MinVersion,
 	}
 
 	// Parse the CA cert if any

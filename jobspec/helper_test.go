@@ -7,6 +7,8 @@ package jobspec
 // added here to avoid jobspec depending on any other package
 
 // intToPtr returns the pointer to an int
+//
+//go:fix inline
 func intToPtr(i int) *int {
-	return &i
+	return new(i)
 }

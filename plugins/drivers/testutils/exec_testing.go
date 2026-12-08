@@ -5,8 +5,10 @@ package testutils
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"reflect"
 	"regexp"
@@ -40,8 +42,8 @@ var ExecTaskStreamingBasicCases = []struct {
 	Command  string
 	Tty      bool
 	Stdin    string
-	Stdout   interface{}
-	Stderr   interface{}
+	Stdout   any
+	Stderr   any
 	ExitCode int
 }{
 	{
@@ -180,7 +182,7 @@ func TestExecFSIsolation(t *testing.T, driver *DriverHarness, taskID string) {
 			require.Equal(t, text, strings.TrimSpace(string(b)))
 		} else {
 			require.Error(t, err)
-			require.True(t, os.IsNotExist(err))
+			require.True(t, errors.Is(err, fs.ErrNotExist))
 		}
 
 		// read should succeed from task again

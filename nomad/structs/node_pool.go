@@ -5,13 +5,12 @@ package structs
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"sort"
 
 	"github.com/hashicorp/go-multierror"
-	"github.com/open-wander/wander/helper/pointer"
 	"golang.org/x/crypto/blake2b"
-	"golang.org/x/exp/maps"
 )
 
 const (
@@ -205,7 +204,7 @@ func (n *NodePoolSchedulerConfiguration) Copy() *NodePoolSchedulerConfiguration 
 	*nc = *n
 
 	if n.MemoryOversubscriptionEnabled != nil {
-		nc.MemoryOversubscriptionEnabled = pointer.Of(*n.MemoryOversubscriptionEnabled)
+		nc.MemoryOversubscriptionEnabled = new(*n.MemoryOversubscriptionEnabled)
 	}
 
 	return nc

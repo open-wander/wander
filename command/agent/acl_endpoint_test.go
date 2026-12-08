@@ -30,11 +30,9 @@ func TestHTTP_ACLPolicyList(t *testing.T) {
 		p2 := mock.ACLPolicy()
 		p3 := mock.ACLPolicy()
 		args := structs.ACLPolicyUpsertRequest{
-			Policies: []*structs.ACLPolicy{p1, p2, p3},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Policies:  []*structs.ACLPolicy{p1, p2, p3},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.GenericResponse
 		if err := s.Agent.RPC("ACL.UpsertPolicies", &args, &resp); err != nil {
@@ -79,11 +77,9 @@ func TestHTTP_ACLPolicyQuery(t *testing.T) {
 	httpACLTest(t, nil, func(s *TestAgent) {
 		p1 := mock.ACLPolicy()
 		args := structs.ACLPolicyUpsertRequest{
-			Policies: []*structs.ACLPolicy{p1},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Policies:  []*structs.ACLPolicy{p1},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.GenericResponse
 		if err := s.Agent.RPC("ACL.UpsertPolicies", &args, &resp); err != nil {
@@ -178,11 +174,9 @@ func TestHTTP_ACLPolicyDelete(t *testing.T) {
 	httpACLTest(t, nil, func(s *TestAgent) {
 		p1 := mock.ACLPolicy()
 		args := structs.ACLPolicyUpsertRequest{
-			Policies: []*structs.ACLPolicy{p1},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Policies:  []*structs.ACLPolicy{p1},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.GenericResponse
 		if err := s.Agent.RPC("ACL.UpsertPolicies", &args, &resp); err != nil {
@@ -300,11 +294,9 @@ func TestHTTP_ACLTokenList(t *testing.T) {
 		p3 := mock.ACLToken()
 		p3.AccessorID = ""
 		args := structs.ACLTokenUpsertRequest{
-			Tokens: []*structs.ACLToken{p1, p2, p3},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Tokens:    []*structs.ACLToken{p1, p2, p3},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.ACLTokenUpsertResponse
 		if err := s.Agent.RPC("ACL.UpsertTokens", &args, &resp); err != nil {
@@ -350,11 +342,9 @@ func TestHTTP_ACLTokenQuery(t *testing.T) {
 		p1 := mock.ACLToken()
 		p1.AccessorID = ""
 		args := structs.ACLTokenUpsertRequest{
-			Tokens: []*structs.ACLToken{p1},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Tokens:    []*structs.ACLToken{p1},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.ACLTokenUpsertResponse
 		if err := s.Agent.RPC("ACL.UpsertTokens", &args, &resp); err != nil {
@@ -399,11 +389,9 @@ func TestHTTP_ACLTokenSelf(t *testing.T) {
 		p1 := mock.ACLToken()
 		p1.AccessorID = ""
 		args := structs.ACLTokenUpsertRequest{
-			Tokens: []*structs.ACLToken{p1},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Tokens:    []*structs.ACLToken{p1},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.ACLTokenUpsertResponse
 		if err := s.Agent.RPC("ACL.UpsertTokens", &args, &resp); err != nil {
@@ -524,11 +512,9 @@ func TestHTTP_ACLTokenDelete(t *testing.T) {
 		p1 := mock.ACLToken()
 		p1.AccessorID = ""
 		args := structs.ACLTokenUpsertRequest{
-			Tokens: []*structs.ACLToken{p1},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Tokens:    []*structs.ACLToken{p1},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.ACLTokenUpsertResponse
 		if err := s.Agent.RPC("ACL.UpsertTokens", &args, &resp); err != nil {
@@ -571,11 +557,9 @@ func TestHTTP_OneTimeToken(t *testing.T) {
 		p1 := mock.ACLToken()
 		p1.AccessorID = ""
 		args := structs.ACLTokenUpsertRequest{
-			Tokens: []*structs.ACLToken{p1},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: s.RootToken.SecretID,
-			},
+			Tokens:    []*structs.ACLToken{p1},
+			Region:    "global",
+			AuthToken: s.RootToken.SecretID,
 		}
 		var resp structs.ACLTokenUpsertResponse
 		err := s.Agent.RPC("ACL.UpsertTokens", &args, &resp)
@@ -1734,9 +1718,7 @@ func TestHTTPServer_ACLOIDCAuthURLRequest(t *testing.T) {
 					AuthMethodName: mockedAuthMethod.Name,
 					RedirectURI:    mockedAuthMethod.Config.AllowedRedirectURIs[0],
 					ClientNonce:    "fpSPuaodKevKfDU3IeXa",
-					WriteRequest: structs.WriteRequest{
-						Region: "global",
-					},
+					Region:         "global",
 				}
 
 				// Build the HTTP request.
@@ -1824,7 +1806,7 @@ func TestHTTPServer_ACLOIDCCompleteAuthRequest(t *testing.T) {
 				oidcTestProvider.SetExpectedAuthCode("codeABC")
 				oidcTestProvider.SetCustomAudience("mock")
 				oidcTestProvider.SetExpectedState("st_someweirdstateid")
-				oidcTestProvider.SetCustomClaims(map[string]interface{}{
+				oidcTestProvider.SetCustomClaims(map[string]any{
 					"azp":                            "mock",
 					"http://nomad.internal/policies": []string{"engineering"},
 					"http://nomad.internal/roles":    []string{"engineering"},
@@ -1837,9 +1819,7 @@ func TestHTTPServer_ACLOIDCCompleteAuthRequest(t *testing.T) {
 					State:          "st_someweirdstateid",
 					Code:           "codeABC",
 					RedirectURI:    mockedAuthMethod.Config.AllowedRedirectURIs[0],
-					WriteRequest: structs.WriteRequest{
-						Region: "global",
-					},
+					Region:         "global",
 				}
 
 				// Build the HTTP request.
@@ -1969,9 +1949,7 @@ func TestHTTPServer_ACLLoginRequest(t *testing.T) {
 				requestBody := structs.ACLLoginRequest{
 					AuthMethodName: mockedAuthMethod.Name,
 					LoginToken:     token,
-					WriteRequest: structs.WriteRequest{
-						Region: "global",
-					},
+					Region:         "global",
 				}
 
 				// Build the HTTP request.

@@ -9,7 +9,6 @@ import (
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client/config"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -34,7 +33,7 @@ func TestNodeMeta_ACL(t *testing.T) {
 	applyReq := &structs.NodeMetaApplyRequest{
 		NodeID: c1.NodeID(),
 		Meta: map[string]*string{
-			"foo": pointer.Of("bar"),
+			"foo": new("bar"),
 		},
 	}
 
@@ -86,13 +85,13 @@ func TestNodeMeta_Validation(t *testing.T) {
 	must.ErrorContains(t, err, "missing required Meta")
 
 	// empty keys are prohibited
-	applyReq.Meta[""] = pointer.Of("bad")
+	applyReq.Meta[""] = new("bad")
 	err = c1.ClientRPC("NodeMeta.Apply", applyReq, &resp)
 	must.ErrorContains(t, err, "empty")
 
 	// * is prohibited in keys
 	delete(applyReq.Meta, "")
-	applyReq.Meta["*"] = pointer.Of("bad")
+	applyReq.Meta["*"] = new("bad")
 	err = c1.ClientRPC("NodeMeta.Apply", applyReq, &resp)
 	must.ErrorContains(t, err, "*")
 }
@@ -114,7 +113,7 @@ func TestNodeMeta_unset(t *testing.T) {
 	applyReq := &structs.NodeMetaApplyRequest{
 		NodeID: c1.NodeID(),
 		Meta: map[string]*string{
-			"dynamic_meta": pointer.Of("true"),
+			"dynamic_meta": new("true"),
 		},
 	}
 	var resp structs.NodeMetaResponse

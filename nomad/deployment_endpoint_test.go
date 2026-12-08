@@ -11,7 +11,6 @@ import (
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -42,10 +41,8 @@ func TestDeploymentEndpoint_GetDeployment(t *testing.T) {
 	// Lookup the deployments
 	get := &structs.DeploymentSpecificRequest{
 		DeploymentID: d.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:       "global",
+		Namespace:    structs.DefaultNamespace,
 	}
 	var resp structs.SingleDeploymentResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Deployment.GetDeployment", get, &resp), "RPC")
@@ -80,10 +77,8 @@ func TestDeploymentEndpoint_GetDeployment_ACL(t *testing.T) {
 	// Lookup the deployments without a token and expect failure
 	get := &structs.DeploymentSpecificRequest{
 		DeploymentID: d.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:       "global",
+		Namespace:    structs.DefaultNamespace,
 	}
 	var resp structs.SingleDeploymentResponse
 	assert.NotNil(msgpackrpc.CallWithCodec(codec, "Deployment.GetDeployment", get, &resp), "RPC")
@@ -140,12 +135,10 @@ func TestDeploymentEndpoint_GetDeployment_Blocking(t *testing.T) {
 
 	// Lookup the deployments
 	get := &structs.DeploymentSpecificRequest{
-		DeploymentID: d2.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     structs.DefaultNamespace,
-			MinQueryIndex: 150,
-		},
+		DeploymentID:  d2.ID,
+		Region:        "global",
+		Namespace:     structs.DefaultNamespace,
+		MinQueryIndex: 150,
 	}
 	start := time.Now()
 	var resp structs.SingleDeploymentResponse
@@ -180,7 +173,7 @@ func TestDeploymentEndpoint_Fail(t *testing.T) {
 	// Mark the deployment as failed
 	req := &structs.DeploymentFailRequest{
 		DeploymentID: d.ID,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region:       "global",
 	}
 
 	// Fetch the response
@@ -236,7 +229,7 @@ func TestDeploymentEndpoint_Fail_ACL(t *testing.T) {
 	// Mark the deployment as failed
 	req := &structs.DeploymentFailRequest{
 		DeploymentID: d.ID,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region:       "global",
 	}
 
 	// Try with no token and expect permission denied
@@ -325,7 +318,7 @@ func TestDeploymentEndpoint_Fail_Rollback(t *testing.T) {
 	// Mark the deployment as failed
 	req := &structs.DeploymentFailRequest{
 		DeploymentID: d.ID,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region:       "global",
 	}
 
 	// Fetch the response
@@ -385,7 +378,7 @@ func TestDeploymentEndpoint_Pause(t *testing.T) {
 	req := &structs.DeploymentPauseRequest{
 		DeploymentID: d.ID,
 		Pause:        true,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region:       "global",
 	}
 
 	// Fetch the response
@@ -434,7 +427,7 @@ func TestDeploymentEndpoint_Pause_ACL(t *testing.T) {
 	req := &structs.DeploymentPauseRequest{
 		DeploymentID: d.ID,
 		Pause:        true,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region:       "global",
 	}
 
 	// Try with no token and expect permission denied
@@ -496,7 +489,7 @@ func TestDeploymentEndpoint_Promote(t *testing.T) {
 	d.TaskGroups[a.TaskGroup].PlacedCanaries = []string{a.ID}
 	a.DeploymentID = d.ID
 	a.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 
 	state := s1.fsm.State()
@@ -508,7 +501,7 @@ func TestDeploymentEndpoint_Promote(t *testing.T) {
 	req := &structs.DeploymentPromoteRequest{
 		DeploymentID: d.ID,
 		All:          true,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region:       "global",
 	}
 
 	// Fetch the response
@@ -561,7 +554,7 @@ func TestDeploymentEndpoint_Promote_ACL(t *testing.T) {
 	d.TaskGroups[a.TaskGroup].PlacedCanaries = []string{a.ID}
 	a.DeploymentID = d.ID
 	a.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 
 	state := s1.fsm.State()
@@ -579,7 +572,7 @@ func TestDeploymentEndpoint_Promote_ACL(t *testing.T) {
 	req := &structs.DeploymentPromoteRequest{
 		DeploymentID: d.ID,
 		All:          true,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Region:       "global",
 	}
 
 	// Try with no token and expect permission denied
@@ -659,7 +652,7 @@ func TestDeploymentEndpoint_SetAllocHealth(t *testing.T) {
 	req := &structs.DeploymentAllocHealthRequest{
 		DeploymentID:         d.ID,
 		HealthyAllocationIDs: []string{a.ID},
-		WriteRequest:         structs.WriteRequest{Region: "global"},
+		Region:               "global",
 	}
 
 	// Fetch the response
@@ -733,7 +726,7 @@ func TestDeploymentEndpoint_SetAllocHealth_ACL(t *testing.T) {
 	req := &structs.DeploymentAllocHealthRequest{
 		DeploymentID:         d.ID,
 		HealthyAllocationIDs: []string{a.ID},
-		WriteRequest:         structs.WriteRequest{Region: "global"},
+		Region:               "global",
 	}
 
 	// Try with no token and expect permission denied
@@ -833,7 +826,7 @@ func TestDeploymentEndpoint_SetAllocHealth_Rollback(t *testing.T) {
 	req := &structs.DeploymentAllocHealthRequest{
 		DeploymentID:           d.ID,
 		UnhealthyAllocationIDs: []string{a.ID},
-		WriteRequest:           structs.WriteRequest{Region: "global"},
+		Region:                 "global",
 	}
 
 	// Fetch the response
@@ -922,7 +915,7 @@ func TestDeploymentEndpoint_SetAllocHealth_NoRollback(t *testing.T) {
 	req := &structs.DeploymentAllocHealthRequest{
 		DeploymentID:           d.ID,
 		UnhealthyAllocationIDs: []string{a.ID},
-		WriteRequest:           structs.WriteRequest{Region: "global"},
+		Region:                 "global",
 	}
 
 	// Fetch the response
@@ -987,10 +980,8 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 
 	// Lookup the deployments
 	get := &structs.DeploymentListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	var resp structs.DeploymentListResponse
 	must.Nil(t, msgpackrpc.CallWithCodec(codec, "Deployment.List", get, &resp), must.Sprint("RPC"))
@@ -1000,11 +991,9 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 
 	// Lookup the deploys by prefix
 	get = &structs.DeploymentListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-			Prefix:    d.ID[:4],
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
+		Prefix:    d.ID[:4],
 	}
 
 	var resp2 structs.DeploymentListResponse
@@ -1025,10 +1014,8 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 
 	// Lookup the deployments with wildcard namespace
 	get = &structs.DeploymentListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.AllNamespacesSentinel,
-		},
+		Region:    "global",
+		Namespace: structs.AllNamespacesSentinel,
 	}
 	must.Nil(t, msgpackrpc.CallWithCodec(codec, "Deployment.List", get, &resp), must.Sprint("RPC"))
 	must.Eq(t, resp.Index, 1003, must.Sprint("Wrong Index"))
@@ -1037,11 +1024,9 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 	// Lookup a deployment with wildcard namespace and prefix
 	var resp3 structs.DeploymentListResponse
 	get = &structs.DeploymentListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Prefix:    d.ID[:4],
-			Namespace: structs.AllNamespacesSentinel,
-		},
+		Region:    "global",
+		Prefix:    d.ID[:4],
+		Namespace: structs.AllNamespacesSentinel,
 	}
 
 	must.Nil(t, msgpackrpc.CallWithCodec(codec, "Deployment.List", get, &resp3), must.Sprint("RPC"))
@@ -1052,11 +1037,9 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 	// Lookup the other deployments with wildcard namespace and prefix
 	var resp4 structs.DeploymentListResponse
 	get = &structs.DeploymentListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Prefix:    d2.ID[:4],
-			Namespace: structs.AllNamespacesSentinel,
-		},
+		Region:    "global",
+		Prefix:    d2.ID[:4],
+		Namespace: structs.AllNamespacesSentinel,
 	}
 
 	must.Nil(t, msgpackrpc.CallWithCodec(codec, "Deployment.List", get, &resp4), must.Sprint("RPC"))
@@ -1103,10 +1086,8 @@ func TestDeploymentEndpoint_List_order(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		// Lookup the deployments in chronological order (oldest first)
 		get := &structs.DeploymentListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-			},
+			Region:    "global",
+			Namespace: "*",
 		}
 
 		var resp structs.DeploymentListResponse
@@ -1129,11 +1110,9 @@ func TestDeploymentEndpoint_List_order(t *testing.T) {
 	t.Run("reverse", func(t *testing.T) {
 		// Lookup the deployments in reverse chronological order (newest first)
 		get := &structs.DeploymentListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-				Reverse:   true,
-			},
+			Region:    "global",
+			Namespace: "*",
+			Reverse:   true,
 		}
 
 		var resp structs.DeploymentListResponse
@@ -1235,12 +1214,10 @@ func TestDeploymentEndpoint_List_ACL(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			get := &structs.EvalListRequest{
-				QueryOptions: structs.QueryOptions{
-					AuthToken: tc.token,
-					Region:    "global",
-					Namespace: tc.namespace,
-					Prefix:    tc.prefix,
-				},
+				AuthToken: tc.token,
+				Region:    "global",
+				Namespace: tc.namespace,
+				Prefix:    tc.prefix,
 			}
 
 			var resp structs.DeploymentListResponse
@@ -1284,11 +1261,9 @@ func TestDeploymentEndpoint_List_Blocking(t *testing.T) {
 	})
 
 	req := &structs.DeploymentListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     structs.DefaultNamespace,
-			MinQueryIndex: 1,
-		},
+		Region:        "global",
+		Namespace:     structs.DefaultNamespace,
+		MinQueryIndex: 1,
 	}
 	start := time.Now()
 	var resp structs.DeploymentListResponse
@@ -1520,14 +1495,12 @@ func TestDeploymentEndpoint_List_Pagination(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.DeploymentListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.namespace,
-					Prefix:    tc.prefix,
-					Filter:    tc.filter,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-				},
+				Region:    "global",
+				Namespace: tc.namespace,
+				Prefix:    tc.prefix,
+				Filter:    tc.filter,
+				PerPage:   tc.pageSize,
+				NextToken: tc.nextToken,
 			}
 			req.AuthToken = aclToken
 			var resp structs.DeploymentListResponse
@@ -1576,10 +1549,8 @@ func TestDeploymentEndpoint_Allocations(t *testing.T) {
 	// Lookup the allocations
 	get := &structs.DeploymentSpecificRequest{
 		DeploymentID: d.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:       "global",
+		Namespace:    structs.DefaultNamespace,
 	}
 	var resp structs.AllocListResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Deployment.Allocations", get, &resp), "RPC")
@@ -1619,10 +1590,8 @@ func TestDeploymentEndpoint_Allocations_ACL(t *testing.T) {
 
 	get := &structs.DeploymentSpecificRequest{
 		DeploymentID: d.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:       "global",
+		Namespace:    structs.DefaultNamespace,
 	}
 
 	// Try with no token and expect permission denied
@@ -1691,12 +1660,10 @@ func TestDeploymentEndpoint_Allocations_Blocking(t *testing.T) {
 	})
 
 	req := &structs.DeploymentSpecificRequest{
-		DeploymentID: d.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     structs.DefaultNamespace,
-			MinQueryIndex: 1,
-		},
+		DeploymentID:  d.ID,
+		Region:        "global",
+		Namespace:     structs.DefaultNamespace,
+		MinQueryIndex: 1,
 	}
 	start := time.Now()
 	var resp structs.AllocListResponse
@@ -1746,8 +1713,8 @@ func TestDeploymentEndpoint_Reap(t *testing.T) {
 
 	// Reap the eval
 	get := &structs.DeploymentDeleteRequest{
-		Deployments:  []string{d1.ID},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Deployments: []string{d1.ID},
+		Region:      "global",
 	}
 	var resp structs.GenericResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Deployment.Reap", get, &resp), "RPC")

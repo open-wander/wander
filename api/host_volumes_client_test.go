@@ -190,10 +190,10 @@ func TestHostVolumes_ConcurrentCalls(t *testing.T) {
 func TestHostVolumes_MethodSet(t *testing.T) {
 	testutil.Parallel(t)
 
-	typ := reflect.TypeOf(&HostVolumes{})
+	typ := reflect.TypeFor[*HostVolumes]()
 	var got []string
-	for i := range typ.NumMethod() {
-		got = append(got, typ.Method(i).Name)
+	for method := range typ.Methods() {
+		got = append(got, method.Name)
 	}
 	slices.Sort(got)
 	must.Eq(t, []string{

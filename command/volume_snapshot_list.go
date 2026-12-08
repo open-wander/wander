@@ -152,13 +152,11 @@ func (c *VolumeSnapshotListCommand) Run(args []string) int {
 	}
 
 	req := &api.CSISnapshotListRequest{
-		PluginID: pluginID,
-		Secrets:  secrets,
-		QueryOptions: api.QueryOptions{
-			PerPage:   int32(perPage), // #nosec G115 -- page size from a CLI flag; a value above 2^31-1 is not a realistic page size
-			NextToken: pageToken,
-			Params:    map[string]string{},
-		},
+		PluginID:  pluginID,
+		Secrets:   secrets,
+		PerPage:   int32(perPage), // #nosec G115 -- page size from a CLI flag; a value above 2^31-1 is not a realistic page size
+		NextToken: pageToken,
+		Params:    map[string]string{},
 	}
 
 	resp, _, err := client.CSIVolumes().ListSnapshotsOpts(req)

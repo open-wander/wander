@@ -6,6 +6,7 @@ package scheduler
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -13,7 +14,6 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -21,7 +21,6 @@ import (
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/exp/slices"
 )
 
 func TestServiceSched_JobRegister(t *testing.T) {
@@ -30,7 +29,7 @@ func TestServiceSched_JobRegister(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -100,7 +99,7 @@ func TestServiceSched_JobRegister(t *testing.T) {
 	allocNames := helper.ConvertSlice(out,
 		func(alloc *structs.Allocation) string { return alloc.Name })
 	expectAllocNames := []string{}
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		expectAllocNames = append(expectAllocNames, fmt.Sprintf("%s.web[%d]", job.ID, i))
 	}
 	must.SliceContainsAll(t, expectAllocNames, allocNames)
@@ -130,7 +129,7 @@ func TestServiceSched_JobRegister_StickyAllocs(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -300,7 +299,7 @@ func TestServiceSched_JobRegister_DistinctHosts(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -384,7 +383,7 @@ func TestServiceSched_JobRegister_DistinctProperty(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		node := mock.Node()
 		rack := "rack2"
 		if i < 5 {
@@ -483,7 +482,7 @@ func TestServiceSched_JobRegister_DistinctProperty_TaskGroup(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		node := mock.Node()
 		node.Meta["ssd"] = "true"
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -576,7 +575,7 @@ func TestServiceSched_JobRegister_DistinctProperty_TaskGroup_Incr(t *testing.T) 
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		assert.Nil(h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node), "UpsertNode")
@@ -584,7 +583,7 @@ func TestServiceSched_JobRegister_DistinctProperty_TaskGroup_Incr(t *testing.T) 
 
 	// Create some allocations
 	var allocs []*structs.Allocation
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -650,7 +649,7 @@ func TestServiceSched_Spread(t *testing.T) {
 	start := uint8(100)
 	step := uint8(10)
 
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		name := fmt.Sprintf("%d%% in dc1", start)
 		t.Run(name, func(t *testing.T) {
 			h := NewHarness(t)
@@ -678,7 +677,7 @@ func TestServiceSched_Spread(t *testing.T) {
 			// Create some nodes, half in dc2
 			var nodes []*structs.Node
 			nodeMap := make(map[string]*structs.Node)
-			for i := 0; i < 10; i++ {
+			for i := range 10 {
 				node := mock.Node()
 				if i%2 == 0 {
 					node.Datacenter = "dc2"
@@ -753,14 +752,14 @@ func TestServiceSched_JobRegister_Datacenter_Downgrade(t *testing.T) {
 	// Create 5 nodes in each datacenter.
 	// Use two loops so nodes are separated by datacenter.
 	nodes := []*structs.Node{}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		node := mock.Node()
 		node.Name = fmt.Sprintf("node-dc1-%d", i)
 		node.Datacenter = "dc1"
 		nodes = append(nodes, node)
 		must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		node := mock.Node()
 		node.Name = fmt.Sprintf("node-dc2-%d", i)
 		node.Datacenter = "dc2"
@@ -789,13 +788,13 @@ func TestServiceSched_JobRegister_Datacenter_Downgrade(t *testing.T) {
 	// Create allocs for this job version with one being a canary and another
 	// marked as failed.
 	allocs := []*structs.Allocation{}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		alloc := mock.Alloc()
 		alloc.Job = job1
 		alloc.JobID = job1.ID
 		alloc.NodeID = nodes[i].ID
 		alloc.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy:     pointer.Of(true),
+			Healthy:     new(true),
 			Timestamp:   time.Now(),
 			Canary:      false,
 			ModifyIndex: h.NextIndex(),
@@ -887,14 +886,14 @@ func TestServiceSched_JobRegister_NodePool_Downgrade(t *testing.T) {
 	// Create 5 nodes in each node pool.
 	// Use two loops so nodes are separated by node pool.
 	nodes := []*structs.Node{}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		node := mock.Node()
 		node.Name = fmt.Sprintf("node-binpack-%d", i)
 		node.NodePool = poolBinpack.Name
 		nodes = append(nodes, node)
 		must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		node := mock.Node()
 		node.Name = fmt.Sprintf("node-spread-%d", i)
 		node.NodePool = poolSpread.Name
@@ -923,13 +922,13 @@ func TestServiceSched_JobRegister_NodePool_Downgrade(t *testing.T) {
 	// Create allocs for this job version with one being a canary and another
 	// marked as failed.
 	allocs := []*structs.Allocation{}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		alloc := mock.Alloc()
 		alloc.Job = job1
 		alloc.JobID = job1.ID
 		alloc.NodeID = nodes[i].ID
 		alloc.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy:     pointer.Of(true),
+			Healthy:     new(true),
 			Timestamp:   time.Now(),
 			Canary:      false,
 			ModifyIndex: h.NextIndex(),
@@ -1005,7 +1004,7 @@ func TestServiceSched_EvenSpread(t *testing.T) {
 	// Create some nodes, half in dc2
 	var nodes []*structs.Node
 	nodeMap := make(map[string]*structs.Node)
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		node := mock.Node()
 		if i%2 == 0 {
 			node.Datacenter = "dc2"
@@ -1067,7 +1066,7 @@ func TestServiceSched_JobRegister_Annotate(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -1148,7 +1147,7 @@ func TestServiceSched_JobRegister_CountZero(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -1536,7 +1535,7 @@ func TestServiceSched_JobRegister_SchedulerAlgorithm(t *testing.T) {
 
 				// Create two test nodes. Use two to prevent flakiness due to
 				// the scheduler shuffling nodes.
-				for i := 0; i < 2; i++ {
+				for range 2 {
 					node := mock.Node()
 					node.NodePool = tc.nodePool
 					must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -1793,7 +1792,7 @@ func TestServiceSched_EvaluateBlockedEval_Finished(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -1881,7 +1880,7 @@ func TestServiceSched_JobModify(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -1892,7 +1891,7 @@ func TestServiceSched_JobModify(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -1904,7 +1903,7 @@ func TestServiceSched_JobModify(t *testing.T) {
 
 	// Add a few terminal status allocations, these should be ignored
 	var terminal []*structs.Allocation
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -1986,7 +1985,7 @@ func TestServiceSched_JobModify_ExistingDuplicateAllocIndex(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		must.NoError(t, testHarness.State.UpsertNode(structs.MsgTypeTestSetup, testHarness.NextIndex(), node))
@@ -1999,7 +1998,7 @@ func TestServiceSched_JobModify_ExistingDuplicateAllocIndex(t *testing.T) {
 	// Generate some allocations which will represent our pre-existing
 	// allocations. These have aggressive duplicate names.
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = mockJob
 		alloc.JobID = mockJob.ID
@@ -2063,7 +2062,7 @@ func TestServiceSched_JobModify_ProposedDuplicateAllocIndex(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		must.NoError(t, testHarness.State.UpsertNode(structs.MsgTypeTestSetup, testHarness.NextIndex(), node))
@@ -2081,7 +2080,7 @@ func TestServiceSched_JobModify_ProposedDuplicateAllocIndex(t *testing.T) {
 	// Generate some allocations which will represent our pre-existing
 	// allocations.
 	var allocs []*structs.Allocation
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		alloc := mock.MinAlloc()
 		alloc.Namespace = structs.DefaultNamespace
 		alloc.Job = mockJob
@@ -2195,7 +2194,7 @@ func TestServiceSched_JobModify_ExistingDuplicateAllocIndexNonDestructive(t *tes
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		must.NoError(t, testHarness.State.UpsertNode(structs.MsgTypeTestSetup, testHarness.NextIndex(), node))
@@ -2212,7 +2211,7 @@ func TestServiceSched_JobModify_ExistingDuplicateAllocIndexNonDestructive(t *tes
 		allocs   []*structs.Allocation
 		allocIDs []string
 	)
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.MinAlloc()
 		alloc.Namespace = structs.DefaultNamespace
 		alloc.Job = mockJob
@@ -2301,7 +2300,7 @@ func TestServiceSched_JobModify_Datacenters(t *testing.T) {
 	require.NoError(h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -2461,7 +2460,7 @@ func TestServiceSched_JobModify_CountZero(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -2472,7 +2471,7 @@ func TestServiceSched_JobModify_CountZero(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -2484,7 +2483,7 @@ func TestServiceSched_JobModify_CountZero(t *testing.T) {
 
 	// Add a few terminal status allocations, these should be ignored
 	var terminal []*structs.Allocation
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -2563,7 +2562,7 @@ func TestServiceSched_JobModify_Rolling(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -2574,7 +2573,7 @@ func TestServiceSched_JobModify_Rolling(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -2793,7 +2792,7 @@ func TestServiceSched_JobModify_Canaries(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -2804,7 +2803,7 @@ func TestServiceSched_JobModify_Canaries(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -2919,7 +2918,7 @@ func TestServiceSched_JobModify_InPlace(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -2948,13 +2947,13 @@ func TestServiceSched_JobModify_InPlace(t *testing.T) {
 
 	// Create allocs that are part of the old deployment
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.AllocForNode(nodes[i])
 		alloc.Job = job
 		alloc.JobID = job.ID
 		alloc.Name = fmt.Sprintf("my-job.web[%d]", i)
 		alloc.DeploymentID = d.ID
-		alloc.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: pointer.Of(true)}
+		alloc.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: new(true)}
 		alloc.AllocatedResources.Tasks[taskName].Devices = []*structs.AllocatedDeviceResource{&adr}
 		alloc.AllocatedResources.Shared = asr
 		allocs = append(allocs, alloc)
@@ -3150,7 +3149,7 @@ func TestServiceSched_JobModify_DistinctProperty(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		node := mock.Node()
 		node.Meta["rack"] = fmt.Sprintf("rack%d", i)
 		nodes = append(nodes, node)
@@ -3174,7 +3173,7 @@ func TestServiceSched_JobModify_DistinctProperty(t *testing.T) {
 
 	// Place 4 of 10
 	var allocs []*structs.Allocation
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		alloc := mock.Alloc()
 		alloc.Job = oldJob
 		alloc.JobID = job.ID
@@ -3265,7 +3264,7 @@ func TestServiceSched_JobModify_NodeReschedulePenalty(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -3287,7 +3286,7 @@ func TestServiceSched_JobModify_NodeReschedulePenalty(t *testing.T) {
 	require.NoError(h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -3395,7 +3394,7 @@ func TestServiceSched_JobDeregister_Purged(t *testing.T) {
 	job := mock.Job()
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -3467,7 +3466,7 @@ func TestServiceSched_JobDeregister_Stopped(t *testing.T) {
 	require.NoError(h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -3599,7 +3598,7 @@ func TestServiceSched_NodeDown(t *testing.T) {
 			alloc.ClientStatus = tc.client
 
 			// Mark for migration if necessary
-			alloc.DesiredTransition.Migrate = pointer.Of(tc.migrate)
+			alloc.DesiredTransition.Migrate = new(tc.migrate)
 
 			allocs := []*structs.Allocation{alloc}
 			require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), allocs))
@@ -3824,7 +3823,7 @@ func TestServiceSched_NodeUpdate(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -3836,7 +3835,7 @@ func TestServiceSched_NodeUpdate(t *testing.T) {
 
 	// Mark some allocs as running
 	ws := memdb.NewWatchSet()
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		out, _ := h.State.AllocByID(ws, allocs[i].ID)
 		out.ClientStatus = structs.AllocClientStatusRunning
 		require.NoError(t, h.State.UpdateAllocsFromClient(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{out}))
@@ -3876,7 +3875,7 @@ func TestServiceSched_NodeDrain(t *testing.T) {
 	require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -3886,13 +3885,13 @@ func TestServiceSched_NodeDrain(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
 		alloc.NodeID = node.ID
 		alloc.Name = fmt.Sprintf("my-job.web[%d]", i)
-		alloc.DesiredTransition.Migrate = pointer.Of(true)
+		alloc.DesiredTransition.Migrate = new(true)
 		allocs = append(allocs, alloc)
 	}
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), allocs))
@@ -3964,7 +3963,7 @@ func TestServiceSched_NodeDrain_Down(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -3976,10 +3975,10 @@ func TestServiceSched_NodeDrain_Down(t *testing.T) {
 
 	// Set the desired state of the allocs to stop
 	var stop []*structs.Allocation
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		newAlloc := allocs[i].Copy()
 		newAlloc.ClientStatus = structs.AllocDesiredStatusStop
-		newAlloc.DesiredTransition.Migrate = pointer.Of(true)
+		newAlloc.DesiredTransition.Migrate = new(true)
 		stop = append(stop, newAlloc)
 	}
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), stop))
@@ -4051,7 +4050,7 @@ func TestServiceSched_NodeDrain_Down(t *testing.T) {
 	sort.Strings(lostAllocs)
 
 	var expectedLostAllocs []string
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		expectedLostAllocs = append(expectedLostAllocs, allocs[i].ID)
 	}
 	sort.Strings(expectedLostAllocs)
@@ -4078,13 +4077,13 @@ func TestServiceSched_NodeDrain_Queued_Allocations(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
 		alloc.NodeID = node.ID
 		alloc.Name = fmt.Sprintf("my-job.web[%d]", i)
-		alloc.DesiredTransition.Migrate = pointer.Of(true)
+		alloc.DesiredTransition.Migrate = new(true)
 		allocs = append(allocs, alloc)
 	}
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), allocs))
@@ -4127,7 +4126,7 @@ func TestServiceSched_NodeDrain_TaskHandle(t *testing.T) {
 	require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -4137,13 +4136,13 @@ func TestServiceSched_NodeDrain_TaskHandle(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
 		alloc.NodeID = node.ID
 		alloc.Name = fmt.Sprintf("my-job.web[%d]", i)
-		alloc.DesiredTransition.Migrate = pointer.Of(true)
+		alloc.DesiredTransition.Migrate = new(true)
 		alloc.TaskStates = map[string]*structs.TaskState{
 			"web": {
 				TaskHandle: &structs.TaskHandle{
@@ -4217,7 +4216,7 @@ func TestServiceSched_RetryLimit(t *testing.T) {
 	h.Planner = &RejectPlan{h}
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -4269,7 +4268,7 @@ func TestServiceSched_Reschedule_OnceNow(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -4291,7 +4290,7 @@ func TestServiceSched_Reschedule_OnceNow(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -4383,7 +4382,7 @@ func TestServiceSched_Reschedule_Later(t *testing.T) {
 	require := require.New(t)
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -4406,7 +4405,7 @@ func TestServiceSched_Reschedule_Later(t *testing.T) {
 	require.NoError(h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -4473,7 +4472,7 @@ func TestServiceSched_Reschedule_MultipleNow(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -4495,7 +4494,7 @@ func TestServiceSched_Reschedule_MultipleNow(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		alloc := mock.Alloc()
 		alloc.ClientStatus = structs.AllocClientStatusRunning
 		alloc.Job = job
@@ -4530,7 +4529,7 @@ func TestServiceSched_Reschedule_MultipleNow(t *testing.T) {
 	failedNodeID := allocs[1].NodeID
 
 	assert := assert.New(t)
-	for i := 0; i < maxRestartAttempts; i++ {
+	for range maxRestartAttempts {
 		// Process the evaluation
 		err := h.Process(NewServiceScheduler, eval)
 		require.NoError(t, err)
@@ -4616,7 +4615,7 @@ func TestServiceSched_Reschedule_PruneEvents(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -4634,7 +4633,7 @@ func TestServiceSched_Reschedule_PruneEvents(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -4751,7 +4750,7 @@ func TestDeployment_FailedAllocs_Reschedule(t *testing.T) {
 			require := require.New(t)
 			// Create some nodes
 			var nodes []*structs.Node
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				node := mock.Node()
 				nodes = append(nodes, node)
 				require.NoError(h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -4778,7 +4777,7 @@ func TestDeployment_FailedAllocs_Reschedule(t *testing.T) {
 			require.Nil(h.State.UpsertDeployment(h.NextIndex(), deployment))
 
 			var allocs []*structs.Allocation
-			for i := 0; i < 2; i++ {
+			for i := range 2 {
 				alloc := mock.Alloc()
 				alloc.Job = job
 				alloc.JobID = job.ID
@@ -4792,7 +4791,7 @@ func TestDeployment_FailedAllocs_Reschedule(t *testing.T) {
 			allocs[1].TaskStates = map[string]*structs.TaskState{"web": {State: "start",
 				StartedAt:  time.Now().Add(-12 * time.Hour),
 				FinishedAt: time.Now().Add(-10 * time.Hour)}}
-			allocs[1].DesiredTransition.Reschedule = pointer.Of(true)
+			allocs[1].DesiredTransition.Reschedule = new(true)
 
 			require.Nil(h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), allocs))
 
@@ -5186,7 +5185,7 @@ func TestBatchSched_JobModify_InPlace_Terminal(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -5198,7 +5197,7 @@ func TestBatchSched_JobModify_InPlace_Terminal(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -5240,7 +5239,7 @@ func TestBatchSched_JobModify_Destructive_Terminal(t *testing.T) {
 
 	// Create some nodes
 	var nodes []*structs.Node
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
@@ -5252,7 +5251,7 @@ func TestBatchSched_JobModify_Destructive_Terminal(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -5272,7 +5271,7 @@ func TestBatchSched_JobModify_Destructive_Terminal(t *testing.T) {
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job2))
 
 	allocs = nil
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		alloc := mock.Alloc()
 		alloc.Job = job2
 		alloc.JobID = job2.ID
@@ -5487,7 +5486,7 @@ func TestBatchSched_ScaleDown_SameName(t *testing.T) {
 	}
 	// Create a few running alloc
 	var allocs []*structs.Allocation
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		alloc := mock.AllocForNodeWithoutReservedPort(node)
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -5714,7 +5713,7 @@ func TestGenericSched_ChainedAlloc(t *testing.T) {
 	h := NewHarness(t)
 
 	// Create some nodes
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -5814,7 +5813,7 @@ func TestServiceSched_NodeDrain_Sticky(t *testing.T) {
 	alloc.NodeID = node.ID
 	alloc.Job.TaskGroups[0].Count = 1
 	alloc.Job.TaskGroups[0].EphemeralDisk.Sticky = true
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, alloc.Job))
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
 
@@ -6450,7 +6449,7 @@ func TestServiceSched_Migrate_NonCanary(t *testing.T) {
 	alloc.Name = "my-job.web[0]"
 	alloc.DesiredStatus = structs.AllocDesiredStatusRun
 	alloc.ClientStatus = structs.AllocClientStatusRunning
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
 
 	// Create a mock evaluation
@@ -6518,7 +6517,7 @@ func TestServiceSched_Migrate_CanaryStatus(t *testing.T) {
 	require.NoError(t, h.State.UpsertDeployment(h.NextIndex(), deployment))
 
 	var allocs []*structs.Allocation
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		alloc := mock.AllocForNodeWithoutReservedPort(node1)
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -6851,7 +6850,7 @@ func TestServiceSched_CSIVolumesPerAlloc(t *testing.T) {
 	require := require.New(t)
 
 	// Create some nodes, each running the CSI plugin
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		node := mock.Node()
 		node.CSINodePlugins = map[string]*structs.CSIInfo{
 			"test-plugin": {
@@ -7023,7 +7022,7 @@ func TestServiceSched_CSITopology(t *testing.T) {
 
 	// Create some nodes, each running a CSI plugin with topology for
 	// a different "zone"
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		node := mock.Node()
 		node.Datacenter = zones[i%4]
 		node.CSINodePlugins = map[string]*structs.CSIInfo{
@@ -7138,7 +7137,7 @@ func TestPropagateTaskState(t *testing.T) {
 			prevAlloc: &structs.Allocation{
 				ClientStatus: structs.AllocClientStatusRunning,
 				DesiredTransition: structs.DesiredTransition{
-					Migrate: pointer.Of(true),
+					Migrate: new(true),
 				},
 				TaskStates: map[string]*structs.TaskState{
 					taskName: {
@@ -7166,7 +7165,7 @@ func TestPropagateTaskState(t *testing.T) {
 			prevAlloc: &structs.Allocation{
 				ClientStatus: structs.AllocClientStatusRunning,
 				DesiredTransition: structs.DesiredTransition{
-					Migrate: pointer.Of(true),
+					Migrate: new(true),
 				},
 				TaskStates: map[string]*structs.TaskState{
 					taskName: {},
@@ -7344,7 +7343,7 @@ func initNodeAndAllocs(t *testing.T, h *Harness, allocCount int,
 	require.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
 
 	allocs := make([]*structs.Allocation, allocCount)
-	for i := 0; i < allocCount; i++ {
+	for i := range allocCount {
 		// Alloc for the running group
 		alloc := mock.Alloc()
 		alloc.Job = job

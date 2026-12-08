@@ -110,7 +110,7 @@ func Example_sseManagerMonitoring() {
 
 	// Monitoring handler
 	monitorHandler := func(w http.ResponseWriter, r *http.Request) {
-		stats := map[string]interface{}{
+		stats := map[string]any{
 			"total_connections": sseManager.ConnectionCount(),
 			"total_topics":      sseManager.TopicCount(),
 			"topics":            make(map[string]int),
@@ -141,8 +141,8 @@ func Example_sseManagerLogStreaming() {
 	generateLogs := func(allocID string) {
 		topic := fmt.Sprintf("logs:%s", allocID)
 
-		for i := 0; i < 5; i++ {
-			logEntry := map[string]interface{}{
+		for i := range 5 {
+			logEntry := map[string]any{
 				"timestamp": time.Now().Format(time.RFC3339),
 				"level":     "info",
 				"message":   fmt.Sprintf("Log message %d", i),

@@ -86,9 +86,7 @@ func TestEncrypter_Restore(t *testing.T) {
 	// Verify we have a bootstrap key
 
 	listReq := &structs.KeyringListRootKeyMetaRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var listResp structs.KeyringListRootKeyMetaResponse
 
@@ -100,13 +98,11 @@ func TestEncrypter_Restore(t *testing.T) {
 	// Send a few key rotations to add keys
 
 	rotateReq := &structs.KeyringRotateRootKeyRequest{
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: rootToken.SecretID,
-		},
+		Region:    "global",
+		AuthToken: rootToken.SecretID,
 	}
 	var rotateResp structs.KeyringRotateRootKeyResponse
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		err := msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", rotateReq, &rotateResp)
 		require.NoError(t, err)
 	}
@@ -134,10 +130,8 @@ func TestEncrypter_Restore(t *testing.T) {
 	for _, keyMeta := range listResp.Keys {
 
 		getReq := &structs.KeyringGetRootKeyRequest{
-			KeyID: keyMeta.KeyID,
-			QueryOptions: structs.QueryOptions{
-				Region: "global",
-			},
+			KeyID:  keyMeta.KeyID,
+			Region: "global",
 		}
 		var getResp structs.KeyringGetRootKeyResponse
 		err := msgpackrpc.CallWithCodec(codec, "Keyring.Get", getReq, &getResp)
@@ -194,9 +188,7 @@ func TestEncrypter_KeyringReplication(t *testing.T) {
 	// Verify we have a bootstrap key
 
 	listReq := &structs.KeyringListRootKeyMetaRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var listResp structs.KeyringListRootKeyMetaResponse
 
@@ -236,9 +228,7 @@ func TestEncrypter_KeyringReplication(t *testing.T) {
 	// Assert that key rotations are replicated to followers
 
 	rotateReq := &structs.KeyringRotateRootKeyRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Region: "global",
 	}
 	var rotateResp structs.KeyringRotateRootKeyResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", rotateReq, &rotateResp)
@@ -246,10 +236,8 @@ func TestEncrypter_KeyringReplication(t *testing.T) {
 	keyID2 := rotateResp.Key.KeyID
 
 	getReq := &structs.KeyringGetRootKeyRequest{
-		KeyID: keyID2,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		KeyID:  keyID2,
+		Region: "global",
 	}
 	var getResp structs.KeyringGetRootKeyResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.Get", getReq, &getResp)
@@ -287,8 +275,7 @@ func TestEncrypter_KeyringReplication(t *testing.T) {
 			t.Logf("new leader is %s", srv.config.NodeName)
 		}
 
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
+		ctx := t.Context()
 		t.Logf("replicating on %s", srv.config.NodeName)
 		go srv.keyringReplicator.run(ctx)
 	}

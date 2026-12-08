@@ -244,11 +244,9 @@ func (i *instanceManager) run() {
 	var wg sync.WaitGroup
 
 	// Start the fingerprinter
-	wg.Add(1)
-	go func() {
+	wg.Go(func() {
 		i.fingerprint()
-		wg.Done()
-	}()
+	})
 
 	// Wait for a valid result before starting stats collection
 	select {
@@ -258,11 +256,9 @@ func (i *instanceManager) run() {
 	}
 
 	// Start stats
-	wg.Add(1)
-	go func() {
+	wg.Go(func() {
 		i.collectStats()
-		wg.Done()
-	}()
+	})
 
 	// Do a final cleanup
 DONE:
@@ -495,10 +491,7 @@ START:
 			}
 
 			// Retry with an exponential backoff
-			backoff := (1 << (2 * uint64(attempt))) * statsBackoffBaseline
-			if backoff > statsBackoffLimit {
-				backoff = statsBackoffLimit
-			}
+			backoff := min((1<<(2*uint64(attempt)))*statsBackoffBaseline, statsBackoffLimit)
 			attempt++
 
 			i.logger.Error("stats returned an error", "error", err, "retry", backoff)

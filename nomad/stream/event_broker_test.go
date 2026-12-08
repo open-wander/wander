@@ -5,14 +5,12 @@ package stream
 
 import (
 	"context"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/go-memdb"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -126,7 +124,7 @@ func TestEventBroker_EmptyReqToken_DistinctSubscriptions(t *testing.T) {
 
 	sub1.Unsubscribe()
 
-	require.Equal(t, subscriptionStateOpen, atomic.LoadUint32(&sub2.state))
+	require.Equal(t, subscriptionStateOpen, sub2.state.Load())
 }
 
 func TestEventBroker_handleACLUpdates_TokenDeleted(t *testing.T) {
@@ -896,7 +894,7 @@ func TestEventBroker_handleACLUpdates_tokenExpiry(t *testing.T) {
 			inputToken: &structs.ACLToken{
 				AccessorID:     uuid.Generate(),
 				SecretID:       uuid.Generate(),
-				ExpirationTime: pointer.Of(time.Now().Add(100000 * time.Hour).UTC()),
+				ExpirationTime: new(time.Now().Add(100000 * time.Hour).UTC()),
 				Type:           structs.ACLManagementToken,
 			},
 			shouldExpire: false,
@@ -906,7 +904,7 @@ func TestEventBroker_handleACLUpdates_tokenExpiry(t *testing.T) {
 			inputToken: &structs.ACLToken{
 				AccessorID:     uuid.Generate(),
 				SecretID:       uuid.Generate(),
-				ExpirationTime: pointer.Of(time.Now().Add(100000 * time.Hour).UTC()),
+				ExpirationTime: new(time.Now().Add(100000 * time.Hour).UTC()),
 				Type:           structs.ACLManagementToken,
 			},
 			shouldExpire: true,
@@ -957,7 +955,7 @@ func TestEventBroker_handleACLUpdates_tokenExpiry(t *testing.T) {
 			// If the test states the token should expire, set the expiration
 			// time to a previous time.
 			if tc.shouldExpire {
-				tokenProvider.token.ExpirationTime = pointer.Of(
+				tokenProvider.token.ExpirationTime = new(
 					time.Date(1987, time.April, 13, 8, 3, 0, 0, time.UTC),
 				)
 			}

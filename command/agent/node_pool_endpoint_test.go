@@ -43,7 +43,7 @@ func TestHTTP_NodePool_List(t *testing.T) {
 		must.SliceLen(t, 5, obj.([]*structs.NodePool))
 
 		// Verify response index.
-		gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+		gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 		must.NoError(t, err)
 		must.NonZero(t, gotIndex)
 	})
@@ -79,7 +79,7 @@ func TestHTTP_NodePool_Info(t *testing.T) {
 			)))
 
 			// Verify response index.
-			gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+			gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 			must.NoError(t, err)
 			must.NonZero(t, gotIndex)
 		})
@@ -97,7 +97,7 @@ func TestHTTP_NodePool_Info(t *testing.T) {
 			must.Eq(t, structs.NodePoolAll, obj.(*structs.NodePool).Name)
 
 			// Verify response index.
-			gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+			gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 			must.NoError(t, err)
 			must.NonZero(t, gotIndex)
 		})
@@ -113,7 +113,7 @@ func TestHTTP_NodePool_Info(t *testing.T) {
 			must.ErrorContains(t, err, "not found")
 
 			// Verify response index.
-			gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+			gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 			must.NoError(t, err)
 			must.NonZero(t, gotIndex)
 		})
@@ -135,7 +135,7 @@ func TestHTTP_NodePool_Create(t *testing.T) {
 		must.Nil(t, obj)
 
 		// Verify response index.
-		gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+		gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 		must.NoError(t, err)
 		must.NonZero(t, gotIndex)
 
@@ -183,7 +183,7 @@ func TestHTTP_NodePool_Update(t *testing.T) {
 			must.Nil(t, obj)
 
 			// Verify response index.
-			gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+			gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 			must.NoError(t, err)
 			must.NonZero(t, gotIndex)
 
@@ -227,7 +227,7 @@ func TestHTTP_NodePool_Update(t *testing.T) {
 			must.Nil(t, obj)
 
 			// Verify response index.
-			gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+			gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 			must.NoError(t, err)
 			must.NonZero(t, gotIndex)
 
@@ -330,7 +330,7 @@ func TestHTTP_NodePool_NodesList(t *testing.T) {
 
 			// Split test nodes between default, pool1, and pool2.
 			nodesByPool := make(map[string][]*structs.Node)
-			for i := 0; i < 10; i++ {
+			for i := range 10 {
 				node := mock.Node()
 				switch i % 3 {
 				case 0:
@@ -341,10 +341,8 @@ func TestHTTP_NodePool_NodesList(t *testing.T) {
 					node.NodePool = pool2.Name
 				}
 				nodeRegReq := structs.NodeRegisterRequest{
-					Node: node,
-					WriteRequest: structs.WriteRequest{
-						Region: "global",
-					},
+					Node:   node,
+					Region: "global",
 				}
 				var nodeRegResp structs.NodeUpdateResponse
 				err := s.Agent.RPC("Node.Register", &nodeRegReq, &nodeRegResp)
@@ -409,7 +407,7 @@ func TestHTTP_NodePool_NodesList(t *testing.T) {
 					}
 
 					// Verify response index.
-					gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+					gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 					must.NoError(t, err)
 					must.NonZero(t, gotIndex)
 				})
@@ -430,15 +428,13 @@ func TestHTTP_NodePool_JobsList(t *testing.T) {
 		must.NoError(t, err)
 
 		for _, poolName := range []string{pool1.Name, "default", "all"} {
-			for i := 0; i < 2; i++ {
+			for range 2 {
 				job := mock.MinJob()
 				job.NodePool = poolName
 				jobRegReq := structs.JobRegisterRequest{
-					Job: job,
-					WriteRequest: structs.WriteRequest{
-						Region:    "global",
-						Namespace: structs.DefaultNamespace,
-					},
+					Job:       job,
+					Region:    "global",
+					Namespace: structs.DefaultNamespace,
 				}
 				var jobRegResp structs.JobRegisterResponse
 				must.NoError(t, s.Agent.RPC("Job.Register", &jobRegReq, &jobRegResp))
@@ -456,7 +452,7 @@ func TestHTTP_NodePool_JobsList(t *testing.T) {
 		must.SliceLen(t, 2, obj.([]*structs.JobListStub))
 
 		// Verify response index.
-		gotIndex, err := strconv.ParseUint(respW.HeaderMap.Get("X-Nomad-Index"), 10, 64)
+		gotIndex, err := strconv.ParseUint(respW.Header().Get("X-Nomad-Index"), 10, 64)
 		must.NoError(t, err)
 		must.NonZero(t, gotIndex)
 

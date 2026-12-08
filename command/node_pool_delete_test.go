@@ -33,7 +33,7 @@ func TestNodePoolDeleteCommand_Run(t *testing.T) {
 
 	// Initialize UI and command.
 	ui := cli.NewMockUi()
-	cmd := &NodePoolDeleteCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodePoolDeleteCommand{Ui: ui}
 
 	// Delete test node pool.
 	args := []string{"-address", url, dev1.Name}
@@ -86,7 +86,7 @@ func TestNodePoolDeleteCommand_Run_fail(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Initialize UI and command.
 			ui := cli.NewMockUi()
-			cmd := &NodePoolDeleteCommand{Meta: Meta{Ui: ui}}
+			cmd := &NodePoolDeleteCommand{Ui: ui}
 
 			// Run command.
 			code := cmd.Run(tc.args)

@@ -27,7 +27,7 @@ func TestStatusCommand_Run_JobStatus(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -53,7 +53,7 @@ func TestStatusCommand_Run_JobStatus_MultiMatch(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Create two fake jobs sharing a prefix
 	state := srv.Agent.Server().State()
@@ -82,7 +82,7 @@ func TestStatusCommand_Run_EvalStatus(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake eval
 	state := srv.Agent.Server().State()
@@ -111,7 +111,7 @@ func TestStatusCommand_Run_NodeStatus(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Wait for a node to appear
 	var nodeID string
@@ -148,7 +148,7 @@ func TestStatusCommand_Run_AllocStatus(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake alloc
 	state := srv.Agent.Server().State()
@@ -173,7 +173,7 @@ func TestStatusCommand_Run_DeploymentStatus(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake deployment
 	state := srv.Agent.Server().State()
@@ -199,7 +199,7 @@ func TestStatusCommand_Run_NoPrefix(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -225,7 +225,7 @@ func TestStatusCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -322,7 +322,7 @@ func TestStatusCommand_Run_HostNetwork(t *testing.T) {
 			})
 			defer srv.Shutdown()
 
-			cmd := &StatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+			cmd := &StatusCommand{Ui: ui, flagAddress: url}
 
 			// Wait for a node to appear
 			var nodeID string

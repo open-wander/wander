@@ -6,6 +6,7 @@ package client
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -26,7 +27,6 @@ import (
 	"github.com/open-wander/wander/client/allocdir"
 	sframer "github.com/open-wander/wander/client/lib/streamframer"
 	cstructs "github.com/open-wander/wander/client/structs"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -169,24 +169,24 @@ func (f *FileSystem) stream(conn io.ReadWriteCloser) {
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 
 	if err := decoder.Decode(&req); err != nil {
-		handleStreamResultError(err, pointer.Of(int64(http.StatusInternalServerError)), encoder)
+		handleStreamResultError(err, new(int64(http.StatusInternalServerError)), encoder)
 		return
 	}
 
 	if req.AllocID == "" {
-		handleStreamResultError(allocIDNotPresentErr, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(allocIDNotPresentErr, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 
 	ar, err := f.c.getAllocRunner(req.AllocID)
 	if err != nil {
-		handleStreamResultError(structs.NewErrUnknownAllocation(req.AllocID), pointer.Of(int64(http.StatusNotFound)), encoder)
+		handleStreamResultError(structs.NewErrUnknownAllocation(req.AllocID), new(int64(http.StatusNotFound)), encoder)
 		return
 	}
 	if ar.IsDestroyed() {
 		handleStreamResultError(
 			fmt.Errorf("state for allocation %s not found on client", req.AllocID),
-			pointer.Of(int64(http.StatusNotFound)),
+			new(int64(http.StatusNotFound)),
 			encoder,
 		)
 		return
@@ -195,16 +195,16 @@ func (f *FileSystem) stream(conn io.ReadWriteCloser) {
 
 	// Check read permissions
 	if aclObj, err := f.c.ResolveToken(req.QueryOptions.AuthToken); err != nil {
-		handleStreamResultError(err, pointer.Of(int64(http.StatusForbidden)), encoder)
+		handleStreamResultError(err, new(int64(http.StatusForbidden)), encoder)
 		return
 	} else if aclObj != nil && !aclObj.AllowNsOp(alloc.Namespace, acl.NamespaceCapabilityReadFS) {
-		handleStreamResultError(structs.ErrPermissionDenied, pointer.Of(int64(http.StatusForbidden)), encoder)
+		handleStreamResultError(structs.ErrPermissionDenied, new(int64(http.StatusForbidden)), encoder)
 		return
 	}
 
 	// Validate the arguments
 	if req.Path == "" {
-		handleStreamResultError(pathNotPresentErr, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(pathNotPresentErr, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 	switch req.Origin {
@@ -212,15 +212,15 @@ func (f *FileSystem) stream(conn io.ReadWriteCloser) {
 	case "":
 		req.Origin = "start"
 	default:
-		handleStreamResultError(invalidOrigin, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(invalidOrigin, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 
 	fs, err := f.c.GetAllocFS(req.AllocID)
 	if err != nil {
-		code := pointer.Of(int64(http.StatusInternalServerError))
+		code := new(int64(http.StatusInternalServerError))
 		if structs.IsErrUnknownAllocation(err) {
-			code = pointer.Of(int64(http.StatusNotFound))
+			code = new(int64(http.StatusNotFound))
 		}
 
 		handleStreamResultError(err, code, encoder)
@@ -230,22 +230,19 @@ func (f *FileSystem) stream(conn io.ReadWriteCloser) {
 	// Calculate the offset
 	fileInfo, err := fs.Stat(req.Path)
 	if err != nil {
-		handleStreamResultError(err, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(err, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 	if fileInfo.IsDir {
 		handleStreamResultError(
 			fmt.Errorf("file %q is a directory", req.Path),
-			pointer.Of(int64(http.StatusBadRequest)), encoder)
+			new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 
 	// If offsetting from the end subtract from the size
 	if req.Origin == "end" {
-		req.Offset = fileInfo.Size - req.Offset
-		if req.Offset < 0 {
-			req.Offset = 0
-		}
+		req.Offset = max(fileInfo.Size-req.Offset, 0)
 	}
 
 	frames := make(chan *sframer.StreamFrame, streamFramesBuffer)
@@ -338,7 +335,7 @@ OUTER:
 	}
 
 	if streamErr != nil {
-		handleStreamResultError(streamErr, pointer.Of(int64(http.StatusInternalServerError)), encoder)
+		handleStreamResultError(streamErr, new(int64(http.StatusInternalServerError)), encoder)
 		return
 	}
 }
@@ -354,24 +351,24 @@ func (f *FileSystem) logs(conn io.ReadWriteCloser) {
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 
 	if err := decoder.Decode(&req); err != nil {
-		handleStreamResultError(err, pointer.Of(int64(http.StatusInternalServerError)), encoder)
+		handleStreamResultError(err, new(int64(http.StatusInternalServerError)), encoder)
 		return
 	}
 
 	if req.AllocID == "" {
-		handleStreamResultError(allocIDNotPresentErr, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(allocIDNotPresentErr, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 
 	ar, err := f.c.getAllocRunner(req.AllocID)
 	if err != nil {
-		handleStreamResultError(structs.NewErrUnknownAllocation(req.AllocID), pointer.Of(int64(http.StatusNotFound)), encoder)
+		handleStreamResultError(structs.NewErrUnknownAllocation(req.AllocID), new(int64(http.StatusNotFound)), encoder)
 		return
 	}
 	if ar.IsDestroyed() {
 		handleStreamResultError(
 			fmt.Errorf("state for allocation %s not found on client", req.AllocID),
-			pointer.Of(int64(http.StatusNotFound)),
+			new(int64(http.StatusNotFound)),
 			encoder,
 		)
 		return
@@ -393,13 +390,13 @@ func (f *FileSystem) logs(conn io.ReadWriteCloser) {
 
 	// Validate the arguments
 	if req.Task == "" {
-		handleStreamResultError(taskNotPresentErr, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(taskNotPresentErr, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 	switch req.LogType {
 	case "stdout", "stderr":
 	default:
-		handleStreamResultError(logTypeNotPresentErr, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(logTypeNotPresentErr, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 	switch req.Origin {
@@ -407,15 +404,15 @@ func (f *FileSystem) logs(conn io.ReadWriteCloser) {
 	case "":
 		req.Origin = "start"
 	default:
-		handleStreamResultError(invalidOrigin, pointer.Of(int64(http.StatusBadRequest)), encoder)
+		handleStreamResultError(invalidOrigin, new(int64(http.StatusBadRequest)), encoder)
 		return
 	}
 
 	fs, err := f.c.GetAllocFS(req.AllocID)
 	if err != nil {
-		code := pointer.Of(int64(http.StatusInternalServerError))
+		code := new(int64(http.StatusInternalServerError))
 		if structs.IsErrUnknownAllocation(err) {
-			code = pointer.Of(int64(http.StatusNotFound))
+			code = new(int64(http.StatusNotFound))
 		}
 
 		handleStreamResultError(err, code, encoder)
@@ -424,9 +421,9 @@ func (f *FileSystem) logs(conn io.ReadWriteCloser) {
 
 	allocState, err := f.c.GetAllocState(req.AllocID)
 	if err != nil {
-		code := pointer.Of(int64(http.StatusInternalServerError))
+		code := new(int64(http.StatusInternalServerError))
 		if structs.IsErrUnknownAllocation(err) {
-			code = pointer.Of(int64(http.StatusNotFound))
+			code = new(int64(http.StatusNotFound))
 		}
 
 		handleStreamResultError(err, code, encoder)
@@ -438,7 +435,7 @@ func (f *FileSystem) logs(conn io.ReadWriteCloser) {
 	if taskState == nil {
 		handleStreamResultError(
 			fmt.Errorf("unknown task name %q", req.Task),
-			pointer.Of(int64(http.StatusBadRequest)),
+			new(int64(http.StatusBadRequest)),
 			encoder)
 		return
 	}
@@ -446,7 +443,7 @@ func (f *FileSystem) logs(conn io.ReadWriteCloser) {
 	if taskState.StartedAt.IsZero() {
 		handleStreamResultError(
 			fmt.Errorf("task %q not started yet. No logs available", req.Task),
-			pointer.Of(int64(http.StatusNotFound)),
+			new(int64(http.StatusNotFound)),
 			encoder)
 		return
 	}
@@ -623,7 +620,7 @@ func (f *FileSystem) logsImpl(ctx context.Context, follow, plain bool, offset in
 		if err != nil {
 			// Check if there was an error where the file does not exist. That means
 			// it got rotated out from under us.
-			if os.IsNotExist(err) {
+			if errors.Is(err, os.ErrNotExist) {
 				continue
 			}
 

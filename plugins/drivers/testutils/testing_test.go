@@ -84,9 +84,7 @@ func TestBaseDriver_Fingerprint(t *testing.T) {
 	require.NoError(err)
 
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		select {
 		case f := <-ch:
 			require.Exactly(f, fingerprints[0])
@@ -99,7 +97,7 @@ func TestBaseDriver_Fingerprint(t *testing.T) {
 		case <-time.After(1 * time.Second):
 			require.Fail("did not receive fingerprint[1]")
 		}
-	}()
+	})
 	require.False(complete.Load().(bool))
 	wg.Wait()
 	require.True(complete.Load().(bool))

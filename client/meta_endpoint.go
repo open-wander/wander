@@ -4,12 +4,12 @@
 package client
 
 import (
+	"maps"
 	"net/http"
 	"time"
 
 	"github.com/armon/go-metrics"
 	"github.com/open-wander/wander/nomad/structs"
-	"golang.org/x/exp/maps"
 )
 
 type NodeMeta struct {

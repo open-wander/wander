@@ -155,7 +155,7 @@ func TestRawExecDriver_StartWaitStop(t *testing.T) {
 		Name: "test",
 	}
 
-	taskConfig := map[string]interface{}{}
+	taskConfig := map[string]any{}
 	taskConfig["command"] = testtask.Path()
 	taskConfig["args"] = []string{"sleep", "100s"}
 
@@ -222,7 +222,7 @@ func TestRawExecDriver_DestroyKillsAll(t *testing.T) {
 	cleanup := harness.MkAllocDir(task, true)
 	defer cleanup()
 
-	taskConfig := map[string]interface{}{}
+	taskConfig := map[string]any{}
 	taskConfig["command"] = "/bin/sh"
 	taskConfig["args"] = []string{"-c", fmt.Sprintf(`sleep 3600 & echo "SLEEP_PID=$!"`)}
 

@@ -11,7 +11,6 @@ import (
 
 	consul "github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-secure-stdlib/listenerutil"
-	"github.com/open-wander/wander/helper/pointer"
 )
 
 // ConsulConfig contains the configuration information necessary to
@@ -149,17 +148,17 @@ func DefaultConsulConfig() *ConsulConfig {
 		ServerRPCCheckName:   "Nomad Server RPC Check",
 		ClientServiceName:    "nomad-client",
 		ClientHTTPCheckName:  "Nomad Client HTTP Check",
-		AutoAdvertise:        pointer.Of(true),
-		ChecksUseAdvertise:   pointer.Of(false),
-		ServerAutoJoin:       pointer.Of(true),
-		ClientAutoJoin:       pointer.Of(true),
-		AllowUnauthenticated: pointer.Of(true),
+		AutoAdvertise:        new(true),
+		ChecksUseAdvertise:   new(false),
+		ServerAutoJoin:       new(true),
+		ClientAutoJoin:       new(true),
+		AllowUnauthenticated: new(true),
 		Timeout:              5 * time.Second,
 
 		// From Consul api package defaults
 		Addr:      def.Address,
-		EnableSSL: pointer.Of(def.Scheme == "https"),
-		VerifySSL: pointer.Of(!def.TLSConfig.InsecureSkipVerify),
+		EnableSSL: new(def.Scheme == "https"),
+		VerifySSL: new(!def.TLSConfig.InsecureSkipVerify),
 		CAFile:    def.TLSConfig.CAFile,
 		Namespace: def.Namespace,
 	}
@@ -198,7 +197,7 @@ func (c *ConsulConfig) Merge(b *ConsulConfig) *ConsulConfig {
 	}
 	result.Tags = append(result.Tags, b.Tags...)
 	if b.AutoAdvertise != nil {
-		result.AutoAdvertise = pointer.Of(*b.AutoAdvertise)
+		result.AutoAdvertise = new(*b.AutoAdvertise)
 	}
 	if b.Addr != "" {
 		result.Addr = b.Addr
@@ -219,13 +218,13 @@ func (c *ConsulConfig) Merge(b *ConsulConfig) *ConsulConfig {
 		result.Auth = b.Auth
 	}
 	if b.EnableSSL != nil {
-		result.EnableSSL = pointer.Of(*b.EnableSSL)
+		result.EnableSSL = new(*b.EnableSSL)
 	}
 	if b.VerifySSL != nil {
-		result.VerifySSL = pointer.Of(*b.VerifySSL)
+		result.VerifySSL = new(*b.VerifySSL)
 	}
 	if b.ShareSSL != nil {
-		result.ShareSSL = pointer.Of(*b.ShareSSL)
+		result.ShareSSL = new(*b.ShareSSL)
 	}
 	if b.GRPCCAFile != "" {
 		result.GRPCCAFile = b.GRPCCAFile
@@ -240,16 +239,16 @@ func (c *ConsulConfig) Merge(b *ConsulConfig) *ConsulConfig {
 		result.KeyFile = b.KeyFile
 	}
 	if b.ServerAutoJoin != nil {
-		result.ServerAutoJoin = pointer.Of(*b.ServerAutoJoin)
+		result.ServerAutoJoin = new(*b.ServerAutoJoin)
 	}
 	if b.ClientAutoJoin != nil {
-		result.ClientAutoJoin = pointer.Of(*b.ClientAutoJoin)
+		result.ClientAutoJoin = new(*b.ClientAutoJoin)
 	}
 	if b.ChecksUseAdvertise != nil {
-		result.ChecksUseAdvertise = pointer.Of(*b.ChecksUseAdvertise)
+		result.ChecksUseAdvertise = new(*b.ChecksUseAdvertise)
 	}
 	if b.AllowUnauthenticated != nil {
-		result.AllowUnauthenticated = pointer.Of(*b.AllowUnauthenticated)
+		result.AllowUnauthenticated = new(*b.AllowUnauthenticated)
 	}
 	if b.Namespace != "" {
 		result.Namespace = b.Namespace
@@ -330,28 +329,28 @@ func (c *ConsulConfig) Copy() *ConsulConfig {
 
 	// Copy the bools
 	if nc.AutoAdvertise != nil {
-		nc.AutoAdvertise = pointer.Of(*nc.AutoAdvertise)
+		nc.AutoAdvertise = new(*nc.AutoAdvertise)
 	}
 	if nc.ChecksUseAdvertise != nil {
-		nc.ChecksUseAdvertise = pointer.Of(*nc.ChecksUseAdvertise)
+		nc.ChecksUseAdvertise = new(*nc.ChecksUseAdvertise)
 	}
 	if nc.EnableSSL != nil {
-		nc.EnableSSL = pointer.Of(*nc.EnableSSL)
+		nc.EnableSSL = new(*nc.EnableSSL)
 	}
 	if nc.VerifySSL != nil {
-		nc.VerifySSL = pointer.Of(*nc.VerifySSL)
+		nc.VerifySSL = new(*nc.VerifySSL)
 	}
 	if nc.ShareSSL != nil {
-		nc.ShareSSL = pointer.Of(*nc.ShareSSL)
+		nc.ShareSSL = new(*nc.ShareSSL)
 	}
 	if nc.ServerAutoJoin != nil {
-		nc.ServerAutoJoin = pointer.Of(*nc.ServerAutoJoin)
+		nc.ServerAutoJoin = new(*nc.ServerAutoJoin)
 	}
 	if nc.ClientAutoJoin != nil {
-		nc.ClientAutoJoin = pointer.Of(*nc.ClientAutoJoin)
+		nc.ClientAutoJoin = new(*nc.ClientAutoJoin)
 	}
 	if nc.AllowUnauthenticated != nil {
-		nc.AllowUnauthenticated = pointer.Of(*nc.AllowUnauthenticated)
+		nc.AllowUnauthenticated = new(*nc.AllowUnauthenticated)
 	}
 
 	return nc

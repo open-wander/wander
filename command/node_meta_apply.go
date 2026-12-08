@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/posener/complete"
 )
 
@@ -123,7 +122,7 @@ func parseMapFromArgs(args []string) map[string]*string {
 		case 0:
 			// Nothing to do
 		case 1:
-			m[kv[0]] = pointer.Of("")
+			m[kv[0]] = new("")
 		default:
 			m[kv[0]] = &kv[1]
 		}
@@ -134,7 +133,7 @@ func parseMapFromArgs(args []string) map[string]*string {
 // applyNodeMetaUnset parses a comma separated list of keys to set as nil in
 // node metadata. The empty string key is ignored as its invalid to set.
 func applyNodeMetaUnset(m map[string]*string, unset string) {
-	for _, k := range strings.Split(unset, ",") {
+	for k := range strings.SplitSeq(unset, ",") {
 		if k != "" {
 			m[k] = nil
 		}

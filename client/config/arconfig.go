@@ -33,7 +33,7 @@ type AllocRunnerFactory func(*AllocRunnerConfig) (arinterfaces.AllocRunner, erro
 
 // RPCer is the interface needed by hooks to make RPC calls.
 type RPCer interface {
-	RPC(method string, args interface{}, reply interface{}) error
+	RPC(method string, args any, reply any) error
 }
 
 // RenewIdentitiesFn asks the servers to re-sign named identity tokens for tasks

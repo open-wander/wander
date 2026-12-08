@@ -12,7 +12,6 @@ import (
 	"github.com/shoenig/test/wait"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/state"
@@ -28,9 +27,7 @@ func TestNodeDrainWatcher_AddNodes(t *testing.T) {
 	// Create two nodes, one draining and one not draining
 	n1, n2 := mock.Node(), mock.Node()
 	n2.DrainStrategy = &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: time.Hour,
-		},
+		Deadline:      time.Hour,
 		ForceDeadline: time.Now().Add(time.Hour),
 	}
 
@@ -44,7 +41,7 @@ func TestNodeDrainWatcher_AddNodes(t *testing.T) {
 	alloc1.Job = job
 	alloc1.TaskGroup = job.TaskGroups[0].Name
 	alloc1.NodeID = n1.ID
-	alloc1.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: pointer.Of(true)}
+	alloc1.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: new(true)}
 	alloc2 := alloc1.Copy()
 	alloc2.ID = uuid.Generate()
 	alloc2.NodeID = n2.ID
@@ -162,7 +159,7 @@ func TestNodeDrainWatcher_Update_IsDone(t *testing.T) {
 	// Create a draining node
 	n := mock.Node()
 	strategy := &structs.DrainStrategy{
-		DrainSpec:     structs.DrainSpec{Deadline: time.Hour},
+		Deadline:      time.Hour,
 		ForceDeadline: time.Now().Add(time.Hour),
 	}
 	n.DrainStrategy = strategy
@@ -216,7 +213,7 @@ func testNodeDrainWatcherSetup(
 	// Create draining nodes, each with its own alloc for the job running on that node
 	node := mock.Node()
 	node.DrainStrategy = &structs.DrainStrategy{
-		DrainSpec:     structs.DrainSpec{Deadline: time.Hour},
+		Deadline:      time.Hour,
 		ForceDeadline: time.Now().Add(time.Hour),
 	}
 
@@ -225,7 +222,7 @@ func testNodeDrainWatcherSetup(
 	alloc.Job = job
 	alloc.TaskGroup = job.TaskGroups[0].Name
 	alloc.NodeID = node.ID
-	alloc.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: pointer.Of(true)}
+	alloc.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: new(true)}
 	index++
 	must.NoError(t, store.UpsertAllocs(
 		structs.MsgTypeTestSetup, index, []*structs.Allocation{alloc}))

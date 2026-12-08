@@ -22,7 +22,7 @@ func TestOperatorAutopilotGetConfigCommand(t *testing.T) {
 	defer s.Shutdown()
 
 	ui := cli.NewMockUi()
-	c := &OperatorAutopilotGetCommand{Meta: Meta{Ui: ui}}
+	c := &OperatorAutopilotGetCommand{Ui: ui}
 	args := []string{"-address=" + addr}
 
 	code := c.Run(args)

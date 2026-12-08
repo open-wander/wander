@@ -18,16 +18,14 @@ func TestHTTP_ScalingPoliciesList(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
 	httpTest(t, nil, func(s *TestAgent) {
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			// Create the job
 			job, _ := mock.JobWithScalingPolicy()
 
 			args := structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
 			}
 			var resp structs.JobRegisterResponse
 			require.NoError(s.Agent.RPC("Job.Register", &args, &resp))
@@ -59,16 +57,14 @@ func TestHTTP_ScalingPoliciesList_Filter(t *testing.T) {
 	ci.Parallel(t)
 	httpTest(t, nil, func(s *TestAgent) {
 		var job *structs.Job
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			// Create the job
 			job, _ = mock.JobWithScalingPolicy()
 
 			args := structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
 			}
 			var resp structs.JobRegisterResponse
 			require.NoError(s.Agent.RPC("Job.Register", &args, &resp))
@@ -109,11 +105,9 @@ func TestHTTP_ScalingPolicyGet(t *testing.T) {
 		// Create the job
 		job, p := mock.JobWithScalingPolicy()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		err := s.Agent.RPC("Job.Register", &args, &resp)

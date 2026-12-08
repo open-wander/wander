@@ -8,6 +8,7 @@ package hostvolume
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -85,7 +86,7 @@ func readDump(t *testing.T, path string) (args []string, env map[string]string) 
 	b, err := os.ReadFile(path)
 	must.NoError(t, err)
 	env = map[string]string{}
-	for _, line := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSuffix(string(b), "\n"), "\n") {
 		if a, ok := strings.CutPrefix(line, "arg="); ok {
 			args = append(args, a)
 			continue
@@ -455,7 +456,7 @@ func TestOps_Canceled(t *testing.T) {
 		_, err := e.ops.Create(ctx, c, baseReq())
 		asOpError(t, err, OperationCreate, ReasonCanceled)
 		_, serr := os.Stat(started)
-		must.True(t, os.IsNotExist(serr))
+		must.True(t, errors.Is(serr, fs.ErrNotExist))
 		must.Eq(t, 0, e.ops.locks.len())
 	})
 }
@@ -510,7 +511,7 @@ func TestOps_Delete(t *testing.T) {
 			must.NoError(t, e.ops.Delete(context.Background(), c, baseReq(), dir))
 		}
 		_, err := os.Stat(dir)
-		must.True(t, os.IsNotExist(err))
+		must.True(t, errors.Is(err, fs.ErrNotExist))
 		must.Eq(t, 0, e.ops.locks.len())
 	})
 }
@@ -696,7 +697,7 @@ func TestOps_InvalidInputRunsNothing(t *testing.T) {
 			asOpError(t, e.ops.Delete(context.Background(), c, req, "/srv/v"), OperationDelete, tc.reason)
 
 			_, serr := os.Stat(marker)
-			must.True(t, os.IsNotExist(serr), must.Sprint("plugin ran"))
+			must.True(t, errors.Is(serr, fs.ErrNotExist), must.Sprint("plugin ran"))
 			must.Eq(t, 0, e.ops.locks.len())
 		})
 	}
@@ -712,7 +713,7 @@ func TestOps_InvalidInputRunsNothing(t *testing.T) {
 		_, err = e.ops.Create(context.Background(), Candidate{ID: "a b", Path: p}, baseReq())
 		asOpError(t, err, OperationCreate, ReasonInvalidInput)
 		_, serr := os.Stat(marker)
-		must.True(t, os.IsNotExist(serr))
+		must.True(t, errors.Is(serr, fs.ErrNotExist))
 	})
 
 	t.Run("created path for delete", func(t *testing.T) {
@@ -724,7 +725,7 @@ func TestOps_InvalidInputRunsNothing(t *testing.T) {
 			asOpError(t, err, OperationDelete, ReasonInvalidInput)
 		}
 		_, serr := os.Stat(marker)
-		must.True(t, os.IsNotExist(serr))
+		must.True(t, errors.Is(serr, fs.ErrNotExist))
 	})
 }
 
@@ -807,14 +808,12 @@ printf '{"path":"/srv/%s"}\n' "$DHV_VOLUME_ID"`)
 	}
 	spawn := func(e opEnv, c Candidate, id string, wg *sync.WaitGroup) chan outcome {
 		ch := make(chan outcome, 1)
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			req := baseReq()
 			req.VolumeID = id
 			res, err := e.ops.Create(context.Background(), c, req)
 			ch <- outcome{res, err}
-		}()
+		})
 		return ch
 	}
 
@@ -851,7 +850,7 @@ printf '{"path":"/srv/%s"}\n' "$DHV_VOLUME_ID"`)
 		_, _ = f.WriteString("go\n")
 		must.NoError(t, (<-r2).err)
 		_, err := os.Stat(filepath.Join(e.volumes, "overlap"))
-		must.True(t, os.IsNotExist(err), must.Sprint("plugins overlapped"))
+		must.True(t, errors.Is(err, fs.ErrNotExist), must.Sprint("plugins overlapped"))
 		must.Eq(t, 0, e.ops.locks.len())
 	})
 

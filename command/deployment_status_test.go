@@ -43,7 +43,7 @@ func TestDeploymentStatusCommand_Implements(t *testing.T) {
 func TestDeploymentStatusCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &DeploymentStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &DeploymentStatusCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -83,7 +83,7 @@ func TestDeploymentStatusCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &DeploymentStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &DeploymentStatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake deployment
 	state := srv.Agent.Server().State()

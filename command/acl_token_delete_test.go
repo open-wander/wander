@@ -31,7 +31,7 @@ func TestACLTokenDeleteCommand_ViaEnvVariable(t *testing.T) {
 	must.NotNil(t, token)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLTokenDeleteCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLTokenDeleteCommand{Ui: ui, flagAddress: url}
 	state := srv.Agent.Server().State()
 
 	// Create a valid token

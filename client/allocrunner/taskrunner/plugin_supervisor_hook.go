@@ -5,7 +5,9 @@ package taskrunner
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -153,11 +155,11 @@ func (h *csiPluginSupervisorHook) Prestart(ctx context.Context,
 
 	// Create the mount directory that the container will access if it doesn't
 	// already exist. Default to only nomad user access.
-	if err := os.MkdirAll(h.mountPoint, 0700); err != nil && !os.IsExist(err) {
+	if err := os.MkdirAll(h.mountPoint, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("failed to create mount point: %v", err)
 	}
 
-	if err := os.MkdirAll(h.socketMountPoint, 0700); err != nil && !os.IsExist(err) {
+	if err := os.MkdirAll(h.socketMountPoint, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return fmt.Errorf("failed to create socket mount point: %v", err)
 	}
 

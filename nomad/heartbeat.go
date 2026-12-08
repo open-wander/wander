@@ -162,9 +162,7 @@ func (h *nodeHeartbeater) invalidateHeartbeat(id string) {
 		NodeID:    id,
 		Status:    structs.NodeStatusDown,
 		NodeEvent: structs.NewNodeEvent().SetSubsystem(structs.NodeEventSubsystemCluster).SetMessage(NodeHeartbeatEventMissed),
-		WriteRequest: structs.WriteRequest{
-			Region: h.srv.config.Region,
-		},
+		Region:    h.srv.config.Region,
 	}
 
 	if canDisconnect && hasPendingReconnects {

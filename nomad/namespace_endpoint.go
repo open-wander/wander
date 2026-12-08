@@ -5,6 +5,7 @@ package nomad
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -99,10 +100,8 @@ func (n *Namespace) DeleteNamespaces(args *structs.NamespaceDeleteRequest, reply
 		return fmt.Errorf("must specify at least one namespace to delete")
 	}
 
-	for _, ns := range args.Namespaces {
-		if ns == structs.DefaultNamespace {
-			return fmt.Errorf("can not delete default namespace")
-		}
+	if slices.Contains(args.Namespaces, structs.DefaultNamespace) {
+		return fmt.Errorf("can not delete default namespace")
 	}
 
 	// Check that the deleting namespaces do not have non-terminal jobs in both
@@ -198,12 +197,10 @@ func (n *Namespace) namespaceTerminalLocally(namespace string) (bool, error) {
 // jobs in the given region .
 func (n *Namespace) namespaceTerminalInRegion(authToken, namespace, region string) (bool, error) {
 	req := &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     region,
-			Namespace:  namespace,
-			AllowStale: false,
-			AuthToken:  authToken,
-		},
+		Region:     region,
+		Namespace:  namespace,
+		AllowStale: false,
+		AuthToken:  authToken,
 	}
 
 	var resp structs.JobListResponse

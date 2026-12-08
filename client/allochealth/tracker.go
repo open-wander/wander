@@ -6,6 +6,7 @@ package allochealth
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +19,6 @@ import (
 	"github.com/open-wander/wander/client/taskenv"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/structs"
-	"golang.org/x/exp/maps"
 )
 
 const (

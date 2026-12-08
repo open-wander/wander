@@ -43,7 +43,6 @@ func TestScheduler_SetJobErrorFailsEval(t *testing.T) {
 		{"system", NewSystemScheduler, mock.SystemJob},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			ci.Parallel(t)
 
@@ -61,7 +60,7 @@ func TestScheduler_SetJobErrorFailsEval(t *testing.T) {
 			}
 			must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{eval}))
 
-			sched := tc.factory(testlog.HCLogger(t), make(chan interface{}, 16),
+			sched := tc.factory(testlog.HCLogger(t), make(chan any, 16),
 				nodePoolErrState{State: h.Snapshot()}, h)
 			err := sched.Process(eval)
 			must.ErrorContains(t, err, "failed to get job node pool")

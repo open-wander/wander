@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,7 +96,7 @@ func (v *volumeManager) ensureStagingDir(vol *structs.CSIVolume, usage *UsageOpt
 	stagingPath := v.stagingDirForVolume(v.mountRoot, vol.ID, usage)
 
 	// Make the staging path, owned by the Nomad User
-	if err := os.MkdirAll(stagingPath, 0700); err != nil && !os.IsExist(err) {
+	if err := os.MkdirAll(stagingPath, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", false, fmt.Errorf("failed to create staging directory for volume (%s): %v", vol.ID, err)
 
 	}
@@ -120,7 +121,7 @@ func (v *volumeManager) ensureAllocDir(vol *structs.CSIVolume, alloc *structs.Al
 	allocPath := v.allocDirForVolume(v.mountRoot, vol.ID, alloc.ID)
 
 	// Make the alloc path, owned by the Nomad User
-	if err := os.MkdirAll(allocPath, 0700); err != nil && !os.IsExist(err) {
+	if err := os.MkdirAll(allocPath, 0700); err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", false, fmt.Errorf("failed to create allocation directory for volume (%s): %v", vol.ID, err)
 	}
 
@@ -325,7 +326,7 @@ func (v *volumeManager) unpublishVolume(ctx context.Context, volID, remoteID, al
 	)
 
 	hostTargetPath := v.targetForVolume(v.mountRoot, volID, allocID, usage)
-	if _, err := os.Stat(hostTargetPath); os.IsNotExist(err) {
+	if _, err := os.Stat(hostTargetPath); errors.Is(err, fs.ErrNotExist) {
 		if rpcErr != nil && strings.Contains(rpcErr.Error(), "no mount point") {
 			// host target path was already destroyed, nothing to do here.
 			// this helps us in the case that a previous GC attempt cleaned

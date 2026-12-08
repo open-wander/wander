@@ -31,7 +31,7 @@ func fillHostVolumeFixture(v reflect.Value, path string) {
 		v.SetInt(int64(len(path)) + 1)
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
 		v.SetUint(uint64(len(path)) + 1)
-	case reflect.Ptr:
+	case reflect.Pointer:
 		if v.IsNil() {
 			v.Set(reflect.New(v.Type().Elem()))
 		}
@@ -66,7 +66,7 @@ func fillHostVolumeFixture(v reflect.Value, path string) {
 func requireHostVolumeFilled(t *testing.T, v reflect.Value, path string) {
 	t.Helper()
 	switch v.Kind() {
-	case reflect.Ptr:
+	case reflect.Pointer:
 		must.False(t, v.IsNil(), must.Sprint(path))
 		requireHostVolumeFilled(t, v.Elem(), path)
 	case reflect.Slice:

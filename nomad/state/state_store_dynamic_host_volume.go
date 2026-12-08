@@ -65,7 +65,7 @@ func dynamicHostVolumeWriteKey(tx *txn, seen map[string]bool, namespace, id stri
 	return dynamicHostVolumeNamespace(tx, namespace)
 }
 
-func dynamicHostVolumeCreateIndex(raw interface{}, supplied, transaction uint64) (uint64, error) {
+func dynamicHostVolumeCreateIndex(raw any, supplied, transaction uint64) (uint64, error) {
 	if raw != nil {
 		return supplied, nil
 	}
@@ -89,7 +89,7 @@ func (s *StateStore) writeDynamicHostVolumeBatch(index uint64, table string, cou
 		return ErrDynamicHostVolumeStateIndex
 	}
 	seen := make(map[string]bool, count)
-	for position := 0; position < count; position++ {
+	for position := range count {
 		if err := apply(tx, position, seen); err != nil {
 			return err
 		}
@@ -103,7 +103,7 @@ func (s *StateStore) writeDynamicHostVolumeBatch(index uint64, table string, cou
 	return nil
 }
 
-func dynamicHostVolumeExisting(tx *txn, table, namespace, id string, expected uint64) (interface{}, error) {
+func dynamicHostVolumeExisting(tx *txn, table, namespace, id string, expected uint64) (any, error) {
 	raw, err := tx.First(table, indexID, namespace, id)
 	if err != nil {
 		return nil, ErrDynamicHostVolumeStateStorage
@@ -382,7 +382,7 @@ func deleteDynamicHostVolumeTxn(tx *txn, index uint64, vol *structs.DynamicHostV
 	if err != nil {
 		return ErrDynamicHostVolumeStateStorage
 	}
-	var claims []interface{}
+	var claims []any
 	for raw := iter.Next(); raw != nil; raw = iter.Next() {
 		claims = append(claims, raw)
 	}
@@ -517,7 +517,7 @@ func deleteDynamicHostVolumeClaimsByJobTxn(tx *txn, index uint64, namespace, job
 	if err != nil {
 		return ErrDynamicHostVolumeStateStorage
 	}
-	var claims []interface{}
+	var claims []any
 	for raw := iter.Next(); raw != nil; raw = iter.Next() {
 		claims = append(claims, raw)
 	}
@@ -528,7 +528,7 @@ func deleteDynamicHostVolumeClaimsByJobTxn(tx *txn, index uint64, namespace, job
 // while walking an iterator) and bumps the claims table index when there were
 // any. Job removal does not check the index, like the other tables it clears:
 // Raft indexes already arrive in order, and a refusal would fail the purge.
-func deleteDynamicHostVolumeClaimsTxn(tx *txn, index uint64, claims []interface{}) error {
+func deleteDynamicHostVolumeClaimsTxn(tx *txn, index uint64, claims []any) error {
 	if len(claims) == 0 {
 		return nil
 	}
@@ -557,7 +557,7 @@ type dynamicHostVolumeCopyIterator[T dynamicHostVolumeCopyable[T]] struct {
 	memdb.ResultIterator
 }
 
-func (iter *dynamicHostVolumeCopyIterator[T]) Next() interface{} {
+func (iter *dynamicHostVolumeCopyIterator[T]) Next() any {
 	raw := iter.ResultIterator.Next()
 	if raw == nil {
 		return nil
@@ -590,7 +590,7 @@ func dynamicHostVolumeRecords[T dynamicHostVolumeCopyable[T]](s *StateStore, ws 
 	if err := dynamicHostVolumeKeys(required, args...); err != nil {
 		return nil, err
 	}
-	values := make([]interface{}, len(args))
+	values := make([]any, len(args))
 	for position, arg := range args {
 		values[position] = arg
 	}

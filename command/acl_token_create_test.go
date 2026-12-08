@@ -30,7 +30,7 @@ func TestACLTokenCreateCommand(t *testing.T) {
 	must.NotNil(t, token)
 
 	ui := cli.NewMockUi()
-	cmd := &ACLTokenCreateCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLTokenCreateCommand{Ui: ui, flagAddress: url}
 
 	// Request to create a new token without providing a valid management token
 	code := cmd.Run([]string{"-address=" + url, "-token=foo", "-policy=foo", "-type=client"})
@@ -51,7 +51,7 @@ func TestACLTokenCreateCommand(t *testing.T) {
 
 	// Test with a no-expiry token and -json/-t flag
 	testCasesNoTTL := []string{"-json", "-t='{{ .Policies }}'"}
-	var jsonMap map[string]interface{}
+	var jsonMap map[string]any
 	for _, outputFormatFlag := range testCasesNoTTL {
 		code = cmd.Run([]string{"-address=" + url, "-token=" + token.SecretID, "-policy=foo", "-type=client", outputFormatFlag})
 		require.Equal(t, 0, code)

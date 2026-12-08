@@ -20,7 +20,7 @@ func TestCommand_Metrics_Cases(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorMetricsCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorMetricsCommand{Ui: ui}
 
 	cases := []struct {
 		name           string

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/helper/pointer"
 )
 
 func normalizeJob(jc *jobConfig) {
@@ -63,13 +62,13 @@ func normalizeVault(v *api.Vault) {
 	}
 
 	if v.Env == nil {
-		v.Env = pointer.Of(true)
+		v.Env = new(true)
 	}
 	if v.DisableFile == nil {
-		v.DisableFile = pointer.Of(false)
+		v.DisableFile = new(false)
 	}
 	if v.ChangeMode == nil {
-		v.ChangeMode = pointer.Of("restart")
+		v.ChangeMode = new("restart")
 	}
 }
 
@@ -109,22 +108,22 @@ func normalizeTemplates(templates []*api.Template) {
 
 	for _, t := range templates {
 		if t.ChangeMode == nil {
-			t.ChangeMode = pointer.Of("restart")
+			t.ChangeMode = new("restart")
 		}
 		if t.Perms == nil {
-			t.Perms = pointer.Of("0644")
+			t.Perms = new("0644")
 		}
 		if t.Uid == nil {
-			t.Uid = pointer.Of(-1)
+			t.Uid = new(-1)
 		}
 		if t.Gid == nil {
-			t.Gid = pointer.Of(-1)
+			t.Gid = new(-1)
 		}
 		if t.Splay == nil {
-			t.Splay = pointer.Of(5 * time.Second)
+			t.Splay = new(5 * time.Second)
 		}
 		if t.ErrMissingKey == nil {
-			t.ErrMissingKey = pointer.Of(false)
+			t.ErrMissingKey = new(false)
 		}
 		normalizeChangeScript(t.ChangeScript)
 	}
@@ -140,10 +139,10 @@ func normalizeChangeScript(ch *api.ChangeScript) {
 	}
 
 	if ch.Timeout == nil {
-		ch.Timeout = pointer.Of(5 * time.Second)
+		ch.Timeout = new(5 * time.Second)
 	}
 
 	if ch.FailOnError == nil {
-		ch.FailOnError = pointer.Of(false)
+		ch.FailOnError = new(false)
 	}
 }

@@ -77,8 +77,7 @@ func outcomeOf(err error) string {
 	if err == nil {
 		return OutcomeOK
 	}
-	var oe *OpError
-	if errors.As(err, &oe) {
+	if oe, ok := errors.AsType[*OpError](err); ok {
 		return outcomeLabel(oe.Reason)
 	}
 	return OutcomeOther

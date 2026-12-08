@@ -26,7 +26,7 @@ func TestEvalStatusCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &EvalStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &EvalStatusCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -74,7 +74,7 @@ func TestEvalStatusCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &EvalStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &EvalStatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake eval
 	state := srv.Agent.Server().State()

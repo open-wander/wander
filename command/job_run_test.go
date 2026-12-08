@@ -23,7 +23,7 @@ var _ cli.Command = (*JobRunCommand)(nil)
 func TestRunCommand_Output_Json(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobRunCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobRunCommand{Ui: ui}
 
 	fh, err := os.CreateTemp("", "nomad")
 	if err != nil {
@@ -63,7 +63,7 @@ func TestRunCommand_hcl1_hcl2_strict(t *testing.T) {
 
 	t.Run("-hcl1 implies -hcl2-strict is false", func(t *testing.T) {
 		ui := cli.NewMockUi()
-		cmd := &JobRunCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobRunCommand{Ui: ui}
 		got := cmd.Run([]string{
 			"-hcl1", "-hcl2-strict",
 			"-address", addr,
@@ -82,7 +82,7 @@ func TestRunCommand_Fails(t *testing.T) {
 	defer s.Stop()
 
 	ui := cli.NewMockUi()
-	cmd := &JobRunCommand{Meta: Meta{Ui: ui, flagAddress: "http://" + s.HTTPAddr}}
+	cmd := &JobRunCommand{Ui: ui, flagAddress: "http://" + s.HTTPAddr}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -187,8 +187,8 @@ func TestRunCommand_From_STDIN(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &JobRunCommand{
-		Meta:      Meta{Ui: ui},
-		JobGetter: JobGetter{testStdin: stdinR},
+		Ui:        ui,
+		testStdin: stdinR,
 	}
 
 	go func() {
@@ -225,7 +225,7 @@ func TestRunCommand_From_URL(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
 	cmd := &JobRunCommand{
-		Meta: Meta{Ui: ui},
+		Ui: ui,
 	}
 
 	args := []string{"https://example.com/foo/bar"}
@@ -245,7 +245,7 @@ func TestRunCommand_JSON(t *testing.T) {
 	run := func(args ...string) (stdout string, stderr string, code int) {
 		ui := cli.NewMockUi()
 		cmd := &JobRunCommand{
-			Meta: Meta{Ui: ui},
+			Ui: ui,
 		}
 		t.Logf("run: nomad job run %s", strings.Join(args, " "))
 		code = cmd.Run(args)

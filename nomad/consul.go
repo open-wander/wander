@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -17,7 +18,6 @@ import (
 	"github.com/open-wander/wander/command/agent/consul"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/structs"
-	"golang.org/x/exp/slices"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/time/rate"
 )
@@ -367,14 +367,11 @@ func (c *consulACLsAPI) parallelRevoke(ctx context.Context, accessors []*structs
 	g, pCtx := errgroup.WithContext(ctx)
 
 	// Cap the handlers
-	handlers := len(accessors)
-	if handlers > siTokenMaxParallelRevokes {
-		handlers = siTokenMaxParallelRevokes
-	}
+	handlers := min(len(accessors), siTokenMaxParallelRevokes)
 
 	// Revoke the SI Token Accessors
 	input := make(chan *structs.SITokenAccessor, handlers)
-	for i := 0; i < handlers; i++ {
+	for range handlers {
 		g.Go(func() error {
 			for {
 				select {
@@ -455,10 +452,7 @@ func (c *consulACLsAPI) bgRetryRevoke() {
 
 	// unlike vault tokens, SI tokens do not have a TTL, and so we must try to
 	// remove all SI token accessors, every time, until they're gone
-	toRevoke := len(c.bgRetryRevocation)
-	if toRevoke > maxConsulRevocationBatchSize {
-		toRevoke = maxConsulRevocationBatchSize
-	}
+	toRevoke := min(len(c.bgRetryRevocation), maxConsulRevocationBatchSize)
 	toPurge := make([]*structs.SITokenAccessor, toRevoke)
 	copy(toPurge, c.bgRetryRevocation)
 

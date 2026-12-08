@@ -12,7 +12,6 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/command/agent"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
@@ -40,7 +39,7 @@ func TestJobScalingEventsCommand_Run(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &JobScalingEventsCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobScalingEventsCommand{Ui: ui}
 
 	// Register a test job and ensure it is running before moving on.
 	resp, _, err := client.Jobs().Register(testJob("scale_events_test_job"), nil)
@@ -70,7 +69,7 @@ func TestJobScalingEventsCommand_Run(t *testing.T) {
 	// Perform a scaling action to generate an event.
 	_, _, err = client.Jobs().Scale(
 		"scale_events_test_job",
-		"group1", pointer.Of(2),
+		"group1", new(2),
 		"searchable custom test message", false, nil, nil)
 	if err != nil {
 		t.Fatalf("err: %s", err)
@@ -173,7 +172,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobScalingEventsCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobScalingEventsCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

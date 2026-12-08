@@ -157,15 +157,13 @@ func (s *Server) maybeBootstrap() {
 
 	// Query each of the servers and make sure they report no Raft peers.
 	req := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			AllowStale: true,
-		},
+		AllowStale: true,
 	}
 	for _, server := range servers {
 		var peers []string
 
 		// Retry with exponential backoff to get peer status from this server
-		for attempt := uint(0); attempt < maxPeerRetries; attempt++ {
+		for attempt := range uint(maxPeerRetries) {
 			if err := s.connPool.RPC(s.config.Region, server.Addr,
 				"Status.Peers", req, &peers); err != nil {
 				nextRetry := (1 << attempt) * peerRetryBase

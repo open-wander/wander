@@ -20,12 +20,12 @@ import (
 func TestHTTP_NodesList(t *testing.T) {
 	ci.Parallel(t)
 	httpTest(t, nil, func(s *TestAgent) {
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			// Create the node
 			node := mock.Node()
 			args := structs.NodeRegisterRequest{
-				Node:         node,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Node:   node,
+				Region: "global",
 			}
 			var resp structs.NodeUpdateResponse
 			if err := s.Agent.RPC("Node.Register", &args, &resp); err != nil {
@@ -76,13 +76,13 @@ func TestHTTP_NodesPrefixList(t *testing.T) {
 			"1234cccc-abcd-efab-cdef-123456789abc",
 			"1234dddd-abcd-efab-cdef-123456789abc",
 		}
-		for i := 0; i < 5; i++ {
+		for i := range 5 {
 			// Create the node
 			node := mock.Node()
 			node.ID = ids[i]
 			args := structs.NodeRegisterRequest{
-				Node:         node,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Node:   node,
+				Region: "global",
 			}
 			var resp structs.NodeUpdateResponse
 			if err := s.Agent.RPC("Node.Register", &args, &resp); err != nil {
@@ -133,14 +133,14 @@ func TestHTTP_NodesOSList(t *testing.T) {
 			"ubuntu",
 			"centos",
 		}
-		for i := 0; i < 2; i++ {
+		for i := range 2 {
 			// Create the node
 			node := mock.Node()
 			node.ID = ids[i]
 			node.Attributes["os.name"] = oss[i]
 			args := structs.NodeRegisterRequest{
-				Node:         node,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Node:   node,
+				Region: "global",
 			}
 			var resp structs.NodeUpdateResponse
 			if err := s.Agent.RPC("Node.Register", &args, &resp); err != nil {
@@ -192,8 +192,8 @@ func TestHTTP_NodeForceEval(t *testing.T) {
 		// Create the node
 		node := mock.Node()
 		args := structs.NodeRegisterRequest{
-			Node:         node,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Node:   node,
+			Region: "global",
 		}
 		var resp structs.NodeUpdateResponse
 		if err := s.Agent.RPC("Node.Register", &args, &resp); err != nil {
@@ -244,8 +244,8 @@ func TestHTTP_NodeAllocations(t *testing.T) {
 		// Create the job
 		node := mock.Node()
 		args := structs.NodeRegisterRequest{
-			Node:         node,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Node:   node,
+			Region: "global",
 		}
 		var resp structs.NodeUpdateResponse
 		if err := s.Agent.RPC("Node.Register", &args, &resp); err != nil {
@@ -314,8 +314,8 @@ func TestHTTP_NodeDrain(t *testing.T) {
 		// Create the node
 		node := mock.Node()
 		args := structs.NodeRegisterRequest{
-			Node:         node,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Node:   node,
+			Region: "global",
 		}
 		var resp structs.NodeUpdateResponse
 		require.Nil(s.Agent.RPC("Node.Register", &args, &resp))
@@ -410,8 +410,8 @@ func TestHTTP_NodeEligible(t *testing.T) {
 		// Create the node
 		node := mock.Node()
 		args := structs.NodeRegisterRequest{
-			Node:         node,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Node:   node,
+			Region: "global",
 		}
 		var resp structs.NodeUpdateResponse
 		require.Nil(s.Agent.RPC("Node.Register", &args, &resp))
@@ -463,8 +463,8 @@ func TestHTTP_NodePurge(t *testing.T) {
 		// Create the node
 		node := mock.Node()
 		args := structs.NodeRegisterRequest{
-			Node:         node,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Node:   node,
+			Region: "global",
 		}
 		var resp structs.NodeUpdateResponse
 		if err := s.Agent.RPC("Node.Register", &args, &resp); err != nil {
@@ -509,8 +509,8 @@ func TestHTTP_NodePurge(t *testing.T) {
 
 		// Ensure that the node is not present anymore
 		args1 := structs.NodeSpecificRequest{
-			NodeID:       node.ID,
-			QueryOptions: structs.QueryOptions{Region: "global"},
+			NodeID: node.ID,
+			Region: "global",
 		}
 		var resp1 structs.SingleNodeResponse
 		if err := s.Agent.RPC("Node.GetNode", &args1, &resp1); err != nil {
@@ -528,8 +528,8 @@ func TestHTTP_NodeQuery(t *testing.T) {
 		// Create the job
 		node := mock.Node()
 		args := structs.NodeRegisterRequest{
-			Node:         node,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Node:   node,
+			Region: "global",
 		}
 		var resp structs.NodeUpdateResponse
 		if err := s.Agent.RPC("Node.Register", &args, &resp); err != nil {

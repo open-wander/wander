@@ -20,7 +20,6 @@ import (
 	"github.com/hashicorp/go-set"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/state/paginator"
@@ -46,7 +45,7 @@ var (
 	// allocations to be force rescheduled. We create a one off
 	// variable to avoid creating a new object for every request.
 	allowForceRescheduleTransition = &structs.DesiredTransition{
-		ForceReschedule: pointer.Of(true),
+		ForceReschedule: new(true),
 	}
 )
 
@@ -396,8 +395,8 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	if eval != nil && !submittedEval {
 		eval.JobModifyIndex = reply.JobModifyIndex
 		update := &structs.EvalUpdateRequest{
-			Evals:        []*structs.Evaluation{eval},
-			WriteRequest: structs.WriteRequest{Region: args.Region},
+			Evals:  []*structs.Evaluation{eval},
+			Region: args.Region,
 		}
 
 		// Commit this evaluation via Raft
@@ -1159,8 +1158,8 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 			_, evalIndex, err := j.srv.raftApply(
 				structs.EvalUpdateRequestType,
 				&structs.EvalUpdateRequest{
-					Evals:        []*structs.Evaluation{eval},
-					WriteRequest: structs.WriteRequest{Region: args.Region},
+					Evals:  []*structs.Evaluation{eval},
+					Region: args.Region,
 				},
 			)
 			if err != nil {
@@ -1507,7 +1506,7 @@ func (j *Job) List(args *structs.JobListRequest, reply *structs.JobListResponse)
 
 				var jobs []*structs.JobListStub
 				paginator, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-					func(raw interface{}) error {
+					func(raw any) error {
 						job := raw.(*structs.Job)
 						summary, err := state.JobSummaryByID(ws, job.Namespace, job.ID)
 						if err != nil || summary == nil {
@@ -2129,8 +2128,8 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 			ModifyTime:     now,
 		}
 		update := &structs.EvalUpdateRequest{
-			Evals:        []*structs.Evaluation{eval},
-			WriteRequest: structs.WriteRequest{Region: args.Region},
+			Evals:  []*structs.Evaluation{eval},
+			Region: args.Region,
 		}
 
 		// Commit this evaluation via Raft
@@ -2322,13 +2321,7 @@ func (j *Job) ScaleStatus(args *structs.JobScaleStatusRequest,
 				}
 			}
 
-			maxIndex := job.ModifyIndex
-			if eventsIndex > maxIndex {
-				maxIndex = eventsIndex
-			}
-			if allocsIndex > maxIndex {
-				maxIndex = allocsIndex
-			}
+			maxIndex := max(allocsIndex, max(eventsIndex, job.ModifyIndex))
 			reply.Index = maxIndex
 
 			// Set the query response

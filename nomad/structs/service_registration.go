@@ -7,10 +7,10 @@ import (
 	"crypto/md5" // #nosec G501 -- identity hash for an index key, not a security use
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/ipaddr"
-	"golang.org/x/exp/slices"
 )
 
 const (

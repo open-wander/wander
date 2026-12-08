@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/rpc"
 	"os"
@@ -263,7 +264,7 @@ type Server struct {
 	workers          []*Worker
 	workerLock       sync.RWMutex
 	workerConfigLock sync.RWMutex
-	workersEventCh   chan interface{}
+	workersEventCh   chan any
 
 	// aclCache is used to maintain the parsed ACL objects
 	aclCache *structs.ACLCache[*acl.ACL]
@@ -356,7 +357,7 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 		blockedEvals:            NewBlockedEvals(evalBroker, logger),
 		rpcTLS:                  incomingTLS,
 		aclCache:                aclCache,
-		workersEventCh:          make(chan interface{}, 1),
+		workersEventCh:          make(chan any, 1),
 	}
 
 	s.shutdownCtx, s.shutdownCancel = context.WithCancel(context.Background())
@@ -1406,7 +1407,7 @@ func (s *Server) setupRaft() error {
 		// blow away any existing peers.json file).
 		peersFile := filepath.Join(path, "peers.json")
 		peersInfoFile := filepath.Join(path, "peers.info")
-		if _, err := os.Stat(peersInfoFile); os.IsNotExist(err) {
+		if _, err := os.Stat(peersInfoFile); errors.Is(err, fs.ErrNotExist) {
 			if err := os.WriteFile(peersInfoFile, []byte(peersInfoContent), 0644); err != nil { // #nosec G306 -- peers.info is operator documentation and must stay readable
 				return fmt.Errorf("failed to write peers.info file: %v", err)
 			}
@@ -1485,7 +1486,7 @@ func (s *Server) checkRaftVersionFile(path string) error {
 
 	_, err := os.Stat(path)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
 
@@ -1545,7 +1546,7 @@ func (s *Server) setupSerf(conf *serf.Config, ch chan serf.Event, path string) (
 	if s.config.UpgradeVersion != "" {
 		conf.Tags[AutopilotVersionTag] = s.config.UpgradeVersion
 	}
-	logger := s.logger.StandardLoggerIntercept(&log.StandardLoggerOptions{InferLevels: true})
+	logger := s.logger.StandardLogger(&log.StandardLoggerOptions{InferLevels: true})
 	conf.MemberlistConfig.Logger = logger
 	conf.Logger = logger
 	conf.MemberlistConfig.LogOutput = nil
@@ -1939,7 +1940,7 @@ func (s *Server) Regions() []string {
 }
 
 // RPC is used to make a local RPC call
-func (s *Server) RPC(method string, args interface{}, reply interface{}) error {
+func (s *Server) RPC(method string, args any, reply any) error {
 	codec := &codec.InmemCodec{
 		Method: method,
 		Args:   args,

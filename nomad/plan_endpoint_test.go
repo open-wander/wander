@@ -45,8 +45,8 @@ func TestPlanEndpoint_Submit(t *testing.T) {
 	plan.EvalToken = token
 	plan.Job = mock.Job()
 	req := &structs.PlanRequest{
-		Plan:         plan,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Plan:   plan,
+		Region: "global",
 	}
 	var resp structs.PlanResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Plan.Submit", req, &resp); err != nil {
@@ -120,8 +120,8 @@ func TestPlanEndpoint_Submit_Bad(t *testing.T) {
 		tc := cases[i]
 		t.Run(tc.Name, func(t *testing.T) {
 			req := &structs.PlanRequest{
-				Plan:         tc.Plan,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Plan:   tc.Plan,
+				Region: "global",
 			}
 			var resp structs.PlanResponse
 			err := msgpackrpc.CallWithCodec(codec, "Plan.Submit", req, &resp)
@@ -145,7 +145,7 @@ func TestPlanEndpoint_ApplyConcurrent(t *testing.T) {
 
 	plans := []*structs.Plan{}
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 
 		// Create a node to place on
 		node := mock.Node()
@@ -181,20 +181,17 @@ func TestPlanEndpoint_ApplyConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for _, plan := range plans {
-		plan := plan
-		wg.Add(1)
-		go func() {
+		wg.Go(func() {
 
 			req := &structs.PlanRequest{
-				Plan:         plan,
-				WriteRequest: structs.WriteRequest{Region: "global"},
+				Plan:   plan,
+				Region: "global",
 			}
 			var resp structs.PlanResponse
 			err := s1.RPC("Plan.Submit", req, &resp)
 			assert.NoError(t, err)
 			assert.NotNil(t, resp.Result, "missing result")
-			wg.Done()
-		}()
+		})
 	}
 
 	wg.Wait()

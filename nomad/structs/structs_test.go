@@ -674,7 +674,7 @@ func testJob() *Job {
 					{
 						Name:   "web",
 						Driver: "exec",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"command": "/bin/date",
 						},
 						Env: map[string]string{
@@ -2489,19 +2489,19 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 
 	getTask := func(s *Service) (*Task, *TaskGroup) {
 		return &Task{
-				Services: []*Service{s},
-			}, &TaskGroup{
-				Networks: []*NetworkResource{
-					{
-						DynamicPorts: []Port{
-							{
-								Label: "http",
-								Value: 9999,
-							},
+			Services: []*Service{s},
+		}, &TaskGroup{
+			Networks: []*NetworkResource{
+				{
+					DynamicPorts: []Port{
+						{
+							Label: "http",
+							Value: 9999,
 						},
 					},
 				},
-			}
+			},
+		}
 	}
 
 	cases := []struct {
@@ -2652,7 +2652,6 @@ func TestTask_Validate_Service_Check_AddressMode(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		task, tg := getTask(tc.Service)
 		t.Run(tc.Service.Name, func(t *testing.T) {
 			err := validateServices(task, tg.Networks)
@@ -2807,7 +2806,6 @@ func TestTask_Validate_ConnectProxyKind(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		task := getTask(tc.Kind, tc.Leader)
 		if tc.Service != nil {
 			task.Services = []*Service{tc.Service}
@@ -3000,8 +2998,8 @@ func TestTemplate_Copy(t *testing.T) {
 		},
 		Splay:      10 * time.Second,
 		Perms:      "777",
-		Uid:        pointer.Of(1000),
-		Gid:        pointer.Of(2000),
+		Uid:        new(1000),
+		Gid:        new(2000),
 		LeftDelim:  "[[",
 		RightDelim: "]]",
 		Envvars:    true,
@@ -3021,8 +3019,8 @@ func TestTemplate_Copy(t *testing.T) {
 	t1.ChangeScript.Args = []string{"--forces", "--debugs"}
 	t1.Splay = 5 * time.Second
 	t1.Perms = "700"
-	t1.Uid = pointer.Of(5000)
-	t1.Gid = pointer.Of(6000)
+	t1.Uid = new(5000)
+	t1.Gid = new(6000)
 	t1.LeftDelim = "(("
 	t1.RightDelim = "))"
 	t1.Envvars = false
@@ -4942,7 +4940,7 @@ func TestPlan_AppendPreemptedAllocAppendsAllocWithUpdatedAttrs(t *testing.T) {
 
 func TestAllocation_MsgPackTags(t *testing.T) {
 	ci.Parallel(t)
-	planType := reflect.TypeOf(Allocation{})
+	planType := reflect.TypeFor[Allocation]()
 
 	msgPackTags, _ := planType.FieldByName("_struct")
 
@@ -4951,7 +4949,7 @@ func TestAllocation_MsgPackTags(t *testing.T) {
 
 func TestEvaluation_MsgPackTags(t *testing.T) {
 	ci.Parallel(t)
-	planType := reflect.TypeOf(Evaluation{})
+	planType := reflect.TypeFor[Evaluation]()
 
 	msgPackTags, _ := planType.FieldByName("_struct")
 
@@ -6336,7 +6334,7 @@ func TestScalingPolicy_Validate(t *testing.T) {
 		{
 			name: "full horizontal policy",
 			input: &ScalingPolicy{
-				Policy: map[string]interface{}{
+				Policy: map[string]any{
 					"key": "value",
 				},
 				Type:    ScalingPolicyTypeHorizontal,
@@ -6754,9 +6752,7 @@ func TestNode_Canonicalize(t *testing.T) {
 
 	node = &Node{
 		DrainStrategy: &DrainStrategy{
-			DrainSpec: DrainSpec{
-				Deadline: 30000,
-			},
+			Deadline: 30000,
 		},
 	}
 	node.Canonicalize()
@@ -7630,14 +7626,14 @@ func TestWaitConfig_Equal(t *testing.T) {
 	must.NotEqual[*WaitConfig](t, nil, new(WaitConfig))
 
 	must.StructEqual(t, &WaitConfig{
-		Min: pointer.Of[time.Duration](100),
-		Max: pointer.Of[time.Duration](200),
+		Min: new(time.Duration(100)),
+		Max: new(time.Duration(200)),
 	}, []must.Tweak[*WaitConfig]{{
 		Field: "Min",
-		Apply: func(c *WaitConfig) { c.Min = pointer.Of[time.Duration](111) },
+		Apply: func(c *WaitConfig) { c.Min = new(time.Duration(111)) },
 	}, {
 		Field: "Max",
-		Apply: func(c *WaitConfig) { c.Max = pointer.Of[time.Duration](222) },
+		Apply: func(c *WaitConfig) { c.Max = new(time.Duration(222)) },
 	}})
 }
 
@@ -7721,15 +7717,15 @@ func TestTemplate_Equal(t *testing.T) {
 		},
 		Splay:      1,
 		Perms:      "perms",
-		Uid:        pointer.Of(1000),
-		Gid:        pointer.Of(1000),
+		Uid:        new(1000),
+		Gid:        new(1000),
 		LeftDelim:  "{",
 		RightDelim: "}",
 		Envvars:    true,
 		VaultGrace: 1 * time.Second,
 		Wait: &WaitConfig{
-			Min: pointer.Of[time.Duration](1),
-			Max: pointer.Of[time.Duration](2),
+			Min: new(time.Duration(1)),
+			Max: new(time.Duration(2)),
 		},
 		ErrMissingKey: true,
 	}, []must.Tweak[*Template]{{
@@ -7765,10 +7761,10 @@ func TestTemplate_Equal(t *testing.T) {
 		Apply: func(t *Template) { t.Perms = "perms2" },
 	}, {
 		Field: "Uid",
-		Apply: func(t *Template) { t.Uid = pointer.Of(0) },
+		Apply: func(t *Template) { t.Uid = new(0) },
 	}, {
 		Field: "Gid",
-		Apply: func(t *Template) { t.Gid = pointer.Of(0) },
+		Apply: func(t *Template) { t.Gid = new(0) },
 	}, {
 		Field: "LeftDelim",
 		Apply: func(t *Template) { t.LeftDelim = "[" },
@@ -7785,7 +7781,7 @@ func TestTemplate_Equal(t *testing.T) {
 		Field: "Wait",
 		Apply: func(t *Template) {
 			t.Wait = &WaitConfig{
-				Min: pointer.Of[time.Duration](1),
+				Min: new(time.Duration(1)),
 				Max: nil,
 			}
 		},

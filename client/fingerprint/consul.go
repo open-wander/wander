@@ -173,7 +173,7 @@ func (f *ConsulFingerprint) dc(info agentconsul.Self) (string, bool) {
 }
 
 func (f *ConsulFingerprint) segment(info agentconsul.Self) (string, bool) {
-	tags, tagsOK := info["Member"]["Tags"].(map[string]interface{})
+	tags, tagsOK := info["Member"]["Tags"].(map[string]any)
 	if !tagsOK {
 		return "", false
 	}

@@ -20,7 +20,6 @@ import (
 	"github.com/open-wander/wander/drivers/shared/executor"
 	"github.com/open-wander/wander/drivers/shared/resolvconf"
 	"github.com/open-wander/wander/helper/pluginutils/loader"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/plugins/base"
 	"github.com/open-wander/wander/plugins/drivers"
 	"github.com/open-wander/wander/plugins/drivers/utils"
@@ -51,8 +50,8 @@ var (
 	// PluginConfig is the exec driver factory function registered in the
 	// plugin catalog.
 	PluginConfig = &loader.InternalPluginConfig{
-		Config:  map[string]interface{}{},
-		Factory: func(ctx context.Context, l hclog.Logger) interface{} { return NewExecDriver(ctx, l) },
+		Config:  map[string]any{},
+		Factory: func(ctx context.Context, l hclog.Logger) any { return NewExecDriver(ctx, l) },
 	}
 
 	// pluginInfo is the response returned for the PluginInfo RPC
@@ -250,14 +249,14 @@ func NewExecDriver(ctx context.Context, logger hclog.Logger) drivers.DriverPlugi
 // setFingerprintSuccess marks the driver as having fingerprinted successfully
 func (d *Driver) setFingerprintSuccess() {
 	d.fingerprintLock.Lock()
-	d.fingerprintSuccess = pointer.Of(true)
+	d.fingerprintSuccess = new(true)
 	d.fingerprintLock.Unlock()
 }
 
 // setFingerprintFailure marks the driver as having failed fingerprinting
 func (d *Driver) setFingerprintFailure() {
 	d.fingerprintLock.Lock()
-	d.fingerprintSuccess = pointer.Of(false)
+	d.fingerprintSuccess = new(false)
 	d.fingerprintLock.Unlock()
 }
 

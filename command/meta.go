@@ -14,9 +14,8 @@ import (
 	"github.com/mitchellh/cli"
 	"github.com/mitchellh/colorstring"
 	"github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/posener/complete"
-	"golang.org/x/crypto/ssh/terminal"
+	"golang.org/x/term"
 )
 
 const (
@@ -216,11 +215,11 @@ func (m *Meta) Colorize() *colorstring.Colorize {
 		if v.Kind() == reflect.Pointer {
 			v = v.Elem()
 		}
-		for i := 0; i < v.NumField(); i++ {
-			if !v.Field(i).CanInterface() {
+		for _, field := range v.Fields() {
+			if !field.CanInterface() {
 				continue
 			}
-			ui, _ = v.Field(i).Interface().(cli.Ui)
+			ui, _ = field.Interface().(cli.Ui)
 			if ui != nil {
 				break
 			}
@@ -256,7 +255,7 @@ func (m *Meta) SetupUi(args []string) {
 
 	// Only use colored UI if not disabled and stdout is a tty or colors are
 	// forced.
-	isTerminal := terminal.IsTerminal(int(os.Stdout.Fd()))
+	isTerminal := term.IsTerminal(int(os.Stdout.Fd()))
 	useColor := !noColor && (isTerminal || forceColor)
 	if useColor {
 		m.Ui = &cli.ColoredUi{
@@ -305,7 +304,7 @@ func (m *Meta) JobByPrefix(client *api.Client, prefix string, filter JobByPrefix
 	if err != nil {
 		return nil, fmt.Errorf("Error querying job %q: %s", jobID, err)
 	}
-	job.Namespace = pointer.Of(namespace)
+	job.Namespace = new(namespace)
 
 	return job, nil
 }

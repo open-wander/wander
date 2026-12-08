@@ -26,7 +26,7 @@ func TestNodeEligibilityCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NodeEligibilityCommand{Meta: Meta{Ui: ui}}
+	cmd := &NodeEligibilityCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -117,7 +117,7 @@ func TestNodeEligibilityCommand_AutocompleteArgs(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &NodeEligibilityCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &NodeEligibilityCommand{Ui: ui, flagAddress: url}
 
 	prefix := nodeID[:len(nodeID)-5]
 	args := complete.Args{Last: prefix}

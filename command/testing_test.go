@@ -12,7 +12,6 @@ import (
 
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/command/agent"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
@@ -59,18 +58,18 @@ func testJob(jobID string) *api.Job {
 		SetConfig("run_for", "5s").
 		SetConfig("exit_code", 0).
 		Require(&api.Resources{
-			MemoryMB: pointer.Of(256),
-			CPU:      pointer.Of(100),
+			MemoryMB: new(256),
+			CPU:      new(100),
 		}).
 		SetLogConfig(&api.LogConfig{
-			MaxFiles:      pointer.Of(1),
-			MaxFileSizeMB: pointer.Of(2),
+			MaxFiles:      new(1),
+			MaxFileSizeMB: new(2),
 		})
 
 	group := api.NewTaskGroup("group1", 1).
 		AddTask(task).
 		RequireDisk(&api.EphemeralDisk{
-			SizeMB: pointer.Of(20),
+			SizeMB: new(20),
 		})
 
 	job := api.NewBatchJob(jobID, jobID, "global", 1).
@@ -105,18 +104,18 @@ func testMultiRegionJob(jobID, region, datacenter string) *api.Job {
 		SetConfig("run_for", "15s").
 		SetConfig("exit_code", 0).
 		Require(&api.Resources{
-			MemoryMB: pointer.Of(256),
-			CPU:      pointer.Of(100),
+			MemoryMB: new(256),
+			CPU:      new(100),
 		}).
 		SetLogConfig(&api.LogConfig{
-			MaxFiles:      pointer.Of(1),
-			MaxFileSizeMB: pointer.Of(2),
+			MaxFiles:      new(1),
+			MaxFileSizeMB: new(2),
 		})
 
 	group := api.NewTaskGroup("group1", 1).
 		AddTask(task).
 		RequireDisk(&api.EphemeralDisk{
-			SizeMB: pointer.Of(20),
+			SizeMB: new(20),
 		})
 
 	job := api.NewServiceJob(jobID, jobID, region, 1).AddDatacenter(datacenter).AddTaskGroup(group)

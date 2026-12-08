@@ -22,7 +22,7 @@ func TestAgentInfoCommand_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AgentInfoCommand{Meta: Meta{Ui: ui}}
+	cmd := &AgentInfoCommand{Ui: ui}
 
 	code := cmd.Run([]string{"-address=" + url})
 	must.Zero(t, code)
@@ -34,7 +34,7 @@ func TestAgentInfoCommand_Run_JSON(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AgentInfoCommand{Meta: Meta{Ui: ui}}
+	cmd := &AgentInfoCommand{Ui: ui}
 
 	code := cmd.Run([]string{"-address=" + url, "-json"})
 	must.Zero(t, code)
@@ -49,7 +49,7 @@ func TestAgentInfoCommand_Run_Gotemplate(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &AgentInfoCommand{Meta: Meta{Ui: ui}}
+	cmd := &AgentInfoCommand{Ui: ui}
 
 	code := cmd.Run([]string{"-address=" + url, "-t", "{{.Stats.raft}}"})
 	must.Zero(t, code)
@@ -61,7 +61,7 @@ func TestAgentInfoCommand_Run_Gotemplate(t *testing.T) {
 func TestAgentInfoCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &AgentInfoCommand{Meta: Meta{Ui: ui}}
+	cmd := &AgentInfoCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})

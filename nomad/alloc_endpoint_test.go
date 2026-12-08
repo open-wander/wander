@@ -11,7 +11,6 @@ import (
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -43,10 +42,8 @@ func TestAllocEndpoint_List(t *testing.T) {
 
 	// Lookup the allocations
 	get := &structs.AllocListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	var resp structs.AllocListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Alloc.List", get, &resp); err != nil {
@@ -65,11 +62,9 @@ func TestAllocEndpoint_List(t *testing.T) {
 
 	// Lookup the allocations by prefix
 	get = &structs.AllocListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-			Prefix:    alloc.ID[:4],
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
+		Prefix:    alloc.ID[:4],
 	}
 
 	var resp2 structs.AllocListResponse
@@ -80,11 +75,9 @@ func TestAllocEndpoint_List(t *testing.T) {
 
 	// Lookup allocations with a filter
 	get = &structs.AllocListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-			Filter:    "TaskGroup == web",
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
+		Filter:    "TaskGroup == web",
 	}
 
 	var resp3 structs.AllocListResponse
@@ -283,14 +276,12 @@ func TestAllocEndpoint_List_PaginationFiltering(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var req = &structs.AllocListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.namespace,
-					Prefix:    tc.prefix,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-					Filter:    tc.filter,
-				},
+				Region:    "global",
+				Namespace: tc.namespace,
+				Prefix:    tc.prefix,
+				PerPage:   tc.pageSize,
+				NextToken: tc.nextToken,
+				Filter:    tc.filter,
 				Fields: &structs.AllocStubFields{
 					Resources:  false,
 					TaskStates: false,
@@ -352,10 +343,8 @@ func TestAllocEndpoint_List_order(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		// Lookup the allocations in the default order (oldest first)
 		get := &structs.AllocListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-			},
+			Region:    "global",
+			Namespace: "*",
 		}
 
 		var resp structs.AllocListResponse
@@ -378,11 +367,9 @@ func TestAllocEndpoint_List_order(t *testing.T) {
 	t.Run("reverse", func(t *testing.T) {
 		// Lookup the allocations in reverse order (newest first)
 		get := &structs.AllocListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-				Reverse:   true,
-			},
+			Region:    "global",
+			Namespace: "*",
+			Reverse:   true,
 		}
 
 		var resp structs.AllocListResponse
@@ -487,11 +474,9 @@ func TestAllocEndpoint_List_Fields(t *testing.T) {
 		tc := cases[i]
 		t.Run(tc.Name, func(t *testing.T) {
 			get := &structs.AllocListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-				},
-				Fields: tc.Fields,
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
+				Fields:    tc.Fields,
 			}
 			var resp structs.AllocListResponse
 			require.NoError(t, msgpackrpc.CallWithCodec(codec, "Alloc.List", get, &resp))
@@ -534,10 +519,8 @@ func TestAllocEndpoint_List_ACL(t *testing.T) {
 
 	// Lookup the allocs without a token and expect failure
 	get := &structs.AllocListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	var resp structs.AllocListResponse
 	assert.NotNil(msgpackrpc.CallWithCodec(codec, "Alloc.List", get, &resp), "RPC")
@@ -585,11 +568,9 @@ func TestAllocEndpoint_List_Blocking(t *testing.T) {
 	})
 
 	req := &structs.AllocListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     structs.DefaultNamespace,
-			MinQueryIndex: 1,
-		},
+		Region:        "global",
+		Namespace:     structs.DefaultNamespace,
+		MinQueryIndex: 1,
 	}
 	start := time.Now()
 	var resp structs.AllocListResponse
@@ -674,10 +655,8 @@ func TestAllocEndpoint_List_AllNamespaces_OSS(t *testing.T) {
 
 	t.Run("looking up all allocations", func(t *testing.T) {
 		get := &structs.AllocListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-			},
+			Region:    "global",
+			Namespace: "*",
 		}
 		var resp structs.AllocListResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Alloc.List", get, &resp))
@@ -690,12 +669,10 @@ func TestAllocEndpoint_List_AllNamespaces_OSS(t *testing.T) {
 
 	t.Run("looking up allocations with prefix", func(t *testing.T) {
 		get := &structs.AllocListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-				// allocations were constructed above to have non-matching prefix
-				Prefix: alloc1.ID[:4],
-			},
+			Region:    "global",
+			Namespace: "*",
+			// allocations were constructed above to have non-matching prefix
+			Prefix: alloc1.ID[:4],
 		}
 		var resp structs.AllocListResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Alloc.List", get, &resp))
@@ -745,8 +722,8 @@ func TestAllocEndpoint_GetAlloc(t *testing.T) {
 
 	// Lookup the alloc
 	get := &structs.AllocSpecificRequest{
-		AllocID:      alloc.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: alloc.ID,
+		Region:  "global",
 	}
 	var resp structs.SingleAllocResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Alloc.GetAlloc", get, &resp); err != nil {
@@ -788,9 +765,7 @@ func TestAllocEndpoint_GetAlloc_ACL(t *testing.T) {
 	getReq := func() *structs.AllocSpecificRequest {
 		return &structs.AllocSpecificRequest{
 			AllocID: alloc.ID,
-			QueryOptions: structs.QueryOptions{
-				Region: "global",
-			},
+			Region:  "global",
 		}
 	}
 
@@ -905,11 +880,9 @@ func TestAllocEndpoint_GetAlloc_Blocking(t *testing.T) {
 
 	// Lookup the allocs
 	get := &structs.AllocSpecificRequest{
-		AllocID: alloc2.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		AllocID:       alloc2.ID,
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	var resp structs.SingleAllocResponse
 	start := time.Now()
@@ -950,9 +923,7 @@ func TestAllocEndpoint_GetAllocs(t *testing.T) {
 	// Lookup the allocs
 	get := &structs.AllocsGetRequest{
 		AllocIDs: []string{alloc.ID, alloc2.ID},
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		Region:   "global",
 	}
 	var resp structs.AllocsGetResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Alloc.GetAllocs", get, &resp); err != nil {
@@ -968,8 +939,8 @@ func TestAllocEndpoint_GetAllocs(t *testing.T) {
 
 	// Lookup nonexistent allocs.
 	get = &structs.AllocsGetRequest{
-		AllocIDs:     []string{"foo"},
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocIDs: []string{"foo"},
+		Region:   "global",
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "Alloc.GetAllocs", get, &resp); err == nil {
 		t.Fatalf("expect error")
@@ -1009,11 +980,9 @@ func TestAllocEndpoint_GetAllocs_Blocking(t *testing.T) {
 
 	// Lookup the allocs
 	get := &structs.AllocsGetRequest{
-		AllocIDs: []string{alloc1.ID, alloc2.ID},
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		AllocIDs:      []string{alloc1.ID, alloc2.ID},
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	var resp structs.AllocsGetResponse
 	start := time.Now()
@@ -1050,7 +1019,7 @@ func TestAllocEndpoint_UpdateDesiredTransition(t *testing.T) {
 	require.Nil(state.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc, alloc2}))
 
 	t1 := &structs.DesiredTransition{
-		Migrate: pointer.Of(true),
+		Migrate: new(true),
 	}
 
 	// Update the allocs desired status
@@ -1081,9 +1050,7 @@ func TestAllocEndpoint_UpdateDesiredTransition(t *testing.T) {
 				Status:         structs.EvalStatusPending,
 			},
 		},
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Region: "global",
 	}
 
 	// Try without permissions
@@ -1335,12 +1302,10 @@ func TestAllocEndpoint_List_AllNamespaces_ACL_OSS(t *testing.T) {
 		t.Run(tc.Label, func(t *testing.T) {
 
 			get := &structs.AllocListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.Namespace,
-					Prefix:    tc.Prefix,
-					AuthToken: tc.Token,
-				},
+				Region:    "global",
+				Namespace: tc.Namespace,
+				Prefix:    tc.Prefix,
+				AuthToken: tc.Token,
 			}
 			var resp structs.AllocListResponse
 			err := msgpackrpc.CallWithCodec(codec, "Alloc.List", get, &resp)
@@ -1407,11 +1372,9 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup on the first service.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: allocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-					},
+					AllocID:   allocID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1439,11 +1402,9 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 				// meaning the service is orphaned or the caller used an
 				// incorrect allocation ID.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: services[0].AllocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[0].Namespace,
-						Region:    s.Region(),
-					},
+					AllocID:   services[0].AllocID,
+					Namespace: services[0].Namespace,
+					Region:    s.Region(),
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err := msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1468,11 +1429,9 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 				// ID but a random namespace. The namespace on the allocation
 				// does therefore not match the request args.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: allocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: "platform",
-						Region:    s.Region(),
-					},
+					AllocID:   allocID,
+					Namespace: "platform",
+					Region:    s.Region(),
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1497,11 +1456,9 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup using the allocation information.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: alloc.ID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: alloc.Namespace,
-						Region:    s.Region(),
-					},
+					AllocID:   alloc.ID,
+					Namespace: alloc.Namespace,
+					Region:    s.Region(),
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err := msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1523,12 +1480,10 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup using the allocation information.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: allocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: token.SecretID,
-					},
+					AllocID:   allocID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: token.SecretID,
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1554,12 +1509,10 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup using the allocation information.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: allocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					AllocID:   allocID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1585,12 +1538,10 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup using the allocation information.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: allocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					AllocID:   allocID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1616,12 +1567,10 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup using the allocation information.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: allocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					AllocID:   allocID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1648,12 +1597,10 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup using the allocation information.
 				serviceRegReq := &structs.AllocServiceRegistrationsRequest{
-					AllocID: allocID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					AllocID:   allocID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.AllocServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.AllocServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)

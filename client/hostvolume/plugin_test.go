@@ -215,7 +215,7 @@ func TestRunner_Fingerprint_ArgvAndEnv(t *testing.T) {
 	must.StrContains(t, text, "argc=1\n")
 	must.StrContains(t, text, "arg1=fingerprint\n")
 	must.StrNotContains(t, text, "leak")
-	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(text), "\n") {
 		k, _, ok := strings.Cut(line, "=")
 		must.True(t, ok)
 		switch k {

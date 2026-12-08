@@ -118,8 +118,7 @@ func TestHostVolumeAPI_ACL(t *testing.T) {
 		// refusal is something other than a 403.
 		_, _, err = createOnly.Create(&api.HostVolumeCreateRequest{Volume: got}, nil)
 		must.Error(t, err)
-		var ue api.UnexpectedResponseError
-		if errors.As(err, &ue) {
+		if ue, ok := errors.AsType[api.UnexpectedResponseError](err); ok {
 			must.NotEq(t, 403, ue.StatusCode())
 		}
 		// Delete needs host-volume-delete: every other token is refused and the

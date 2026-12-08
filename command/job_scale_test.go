@@ -12,7 +12,6 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/command/agent"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
@@ -40,7 +39,7 @@ func TestJobScaleCommand_SingleGroup(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &JobScaleCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobScaleCommand{Ui: ui}
 
 	// Register a test job and ensure it is running before moving on.
 	resp, _, err := client.Jobs().Register(testJob("scale_cmd_single_group"), nil)
@@ -81,7 +80,7 @@ func TestJobScaleCommand_MultiGroup(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &JobScaleCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobScaleCommand{Ui: ui}
 
 	// Create a job with two task groups.
 	job := testJob("scale_cmd_multi_group")
@@ -90,17 +89,17 @@ func TestJobScaleCommand_MultiGroup(t *testing.T) {
 		SetConfig("run_for", "5s").
 		SetConfig("exit_code", 0).
 		Require(&api.Resources{
-			MemoryMB: pointer.Of(256),
-			CPU:      pointer.Of(100),
+			MemoryMB: new(256),
+			CPU:      new(100),
 		}).
 		SetLogConfig(&api.LogConfig{
-			MaxFiles:      pointer.Of(1),
-			MaxFileSizeMB: pointer.Of(2),
+			MaxFiles:      new(1),
+			MaxFileSizeMB: new(2),
 		})
 	group2 := api.NewTaskGroup("group2", 1).
 		AddTask(task).
 		RequireDisk(&api.EphemeralDisk{
-			SizeMB: pointer.Of(20),
+			SizeMB: new(20),
 		})
 	job.AddTaskGroup(group2)
 
@@ -236,7 +235,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobScaleCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobScaleCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

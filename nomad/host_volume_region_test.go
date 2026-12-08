@@ -36,19 +36,19 @@ func TestHostVolume_ForwardedToRegion(t *testing.T) {
 	testutil.WaitForResult(func() (bool, error) {
 		list = structs.HostVolumeListResponse{}
 		err := s1.RPC("HostVolume.List", &structs.HostVolumeListRequest{
-			QueryOptions: structs.QueryOptions{Region: "region-b", Namespace: structs.DefaultNamespace}}, &list)
+			Region: "region-b", Namespace: structs.DefaultNamespace}, &list)
 		return err == nil, err
 	}, func(err error) { must.NoError(t, err) })
 	must.Eq(t, []string{"default/vol-b"}, hostVolumeIDs(list.Volumes))
 
 	var local structs.HostVolumeListResponse
 	must.NoError(t, s1.RPC("HostVolume.List", &structs.HostVolumeListRequest{
-		QueryOptions: structs.QueryOptions{Region: "region-a", Namespace: structs.DefaultNamespace}}, &local))
+		Region: "region-a", Namespace: structs.DefaultNamespace}, &local))
 	must.Len(t, 0, local.Volumes)
 
 	var got structs.HostVolumeGetResponse
 	must.NoError(t, s1.RPC("HostVolume.Get", &structs.HostVolumeGetRequest{ID: "vol-b",
-		QueryOptions: structs.QueryOptions{Region: "region-b", Namespace: structs.DefaultNamespace}}, &got))
+		Region: "region-b", Namespace: structs.DefaultNamespace}, &got))
 	must.NotNil(t, got.Volume)
 	must.Eq(t, "vol-b", got.Volume.ID)
 
@@ -59,7 +59,7 @@ func TestHostVolume_ForwardedToRegion(t *testing.T) {
 			RequestedCapabilities: []*structs.DynamicHostVolumeCapability{{
 				AttachmentMode: structs.DynamicHostVolumeAttachmentModeFilesystem,
 				AccessMode:     structs.DynamicHostVolumeAccessModeSingleNodeWriter}}},
-		WriteRequest: structs.WriteRequest{Region: "region-b", Namespace: structs.DefaultNamespace}}, &created))
+		Region: "region-b", Namespace: structs.DefaultNamespace}, &created))
 	must.NotNil(t, created.Volume)
 	remote, err := s2.State().DynamicHostVolumeByID(nil, "default", created.Volume.ID)
 	must.NoError(t, err)
@@ -71,14 +71,14 @@ func TestHostVolume_ForwardedToRegion(t *testing.T) {
 	// A delete removes the volume of the region it names.
 	var deleted structs.HostVolumeDeleteResponse
 	must.NoError(t, s1.RPC("HostVolume.Delete", &structs.HostVolumeDeleteRequest{VolumeID: "vol-b",
-		WriteRequest: structs.WriteRequest{Region: "region-b", Namespace: structs.DefaultNamespace}}, &deleted))
+		Region: "region-b", Namespace: structs.DefaultNamespace}, &deleted))
 	gone, err := s2.State().DynamicHostVolumeByID(nil, "default", "vol-b")
 	must.NoError(t, err)
 	must.Nil(t, gone)
 
 	// A region with no server is refused, and the error carries no code.
 	err = s1.RPC("HostVolume.List", &structs.HostVolumeListRequest{
-		QueryOptions: structs.QueryOptions{Region: "region-none", Namespace: structs.DefaultNamespace}}, &local)
+		Region: "region-none", Namespace: structs.DefaultNamespace}, &local)
 	must.ErrorContains(t, err, "No path to region")
 	_, _, coded := structs.CodeFromRPCCodedErr(err)
 	must.False(t, coded)

@@ -11,7 +11,6 @@ import (
 	memdb "github.com/hashicorp/go-memdb"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/state"
@@ -2429,10 +2428,8 @@ func TestCoreScheduler_CSIVolumeClaimGC(t *testing.T) {
 		AccessMode:     structs.CSIVolumeAccessModeMultiNodeMultiWriter,
 		AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
 		State:          structs.CSIVolumeClaimStateTaken,
-		WriteRequest: structs.WriteRequest{
-			Namespace: ns,
-			Region:    srv.config.Region,
-		},
+		Namespace:      ns,
+		Region:         srv.config.Region,
 	}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Claim",
 		req, &structs.CSIVolumeClaimResponse{})
@@ -2790,11 +2787,11 @@ func TestCoreScheduler_RootKeyGC_RotateAndRenew(t *testing.T) {
 	keyB, _, err := srv.createRootKey(structs.EncryptionAlgorithmAES256GCM, structs.RootKeyStateActive, false, structs.WriteRequest{})
 	must.NoError(t, err)
 	renew := &structs.RenewWorkloadIdentitiesRequest{
-		NodeID:       node.ID,
-		SecretID:     node.SecretID,
-		AllocID:      alloc.ID,
-		Identities:   []*structs.WorkloadIdentityRef{{TaskName: task.Name, IdentityName: "vault_default"}},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodeID:     node.ID,
+		SecretID:   node.SecretID,
+		AllocID:    alloc.ID,
+		Identities: []*structs.WorkloadIdentityRef{{TaskName: task.Name, IdentityName: "vault_default"}},
+		Region:     "global",
 	}
 	var renewResp structs.RenewWorkloadIdentitiesResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", renew, &renewResp))
@@ -2964,29 +2961,27 @@ func TestCoreScheduler_VariablesRekey(t *testing.T) {
 	require.NotNil(t, key0, "expected keyring to be bootstapped")
 	require.NoError(t, err)
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		req := &structs.VariablesApplyRequest{
-			Op:           structs.VarOpSet,
-			Var:          mock.Variable(),
-			WriteRequest: structs.WriteRequest{Region: srv.config.Region},
+			Op:     structs.VarOpSet,
+			Var:    mock.Variable(),
+			Region: srv.config.Region,
 		}
 		resp := &structs.VariablesApplyResponse{}
 		require.NoError(t, srv.RPC("Variables.Apply", req, resp))
 	}
 
 	rotateReq := &structs.KeyringRotateRootKeyRequest{
-		WriteRequest: structs.WriteRequest{
-			Region: srv.config.Region,
-		},
+		Region: srv.config.Region,
 	}
 	var rotateResp structs.KeyringRotateRootKeyResponse
 	require.NoError(t, srv.RPC("Keyring.Rotate", rotateReq, &rotateResp))
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		req := &structs.VariablesApplyRequest{
-			Op:           structs.VarOpSet,
-			Var:          mock.Variable(),
-			WriteRequest: structs.WriteRequest{Region: srv.config.Region},
+			Op:     structs.VarOpSet,
+			Var:    mock.Variable(),
+			Region: srv.config.Region,
 		}
 		resp := &structs.VariablesApplyResponse{}
 		require.NoError(t, srv.RPC("Variables.Apply", req, resp))
@@ -3043,9 +3038,9 @@ func TestCoreScheduler_FailLoop(t *testing.T) {
 
 	nack := func(evalID, token string) error {
 		req := &structs.EvalAckRequest{
-			EvalID:       evalID,
-			Token:        token,
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			EvalID: evalID,
+			Token:  token,
+			Region: "global",
 		}
 		var resp structs.GenericResponse
 		return msgpackrpc.CallWithCodec(codec, "Eval.Nack", req, &resp)
@@ -3091,17 +3086,17 @@ func TestCoreScheduler_ExpiredACLTokenGC(t *testing.T) {
 	// expired, one is not.
 	expiredGlobal := mock.ACLToken()
 	expiredGlobal.Global = true
-	expiredGlobal.ExpirationTime = pointer.Of(now.Add(-2 * time.Hour))
+	expiredGlobal.ExpirationTime = new(now.Add(-2 * time.Hour))
 
 	unexpiredGlobal := mock.ACLToken()
 	unexpiredGlobal.Global = true
-	unexpiredGlobal.ExpirationTime = pointer.Of(now.Add(2 * time.Hour))
+	unexpiredGlobal.ExpirationTime = new(now.Add(2 * time.Hour))
 
 	expiredLocal := mock.ACLToken()
-	expiredLocal.ExpirationTime = pointer.Of(now.Add(-2 * time.Hour))
+	expiredLocal.ExpirationTime = new(now.Add(-2 * time.Hour))
 
 	unexpiredLocal := mock.ACLToken()
-	unexpiredLocal.ExpirationTime = pointer.Of(now.Add(2 * time.Hour))
+	unexpiredLocal.ExpirationTime = new(now.Add(2 * time.Hour))
 
 	// Upsert these into state.
 	err := testServer.State().UpsertACLTokens(structs.MsgTypeTestSetup, 10, []*structs.ACLToken{
@@ -3166,29 +3161,29 @@ func TestCoreScheduler_ExpiredACLTokenGC_Force(t *testing.T) {
 
 	// Generate and upsert a number of mixed expired, non-expired global
 	// tokens.
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		mockedToken := mock.ACLToken()
 		mockedToken.Global = true
 		if i%2 == 0 {
 			expiredGlobalTokens = append(expiredGlobalTokens, mockedToken)
-			mockedToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(-24 * time.Hour))
+			mockedToken.ExpirationTime = new(expiryTimeThreshold.Add(-24 * time.Hour))
 		} else {
 			nonExpiredGlobalTokens = append(nonExpiredGlobalTokens, mockedToken)
-			mockedToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(24 * time.Hour))
+			mockedToken.ExpirationTime = new(expiryTimeThreshold.Add(24 * time.Hour))
 		}
 	}
 
 	// Generate and upsert a number of mixed expired, non-expired local
 	// tokens.
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		mockedToken := mock.ACLToken()
 		mockedToken.Global = false
 		if i%2 == 0 {
 			expiredLocalTokens = append(expiredLocalTokens, mockedToken)
-			mockedToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(-24 * time.Hour))
+			mockedToken.ExpirationTime = new(expiryTimeThreshold.Add(-24 * time.Hour))
 		} else {
 			nonExpiredLocalTokens = append(nonExpiredLocalTokens, mockedToken)
-			mockedToken.ExpirationTime = pointer.Of(expiryTimeThreshold.Add(24 * time.Hour))
+			mockedToken.ExpirationTime = new(expiryTimeThreshold.Add(24 * time.Hour))
 		}
 	}
 

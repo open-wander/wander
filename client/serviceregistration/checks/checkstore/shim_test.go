@@ -4,6 +4,7 @@
 package checkstore
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/open-wander/wander/ci"
@@ -13,7 +14,6 @@ import (
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/shoenig/test/must"
-	"golang.org/x/exp/slices"
 )
 
 var (

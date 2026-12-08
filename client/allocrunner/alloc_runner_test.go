@@ -6,6 +6,7 @@ package allocrunner
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -75,7 +76,7 @@ func TestAllocRunner_TaskLeader_KillTG(t *testing.T) {
 	task.Name = "task1"
 	task.Driver = "mock_driver"
 	task.KillTimeout = 10 * time.Millisecond
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -83,7 +84,7 @@ func TestAllocRunner_TaskLeader_KillTG(t *testing.T) {
 	task2.Name = "task2"
 	task2.Driver = "mock_driver"
 	task2.Leader = true
-	task2.Config = map[string]interface{}{
+	task2.Config = map[string]any{
 		"run_for": "1s",
 	}
 	alloc.Job.TaskGroups[0].Tasks = append(alloc.Job.TaskGroups[0].Tasks, task2)
@@ -270,7 +271,7 @@ func TestAllocRunner_TaskMain_KillTG(t *testing.T) {
 		Sidecar: true,
 	}
 
-	prestart.Config = map[string]interface{}{
+	prestart.Config = map[string]any{
 		"run_for": "100s",
 	}
 
@@ -283,7 +284,7 @@ func TestAllocRunner_TaskMain_KillTG(t *testing.T) {
 		Sidecar: true,
 	}
 
-	poststart.Config = map[string]interface{}{
+	poststart.Config = map[string]any{
 		"run_for": "100s",
 	}
 
@@ -291,14 +292,14 @@ func TestAllocRunner_TaskMain_KillTG(t *testing.T) {
 	main1 := alloc.Job.TaskGroups[0].Tasks[0].Copy()
 	main1.Name = "task2"
 	main1.Driver = "mock_driver"
-	main1.Config = map[string]interface{}{
+	main1.Config = map[string]any{
 		"run_for": "1s",
 	}
 
 	main2 := alloc.Job.TaskGroups[0].Tasks[0].Copy()
 	main2.Name = "task2"
 	main2.Driver = "mock_driver"
-	main2.Config = map[string]interface{}{
+	main2.Config = map[string]any{
 		"run_for": "2s",
 	}
 
@@ -809,7 +810,6 @@ func TestAllocRunner_Lifecycle_Restart(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			ci.Parallel(t)
 
@@ -972,7 +972,7 @@ func TestAllocRunner_TaskGroup_ShutdownDelay(t *testing.T) {
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Name = "follower1"
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -980,7 +980,7 @@ func TestAllocRunner_TaskGroup_ShutdownDelay(t *testing.T) {
 	task2.Name = "leader"
 	task2.Driver = "mock_driver"
 	task2.Leader = true
-	task2.Config = map[string]interface{}{
+	task2.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -1094,7 +1094,7 @@ func TestAllocRunner_TaskLeader_StopTG(t *testing.T) {
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Name = "follower1"
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -1102,14 +1102,14 @@ func TestAllocRunner_TaskLeader_StopTG(t *testing.T) {
 	task2.Name = "leader"
 	task2.Driver = "mock_driver"
 	task2.Leader = true
-	task2.Config = map[string]interface{}{
+	task2.Config = map[string]any{
 		"run_for": "10s",
 	}
 
 	task3 := alloc.Job.TaskGroups[0].Tasks[0].Copy()
 	task3.Name = "follower2"
 	task3.Driver = "mock_driver"
-	task3.Config = map[string]interface{}{
+	task3.Config = map[string]any{
 		"run_for": "10s",
 	}
 	alloc.Job.TaskGroups[0].Tasks = append(alloc.Job.TaskGroups[0].Tasks, task2, task3)
@@ -1194,7 +1194,7 @@ func TestAllocRunner_TaskLeader_StopRestoredTG(t *testing.T) {
 	task.Name = "follower1"
 	task.Driver = "mock_driver"
 	task.KillTimeout = 10 * time.Second
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -1203,7 +1203,7 @@ func TestAllocRunner_TaskLeader_StopRestoredTG(t *testing.T) {
 	task2.Driver = "mock_driver"
 	task2.Leader = true
 	task2.KillTimeout = 10 * time.Millisecond
-	task2.Config = map[string]interface{}{
+	task2.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -1385,7 +1385,7 @@ func TestAllocRunner_DeploymentHealth_Healthy_Migration(t *testing.T) {
 
 	task := tg.Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "30s",
 	}
 
@@ -1424,7 +1424,7 @@ func TestAllocRunner_DeploymentHealth_Healthy_NoChecks(t *testing.T) {
 
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -1486,7 +1486,7 @@ func TestAllocRunner_DeploymentHealth_Unhealthy_Checks(t *testing.T) {
 	alloc := mock.Alloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -1632,7 +1632,7 @@ func TestAllocRunner_Destroy(t *testing.T) {
 	// Assert the alloc directory was cleaned
 	if _, err := os.Stat(ar.(*allocRunner).allocDir.AllocDir); err == nil {
 		require.Fail(t, "alloc dir still exists: %v", ar.(*allocRunner).allocDir.AllocDir)
-	} else if !os.IsNotExist(err) {
+	} else if !errors.Is(err, fs.ErrNotExist) {
 		require.Failf(t, "expected NotExist error", "found %v", err)
 	}
 }
@@ -1804,7 +1804,7 @@ func TestAllocRunner_TaskFailed_KillTG(t *testing.T) {
 	task.Name = "task1"
 	task.Driver = "mock_driver"
 	task.KillTimeout = 10 * time.Millisecond
-	task.Config = map[string]interface{}{
+	task.Config = map[string]any{
 		"run_for": "10s",
 	}
 	// Set a service with check
@@ -1828,7 +1828,7 @@ func TestAllocRunner_TaskFailed_KillTG(t *testing.T) {
 	task2 := alloc.Job.TaskGroups[0].Tasks[0].Copy()
 	task2.Name = "task 2"
 	task2.Driver = "mock_driver"
-	task2.Config = map[string]interface{}{
+	task2.Config = map[string]any{
 		"start_error": "fail task please",
 	}
 	alloc.Job.TaskGroups[0].Tasks = append(alloc.Job.TaskGroups[0].Tasks, task2)
@@ -2002,7 +2002,7 @@ func TestAllocRunner_TerminalUpdate_Destroy(t *testing.T) {
 		// Check the alloc directory was cleaned
 		if _, err := os.Stat(ar.GetAllocDir().AllocDir); err == nil {
 			return false, fmt.Errorf("alloc dir still exists: %v", ar.GetAllocDir().AllocDir)
-		} else if !os.IsNotExist(err) {
+		} else if !errors.Is(err, fs.ErrNotExist) {
 			return false, fmt.Errorf("stat err: %v", err)
 		}
 
@@ -2434,7 +2434,7 @@ func TestAllocRunner_PreKill_RunOnDone(t *testing.T) {
 	alloc := mock.Alloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{"run_for": "2ms"}
+	task.Config = map[string]any{"run_for": "2ms"}
 	alloc.DesiredStatus = "stop"
 
 	conf, cleanup := testAllocRunnerConfig(t, alloc.Copy())
@@ -2465,7 +2465,7 @@ func TestAllocRunner_GetUpdatePriority(t *testing.T) {
 	alloc := mock.Alloc()
 	task := alloc.Job.TaskGroups[0].Tasks[0]
 	task.Driver = "mock_driver"
-	task.Config = map[string]interface{}{"run_for": "2ms"}
+	task.Config = map[string]any{"run_for": "2ms"}
 	alloc.DesiredStatus = "stop"
 
 	conf, cleanup := testAllocRunnerConfig(t, alloc.Copy())

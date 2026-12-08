@@ -28,15 +28,13 @@ import (
 func TestHTTP_JobsList(t *testing.T) {
 	ci.Parallel(t)
 	httpTest(t, nil, func(s *TestAgent) {
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			// Create the job
 			job := mock.Job()
 			args := structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
 			}
 			var resp structs.JobRegisterResponse
 			if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -85,17 +83,15 @@ func TestHTTP_PrefixJobsList(t *testing.T) {
 		"aabbcccc-e8f7-fd38-c855-ab94ceb89706",
 	}
 	httpTest(t, nil, func(s *TestAgent) {
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			// Create the job
 			job := mock.Job()
 			job.ID = ids[i]
 			job.TaskGroups[0].Count = 1
 			args := structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
 			}
 			var resp structs.JobRegisterResponse
 			if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -138,15 +134,13 @@ func TestHTTP_PrefixJobsList(t *testing.T) {
 func TestHTTP_JobsList_AllNamespaces_OSS(t *testing.T) {
 	ci.Parallel(t)
 	httpTest(t, nil, func(s *TestAgent) {
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			// Create the job
 			job := mock.Job()
 			args := structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: structs.DefaultNamespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: structs.DefaultNamespace,
 			}
 			var resp structs.JobRegisterResponse
 			err := s.Agent.RPC("Job.Register", &args, &resp)
@@ -181,8 +175,8 @@ func TestHTTP_JobsRegister(t *testing.T) {
 		// Create the job
 		job := MockJob()
 		args := api.JobRegisterRequest{
-			Job:          job,
-			WriteRequest: api.WriteRequest{Region: "global"},
+			Job:    job,
+			Region: "global",
 		}
 		buf := encodeReq(args)
 
@@ -212,11 +206,9 @@ func TestHTTP_JobsRegister(t *testing.T) {
 
 		// Check the job is registered
 		getReq := structs.JobSpecificRequest{
-			JobID: *job.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			JobID:     *job.ID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var getResp structs.SingleJobResponse
 		if err := s.Agent.RPC("Job.GetJob", &getReq, &getResp); err != nil {
@@ -237,8 +229,8 @@ func TestHTTP_JobsRegister_IgnoresParentID(t *testing.T) {
 		parentID := "somebadparentid"
 		job.ParentID = &parentID
 		args := api.JobRegisterRequest{
-			Job:          job,
-			WriteRequest: api.WriteRequest{Region: "global"},
+			Job:    job,
+			Region: "global",
 		}
 		buf := encodeReq(args)
 
@@ -260,11 +252,9 @@ func TestHTTP_JobsRegister_IgnoresParentID(t *testing.T) {
 
 		// Check the job is registered
 		getReq := structs.JobSpecificRequest{
-			JobID: *job.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			JobID:     *job.ID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var getResp structs.SingleJobResponse
 		err = s.Agent.RPC("Job.GetJob", &getReq, &getResp)
@@ -276,11 +266,9 @@ func TestHTTP_JobsRegister_IgnoresParentID(t *testing.T) {
 
 		// check the eval exists
 		evalReq := structs.EvalSpecificRequest{
-			EvalID: reg.EvalID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			EvalID:    reg.EvalID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var evalResp structs.SingleEvalResponse
 		err = s.Agent.RPC("Eval.GetEval", &evalReq, &evalResp)
@@ -298,10 +286,8 @@ func TestHTTP_JobsRegister_ACL(t *testing.T) {
 		// Create the job
 		job := MockJob()
 		args := api.JobRegisterRequest{
-			Job: job,
-			WriteRequest: api.WriteRequest{
-				Region: "global",
-			},
+			Job:    job,
+			Region: "global",
 		}
 		buf := encodeReq(args)
 
@@ -332,8 +318,8 @@ func TestHTTP_JobsRegister_Defaulting(t *testing.T) {
 		job.Priority = nil
 
 		args := api.JobRegisterRequest{
-			Job:          job,
-			WriteRequest: api.WriteRequest{Region: "global"},
+			Job:    job,
+			Region: "global",
 		}
 		buf := encodeReq(args)
 
@@ -363,11 +349,9 @@ func TestHTTP_JobsRegister_Defaulting(t *testing.T) {
 
 		// Check the job is registered
 		getReq := structs.JobSpecificRequest{
-			JobID: *job.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			JobID:     *job.ID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var getResp structs.SingleJobResponse
 		if err := s.Agent.RPC("Job.GetJob", &getReq, &getResp); err != nil {
@@ -557,11 +541,9 @@ func TestHTTP_JobQuery(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -659,14 +641,12 @@ func TestHTTP_jobUpdate_systemScaling(t *testing.T) {
 	httpTest(t, nil, func(s *TestAgent) {
 		// Create the job
 		job := MockJob()
-		job.Type = pointer.Of("system")
-		job.TaskGroups[0].Scaling = &api.ScalingPolicy{Enabled: pointer.Of(true)}
+		job.Type = new("system")
+		job.TaskGroups[0].Scaling = &api.ScalingPolicy{Enabled: new(true)}
 		args := api.JobRegisterRequest{
-			Job: job,
-			WriteRequest: api.WriteRequest{
-				Region:    "global",
-				Namespace: api.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: api.DefaultNamespace,
 		}
 		buf := encodeReq(args)
 
@@ -690,11 +670,9 @@ func TestHTTP_JobUpdate(t *testing.T) {
 		// Create the job
 		job := MockJob()
 		args := api.JobRegisterRequest{
-			Job: job,
-			WriteRequest: api.WriteRequest{
-				Region:    "global",
-				Namespace: api.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: api.DefaultNamespace,
 		}
 		buf := encodeReq(args)
 
@@ -724,11 +702,9 @@ func TestHTTP_JobUpdate(t *testing.T) {
 
 		// Check the job is registered
 		getReq := structs.JobSpecificRequest{
-			JobID: *job.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			JobID:     *job.ID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var getResp structs.SingleJobResponse
 		if err := s.Agent.RPC("Job.GetJob", &getReq, &getResp); err != nil {
@@ -773,11 +749,9 @@ func TestHTTP_JobUpdate_EvalPriority(t *testing.T) {
 				// Create the job
 				job := MockJob()
 				args := api.JobRegisterRequest{
-					Job: job,
-					WriteRequest: api.WriteRequest{
-						Region:    "global",
-						Namespace: api.DefaultNamespace,
-					},
+					Job:       job,
+					Region:    "global",
+					Namespace: api.DefaultNamespace,
 				}
 
 				// Add our eval priority query param if set.
@@ -807,11 +781,9 @@ func TestHTTP_JobUpdate_EvalPriority(t *testing.T) {
 
 				// Check the job is registered
 				getReq := structs.JobSpecificRequest{
-					JobID: *job.ID,
-					QueryOptions: structs.QueryOptions{
-						Region:    "global",
-						Namespace: structs.DefaultNamespace,
-					},
+					JobID:     *job.ID,
+					Region:    "global",
+					Namespace: structs.DefaultNamespace,
 				}
 				var getResp structs.SingleJobResponse
 				assert.Nil(t, s.Agent.RPC("Job.GetJob", &getReq, &getResp))
@@ -890,11 +862,9 @@ func TestHTTP_JobUpdateRegion(t *testing.T) {
 				}
 
 				args := api.JobRegisterRequest{
-					Job: job,
-					WriteRequest: api.WriteRequest{
-						Namespace: api.DefaultNamespace,
-						Region:    tc.APIRegion,
-					},
+					Job:       job,
+					Namespace: api.DefaultNamespace,
+					Region:    tc.APIRegion,
 				}
 
 				buf := encodeReq(args)
@@ -919,11 +889,9 @@ func TestHTTP_JobUpdateRegion(t *testing.T) {
 
 				// Check the job is registered
 				getReq := structs.JobSpecificRequest{
-					JobID: *job.ID,
-					QueryOptions: structs.QueryOptions{
-						Region:    tc.ExpectedRegion,
-						Namespace: structs.DefaultNamespace,
-					},
+					JobID:     *job.ID,
+					Region:    tc.ExpectedRegion,
+					Namespace: structs.DefaultNamespace,
 				}
 				var getResp structs.SingleJobResponse
 				err = s.Agent.RPC("Job.GetJob", &getReq, &getResp)
@@ -941,11 +909,9 @@ func TestHTTP_JobDelete(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -978,11 +944,9 @@ func TestHTTP_JobDelete(t *testing.T) {
 
 		// Check the job is still queryable
 		getReq1 := structs.JobSpecificRequest{
-			JobID: job.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			JobID:     job.ID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var getResp1 structs.SingleJobResponse
 		if err := s.Agent.RPC("Job.GetJob", &getReq1, &getResp1); err != nil {
@@ -1021,11 +985,9 @@ func TestHTTP_JobDelete(t *testing.T) {
 
 		// Check the job is gone
 		getReq2 := structs.JobSpecificRequest{
-			JobID: job.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			JobID:     job.ID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var getResp2 structs.SingleJobResponse
 		if err := s.Agent.RPC("Job.GetJob", &getReq2, &getResp2); err != nil {
@@ -1069,11 +1031,9 @@ func TestHTTP_JobDelete_EvalPriority(t *testing.T) {
 				// Create the job
 				job := MockJob()
 				args := api.JobRegisterRequest{
-					Job: job,
-					WriteRequest: api.WriteRequest{
-						Region:    "global",
-						Namespace: api.DefaultNamespace,
-					},
+					Job:       job,
+					Region:    "global",
+					Namespace: api.DefaultNamespace,
 				}
 				buf := encodeReq(args)
 
@@ -1093,11 +1053,9 @@ func TestHTTP_JobDelete_EvalPriority(t *testing.T) {
 
 				// Check the job is registered
 				getReq := structs.JobSpecificRequest{
-					JobID: *job.ID,
-					QueryOptions: structs.QueryOptions{
-						Region:    "global",
-						Namespace: structs.DefaultNamespace,
-					},
+					JobID:     *job.ID,
+					Region:    "global",
+					Namespace: structs.DefaultNamespace,
 				}
 				var getResp structs.SingleJobResponse
 				assert.Nil(t, s.Agent.RPC("Job.GetJob", &getReq, &getResp))
@@ -1157,18 +1115,16 @@ func TestHTTP_Job_ScaleTaskGroup(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		require.NoError(s.Agent.RPC("Job.Register", &args, &resp))
 
 		newCount := job.TaskGroups[0].Count + 1
 		scaleReq := &api.ScalingRequest{
-			Count:   pointer.Of(int64(newCount)),
+			Count:   new(int64(newCount)),
 			Message: "testing",
 			Target: map[string]string{
 				"Job":   job.ID,
@@ -1195,11 +1151,9 @@ func TestHTTP_Job_ScaleTaskGroup(t *testing.T) {
 
 		// Check that the group count was changed
 		getReq := structs.JobSpecificRequest{
-			JobID: job.ID,
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			JobID:     job.ID,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var getResp structs.SingleJobResponse
 		err = s.Agent.RPC("Job.GetJob", &getReq, &getResp)
@@ -1218,11 +1172,9 @@ func TestHTTP_Job_ScaleStatus(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1254,11 +1206,9 @@ func TestHTTP_JobForceEvaluate(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1297,11 +1247,9 @@ func TestHTTP_JobEvaluate_ForceReschedule(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1348,11 +1296,9 @@ func TestHTTP_JobEvaluations(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1399,11 +1345,9 @@ func TestHTTP_JobAllocations(t *testing.T) {
 		// Create the job
 		alloc1 := mock.Alloc()
 		args := structs.JobRegisterRequest{
-			Job: alloc1.Job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       alloc1.Job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1465,11 +1409,9 @@ func TestHTTP_JobDeployments(t *testing.T) {
 		// Create the job
 		j := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: j,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       j,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		assert.Nil(s.Agent.RPC("Job.Register", &args, &resp), "JobRegister")
@@ -1509,11 +1451,9 @@ func TestHTTP_JobDeployment(t *testing.T) {
 		// Create the job
 		j := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: j,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       j,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		assert.Nil(s.Agent.RPC("Job.Register", &args, &resp), "JobRegister")
@@ -1551,11 +1491,9 @@ func TestHTTP_JobVersions(t *testing.T) {
 		// Create the job
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1567,11 +1505,9 @@ func TestHTTP_JobVersions(t *testing.T) {
 		job2.Priority = 100
 
 		args2 := structs.JobRegisterRequest{
-			Job: job2,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job2,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp2 structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args2, &resp2); err != nil {
@@ -1629,11 +1565,9 @@ func TestHTTP_JobSubmission(t *testing.T) {
 	httpTest(t, nil, func(s *TestAgent) {
 		job := mock.Job()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 			Submission: &structs.JobSubmission{
 				Source: mock.HCL(),
 				Format: "hcl2",
@@ -1672,11 +1606,9 @@ func TestHTTP_PeriodicForce(t *testing.T) {
 		// Create and register a periodic job.
 		job := mock.PeriodicJob()
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1715,12 +1647,10 @@ func TestHTTP_JobPlan(t *testing.T) {
 		// Create the job
 		job := MockJob()
 		args := api.JobPlanRequest{
-			Job:  job,
-			Diff: true,
-			WriteRequest: api.WriteRequest{
-				Region:    "global",
-				Namespace: api.DefaultNamespace,
-			},
+			Job:       job,
+			Diff:      true,
+			Region:    "global",
+			Namespace: api.DefaultNamespace,
 		}
 		buf := encodeReq(args)
 
@@ -1797,12 +1727,10 @@ func TestHTTP_JobPlanRegion(t *testing.T) {
 				}
 
 				args := api.JobPlanRequest{
-					Job:  job,
-					Diff: true,
-					WriteRequest: api.WriteRequest{
-						Region:    tc.APIRegion,
-						Namespace: api.DefaultNamespace,
-					},
+					Job:       job,
+					Diff:      true,
+					Region:    tc.APIRegion,
+					Namespace: api.DefaultNamespace,
 				}
 				buf := encodeReq(args)
 
@@ -1832,11 +1760,9 @@ func TestHTTP_JobDispatch(t *testing.T) {
 		job.ParameterizedJob = &structs.ParameterizedJobConfig{}
 
 		args := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var resp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &args, &resp); err != nil {
@@ -1846,11 +1772,9 @@ func TestHTTP_JobDispatch(t *testing.T) {
 		// Make the request
 		respW := httptest.NewRecorder()
 		args2 := structs.JobDispatchRequest{
-			WriteRequest: structs.WriteRequest{
-				Region:           "global",
-				Namespace:        structs.DefaultNamespace,
-				IdempotencyToken: "foo",
-			},
+			Region:           "global",
+			Namespace:        structs.DefaultNamespace,
+			IdempotencyToken: "foo",
 		}
 		buf := encodeReq(args2)
 
@@ -1885,11 +1809,9 @@ func TestHTTP_JobRevert(t *testing.T) {
 		// Create the job and register it twice
 		job := mock.Job()
 		regReq := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var regResp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &regReq, &regResp); err != nil {
@@ -1905,10 +1827,8 @@ func TestHTTP_JobRevert(t *testing.T) {
 		args := structs.JobRevertRequest{
 			JobID:      job.ID,
 			JobVersion: 0,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Region:     "global",
+			Namespace:  structs.DefaultNamespace,
 		}
 		buf := encodeReq(args)
 
@@ -1944,11 +1864,9 @@ func TestHTTP_JobStable(t *testing.T) {
 		// Create the job and register it twice
 		job := mock.Job()
 		regReq := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var regResp structs.JobRegisterResponse
 		if err := s.Agent.RPC("Job.Register", &regReq, &regResp); err != nil {
@@ -1963,10 +1881,8 @@ func TestHTTP_JobStable(t *testing.T) {
 			JobID:      job.ID,
 			JobVersion: 0,
 			Stable:     true,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Region:     "global",
+			Namespace:  structs.DefaultNamespace,
 		}
 		buf := encodeReq(args)
 
@@ -2104,7 +2020,7 @@ func TestJobs_ParsingWriteRequest(t *testing.T) {
 			srv.agent = &Agent{config: &Config{Region: agentRegion}}
 
 			job := &api.Job{
-				Region:      pointer.Of(tc.jobRegion),
+				Region:      new(tc.jobRegion),
 				Multiregion: tc.multiregion,
 			}
 
@@ -2228,7 +2144,7 @@ func TestJobs_RegionForJob(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			job := &api.Job{
-				Region:      pointer.Of(tc.jobRegion),
+				Region:      new(tc.jobRegion),
 				Multiregion: tc.multiregion,
 			}
 			requestRegion, jobRegion := regionForJob(
@@ -2422,15 +2338,15 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 	ci.Parallel(t)
 
 	apiJob := &api.Job{
-		Stop:        pointer.Of(true),
-		Region:      pointer.Of("global"),
-		Namespace:   pointer.Of("foo"),
-		ID:          pointer.Of("foo"),
-		ParentID:    pointer.Of("lol"),
-		Name:        pointer.Of("name"),
-		Type:        pointer.Of("service"),
-		Priority:    pointer.Of(50),
-		AllAtOnce:   pointer.Of(true),
+		Stop:        new(true),
+		Region:      new("global"),
+		Namespace:   new("foo"),
+		ID:          new("foo"),
+		ParentID:    new("lol"),
+		Name:        new("name"),
+		Type:        new("service"),
+		Priority:    new(50),
+		AllAtOnce:   new(true),
 		Datacenters: []string{"dc1", "dc2"},
 		Constraints: []*api.Constraint{
 			{
@@ -2444,23 +2360,23 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				LTarget: "a",
 				RTarget: "b",
 				Operand: "c",
-				Weight:  pointer.Of(int8(50)),
+				Weight:  new(int8(50)),
 			},
 		},
 		Update: &api.UpdateStrategy{
 			Stagger:          pointer.Of(1 * time.Second),
-			MaxParallel:      pointer.Of(5),
+			MaxParallel:      new(5),
 			HealthCheck:      pointer.Of(structs.UpdateStrategyHealthCheck_Manual),
 			MinHealthyTime:   pointer.Of(1 * time.Minute),
 			HealthyDeadline:  pointer.Of(3 * time.Minute),
 			ProgressDeadline: pointer.Of(3 * time.Minute),
-			AutoRevert:       pointer.Of(false),
-			Canary:           pointer.Of(1),
+			AutoRevert:       new(false),
+			Canary:           new(1),
 		},
 		Spreads: []*api.Spread{
 			{
 				Attribute: "${meta.rack}",
-				Weight:    pointer.Of(int8(100)),
+				Weight:    new(int8(100)),
 				SpreadTarget: []*api.SpreadTarget{
 					{
 						Value:   "r1",
@@ -2470,12 +2386,12 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 			},
 		},
 		Periodic: &api.PeriodicConfig{
-			Enabled:         pointer.Of(true),
-			Spec:            pointer.Of("spec"),
+			Enabled:         new(true),
+			Spec:            new("spec"),
 			Specs:           []string{"spec"},
-			SpecType:        pointer.Of("cron"),
-			ProhibitOverlap: pointer.Of(true),
-			TimeZone:        pointer.Of("test zone"),
+			SpecType:        new("cron"),
+			ProhibitOverlap: new(true),
+			TimeZone:        new("test zone"),
 		},
 		ParameterizedJob: &api.ParameterizedJobConfig{
 			Payload:      "payload",
@@ -2488,13 +2404,13 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 		},
 		Multiregion: &api.Multiregion{
 			Strategy: &api.MultiregionStrategy{
-				MaxParallel: pointer.Of(2),
-				OnFailure:   pointer.Of("fail_all"),
+				MaxParallel: new(2),
+				OnFailure:   new("fail_all"),
 			},
 			Regions: []*api.MultiregionRegion{
 				{
 					Name:        "west",
-					Count:       pointer.Of(1),
+					Count:       new(1),
 					Datacenters: []string{"dc1", "dc2"},
 					Meta:        map[string]string{"region_code": "W"},
 				},
@@ -2502,8 +2418,8 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 		},
 		TaskGroups: []*api.TaskGroup{
 			{
-				Name:  pointer.Of("group1"),
-				Count: pointer.Of(5),
+				Name:  new("group1"),
+				Count: new(5),
 				Constraints: []*api.Constraint{
 					{
 						LTarget: "x",
@@ -2516,34 +2432,34 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						LTarget: "x",
 						RTarget: "y",
 						Operand: "z",
-						Weight:  pointer.Of(int8(100)),
+						Weight:  new(int8(100)),
 					},
 				},
 				RestartPolicy: &api.RestartPolicy{
 					Interval:        pointer.Of(1 * time.Second),
-					Attempts:        pointer.Of(5),
+					Attempts:        new(5),
 					Delay:           pointer.Of(10 * time.Second),
-					Mode:            pointer.Of("delay"),
-					RenderTemplates: pointer.Of(false),
+					Mode:            new("delay"),
+					RenderTemplates: new(false),
 				},
 				ReschedulePolicy: &api.ReschedulePolicy{
 					Interval:      pointer.Of(12 * time.Hour),
-					Attempts:      pointer.Of(5),
-					DelayFunction: pointer.Of("constant"),
+					Attempts:      new(5),
+					DelayFunction: new("constant"),
 					Delay:         pointer.Of(30 * time.Second),
-					Unlimited:     pointer.Of(true),
+					Unlimited:     new(true),
 					MaxDelay:      pointer.Of(20 * time.Minute),
 				},
 				Migrate: &api.MigrateStrategy{
-					MaxParallel:     pointer.Of(12),
-					HealthCheck:     pointer.Of("task_events"),
+					MaxParallel:     new(12),
+					HealthCheck:     new("task_events"),
 					MinHealthyTime:  pointer.Of(12 * time.Hour),
 					HealthyDeadline: pointer.Of(12 * time.Hour),
 				},
 				Spreads: []*api.Spread{
 					{
 						Attribute: "${node.datacenter}",
-						Weight:    pointer.Of(int8(100)),
+						Weight:    new(int8(100)),
 						SpreadTarget: []*api.SpreadTarget{
 							{
 								Value:   "dc1",
@@ -2553,16 +2469,16 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 					},
 				},
 				EphemeralDisk: &api.EphemeralDisk{
-					SizeMB:  pointer.Of(100),
-					Sticky:  pointer.Of(true),
-					Migrate: pointer.Of(true),
+					SizeMB:  new(100),
+					Sticky:  new(true),
+					Migrate: new(true),
 				},
 				Update: &api.UpdateStrategy{
 					HealthCheck:      pointer.Of(structs.UpdateStrategyHealthCheck_Checks),
 					MinHealthyTime:   pointer.Of(2 * time.Minute),
 					HealthyDeadline:  pointer.Of(5 * time.Minute),
 					ProgressDeadline: pointer.Of(5 * time.Minute),
-					AutoRevert:       pointer.Of(true),
+					AutoRevert:       new(true),
 				},
 				Meta: map[string]string{
 					"key": "value",
@@ -2634,7 +2550,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Leader: true,
 						Driver: "docker",
 						User:   "mary",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"lol": "code",
 						},
 						Env: map[string]string{
@@ -2652,23 +2568,23 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 								LTarget: "a",
 								RTarget: "b",
 								Operand: "c",
-								Weight:  pointer.Of(int8(50)),
+								Weight:  new(int8(50)),
 							},
 						},
 						VolumeMounts: []*api.VolumeMount{
 							{
-								Volume:          pointer.Of("vol"),
-								Destination:     pointer.Of("dest"),
-								ReadOnly:        pointer.Of(false),
-								PropagationMode: pointer.Of("a"),
+								Volume:          new("vol"),
+								Destination:     new("dest"),
+								ReadOnly:        new(false),
+								PropagationMode: new("a"),
 							},
 						},
 						RestartPolicy: &api.RestartPolicy{
 							Interval:        pointer.Of(2 * time.Second),
-							Attempts:        pointer.Of(10),
+							Attempts:        new(10),
 							Delay:           pointer.Of(20 * time.Second),
-							Mode:            pointer.Of("delay"),
-							RenderTemplates: pointer.Of(false),
+							Mode:            new("delay"),
+							RenderTemplates: new(false),
 						},
 						Services: []*api.Service{
 							{
@@ -2718,12 +2634,12 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 							},
 						},
 						Resources: &api.Resources{
-							CPU:      pointer.Of(100),
-							MemoryMB: pointer.Of(10),
+							CPU:      new(100),
+							MemoryMB: new(10),
 							Networks: []*api.NetworkResource{
 								{
 									IP:       "10.10.11.1",
-									MBits:    pointer.Of(10),
+									MBits:    new(10),
 									Hostname: "foobar",
 									ReservedPorts: []api.Port{
 										{
@@ -2742,7 +2658,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 							Devices: []*api.RequestedDevice{
 								{
 									Name:  "nvidia/gpu",
-									Count: pointer.Of(uint64(4)),
+									Count: new(uint64(4)),
 									Constraints: []*api.Constraint{
 										{
 											LTarget: "x",
@@ -2755,7 +2671,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 											LTarget: "a",
 											RTarget: "b",
 											Operand: "c",
-											Weight:  pointer.Of(int8(50)),
+											Weight:  new(int8(50)),
 										},
 									},
 								},
@@ -2771,53 +2687,53 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						KillTimeout: pointer.Of(10 * time.Second),
 						KillSignal:  "SIGQUIT",
 						LogConfig: &api.LogConfig{
-							Disabled:      pointer.Of(true),
-							MaxFiles:      pointer.Of(10),
-							MaxFileSizeMB: pointer.Of(100),
+							Disabled:      new(true),
+							MaxFiles:      new(10),
+							MaxFileSizeMB: new(100),
 						},
 						Artifacts: []*api.TaskArtifact{
 							{
-								GetterSource: pointer.Of("source"),
+								GetterSource: new("source"),
 								GetterOptions: map[string]string{
 									"a": "b",
 								},
-								GetterMode:   pointer.Of("dir"),
-								RelativeDest: pointer.Of("dest"),
+								GetterMode:   new("dir"),
+								RelativeDest: new("dest"),
 							},
 						},
 						Vault: &api.Vault{
-							Namespace:    pointer.Of("ns1"),
+							Namespace:    new("ns1"),
 							Policies:     []string{"a", "b", "c"},
-							Env:          pointer.Of(true),
-							DisableFile:  pointer.Of(false),
-							ChangeMode:   pointer.Of("c"),
-							ChangeSignal: pointer.Of("sighup"),
+							Env:          new(true),
+							DisableFile:  new(false),
+							ChangeMode:   new("c"),
+							ChangeSignal: new("sighup"),
 						},
 						Templates: []*api.Template{
 							{
-								SourcePath:   pointer.Of("source"),
-								DestPath:     pointer.Of("dest"),
-								EmbeddedTmpl: pointer.Of("embedded"),
-								ChangeMode:   pointer.Of("change"),
-								ChangeSignal: pointer.Of("signal"),
+								SourcePath:   new("source"),
+								DestPath:     new("dest"),
+								EmbeddedTmpl: new("embedded"),
+								ChangeMode:   new("change"),
+								ChangeSignal: new("signal"),
 								ChangeScript: &api.ChangeScript{
-									Command:     pointer.Of("/bin/foo"),
+									Command:     new("/bin/foo"),
 									Args:        []string{"-h"},
 									Timeout:     pointer.Of(5 * time.Second),
-									FailOnError: pointer.Of(false),
+									FailOnError: new(false),
 								},
 								Splay:      pointer.Of(1 * time.Minute),
-								Perms:      pointer.Of("666"),
-								Uid:        pointer.Of(1000),
-								Gid:        pointer.Of(1000),
-								LeftDelim:  pointer.Of("abc"),
-								RightDelim: pointer.Of("def"),
-								Envvars:    pointer.Of(true),
+								Perms:      new("666"),
+								Uid:        new(1000),
+								Gid:        new(1000),
+								LeftDelim:  new("abc"),
+								RightDelim: new("def"),
+								Envvars:    new(true),
 								Wait: &api.WaitConfig{
 									Min: pointer.Of(5 * time.Second),
 									Max: pointer.Of(10 * time.Second),
 								},
-								ErrMissingKey: pointer.Of(true),
+								ErrMissingKey: new(true),
 							},
 						},
 						DispatchPayload: &api.DispatchPayloadConfig{
@@ -2827,15 +2743,15 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				},
 			},
 		},
-		ConsulToken:       pointer.Of("abc123"),
-		VaultToken:        pointer.Of("def456"),
-		VaultNamespace:    pointer.Of("ghi789"),
-		Status:            pointer.Of("status"),
-		StatusDescription: pointer.Of("status_desc"),
-		Version:           pointer.Of(uint64(10)),
-		CreateIndex:       pointer.Of(uint64(1)),
-		ModifyIndex:       pointer.Of(uint64(3)),
-		JobModifyIndex:    pointer.Of(uint64(5)),
+		ConsulToken:       new("abc123"),
+		VaultToken:        new("def456"),
+		VaultNamespace:    new("ghi789"),
+		Status:            new("status"),
+		StatusDescription: new("status_desc"),
+		Version:           new(uint64(10)),
+		CreateIndex:       new(uint64(1)),
+		ModifyIndex:       new(uint64(3)),
+		JobModifyIndex:    new(uint64(5)),
 	}
 
 	expected := &structs.Job{
@@ -3051,7 +2967,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Driver: "docker",
 						Leader: true,
 						User:   "mary",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"lol": "code",
 						},
 						Constraints: []*structs.Constraint{
@@ -3231,8 +3147,8 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 								},
 								Splay:      1 * time.Minute,
 								Perms:      "666",
-								Uid:        pointer.Of(1000),
-								Gid:        pointer.Of(1000),
+								Uid:        new(1000),
+								Gid:        new(1000),
 								LeftDelim:  "abc",
 								RightDelim: "def",
 								Envvars:    true,
@@ -3260,17 +3176,17 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 	require.Equal(t, expected, structsJob)
 
 	systemAPIJob := &api.Job{
-		Stop:        pointer.Of(true),
-		Region:      pointer.Of("global"),
-		Namespace:   pointer.Of("foo"),
-		ID:          pointer.Of("foo"),
-		ParentID:    pointer.Of("lol"),
-		Name:        pointer.Of("name"),
-		Type:        pointer.Of("system"),
-		Priority:    pointer.Of(50),
-		AllAtOnce:   pointer.Of(true),
+		Stop:        new(true),
+		Region:      new("global"),
+		Namespace:   new("foo"),
+		ID:          new("foo"),
+		ParentID:    new("lol"),
+		Name:        new("name"),
+		Type:        new("system"),
+		Priority:    new(50),
+		AllAtOnce:   new(true),
 		Datacenters: []string{"dc1", "dc2"},
-		NodePool:    pointer.Of("default"),
+		NodePool:    new("default"),
 		Constraints: []*api.Constraint{
 			{
 				LTarget: "a",
@@ -3280,8 +3196,8 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 		},
 		TaskGroups: []*api.TaskGroup{
 			{
-				Name:  pointer.Of("group1"),
-				Count: pointer.Of(5),
+				Name:  new("group1"),
+				Count: new(5),
 				Constraints: []*api.Constraint{
 					{
 						LTarget: "x",
@@ -3291,15 +3207,15 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				},
 				RestartPolicy: &api.RestartPolicy{
 					Interval:        pointer.Of(1 * time.Second),
-					Attempts:        pointer.Of(5),
+					Attempts:        new(5),
 					Delay:           pointer.Of(10 * time.Second),
-					Mode:            pointer.Of("delay"),
-					RenderTemplates: pointer.Of(false),
+					Mode:            new("delay"),
+					RenderTemplates: new(false),
 				},
 				EphemeralDisk: &api.EphemeralDisk{
-					SizeMB:  pointer.Of(100),
-					Sticky:  pointer.Of(true),
-					Migrate: pointer.Of(true),
+					SizeMB:  new(100),
+					Sticky:  new(true),
+					Migrate: new(true),
 				},
 				Meta: map[string]string{
 					"key": "value",
@@ -3313,7 +3229,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Leader: true,
 						Driver: "docker",
 						User:   "mary",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"lol": "code",
 						},
 						Env: map[string]string{
@@ -3327,12 +3243,12 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 							},
 						},
 						Resources: &api.Resources{
-							CPU:      pointer.Of(100),
-							MemoryMB: pointer.Of(10),
+							CPU:      new(100),
+							MemoryMB: new(10),
 							Networks: []*api.NetworkResource{
 								{
 									IP:    "10.10.11.1",
-									MBits: pointer.Of(10),
+									MBits: new(10),
 									ReservedPorts: []api.Port{
 										{
 											Label: "http",
@@ -3354,17 +3270,17 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						KillTimeout: pointer.Of(10 * time.Second),
 						KillSignal:  "SIGQUIT",
 						LogConfig: &api.LogConfig{
-							Disabled:      pointer.Of(true),
-							MaxFiles:      pointer.Of(10),
-							MaxFileSizeMB: pointer.Of(100),
+							Disabled:      new(true),
+							MaxFiles:      new(10),
+							MaxFileSizeMB: new(100),
 						},
 						Artifacts: []*api.TaskArtifact{
 							{
-								GetterSource:  pointer.Of("source"),
+								GetterSource:  new("source"),
 								GetterOptions: map[string]string{"a": "b"},
 								GetterHeaders: map[string]string{"User-Agent": "nomad"},
-								GetterMode:    pointer.Of("dir"),
-								RelativeDest:  pointer.Of("dest"),
+								GetterMode:    new("dir"),
+								RelativeDest:  new("dest"),
 							},
 						},
 						DispatchPayload: &api.DispatchPayloadConfig{
@@ -3374,12 +3290,12 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				},
 			},
 		},
-		Status:            pointer.Of("status"),
-		StatusDescription: pointer.Of("status_desc"),
-		Version:           pointer.Of(uint64(10)),
-		CreateIndex:       pointer.Of(uint64(1)),
-		ModifyIndex:       pointer.Of(uint64(3)),
-		JobModifyIndex:    pointer.Of(uint64(5)),
+		Status:            new("status"),
+		StatusDescription: new("status_desc"),
+		Version:           new(uint64(10)),
+		CreateIndex:       new(uint64(1)),
+		ModifyIndex:       new(uint64(3)),
+		JobModifyIndex:    new(uint64(5)),
 	}
 
 	expectedSystemJob := &structs.Job{
@@ -3435,7 +3351,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						Driver: "docker",
 						Leader: true,
 						User:   "mary",
-						Config: map[string]interface{}{
+						Config: map[string]any{
 							"lol": "code",
 						},
 						Constraints: []*structs.Constraint{
@@ -3513,10 +3429,10 @@ func TestJobs_ApiJobToStructsJob_VolumeSticky(t *testing.T) {
 	ci.Parallel(t)
 
 	apiJob := &api.Job{
-		ID:   pointer.Of("sticky-job"),
-		Name: pointer.Of("sticky-job"),
+		ID:   new("sticky-job"),
+		Name: new("sticky-job"),
 		TaskGroups: []*api.TaskGroup{{
-			Name: pointer.Of("cache"),
+			Name: new("cache"),
 			Volumes: map[string]*api.VolumeRequest{
 				"data-a": {Name: "data-a", Type: "host", Source: "data-a", Sticky: true},
 				"data-b": {Name: "data-b", Type: "host", Source: "data-b"},
@@ -3544,25 +3460,25 @@ func TestJobs_ApiJobToStructsJobUpdate(t *testing.T) {
 	apiJob := &api.Job{
 		Update: &api.UpdateStrategy{
 			Stagger:          pointer.Of(1 * time.Second),
-			MaxParallel:      pointer.Of(5),
+			MaxParallel:      new(5),
 			HealthCheck:      pointer.Of(structs.UpdateStrategyHealthCheck_Manual),
 			MinHealthyTime:   pointer.Of(1 * time.Minute),
 			HealthyDeadline:  pointer.Of(3 * time.Minute),
 			ProgressDeadline: pointer.Of(3 * time.Minute),
-			AutoRevert:       pointer.Of(false),
+			AutoRevert:       new(false),
 			AutoPromote:      nil,
-			Canary:           pointer.Of(1),
+			Canary:           new(1),
 		},
 		TaskGroups: []*api.TaskGroup{
 			{
 				Update: &api.UpdateStrategy{
-					Canary:     pointer.Of(2),
-					AutoRevert: pointer.Of(true),
+					Canary:     new(2),
+					AutoRevert: new(true),
 				},
 			}, {
 				Update: &api.UpdateStrategy{
-					Canary:      pointer.Of(3),
-					AutoPromote: pointer.Of(true),
+					Canary:      new(3),
+					AutoPromote: new(true),
 				},
 			},
 		},
@@ -3638,24 +3554,24 @@ func TestHTTP_JobValidate_SystemMigrate(t *testing.T) {
 	httpTest(t, nil, func(s *TestAgent) {
 		// Create the job
 		job := &api.Job{
-			Region:      pointer.Of("global"),
+			Region:      new("global"),
 			Datacenters: []string{"dc1"},
-			ID:          pointer.Of("systemmigrate"),
-			Name:        pointer.Of("systemmigrate"),
+			ID:          new("systemmigrate"),
+			Name:        new("systemmigrate"),
 			TaskGroups: []*api.TaskGroup{
-				{Name: pointer.Of("web")},
+				{Name: new("web")},
 			},
 
 			// System job...
-			Type: pointer.Of("system"),
+			Type: new("system"),
 
 			// ...with an empty migrate block
 			Migrate: &api.MigrateStrategy{},
 		}
 
 		args := api.JobValidateRequest{
-			Job:          job,
-			WriteRequest: api.WriteRequest{Region: "global"},
+			Job:    job,
+			Region: "global",
 		}
 		buf := encodeReq(args)
 
@@ -3678,7 +3594,7 @@ func TestHTTP_JobValidate_SystemMigrate(t *testing.T) {
 func TestConversion_dereferenceInt(t *testing.T) {
 	ci.Parallel(t)
 	require.Equal(t, 0, dereferenceInt(nil))
-	require.Equal(t, 42, dereferenceInt(pointer.Of(42)))
+	require.Equal(t, 42, dereferenceInt(new(42)))
 }
 
 func TestConversion_apiLogConfigToStructs(t *testing.T) {
@@ -3689,31 +3605,31 @@ func TestConversion_apiLogConfigToStructs(t *testing.T) {
 		MaxFiles:      2,
 		MaxFileSizeMB: 8,
 	}, apiLogConfigToStructs(&api.LogConfig{
-		Disabled:      pointer.Of(true),
-		MaxFiles:      pointer.Of(2),
-		MaxFileSizeMB: pointer.Of(8),
+		Disabled:      new(true),
+		MaxFiles:      new(2),
+		MaxFileSizeMB: new(8),
 	}))
 
 	// COMPAT(1.6.0): verify backwards compatibility fixes
 	// Note: we're intentionally ignoring the Enabled: false case
 	must.Eq(t, &structs.LogConfig{Disabled: false},
 		apiLogConfigToStructs(&api.LogConfig{
-			Enabled: pointer.Of(false),
+			Enabled: new(false),
 		}))
 	must.Eq(t, &structs.LogConfig{Disabled: false},
 		apiLogConfigToStructs(&api.LogConfig{
-			Enabled: pointer.Of(true),
+			Enabled: new(true),
 		}))
 	must.Eq(t, &structs.LogConfig{Disabled: false},
 		apiLogConfigToStructs(&api.LogConfig{}))
 	must.Eq(t, &structs.LogConfig{Disabled: false},
 		apiLogConfigToStructs(&api.LogConfig{
-			Disabled: pointer.Of(false),
+			Disabled: new(false),
 		}))
 	must.Eq(t, &structs.LogConfig{Disabled: false},
 		apiLogConfigToStructs(&api.LogConfig{
-			Enabled:  pointer.Of(false),
-			Disabled: pointer.Of(false),
+			Enabled:  new(false),
+			Disabled: new(false),
 		}))
 
 }
@@ -3734,8 +3650,8 @@ func TestConversion_apiResourcesToStructs(t *testing.T) {
 		{
 			"plain",
 			&api.Resources{
-				CPU:      pointer.Of(100),
-				MemoryMB: pointer.Of(200),
+				CPU:      new(100),
+				MemoryMB: new(200),
 			},
 			&structs.Resources{
 				CPU:      100,
@@ -3745,9 +3661,9 @@ func TestConversion_apiResourcesToStructs(t *testing.T) {
 		{
 			"with memory max",
 			&api.Resources{
-				CPU:         pointer.Of(100),
-				MemoryMB:    pointer.Of(200),
-				MemoryMaxMB: pointer.Of(300),
+				CPU:         new(100),
+				MemoryMB:    new(200),
+				MemoryMaxMB: new(300),
 			},
 			&structs.Resources{
 				CPU:         100,
@@ -3844,7 +3760,7 @@ func TestConversion_apiConnectSidecarTaskToStructs(t *testing.T) {
 	require.Nil(t, apiConnectSidecarTaskToStructs(nil))
 	delay := time.Duration(200)
 	timeout := time.Duration(1000)
-	config := make(map[string]interface{})
+	config := make(map[string]any)
 	env := make(map[string]string)
 	meta := make(map[string]string)
 	require.Equal(t, &structs.SidecarTask{
@@ -3873,15 +3789,15 @@ func TestConversion_apiConnectSidecarTaskToStructs(t *testing.T) {
 		Config: config,
 		Env:    env,
 		Resources: &api.Resources{
-			CPU:      pointer.Of(1),
-			MemoryMB: pointer.Of(128),
+			CPU:      new(1),
+			MemoryMB: new(128),
 		},
 		Meta:        meta,
 		KillTimeout: &timeout,
 		LogConfig: &api.LogConfig{
-			Disabled:      pointer.Of(true),
-			MaxFiles:      pointer.Of(2),
-			MaxFileSizeMB: pointer.Of(8),
+			Disabled:      new(true),
+			MaxFiles:      new(2),
+			MaxFileSizeMB: new(8),
 		},
 		ShutdownDelay: &delay,
 		KillSignal:    "SIGTERM",
@@ -3954,7 +3870,7 @@ func TestConversion_apiConsulMeshGatewayToStructs(t *testing.T) {
 func TestConversion_apiConnectSidecarServiceProxyToStructs(t *testing.T) {
 	ci.Parallel(t)
 	require.Nil(t, apiConnectSidecarServiceProxyToStructs(nil))
-	config := make(map[string]interface{})
+	config := make(map[string]any)
 	require.Equal(t, &structs.ConsulProxy{
 		LocalServiceAddress: "192.168.30.1",
 		LocalServicePort:    9000,
@@ -4036,7 +3952,7 @@ func TestConversion_ApiConsulConnectToStructs(t *testing.T) {
 						}},
 					EnvoyGatewayNoDefaultBind: true,
 					EnvoyDNSDiscoveryType:     "STRICT_DNS",
-					Config: map[string]interface{}{
+					Config: map[string]any{
 						"foo": "bar",
 					},
 				},
@@ -4054,7 +3970,7 @@ func TestConversion_ApiConsulConnectToStructs(t *testing.T) {
 					},
 					EnvoyGatewayNoDefaultBind: true,
 					EnvoyDNSDiscoveryType:     "STRICT_DNS",
-					Config: map[string]interface{}{
+					Config: map[string]any{
 						"foo": "bar",
 					},
 				},

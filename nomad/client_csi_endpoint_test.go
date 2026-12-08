@@ -115,7 +115,7 @@ func TestClientCSIController_AttachVolume_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerAttachVolumeRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -131,7 +131,7 @@ func TestClientCSIController_AttachVolume_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerAttachVolumeRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -147,7 +147,7 @@ func TestClientCSIController_DetachVolume_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerDetachVolumeRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -163,7 +163,7 @@ func TestClientCSIController_DetachVolume_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerDetachVolumeRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -179,8 +179,8 @@ func TestClientCSIController_ValidateVolume_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerValidateVolumeRequest{
-		VolumeID:           "test",
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		VolumeID: "test",
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -196,8 +196,8 @@ func TestClientCSIController_ValidateVolume_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerValidateVolumeRequest{
-		VolumeID:           "test",
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		VolumeID: "test",
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -213,7 +213,7 @@ func TestClientCSIController_CreateVolume_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerCreateVolumeRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -229,7 +229,7 @@ func TestClientCSIController_CreateVolume_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerCreateVolumeRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -245,8 +245,8 @@ func TestClientCSIController_DeleteVolume_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerDeleteVolumeRequest{
-		ExternalVolumeID:   "test",
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		ExternalVolumeID: "test",
+		PluginID:         "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -262,8 +262,8 @@ func TestClientCSIController_DeleteVolume_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerDeleteVolumeRequest{
-		ExternalVolumeID:   "test",
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		ExternalVolumeID: "test",
+		PluginID:         "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -279,7 +279,7 @@ func TestClientCSIController_ListVolumes_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerListVolumesRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -295,7 +295,7 @@ func TestClientCSIController_ListVolumes_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerListVolumesRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -311,7 +311,7 @@ func TestClientCSIController_CreateSnapshot_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerCreateSnapshotRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -327,7 +327,7 @@ func TestClientCSIController_CreateSnapshot_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerCreateSnapshotRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -343,8 +343,8 @@ func TestClientCSIController_DeleteSnapshot_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerDeleteSnapshotRequest{
-		ID:                 "test",
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		ID:       "test",
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -360,8 +360,8 @@ func TestClientCSIController_DeleteSnapshot_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerDeleteSnapshotRequest{
-		ID:                 "test",
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		ID:       "test",
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -377,7 +377,7 @@ func TestClientCSIController_ListSnapshots_Local(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerListSnapshotsRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -393,7 +393,7 @@ func TestClientCSIController_ListSnapshots_Forwarded(t *testing.T) {
 	defer cleanup()
 
 	req := &cstructs.ClientCSIControllerListSnapshotsRequest{
-		CSIControllerQuery: cstructs.CSIControllerQuery{PluginID: "minnie"},
+		PluginID: "minnie",
 	}
 
 	var resp structs.GenericResponse
@@ -545,7 +545,7 @@ func setupLocal(t *testing.T) (rpc.ClientCodec, func()) {
 		func(c *config.Config) {
 			c.Servers = []string{s1.config.RPCAddr.String()}
 		},
-		map[string]interface{}{"CSI": mockCSI},
+		map[string]any{"CSI": mockCSI},
 	)
 
 	if err != nil {
@@ -559,8 +559,8 @@ func setupLocal(t *testing.T) (rpc.ClientCodec, func()) {
 	}).Node
 
 	req := &structs.NodeRegisterRequest{
-		Node:         node1,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node1,
+		Region: "global",
 	}
 	var resp structs.NodeUpdateResponse
 	err = c1.RPC("Node.Register", req, &resp)
@@ -607,7 +607,7 @@ func waitForNodes(t *testing.T, s *Server, connectedNodes, totalNodes int) {
 		}
 
 		get := &structs.NodeListRequest{
-			QueryOptions: structs.QueryOptions{Region: "global"},
+			Region: "global",
 		}
 		var resp structs.NodeListResponse
 		err := msgpackrpc.CallWithCodec(codec, "Node.List", get, &resp)

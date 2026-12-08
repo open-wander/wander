@@ -21,11 +21,6 @@ export LC_ALL=C
 
 module=github.com/hashicorp/go-msgpack
 
-if ! command -v codecgen >/dev/null; then
-    echo "codecgen not found; run 'make deps' first" >&2
-    exit 1
-fi
-
 root="$(go list -m -f '{{.Dir}}')"
 source_dir="$(go list -m -f '{{.Dir}}' "${module}")"
 if [[ -z "${source_dir}" ]]; then
@@ -70,4 +65,7 @@ GO
 cp "${root}/go.mod" "${root}/go.sum" "${work}/"
 printf '\nreplace %s => %s\n' "${module}" "${work}/go-msgpack" >> "${work}/go.mod"
 
-GOFLAGS="${GOFLAGS:-} -modfile=${work}/go.mod" codecgen "$@"
+# codecgen has its own tool module because it needs the golang.org/x/tools of
+# its release. That -modfile overrides the one in GOFLAGS, which reaches the go
+# commands codecgen runs to load this package.
+GOFLAGS="${GOFLAGS:-} -modfile=${work}/go.mod" go tool -modfile="${root}/tools/codecgen/go.mod" codecgen "$@"

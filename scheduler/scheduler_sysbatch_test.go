@@ -12,7 +12,6 @@ import (
 	"github.com/kr/pretty"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -73,7 +72,7 @@ func TestSysBatch_JobRegister(t *testing.T) {
 	allocNames := helper.ConvertSlice(out,
 		func(alloc *structs.Allocation) string { return alloc.Name })
 	expectAllocNames := []string{}
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		expectAllocNames = append(expectAllocNames, fmt.Sprintf("%s.pinger[0]", job.Name))
 	}
 	must.SliceContainsAll(t, expectAllocNames, allocNames)
@@ -274,7 +273,7 @@ func TestSysBatch_JobModify(t *testing.T) {
 
 	// Add a few terminal status allocations, these should be reinstated
 	var terminal []*structs.Allocation
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		alloc := mock.SysBatchAlloc()
 		alloc.Job = job
 		alloc.JobID = job.ID
@@ -555,7 +554,7 @@ func TestSysBatch_NodeDown(t *testing.T) {
 	alloc.JobID = job.ID
 	alloc.NodeID = node.ID
 	alloc.Name = "my-sysbatch.pinger[0]"
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
 
 	// Create a mock evaluation to deal with drain
@@ -669,7 +668,7 @@ func TestSysBatch_NodeDrain(t *testing.T) {
 	alloc.JobID = job.ID
 	alloc.NodeID = node.ID
 	alloc.Name = "my-sysbatch.pinger[0]"
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	require.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{alloc}))
 
 	// Create a mock evaluation to deal with drain
@@ -852,7 +851,7 @@ func TestSysBatch_Queued_With_Constraints_PartialMatch(t *testing.T) {
 
 	// linux machines
 	linux := createNodes(t, h, 3)
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		node := mock.Node()
 		node.Attributes["kernel.name"] = "darwin"
 		node.ComputeClass()
@@ -1242,7 +1241,7 @@ func TestSysBatch_ChainedAlloc(t *testing.T) {
 	require.NoError(t, h1.State.UpsertJob(structs.MsgTypeTestSetup, h1.NextIndex(), nil, job1))
 
 	// Insert two more nodes
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		node := mock.Node()
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
 	}
@@ -1325,7 +1324,7 @@ func TestSysBatch_PlanWithDrainedNode(t *testing.T) {
 	alloc.JobID = job.ID
 	alloc.NodeID = node.ID
 	alloc.Name = "my-sysbatch.pinger[0]"
-	alloc.DesiredTransition.Migrate = pointer.Of(true)
+	alloc.DesiredTransition.Migrate = new(true)
 	alloc.TaskGroup = "pinger"
 
 	alloc2 := mock.SysBatchAlloc()
@@ -1434,7 +1433,7 @@ func TestSysBatch_Preemption(t *testing.T) {
 
 	// Create nodes
 	nodes := make([]*structs.Node, 0)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		node := mock.Node()
 		// TODO: remove in 0.11
 		node.Resources = &structs.Resources{
@@ -1729,7 +1728,7 @@ func TestSysBatch_canHandle(t *testing.T) {
 }
 func createNodes(t *testing.T, h *Harness, n int) []*structs.Node {
 	nodes := make([]*structs.Node, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		node := mock.Node()
 		nodes[i] = node
 		require.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))

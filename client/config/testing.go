@@ -12,7 +12,6 @@ import (
 
 	testing "github.com/mitchellh/go-testing-interface"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/nomad/mock"
 )
@@ -68,7 +67,7 @@ func TestClientConfig(t testing.T) (*Config, func()) {
 	// Helps make sure we are respecting configured parent
 	conf.CgroupParent = "testing.slice"
 
-	conf.VaultConfig.Enabled = pointer.Of(false)
+	conf.VaultConfig.Enabled = new(false)
 	conf.DevMode = true
 
 	// Loosen GC threshold

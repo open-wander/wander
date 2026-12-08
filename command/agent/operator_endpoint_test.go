@@ -128,9 +128,7 @@ func TestOperator_AutopilotSetConfiguration(t *testing.T) {
 		}
 
 		args := structs.GenericRequest{
-			QueryOptions: structs.QueryOptions{
-				Region: s.Config.Region,
-			},
+			Region: s.Config.Region,
 		}
 
 		var reply structs.AutopilotConfig
@@ -157,9 +155,7 @@ func TestOperator_AutopilotCASConfiguration(t *testing.T) {
 		}
 
 		args := structs.GenericRequest{
-			QueryOptions: structs.QueryOptions{
-				Region: s.Config.Region,
-			},
+			Region: s.Config.Region,
 		}
 
 		var reply structs.AutopilotConfig
@@ -334,9 +330,7 @@ func TestOperator_SchedulerSetConfiguration(t *testing.T) {
 		require.NotZero(t, schedSetResp.Index)
 
 		args := structs.GenericRequest{
-			QueryOptions: structs.QueryOptions{
-				Region: s.Config.Region,
-			},
+			Region: s.Config.Region,
 		}
 
 		var reply structs.SchedulerConfigurationResponse
@@ -370,9 +364,7 @@ func TestOperator_SchedulerCASConfiguration(t *testing.T) {
 		require.NotZero(schedSetResp.Index)
 
 		args := structs.GenericRequest{
-			QueryOptions: structs.QueryOptions{
-				Region: s.Config.Region,
-			},
+			Region: s.Config.Region,
 		}
 
 		var reply structs.SchedulerConfigurationResponse
@@ -451,11 +443,9 @@ func TestOperator_SnapshotRequests(t *testing.T) {
 	}, func(s *TestAgent) {
 		// make a simple update
 		jargs := structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: structs.DefaultNamespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: structs.DefaultNamespace,
 		}
 		var jresp structs.JobRegisterResponse
 		err := s.Agent.RPC("Job.Register", &jargs, &jresp)

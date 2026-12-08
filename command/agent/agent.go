@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	golog "log"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -32,7 +33,6 @@ import (
 	"github.com/open-wander/wander/helper/bufconndialer"
 	"github.com/open-wander/wander/helper/escapingfs"
 	"github.com/open-wander/wander/helper/pluginutils/loader"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/lib/cpuset"
 	"github.com/open-wander/wander/nomad"
@@ -140,6 +140,7 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 	// Create the loggers
 	a.logger = logger
 	a.httpLogger = a.logger.ResetNamed("http")
+	warnIgnoredConfig(a.logger, config)
 
 	// Global logger should match internal logger as much as possible
 	golog.SetFlags(golog.LstdFlags | golog.Lmicroseconds)
@@ -163,6 +164,14 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 	}
 
 	return a, nil
+}
+
+// warnIgnoredConfig logs a warning for each setting in config that the agent
+// accepts but no longer acts on, so operators learn it without the changelog.
+func warnIgnoredConfig(logger log.Logger, config *Config) {
+	if config.TLSConfig != nil && config.TLSConfig.TLSPreferServerCipherSuites {
+		logger.Warn("tls_prefer_server_cipher_suites has no effect, because Go chooses the TLS cipher suite itself")
+	}
 }
 
 // validateOIDCIssuer accepts an http or https URL with a host and no query or
@@ -605,7 +614,7 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 
 	// Interpret job_max_source_size as bytes from string value
 	if agentConfig.Server.JobMaxSourceSize == nil {
-		agentConfig.Server.JobMaxSourceSize = pointer.Of("1M")
+		agentConfig.Server.JobMaxSourceSize = new("1M")
 	}
 	jobMaxSourceBytes, err := humanize.ParseBytes(*agentConfig.Server.JobMaxSourceSize)
 	if err != nil {
@@ -1280,7 +1289,7 @@ func (a *Agent) Shutdown() error {
 }
 
 // RPC is used to make an RPC call to the Nomad servers
-func (a *Agent) RPC(method string, args interface{}, reply interface{}) error {
+func (a *Agent) RPC(method string, args any, reply any) error {
 	if a.server != nil {
 		return a.server.RPC(method, args, reply)
 	}
@@ -1303,15 +1312,11 @@ func (a *Agent) Stats() map[string]map[string]string {
 	stats := make(map[string]map[string]string)
 	if a.server != nil {
 		subStat := a.server.Stats()
-		for k, v := range subStat {
-			stats[k] = v
-		}
+		maps.Copy(stats, subStat)
 	}
 	if a.client != nil {
 		subStat := a.client.Stats()
-		for k, v := range subStat {
-			stats[k] = v
-		}
+		maps.Copy(stats, subStat)
 	}
 	return stats
 }
@@ -1481,7 +1486,7 @@ type noOpAuditor struct{}
 // Ensure noOpAuditor is an Auditor
 var _ event.Auditor = &noOpAuditor{}
 
-func (e *noOpAuditor) Event(ctx context.Context, eventType string, payload interface{}) error {
+func (e *noOpAuditor) Event(ctx context.Context, eventType string, payload any) error {
 	return nil
 }
 

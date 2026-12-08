@@ -10,7 +10,6 @@ import (
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client/config"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -258,7 +257,7 @@ func TestClient_ACL_ResolveToken_Expired(t *testing.T) {
 
 	// Create and upsert a token which has just expired.
 	mockExpiredToken := mock.ACLToken()
-	mockExpiredToken.ExpirationTime = pointer.Of(time.Now().Add(-5 * time.Minute))
+	mockExpiredToken.ExpirationTime = new(time.Now().Add(-5 * time.Minute))
 
 	err := s1.State().UpsertACLTokens(structs.MsgTypeTestSetup, 120, []*structs.ACLToken{mockExpiredToken})
 	must.NoError(t, err)
@@ -299,11 +298,9 @@ func TestClient_ACL_ResolveToken_Claims(t *testing.T) {
 				},
 			},
 		},
-		WriteRequest: structs.WriteRequest{
-			Region:    job.Region,
-			AuthToken: rootToken.SecretID,
-			Namespace: job.Namespace,
-		},
+		Region:    job.Region,
+		AuthToken: rootToken.SecretID,
+		Namespace: job.Namespace,
 	}
 	polReply := structs.GenericResponse{}
 	must.NoError(t, s1.RPC("ACL.UpsertPolicies", &polArgs, &polReply))
@@ -350,12 +347,10 @@ func TestClient_ACL_ResolveToken_InvalidClaims(t *testing.T) {
 
 	// Stop job
 	deregArgs := structs.JobDeregisterRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    job.Region,
-			Namespace: job.Namespace,
-			AuthToken: rootToken.SecretID,
-		},
+		JobID:     job.ID,
+		Region:    job.Region,
+		Namespace: job.Namespace,
+		AuthToken: rootToken.SecretID,
 	}
 	deregReply := structs.JobDeregisterResponse{}
 	must.NoError(t, s1.RPC("Job.Deregister", &deregArgs, &deregReply))

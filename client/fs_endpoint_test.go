@@ -76,9 +76,9 @@ func TestFS_Stat_NoAlloc(t *testing.T) {
 
 	// Make the request with bad allocation id
 	req := &cstructs.FsStatRequest{
-		AllocID:      uuid.Generate(),
-		Path:         "foo",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Path:    "foo",
+		Region:  "global",
 	}
 
 	var resp cstructs.FsStatResponse
@@ -104,7 +104,7 @@ func TestFS_Stat(t *testing.T) {
 	// Create and add an alloc
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "500ms",
 	}
 	// Wait for alloc to be running
@@ -112,9 +112,9 @@ func TestFS_Stat(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStatRequest{
-		AllocID:      alloc.ID,
-		Path:         "/",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: alloc.ID,
+		Path:    "/",
+		Region:  "global",
 	}
 
 	var resp cstructs.FsStatResponse
@@ -148,7 +148,7 @@ func TestFS_Stat_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -178,13 +178,11 @@ func TestFS_Stat_ACL(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			req := &cstructs.FsStatRequest{
-				AllocID: alloc.ID,
-				Path:    "/",
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					AuthToken: c.Token,
-					Namespace: structs.DefaultNamespace,
-				},
+				AllocID:   alloc.ID,
+				Path:      "/",
+				Region:    "global",
+				AuthToken: c.Token,
+				Namespace: structs.DefaultNamespace,
 			}
 
 			var resp cstructs.FsStatResponse
@@ -209,9 +207,9 @@ func TestFS_List_NoAlloc(t *testing.T) {
 
 	// Make the request with bad allocation id
 	req := &cstructs.FsListRequest{
-		AllocID:      uuid.Generate(),
-		Path:         "foo",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Path:    "foo",
+		Region:  "global",
 	}
 
 	var resp cstructs.FsListResponse
@@ -237,7 +235,7 @@ func TestFS_List(t *testing.T) {
 	// Create and add an alloc
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "500ms",
 	}
 	// Wait for alloc to be running
@@ -245,9 +243,9 @@ func TestFS_List(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsListRequest{
-		AllocID:      alloc.ID,
-		Path:         "/",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: alloc.ID,
+		Path:    "/",
+		Region:  "global",
 	}
 
 	var resp cstructs.FsListResponse
@@ -281,7 +279,7 @@ func TestFS_List_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -312,13 +310,11 @@ func TestFS_List_ACL(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			// Make the request with bad allocation id
 			req := &cstructs.FsListRequest{
-				AllocID: alloc.ID,
-				Path:    "/",
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					AuthToken: c.Token,
-					Namespace: structs.DefaultNamespace,
-				},
+				AllocID:   alloc.ID,
+				Path:      "/",
+				Region:    "global",
+				AuthToken: c.Token,
+				Namespace: structs.DefaultNamespace,
 			}
 
 			var resp cstructs.FsListResponse
@@ -343,10 +339,10 @@ func TestFS_Stream_NoAlloc(t *testing.T) {
 
 	// Make the request with bad allocation id
 	req := &cstructs.FsStreamRequest{
-		AllocID:      uuid.Generate(),
-		Path:         "foo",
-		Origin:       "start",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Path:    "foo",
+		Origin:  "start",
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -425,7 +421,7 @@ func TestFS_Stream_GC(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -441,11 +437,11 @@ func TestFS_Stream_GC(t *testing.T) {
 
 	// Build the request.
 	req := &cstructs.FsStreamRequest{
-		AllocID:      alloc.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		PlainText:    true,
-		Follow:       true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   alloc.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		PlainText: true,
+		Follow:    true,
+		Region:    "global",
 	}
 
 	// Get the handler.
@@ -522,7 +518,7 @@ func TestFS_Stream_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -553,14 +549,12 @@ func TestFS_Stream_ACL(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			// Make the request with bad allocation id
 			req := &cstructs.FsStreamRequest{
-				AllocID: alloc.ID,
-				Path:    "foo",
-				Origin:  "start",
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: c.Token,
-				},
+				AllocID:   alloc.ID,
+				Path:      "foo",
+				Origin:    "start",
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: c.Token,
 			}
 
 			// Get the handler
@@ -643,7 +637,7 @@ func TestFS_Stream(t *testing.T) {
 	expected := "Hello from the other side"
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for":       "2s",
 		"stdout_string": expected,
 	}
@@ -653,10 +647,10 @@ func TestFS_Stream(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStreamRequest{
-		AllocID:      alloc.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   alloc.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -761,7 +755,7 @@ func TestFS_Stream_Follow(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for":                "20s",
 		"stdout_string":          expectedBase,
 		"stdout_repeat":          repeat,
@@ -773,11 +767,11 @@ func TestFS_Stream_Follow(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStreamRequest{
-		AllocID:      alloc.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		PlainText:    true,
-		Follow:       true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   alloc.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		PlainText: true,
+		Follow:    true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -858,7 +852,7 @@ func TestFS_Stream_Limit(t *testing.T) {
 	expected := full[:limit]
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for":       "2s",
 		"stdout_string": full,
 	}
@@ -868,11 +862,11 @@ func TestFS_Stream_Limit(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsStreamRequest{
-		AllocID:      alloc.ID,
-		Path:         "alloc/logs/web.stdout.0",
-		PlainText:    true,
-		Limit:        limit,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   alloc.ID,
+		Path:      "alloc/logs/web.stdout.0",
+		PlainText: true,
+		Limit:     limit,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -943,11 +937,11 @@ func TestFS_Logs_NoAlloc(t *testing.T) {
 
 	// Make the request with bad allocation id
 	req := &cstructs.FsLogsRequest{
-		AllocID:      uuid.Generate(),
-		Task:         "foo",
-		LogType:      "stdout",
-		Origin:       "start",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Task:    "foo",
+		LogType: "stdout",
+		Origin:  "start",
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -1027,7 +1021,7 @@ func TestFS_Logs_TaskPending(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"start_block_for": "10s",
 	}
 
@@ -1042,8 +1036,8 @@ func TestFS_Logs_TaskPending(t *testing.T) {
 	// Get the allocation ID
 	var allocID string
 	testutil.WaitForResult(func() (bool, error) {
-		args := structs.AllocListRequest{}
-		args.Region = "global"
+		args := structs.AllocListRequest{
+			Region: "global"}
 		resp := structs.AllocListResponse{}
 		if err := s.RPC("Alloc.List", &args, &resp); err != nil {
 			return false, err
@@ -1067,12 +1061,12 @@ func TestFS_Logs_TaskPending(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsLogsRequest{
-		AllocID:      allocID,
-		Task:         job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   allocID,
+		Task:      job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -1143,7 +1137,7 @@ func TestFS_Logs_GC(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "10s",
 	}
 
@@ -1159,12 +1153,12 @@ func TestFS_Logs_GC(t *testing.T) {
 
 	// Build the request.
 	req := &cstructs.FsLogsRequest{
-		AllocID:      alloc.ID,
-		Task:         job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   alloc.ID,
+		Task:      job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler.
@@ -1242,7 +1236,7 @@ func TestFS_Logs_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -1273,15 +1267,13 @@ func TestFS_Logs_ACL(t *testing.T) {
 		t.Run(c.Name, func(t *testing.T) {
 			// Make the request with bad allocation id
 			req := &cstructs.FsLogsRequest{
-				AllocID: alloc.ID,
-				Task:    job.TaskGroups[0].Tasks[0].Name,
-				LogType: "stdout",
-				Origin:  "start",
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: c.Token,
-				},
+				AllocID:   alloc.ID,
+				Task:      job.TaskGroups[0].Tasks[0].Name,
+				LogType:   "stdout",
+				Origin:    "start",
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: c.Token,
 			}
 
 			// Get the handler
@@ -1365,7 +1357,7 @@ func TestFS_Logs(t *testing.T) {
 	expected := "Hello from the other side\n"
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for":       "2s",
 		"stdout_string": expected,
 	}
@@ -1374,8 +1366,8 @@ func TestFS_Logs(t *testing.T) {
 	testutil.WaitForRunning(t, s.RPC, job)
 
 	// Get the allocation ID
-	args := structs.AllocListRequest{}
-	args.Region = "global"
+	args := structs.AllocListRequest{
+		Region: "global"}
 	resp := structs.AllocListResponse{}
 	require.NoError(s.RPC("Alloc.List", &args, &resp))
 	require.Len(resp.Allocations, 1)
@@ -1383,12 +1375,12 @@ func TestFS_Logs(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsLogsRequest{
-		AllocID:      allocID,
-		Task:         job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   allocID,
+		Task:      job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -1468,7 +1460,7 @@ func TestFS_Logs_Follow(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for":                "20s",
 		"stdout_string":          expectedBase,
 		"stdout_repeat":          repeat,
@@ -1480,13 +1472,13 @@ func TestFS_Logs_Follow(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.FsLogsRequest{
-		AllocID:      alloc.ID,
-		Task:         job.TaskGroups[0].Tasks[0].Name,
-		LogType:      "stdout",
-		Origin:       "start",
-		PlainText:    true,
-		Follow:       true,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		AllocID:   alloc.ID,
+		Task:      job.TaskGroups[0].Tasks[0].Name,
+		LogType:   "stdout",
+		Origin:    "start",
+		PlainText: true,
+		Follow:    true,
+		Region:    "global",
 	}
 
 	// Get the handler
@@ -2044,7 +2036,7 @@ func TestFS_logsImpl_NoFollow(t *testing.T) {
 	task := "foo"
 	logType := "stdout"
 	expected := []byte("012")
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		logFile := fmt.Sprintf("%s.%s.%d", task, logType, i)
 		logFilePath := filepath.Join(logDir, logFile)
 		err := os.WriteFile(logFilePath, expected[i:i+1], 0777)
@@ -2139,7 +2131,7 @@ func TestFS_logsImpl_Follow(t *testing.T) {
 			t.Fatalf("Failed to write file: %v", err)
 		}
 	}
-	for i := 0; i < initialWrites; i++ {
+	for i := range initialWrites {
 		writeToFile(i, expected[i:i+1])
 	}
 

@@ -304,11 +304,9 @@ func (c *csiHook) claimVolumes(results map[string]*volumePublishResult) error {
 			Claim:          claimType,
 			AccessMode:     request.AccessMode,
 			AttachmentMode: request.AttachmentMode,
-			WriteRequest: structs.WriteRequest{
-				Region:    c.alloc.Job.Region,
-				Namespace: c.alloc.Job.Namespace,
-				AuthToken: c.nodeSecret,
-			},
+			Region:         c.alloc.Job.Region,
+			Namespace:      c.alloc.Job.Namespace,
+			AuthToken:      c.nodeSecret,
 		}
 
 		resp, err := c.claimWithRetry(req)
@@ -402,10 +400,7 @@ func (c *csiHook) claimWithRetry(req *structs.CSIVolumeClaimRequest) (*structs.C
 		}
 
 		if backoff < c.maxBackoffInterval {
-			backoff = backoff * 2
-			if backoff > c.maxBackoffInterval {
-				backoff = c.maxBackoffInterval
-			}
+			backoff = min(backoff*2, c.maxBackoffInterval)
 		}
 		c.logger.Debug(
 			"volume could not be claimed because it is in use", "retry_in", backoff)
@@ -468,11 +463,9 @@ func (c *csiHook) unpublish(result *volumePublishResult) error {
 			Mode:         mode,
 			State:        structs.CSIVolumeClaimStateUnpublishing,
 		},
-		WriteRequest: structs.WriteRequest{
-			Region:    c.alloc.Job.Region,
-			Namespace: c.alloc.Job.Namespace,
-			AuthToken: c.nodeSecret,
-		},
+		Region:    c.alloc.Job.Region,
+		Namespace: c.alloc.Job.Namespace,
+		AuthToken: c.nodeSecret,
 	}
 
 	return c.rpcClient.RPC("CSIVolume.Unpublish",
@@ -503,10 +496,7 @@ func (c *csiHook) unmountWithRetry(result *volumePublishResult) error {
 		}
 
 		if backoff < c.maxBackoffInterval {
-			backoff = backoff * 2
-			if backoff > c.maxBackoffInterval {
-				backoff = c.maxBackoffInterval
-			}
+			backoff = min(backoff*2, c.maxBackoffInterval)
 		}
 		c.logger.Debug("volume could not be unmounted", "retry_in", backoff)
 		t.Reset(backoff)

@@ -131,7 +131,7 @@ func TestACL_NodeSecretRefused(t *testing.T) {
 		{"variables apply", "Variables.Apply", &structs.VariablesApplyRequest{Op: structs.VarOpSet, Var: mock.Variable(), WriteRequest: write}, &structs.VariablesApplyResponse{}},
 		{"drain other node", "Node.UpdateDrain", &structs.NodeUpdateDrainRequest{
 			NodeID:        other.ID,
-			DrainStrategy: &structs.DrainStrategy{DrainSpec: structs.DrainSpec{Deadline: time.Hour}},
+			DrainStrategy: &structs.DrainStrategy{Deadline: time.Hour},
 			WriteRequest:  write,
 		}, &structs.NodeDrainUpdateResponse{}},
 	}
@@ -174,8 +174,8 @@ func TestNode_UpdateDrain_OwnNodeSecret(t *testing.T) {
 
 	req := &structs.NodeUpdateDrainRequest{
 		NodeID:        node.ID,
-		DrainStrategy: &structs.DrainStrategy{DrainSpec: structs.DrainSpec{Deadline: time.Hour}},
-		WriteRequest:  structs.WriteRequest{Region: "global", AuthToken: node.SecretID},
+		DrainStrategy: &structs.DrainStrategy{Deadline: time.Hour},
+		Region:        "global", AuthToken: node.SecretID,
 	}
 	var resp structs.NodeDrainUpdateResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", req, &resp))
@@ -206,10 +206,8 @@ func TestServiceRegistration_DeleteByID_NodeSecret(t *testing.T) {
 
 	del := func(secret string) error {
 		req := &structs.ServiceRegistrationDeleteByIDRequest{
-			ID: services[0].ID,
-			WriteRequest: structs.WriteRequest{
-				Region: DefaultRegion, Namespace: services[0].Namespace, AuthToken: secret,
-			},
+			ID:     services[0].ID,
+			Region: DefaultRegion, Namespace: services[0].Namespace, AuthToken: secret,
 		}
 		var resp structs.ServiceRegistrationDeleteByIDResponse
 		return msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationDeleteByIDRPCMethod, req, &resp)
@@ -240,7 +238,7 @@ func TestNode_UpdateDrain_OwnNodeRestricted(t *testing.T) {
 	node := mock.Node()
 	must.NoError(t, srv.State().UpsertNode(structs.MsgTypeTestSetup, 100, node))
 
-	strategy := &structs.DrainStrategy{DrainSpec: structs.DrainSpec{Deadline: time.Hour}}
+	strategy := &structs.DrainStrategy{Deadline: time.Hour}
 	must.NoError(t, srv.State().UpdateNodeDrain(structs.MsgTypeTestSetup, 101, node.ID,
 		strategy, false, time.Now().Unix(), nil, nil, "operator"))
 
@@ -272,7 +270,7 @@ func TestNode_UpdateDrain_OwnNodeRestricted(t *testing.T) {
 				NodeID:        node.ID,
 				DrainStrategy: tc.strategy,
 				MarkEligible:  tc.markEligible,
-				WriteRequest:  structs.WriteRequest{Region: "global", AuthToken: node.SecretID},
+				Region:        "global", AuthToken: node.SecretID,
 			}
 			var resp structs.NodeDrainUpdateResponse
 			err := msgpackrpc.CallWithCodec(codec, "Node.UpdateDrain", req, &resp)

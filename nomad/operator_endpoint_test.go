@@ -40,9 +40,7 @@ func TestOperator_RaftGetConfiguration(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	arg := structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: s1.config.Region,
-		},
+		Region: s1.config.Region,
 	}
 	var reply structs.RaftConfigurationResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Operator.RaftGetConfiguration", &arg, &reply); err != nil {
@@ -89,9 +87,7 @@ func TestOperator_RaftGetConfiguration_ACL(t *testing.T) {
 	invalidToken := mock.CreatePolicyAndToken(t, state, 1001, "test-invalid", mock.NodePolicy(acl.PolicyWrite))
 
 	arg := structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: s1.config.Region,
-		},
+		Region: s1.config.Region,
 	}
 
 	// Try with no token and expect permission denied
@@ -154,8 +150,8 @@ func TestOperator_RaftRemovePeerByAddress(t *testing.T) {
 	// Try to remove a peer that's not there.
 	arg := structs.RaftPeerByAddressRequest{
 		Address: raft.ServerAddress(fmt.Sprintf("127.0.0.1:%d", ports[0])),
-	}
-	arg.Region = s1.config.Region
+
+		Region: s1.config.Region}
 	var reply struct{}
 	err := msgpackrpc.CallWithCodec(codec, "Operator.RaftRemovePeerByAddress", &arg, &reply)
 	if err == nil || !strings.Contains(err.Error(), "not found in the Raft configuration") {
@@ -220,8 +216,8 @@ func TestOperator_RaftRemovePeerByAddress_ACL(t *testing.T) {
 
 	arg := structs.RaftPeerByAddressRequest{
 		Address: raft.ServerAddress(fmt.Sprintf("127.0.0.1:%d", ports[0])),
-	}
-	arg.Region = s1.config.Region
+
+		Region: s1.config.Region}
 
 	// Add peer manually to Raft.
 	{
@@ -267,8 +263,8 @@ func TestOperator_RaftRemovePeerByID(t *testing.T) {
 	// Try to remove a peer that's not there.
 	arg := structs.RaftPeerByIDRequest{
 		ID: raft.ServerID("e35bde83-4e9c-434f-a6ef-453f44ee21ea"),
-	}
-	arg.Region = s1.config.Region
+
+		Region: s1.config.Region}
 	var reply struct{}
 	err := msgpackrpc.CallWithCodec(codec, "Operator.RaftRemovePeerByID", &arg, &reply)
 	if err == nil || !strings.Contains(err.Error(), "not found in the Raft configuration") {
@@ -332,8 +328,8 @@ func TestOperator_RaftRemovePeerByID_ACL(t *testing.T) {
 
 	arg := structs.RaftPeerByIDRequest{
 		ID: raft.ServerID("e35bde83-4e9c-434f-a6ef-453f44ee21ea"),
-	}
-	arg.Region = s1.config.Region
+
+		Region: s1.config.Region}
 
 	ports := ci.PortAllocator.Grab(1)
 
@@ -379,9 +375,7 @@ func TestOperator_SchedulerGetConfiguration(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	arg := structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: s1.config.Region,
-		},
+		Region: s1.config.Region,
 	}
 	var reply structs.SchedulerConfigurationResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Operator.SchedulerGetConfiguration", &arg, &reply); err != nil {
@@ -410,8 +404,8 @@ func TestOperator_SchedulerSetConfiguration(t *testing.T) {
 			},
 			PauseEvalBroker: true,
 		},
-	}
-	arg.Region = s1.config.Region
+
+		Region: s1.config.Region}
 
 	var setResponse structs.SchedulerSetConfigurationResponse
 	err := msgpackrpc.CallWithCodec(rpcCodec, "Operator.SchedulerSetConfiguration", &arg, &setResponse)
@@ -421,9 +415,7 @@ func TestOperator_SchedulerSetConfiguration(t *testing.T) {
 	// Read and verify that preemption is disabled and the eval and blocked
 	// evals systems are disabled.
 	readConfig := structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: s1.config.Region,
-		},
+		Region: s1.config.Region,
 	}
 	var reply structs.SchedulerConfigurationResponse
 	err = msgpackrpc.CallWithCodec(rpcCodec, "Operator.SchedulerGetConfiguration", &readConfig, &reply)
@@ -453,9 +445,7 @@ func TestOperator_SchedulerGetConfiguration_ACL(t *testing.T) {
 	invalidToken := mock.CreatePolicyAndToken(t, state, 1001, "test-invalid", mock.NodePolicy(acl.PolicyWrite))
 
 	arg := structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: s1.config.Region,
-		},
+		Region: s1.config.Region,
 	}
 	require := require.New(t)
 	var reply structs.SchedulerConfigurationResponse
@@ -505,8 +495,8 @@ func TestOperator_SchedulerSetConfiguration_ACL(t *testing.T) {
 				SystemSchedulerEnabled: true,
 			},
 		},
-	}
-	arg.Region = s1.config.Region
+
+		Region: s1.config.Region}
 
 	require := require.New(t)
 	var reply structs.SchedulerSetConfigurationResponse
@@ -748,11 +738,9 @@ func generateSnapshot(t *testing.T) (*snapshot.Snapshot, *structs.Job) {
 
 	job := mock.Job()
 	jobReq := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var jobResp structs.JobRegisterResponse
 	codec := rpcClient(t, s)

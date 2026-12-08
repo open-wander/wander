@@ -12,7 +12,6 @@ import (
 	pb "github.com/golang/protobuf/proto"
 	plugin "github.com/hashicorp/go-plugin"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/plugins/base"
 	"github.com/open-wander/wander/plugins/shared/hclspec"
@@ -198,7 +197,7 @@ func TestDevicePlugin_Fingerprint(t *testing.T) {
 			Name:   "foo",
 			Attributes: map[string]*psstructs.Attribute{
 				"memory": {
-					Int:  pointer.Of(int64(4)),
+					Int:  new(int64(4)),
 					Unit: "GiB",
 				},
 			},
@@ -254,8 +253,7 @@ func TestDevicePlugin_Fingerprint(t *testing.T) {
 	}
 
 	// Create a context
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	// Get the stream
 	stream, err := impl.Fingerprint(ctx)
@@ -332,8 +330,7 @@ func TestDevicePlugin_Fingerprint_StreamErr(t *testing.T) {
 	}
 
 	// Create a context
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	// Get the stream
 	stream, err := impl.Fingerprint(ctx)
@@ -479,8 +476,8 @@ func TestDevicePlugin_Stats(t *testing.T) {
 			InstanceStats: map[string]*DeviceStats{
 				"1": {
 					Summary: &psstructs.StatValue{
-						IntNumeratorVal:   pointer.Of(int64(10)),
-						IntDenominatorVal: pointer.Of(int64(20)),
+						IntNumeratorVal:   new(int64(10)),
+						IntDenominatorVal: new(int64(20)),
 						Unit:              "MB",
 						Desc:              "Unit test",
 					},
@@ -496,8 +493,8 @@ func TestDevicePlugin_Stats(t *testing.T) {
 			InstanceStats: map[string]*DeviceStats{
 				"1": {
 					Summary: &psstructs.StatValue{
-						FloatNumeratorVal:   pointer.Of(float64(10.0)),
-						FloatDenominatorVal: pointer.Of(float64(20.0)),
+						FloatNumeratorVal:   new(float64(10.0)),
+						FloatDenominatorVal: new(float64(20.0)),
 						Unit:                "MB",
 						Desc:                "Unit test",
 					},
@@ -511,7 +508,7 @@ func TestDevicePlugin_Stats(t *testing.T) {
 			InstanceStats: map[string]*DeviceStats{
 				"1": {
 					Summary: &psstructs.StatValue{
-						StringVal: pointer.Of("foo"),
+						StringVal: new("foo"),
 						Unit:      "MB",
 						Desc:      "Unit test",
 					},
@@ -525,7 +522,7 @@ func TestDevicePlugin_Stats(t *testing.T) {
 			InstanceStats: map[string]*DeviceStats{
 				"1": {
 					Summary: &psstructs.StatValue{
-						BoolVal: pointer.Of(true),
+						BoolVal: new(true),
 						Unit:    "MB",
 						Desc:    "Unit test",
 					},
@@ -571,8 +568,7 @@ func TestDevicePlugin_Stats(t *testing.T) {
 	}
 
 	// Create a context
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	// Get the stream
 	stream, err := impl.Stats(ctx, time.Millisecond)
@@ -649,8 +645,7 @@ func TestDevicePlugin_Stats_StreamErr(t *testing.T) {
 	}
 
 	// Create a context
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	// Get the stream
 	stream, err := impl.Stats(ctx, time.Millisecond)

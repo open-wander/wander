@@ -22,7 +22,7 @@ func TestCommand_LicenseGet_OSSErr(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &LicenseGetCommand{Meta: Meta{Ui: ui}}
+	cmd := &LicenseGetCommand{Ui: ui}
 
 	code := cmd.Run([]string{"-address=" + url})
 	if srv.Enterprise {
@@ -47,7 +47,7 @@ func TestOutputLicenseReply(t *testing.T) {
 			ExpirationTime:  now.Add(1 * time.Hour),
 			TerminationTime: now,
 			Product:         "nomad",
-			Flags: map[string]interface{}{
+			Flags: map[string]any{
 				"": nil,
 			},
 		},

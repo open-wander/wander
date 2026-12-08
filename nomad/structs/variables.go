@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"regexp"
 	"strings"
@@ -127,9 +128,7 @@ func (vd VariableDecrypted) Copy() VariableDecrypted {
 
 func (vi VariableItems) Copy() VariableItems {
 	out := make(VariableItems, len(vi))
-	for k, v := range vi {
-		out[k] = v
-	}
+	maps.Copy(out, vi)
 	return out
 }
 
@@ -338,10 +337,10 @@ type VarApplyStateResponse struct {
 
 func (r *VarApplyStateRequest) ErrorResponse(raftIndex uint64, err error) *VarApplyStateResponse {
 	return &VarApplyStateResponse{
-		Op:        r.Op,
-		Result:    VarOpResultError,
-		Error:     err,
-		WriteMeta: WriteMeta{Index: raftIndex},
+		Op:     r.Op,
+		Result: VarOpResultError,
+		Error:  err,
+		Index:  raftIndex,
 	}
 }
 
@@ -350,7 +349,7 @@ func (r *VarApplyStateRequest) SuccessResponse(raftIndex uint64, meta *VariableM
 		Op:            r.Op,
 		Result:        VarOpResultOk,
 		WrittenSVMeta: meta,
-		WriteMeta:     WriteMeta{Index: raftIndex},
+		Index:         raftIndex,
 	}
 }
 
@@ -362,10 +361,10 @@ func (r *VarApplyStateRequest) ConflictResponse(raftIndex uint64, cv *VariableEn
 		cvCopy = cv.Copy()
 	}
 	return &VarApplyStateResponse{
-		Op:        r.Op,
-		Result:    VarOpResultConflict,
-		Conflict:  &cvCopy,
-		WriteMeta: WriteMeta{Index: raftIndex},
+		Op:       r.Op,
+		Result:   VarOpResultConflict,
+		Conflict: &cvCopy,
+		Index:    raftIndex,
 	}
 }
 

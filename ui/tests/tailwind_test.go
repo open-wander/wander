@@ -1,6 +1,8 @@
 package tests
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +13,7 @@ import (
 func TestTailwindOutputExists(t *testing.T) {
 	outputPath := filepath.Join("..", "static", "css", "output.css")
 
-	if _, err := os.Stat(outputPath); os.IsNotExist(err) {
+	if _, err := os.Stat(outputPath); errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Tailwind output.css does not exist at %s. Run 'make build-css-dev' first.", outputPath)
 	}
 }

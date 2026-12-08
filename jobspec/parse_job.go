@@ -26,7 +26,7 @@ func parseJob(result *api.Job, list *ast.ObjectList) error {
 	obj := list.Items[0]
 
 	// Decode the full thing into a map[string]interface for ease
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, obj.Val); err != nil {
 		return err
 	}
@@ -43,8 +43,8 @@ func parseJob(result *api.Job, list *ast.ObjectList) error {
 	delete(m, "multiregion")
 
 	// Set the ID and name to the object key
-	result.ID = stringToPtr(obj.Keys[0].Token.Value().(string))
-	result.Name = stringToPtr(*result.ID)
+	result.ID = new(obj.Keys[0].Token.Value().(string))
+	result.Name = new(*result.ID)
 
 	// Decode the rest
 	if err := mapstructure.WeakDecode(m, result); err != nil {
@@ -159,7 +159,7 @@ func parseJob(result *api.Job, list *ast.ObjectList) error {
 	// to iterate over them and merge them.
 	if metaO := listVal.Filter("meta"); len(metaO.Items) > 0 {
 		for _, o := range metaO.Elem().Items {
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, o.Val); err != nil {
 				return err
 			}
@@ -179,7 +179,7 @@ func parseJob(result *api.Job, list *ast.ObjectList) error {
 		result.TaskGroups = make([]*api.TaskGroup, len(tasks), len(tasks)*2)
 		for i, t := range tasks {
 			result.TaskGroups[i] = &api.TaskGroup{
-				Name:  stringToPtr(t.Name),
+				Name:  new(t.Name),
 				Tasks: []*api.Task{t},
 			}
 		}
@@ -195,9 +195,9 @@ func parseJob(result *api.Job, list *ast.ObjectList) error {
 	// If we have a vault block, then parse that
 	if o := listVal.Filter("vault"); len(o.Items) > 0 {
 		jobVault := &api.Vault{
-			Env:         boolToPtr(true),
-			DisableFile: boolToPtr(false),
-			ChangeMode:  stringToPtr("restart"),
+			Env:         new(true),
+			DisableFile: new(false),
+			ChangeMode:  new("restart"),
 		}
 
 		if err := parseVault(jobVault, o); err != nil {
@@ -226,7 +226,7 @@ func parsePeriodic(result **api.PeriodicConfig, list *ast.ObjectList) error {
 	// Get our resource object
 	o := list.Items[0]
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return err
 	}
@@ -281,7 +281,7 @@ func parseParameterizedJob(result **api.ParameterizedJobConfig, list *ast.Object
 	// Get our resource object
 	o := list.Items[0]
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return err
 	}

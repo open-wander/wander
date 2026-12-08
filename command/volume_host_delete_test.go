@@ -4,6 +4,8 @@
 package command
 
 import (
+	"errors"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,13 +20,13 @@ import (
 
 func runDelete(t *testing.T, f *fakeHostOps, ui *cli.MockUi, term bool, args ...string) int {
 	t.Helper()
-	cmd := &VolumeDeleteCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(term)}
+	cmd := &VolumeDeleteCommand{Ui: ui, isTerminal: fakeTerminal(term)}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...))
 }
 
 func runDeregister(t *testing.T, f *fakeHostOps, ui *cli.MockUi, term bool, args ...string) int {
 	t.Helper()
-	cmd := &VolumeDeregisterCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(term)}
+	cmd := &VolumeDeregisterCommand{Ui: ui, isTerminal: fakeTerminal(term)}
 	return cmd.Run(append([]string{"-address=" + f.URL}, args...))
 }
 
@@ -324,14 +326,14 @@ capability {
 	dirA, dirB := t.TempDir(), t.TempDir()
 	for name, dir := range map[string]string{"data-a": dirA, "data-b": dirB} {
 		ui := cli.NewMockUi()
-		code := (&VolumeRegisterCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url, spec(name, dir)})
+		code := (&VolumeRegisterCommand{Ui: ui}).Run([]string{"-address=" + url, spec(name, dir)})
 		must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	}
 	idA, idB := idOf("data-a"), idOf("data-b")
 	must.NotEq(t, "", idA)
 
 	ui := hostUI("y")
-	cmd := &VolumeDeleteCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(true)}
+	cmd := &VolumeDeleteCommand{Ui: ui, isTerminal: fakeTerminal(true)}
 	code := cmd.Run([]string{"-address=" + url, "-type", "host", idA[:8]})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	must.StrContains(t, ui.OutputWriter.String(), "kept")
@@ -340,7 +342,7 @@ capability {
 	must.NoError(t, err, must.Sprint("the directory of a registered volume is kept"))
 
 	ui = hostUI("")
-	dereg := &VolumeDeregisterCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(false)}
+	dereg := &VolumeDeregisterCommand{Ui: ui, isTerminal: fakeTerminal(false)}
 	code = dereg.Run([]string{"-address=" + url, "-type", "host", "-y", idB})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	must.Eq(t, "", idOf("data-b"))
@@ -350,7 +352,7 @@ capability {
 	// A plugin-created volume: the mkdir plugin makes the directory and the
 	// delete removes it. The test waits for the volume to be ready.
 	ui = cli.NewMockUi()
-	code = (&VolumeCreateCommand{Meta: Meta{Ui: ui}}).Run([]string{"-address=" + url, spec("data-c", "")})
+	code = (&VolumeCreateCommand{Ui: ui}).Run([]string{"-address=" + url, spec("data-c", "")})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	idC := idOf("data-c")
 	must.NotEq(t, "", idC)
@@ -363,11 +365,11 @@ capability {
 	must.NoError(t, err, must.Sprint("the plugin made the directory"))
 
 	ui = hostUI("y")
-	cmd = &VolumeDeleteCommand{Meta: Meta{Ui: ui}, isTerminal: fakeTerminal(true)}
+	cmd = &VolumeDeleteCommand{Ui: ui, isTerminal: fakeTerminal(true)}
 	code = cmd.Run([]string{"-address=" + url, "-type", "host", idC})
 	must.Eq(t, 0, code, must.Sprintf("stderr: %s", ui.ErrorWriter.String()))
 	must.StrContains(t, ui.OutputWriter.String(), "Successfully deleted host volume")
 	must.Eq(t, "", idOf("data-c"))
 	_, err = os.Stat(filepath.Clean(pluginDir))
-	must.True(t, os.IsNotExist(err), must.Sprint("the plugin removed the directory"))
+	must.True(t, errors.Is(err, fs.ErrNotExist), must.Sprint("the plugin removed the directory"))
 }

@@ -5,7 +5,9 @@ package testutils
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -102,7 +104,7 @@ func (h *DriverHarness) cleanupCgroup() {
 	// some [non-exec] tests don't bother with MkAllocDir which is what would create
 	// the cgroup, but then do call Kill, so in that case skip the cgroup cleanup
 	if cgutil.UseV2 && h.cgroup != "" {
-		if err := os.Remove(h.cgroup); err != nil && !os.IsNotExist(err) {
+		if err := os.Remove(h.cgroup); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			// in some cases the driver will cleanup the cgroup itself, in which
 			// case we do not care about the cgroup not existing at cleanup time
 			h.t.Fatalf("failed to cleanup cgroup: %v", err)

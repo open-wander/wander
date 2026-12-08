@@ -897,7 +897,6 @@ func TestVariablesMatching(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			policy, err := Parse(tc.policy)
 			require.NoError(t, err)

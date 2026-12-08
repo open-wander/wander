@@ -40,11 +40,9 @@ func TestJobEndpoint_Register(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -139,11 +137,9 @@ func TestJobEndpoint_Register_NonOverlapping(t *testing.T) {
 	job := mock.Job()
 	job.TaskGroups[0].Count = 1
 	req := &structs.JobRegisterRequest{
-		Job: job.Copy(),
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job.Copy(),
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -153,11 +149,9 @@ func TestJobEndpoint_Register_NonOverlapping(t *testing.T) {
 
 	// Assert placement
 	jobReq := &structs.JobSpecificRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	var alloc *structs.AllocListStub
 	testutil.Wait(t, func() (bool, error) {
@@ -301,11 +295,9 @@ func TestJobEndpoint_Register_PreserveCounts(t *testing.T) {
 
 	// Register the job
 	require.NoError(msgpackrpc.CallWithCodec(codec, "Job.Register", &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}, &structs.JobRegisterResponse{}))
 
 	// Check the job in the FSM state
@@ -328,10 +320,8 @@ func TestJobEndpoint_Register_PreserveCounts(t *testing.T) {
 	require.NoError(msgpackrpc.CallWithCodec(codec, "Job.Register", &structs.JobRegisterRequest{
 		Job:            job,
 		PreserveCounts: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}, &structs.JobRegisterResponse{}))
 
 	// Check the job in the FSM state
@@ -358,11 +348,9 @@ func TestJobEndpoint_Register_EvalPriority(t *testing.T) {
 
 	// Register the job.
 	requireAssert.NoError(msgpackrpc.CallWithCodec(codec, "Job.Register", &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:          job,
+		Region:       "global",
+		Namespace:    job.Namespace,
 		EvalPriority: 99,
 	}, &structs.JobRegisterResponse{}))
 
@@ -399,11 +387,9 @@ func TestJobEndpoint_Register_Connect(t *testing.T) {
 		}},
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -459,11 +445,9 @@ func TestJobEndpoint_Register_ConnectIngressGateway_minimum(t *testing.T) {
 
 	// Create the register request
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -547,7 +531,7 @@ func TestJobEndpoint_Register_ConnectIngressGateway_full(t *testing.T) {
 					},
 				},
 				EnvoyGatewayNoDefaultBind: true,
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"foo": 1,
 					"bar": "baz",
 				},
@@ -576,11 +560,9 @@ func TestJobEndpoint_Register_ConnectIngressGateway_full(t *testing.T) {
 
 	// Create the register request
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -704,11 +686,9 @@ func TestJobEndpoint_Register_ConnectExposeCheck(t *testing.T) {
 
 	// Create the register request
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -791,7 +771,7 @@ func TestJobEndpoint_Register_ConnectWithSidecarTask(t *testing.T) {
 					Resources: &structs.Resources{
 						CPU: 500,
 					},
-					Config: map[string]interface{}{
+					Config: map[string]any{
 						"labels": map[string]string{
 							"foo": "bar",
 						},
@@ -801,11 +781,9 @@ func TestJobEndpoint_Register_ConnectWithSidecarTask(t *testing.T) {
 		},
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -833,7 +811,7 @@ func TestJobEndpoint_Register_ConnectWithSidecarTask(t *testing.T) {
 	require.Equal(500, sidecarTask.Resources.CPU)
 	require.Equal(connectSidecarResources().MemoryMB, sidecarTask.Resources.MemoryMB)
 	cfg := connectSidecarDriverConfig()
-	cfg["labels"] = map[string]interface{}{
+	cfg["labels"] = map[string]any{
 		"foo": "bar",
 	}
 	require.Equal(cfg, sidecarTask.Config)
@@ -893,11 +871,9 @@ func TestJobEndpoint_Register_Connect_ValidatesWithoutSidecarTask(t *testing.T) 
 	}
 
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1037,11 +1013,9 @@ func TestJobEndpoint_Register_ACL(t *testing.T) {
 		t.Run(tt.Name, func(t *testing.T) {
 			codec := rpcClient(t, s1)
 			req := &structs.JobRegisterRequest{
-				Job: tt.Job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: tt.Job.Namespace,
-				},
+				Job:       tt.Job,
+				Region:    "global",
+				Namespace: tt.Job.Namespace,
 			}
 			req.AuthToken = tt.Token
 
@@ -1085,11 +1059,9 @@ func TestJobEndpoint_Register_InvalidNamespace(t *testing.T) {
 	job := mock.Job()
 	job.Namespace = "foo"
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Try without a token, expect failure
@@ -1126,11 +1098,9 @@ func TestJobEndpoint_Register_Payload(t *testing.T) {
 	job := mock.Job()
 	job.Payload = []byte{0x1}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1158,11 +1128,9 @@ func TestJobEndpoint_Register_Existing(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1281,11 +1249,9 @@ func TestJobEndpoint_Register_Periodic(t *testing.T) {
 	// Create the register request for a periodic job.
 	job := mock.PeriodicJob()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1335,11 +1301,9 @@ func TestJobEndpoint_Register_ParameterizedJob(t *testing.T) {
 	job := mock.BatchJob()
 	job.ParameterizedJob = &structs.ParameterizedJobConfig{}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1385,11 +1349,9 @@ func TestJobEndpoint_Register_Dispatched(t *testing.T) {
 	job.Dispatched = true
 	job.ParameterizedJob = &structs.ParameterizedJobConfig{}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1415,10 +1377,8 @@ func TestJobEndpoint_Register_EnforceIndex(t *testing.T) {
 		Job:            job,
 		EnforceIndex:   true,
 		JobModifyIndex: 100, // Not registered yet so not possible
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 
 	// Fetch the response
@@ -1433,10 +1393,8 @@ func TestJobEndpoint_Register_EnforceIndex(t *testing.T) {
 		Job:            job,
 		EnforceIndex:   true,
 		JobModifyIndex: 0,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 
 	// Fetch the response
@@ -1468,10 +1426,8 @@ func TestJobEndpoint_Register_EnforceIndex(t *testing.T) {
 		Job:            job,
 		EnforceIndex:   true,
 		JobModifyIndex: 0,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 
 	// Fetch the response
@@ -1485,10 +1441,8 @@ func TestJobEndpoint_Register_EnforceIndex(t *testing.T) {
 		Job:            job,
 		EnforceIndex:   true,
 		JobModifyIndex: curIndex - 1,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 
 	// Fetch the response
@@ -1503,10 +1457,8 @@ func TestJobEndpoint_Register_EnforceIndex(t *testing.T) {
 		Job:            job,
 		EnforceIndex:   true,
 		JobModifyIndex: curIndex,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 
 	// Fetch the response
@@ -1550,11 +1502,9 @@ func TestJobEndpoint_Register_Vault_Disabled(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1593,11 +1543,9 @@ func TestJobEndpoint_Register_Vault_AllowUnauthenticated(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1656,11 +1604,9 @@ func TestJobEndpoint_Register_Vault_OverrideConstraint(t *testing.T) {
 		},
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1708,11 +1654,9 @@ func TestJobEndpoint_Register_Vault_NoToken(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1771,11 +1715,9 @@ func TestJobEndpoint_Register_Vault_Policies(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1835,11 +1777,9 @@ func TestJobEndpoint_Register_Vault_Policies(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req = &structs.JobRegisterRequest{
-		Job: job2,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job2,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1896,11 +1836,9 @@ func TestJobEndpoint_Register_Vault_MultiNamespaces(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1950,11 +1888,9 @@ func TestJobEndpoint_Register_SemverConstraint(t *testing.T) {
 
 	// Create the register request
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -1964,11 +1900,9 @@ func TestJobEndpoint_Register_SemverConstraint(t *testing.T) {
 
 	// Wait for placements
 	allocReq := &structs.JobSpecificRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 
 	testutil.WaitForResult(func() (bool, error) {
@@ -2014,11 +1948,9 @@ func TestJobEndpoint_Register_EvalCreation_Modern(t *testing.T) {
 	t.Run("job registration always create evals", func(t *testing.T) {
 		job := mock.Job()
 		req := &structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 
 		//// initial registration should create the job and a new eval
@@ -2096,11 +2028,9 @@ func TestJobEndpoint_Register_EvalCreation_Modern(t *testing.T) {
 	t.Run("periodic jobs shouldn't create an eval", func(t *testing.T) {
 		job := mock.PeriodicJob()
 		req := &structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 
 		var resp structs.JobRegisterResponse
@@ -2134,11 +2064,9 @@ func TestJobEndpoint_Register_ValidateMemoryMax(t *testing.T) {
 		job.TaskGroups[0].Tasks[0].Resources.MemoryMaxMB = 2000
 
 		req := &structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 
 		// Fetch the response
@@ -2180,12 +2108,12 @@ func TestJobEndpoint_Register_ValidateMemoryMax_NodePool(t *testing.T) {
 
 	withMemOversub := mock.NodePool()
 	withMemOversub.SchedulerConfiguration = &structs.NodePoolSchedulerConfiguration{
-		MemoryOversubscriptionEnabled: pointer.Of(true),
+		MemoryOversubscriptionEnabled: new(true),
 	}
 
 	noMemOversub := mock.NodePool()
 	noMemOversub.SchedulerConfiguration = &structs.NodePoolSchedulerConfiguration{
-		MemoryOversubscriptionEnabled: pointer.Of(false),
+		MemoryOversubscriptionEnabled: new(false),
 	}
 
 	s.State().UpsertNodePools(structs.MsgTypeTestSetup, 100, []*structs.NodePool{
@@ -2243,11 +2171,9 @@ func TestJobEndpoint_Register_ValidateMemoryMax_NodePool(t *testing.T) {
 			job.NodePool = tc.pool
 
 			req := &structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: job.Namespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: job.Namespace,
 			}
 			var resp structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)
@@ -2357,8 +2283,8 @@ func TestJobEndpoint_Register_ACL_Namespace(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job:          job,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Job:    job,
+		Region: "global",
 	}
 	req.AuthToken = token.SecretID
 	// Use token without write access to default namespace, expect failure
@@ -2429,11 +2355,9 @@ func TestJobRegister_ACL_RejectedBySchedulerConfig(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			job := mock.Job()
 			req := &structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: job.Namespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: job.Namespace,
 			}
 			req.AuthToken = tc.token
 
@@ -2441,9 +2365,7 @@ func TestJobRegister_ACL_RejectedBySchedulerConfig(t *testing.T) {
 				Config: structs.SchedulerConfiguration{
 					RejectJobRegistration: tc.rejectEnabled,
 				},
-				WriteRequest: structs.WriteRequest{
-					Region: "global",
-				},
+				Region: "global",
 			}
 			cfgReq.AuthToken = root.SecretID
 			err := msgpackrpc.CallWithCodec(codec, "Operator.SchedulerSetConfiguration",
@@ -2490,11 +2412,9 @@ func TestJobEndpoint_Revert(t *testing.T) {
 	job := mock.Job()
 	job.Priority = 100
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -2510,11 +2430,9 @@ func TestJobEndpoint_Revert(t *testing.T) {
 	job2 := job.Copy()
 	job2.Priority = 1
 	req = &structs.JobRegisterRequest{
-		Job: job2,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job2,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -2529,11 +2447,9 @@ func TestJobEndpoint_Revert(t *testing.T) {
 	revertReq := &structs.JobRevertRequest{
 		JobID:               job.ID,
 		JobVersion:          0,
-		EnforcePriorVersion: pointer.Of(uint64(10)),
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		EnforcePriorVersion: new(uint64(10)),
+		Region:              "global",
+		Namespace:           job.Namespace,
 	}
 
 	// Fetch the response
@@ -2546,10 +2462,8 @@ func TestJobEndpoint_Revert(t *testing.T) {
 	revertReq = &structs.JobRevertRequest{
 		JobID:      job.ID,
 		JobVersion: 1,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:     "global",
+		Namespace:  job.Namespace,
 	}
 
 	// Fetch the response
@@ -2562,11 +2476,9 @@ func TestJobEndpoint_Revert(t *testing.T) {
 	revertReq = &structs.JobRevertRequest{
 		JobID:               job.ID,
 		JobVersion:          0,
-		EnforcePriorVersion: pointer.Of(uint64(1)),
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		EnforcePriorVersion: new(uint64(1)),
+		Region:              "global",
+		Namespace:           job.Namespace,
 	}
 
 	// Fetch the response
@@ -2588,10 +2500,8 @@ func TestJobEndpoint_Revert(t *testing.T) {
 	revertReq = &structs.JobRevertRequest{
 		JobID:      job.ID,
 		JobVersion: 0,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:     "global",
+		Namespace:  job.Namespace,
 	}
 
 	// Fetch the response
@@ -2682,11 +2592,9 @@ func TestJobEndpoint_Revert_Vault_NoToken(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -2699,11 +2607,9 @@ func TestJobEndpoint_Revert_Vault_NoToken(t *testing.T) {
 	job2 := job.Copy()
 	job2.Priority = 1
 	req = &structs.JobRegisterRequest{
-		Job: job2,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job2,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -2714,10 +2620,8 @@ func TestJobEndpoint_Revert_Vault_NoToken(t *testing.T) {
 	revertReq := &structs.JobRevertRequest{
 		JobID:      job.ID,
 		JobVersion: 1,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:     "global",
+		Namespace:  job.Namespace,
 	}
 
 	// Fetch the response
@@ -2730,11 +2634,9 @@ func TestJobEndpoint_Revert_Vault_NoToken(t *testing.T) {
 	revertReq = &structs.JobRevertRequest{
 		JobID:               job.ID,
 		JobVersion:          0,
-		EnforcePriorVersion: pointer.Of(uint64(1)),
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		EnforcePriorVersion: new(uint64(1)),
+		Region:              "global",
+		Namespace:           job.Namespace,
 	}
 
 	// Fetch the response
@@ -2798,11 +2700,9 @@ func TestJobEndpoint_Revert_Vault_Policies(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -2815,11 +2715,9 @@ func TestJobEndpoint_Revert_Vault_Policies(t *testing.T) {
 	job2 := job.Copy()
 	job2.Priority = 1
 	req = &structs.JobRegisterRequest{
-		Job: job2,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job2,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -2831,10 +2729,8 @@ func TestJobEndpoint_Revert_Vault_Policies(t *testing.T) {
 	revertReq := &structs.JobRevertRequest{
 		JobID:      job.ID,
 		JobVersion: 0,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:     "global",
+		Namespace:  job.Namespace,
 		VaultToken: badToken,
 	}
 
@@ -2886,10 +2782,8 @@ func TestJobEndpoint_Revert_ACL(t *testing.T) {
 	revertReq := &structs.JobRevertRequest{
 		JobID:      job.ID,
 		JobVersion: 0,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:     "global",
+		Namespace:  job.Namespace,
 	}
 
 	// Attempt to fetch the response without a valid token
@@ -2937,11 +2831,9 @@ func TestJobEndpoint_Stable(t *testing.T) {
 	// Create the initial register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -2958,10 +2850,8 @@ func TestJobEndpoint_Stable(t *testing.T) {
 		JobID:      job.ID,
 		JobVersion: 0,
 		Stable:     true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:     "global",
+		Namespace:  job.Namespace,
 	}
 
 	// Fetch the response
@@ -3010,10 +2900,8 @@ func TestJobEndpoint_Stable_ACL(t *testing.T) {
 		JobID:      job.ID,
 		JobVersion: 0,
 		Stable:     true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:     "global",
+		Namespace:  job.Namespace,
 	}
 
 	// Attempt to fetch the token without a token
@@ -3068,11 +2956,9 @@ func TestJobEndpoint_Evaluate(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3086,11 +2972,9 @@ func TestJobEndpoint_Evaluate(t *testing.T) {
 
 	// Force a re-evaluation
 	reEval := &structs.JobEvaluateRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3155,11 +3039,9 @@ func TestJobEndpoint_ForceRescheduleEvaluate(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3186,10 +3068,8 @@ func TestJobEndpoint_ForceRescheduleEvaluate(t *testing.T) {
 	reEval := &structs.JobEvaluateRequest{
 		JobID:       job.ID,
 		EvalOptions: structs.EvalOptions{ForceReschedule: true},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:      "global",
+		Namespace:   job.Namespace,
 	}
 
 	// Fetch the response
@@ -3238,11 +3118,9 @@ func TestJobEndpoint_Evaluate_ACL(t *testing.T) {
 
 	// Force a re-evaluation
 	reEval := &structs.JobEvaluateRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Attempt to fetch the response without a token
@@ -3306,11 +3184,9 @@ func TestJobEndpoint_Evaluate_Periodic(t *testing.T) {
 	// Create the register request
 	job := mock.PeriodicJob()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3324,11 +3200,9 @@ func TestJobEndpoint_Evaluate_Periodic(t *testing.T) {
 
 	// Force a re-evaluation
 	reEval := &structs.JobEvaluateRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3351,11 +3225,9 @@ func TestJobEndpoint_Evaluate_ParameterizedJob(t *testing.T) {
 	job := mock.BatchJob()
 	job.ParameterizedJob = &structs.ParameterizedJobConfig{}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3369,11 +3241,9 @@ func TestJobEndpoint_Evaluate_ParameterizedJob(t *testing.T) {
 
 	// Force a re-evaluation
 	reEval := &structs.JobEvaluateRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3396,11 +3266,9 @@ func TestJobEndpoint_Deregister(t *testing.T) {
 	// Create the register requests
 	job := mock.Job()
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3409,12 +3277,10 @@ func TestJobEndpoint_Deregister(t *testing.T) {
 
 	// Deregister but don't purge
 	dereg := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     false,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp2 structs.JobDeregisterResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg, &resp2))
@@ -3442,12 +3308,10 @@ func TestJobEndpoint_Deregister(t *testing.T) {
 
 	// Deregister and purge
 	dereg2 := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp3 structs.JobDeregisterResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg2, &resp3))
@@ -3492,12 +3356,10 @@ func TestJobEndpoint_Deregister_ACL(t *testing.T) {
 
 	// Deregister and purge
 	req := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Expect failure for request without a token
@@ -3569,11 +3431,9 @@ func TestJobEndpoint_Deregister_Nonexistent(t *testing.T) {
 	// Deregister
 	jobID := "foo"
 	dereg := &structs.JobDeregisterRequest{
-		JobID: jobID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		JobID:     jobID,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	var resp2 structs.JobDeregisterResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg, &resp2))
@@ -3604,20 +3464,16 @@ func TestJobEndpoint_Deregister_EvalPriority(t *testing.T) {
 
 	// Register the job.
 	requireAssert.NoError(msgpackrpc.CallWithCodec(codec, "Job.Register", &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}, &structs.JobRegisterResponse{}))
 
 	// Create the deregister request.
 	deregReq := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:        job.ID,
+		Region:       "global",
+		Namespace:    job.Namespace,
 		EvalPriority: 99,
 	}
 	var deregResp structs.JobDeregisterResponse
@@ -3642,11 +3498,9 @@ func TestJobEndpoint_Deregister_Periodic(t *testing.T) {
 	// Create the register request
 	job := mock.PeriodicJob()
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3657,12 +3511,10 @@ func TestJobEndpoint_Deregister_Periodic(t *testing.T) {
 
 	// Deregister
 	dereg := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp2 structs.JobDeregisterResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg, &resp2); err != nil {
@@ -3702,11 +3554,9 @@ func TestJobEndpoint_Deregister_ParameterizedJob(t *testing.T) {
 	job := mock.BatchJob()
 	job.ParameterizedJob = &structs.ParameterizedJobConfig{}
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3717,12 +3567,10 @@ func TestJobEndpoint_Deregister_ParameterizedJob(t *testing.T) {
 
 	// Deregister
 	dereg := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp2 structs.JobDeregisterResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg, &resp2); err != nil {
@@ -3765,11 +3613,9 @@ func TestJobEndpoint_Deregister_EvalCreation(t *testing.T) {
 	t.Run("job de-registration always create evals", func(t *testing.T) {
 		job := mock.Job()
 		req := &structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 
 		var resp structs.JobRegisterResponse
@@ -3777,11 +3623,9 @@ func TestJobEndpoint_Deregister_EvalCreation(t *testing.T) {
 		require.NoError(t, err)
 
 		dereg := &structs.JobDeregisterRequest{
-			JobID: job.ID,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			JobID:     job.ID,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 		var resp2 structs.JobDeregisterResponse
 		err = msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg, &resp2)
@@ -3802,11 +3646,9 @@ func TestJobEndpoint_Deregister_EvalCreation(t *testing.T) {
 	t.Run("periodic jobs shouldn't create an eval", func(t *testing.T) {
 		job := mock.PeriodicJob()
 		req := &structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 
 		var resp structs.JobRegisterResponse
@@ -3815,11 +3657,9 @@ func TestJobEndpoint_Deregister_EvalCreation(t *testing.T) {
 		require.NotZero(t, resp.Index)
 
 		dereg := &structs.JobDeregisterRequest{
-			JobID: job.ID,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			JobID:     job.ID,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 		var resp2 structs.JobDeregisterResponse
 		err = msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg, &resp2)
@@ -3842,11 +3682,9 @@ func TestJobEndpoint_Deregister_NoShutdownDelay(t *testing.T) {
 	// Create the register requests
 	job := mock.Job()
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3855,11 +3693,9 @@ func TestJobEndpoint_Deregister_NoShutdownDelay(t *testing.T) {
 
 	// Deregister but don't purge
 	dereg1 := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp1 structs.JobDeregisterResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg1, &resp1))
@@ -3892,10 +3728,8 @@ func TestJobEndpoint_Deregister_NoShutdownDelay(t *testing.T) {
 	dereg2 := &structs.JobDeregisterRequest{
 		JobID:           job.ID,
 		NoShutdownDelay: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:          "global",
+		Namespace:       job.Namespace,
 	}
 	var resp2 structs.JobDeregisterResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg2, &resp2))
@@ -3933,11 +3767,9 @@ func TestJobEndpoint_BatchDeregister(t *testing.T) {
 	// Create the register requests
 	job := mock.Job()
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -3947,11 +3779,9 @@ func TestJobEndpoint_BatchDeregister(t *testing.T) {
 	job2 := mock.Job()
 	job2.Priority = 1
 	reg2 := &structs.JobRegisterRequest{
-		Job: job2,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job2.Namespace,
-		},
+		Job:       job2,
+		Region:    "global",
+		Namespace: job2.Namespace,
 	}
 
 	// Fetch the response
@@ -3971,10 +3801,8 @@ func TestJobEndpoint_BatchDeregister(t *testing.T) {
 				Purge: true,
 			},
 		},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp2 structs.JobBatchDeregisterResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.BatchDeregister", dereg, &resp2))
@@ -4041,9 +3869,7 @@ func TestJobEndpoint_BatchDeregister_ACL(t *testing.T) {
 				Namespace: job2.Namespace,
 			}: {},
 		},
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Region: "global",
 	}
 
 	// Expect failure for request without a token
@@ -4101,12 +3927,10 @@ func TestJobEndpoint_Deregister_Priority(t *testing.T) {
 
 	// Deregister.
 	dereg := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp structs.JobDeregisterResponse
 	requireAssertion.Nil(msgpackrpc.CallWithCodec(codec, "Job.Deregister", dereg, &resp))
@@ -4142,11 +3966,9 @@ func TestJobEndpoint_GetJob(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -4160,11 +3982,9 @@ func TestJobEndpoint_GetJob(t *testing.T) {
 
 	// Lookup the job
 	get := &structs.JobSpecificRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp2 structs.SingleJobResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.GetJob", get, &resp2); err != nil {
@@ -4226,11 +4046,9 @@ func TestJobEndpoint_GetJob_ACL(t *testing.T) {
 
 	// Lookup the job
 	get := &structs.JobSpecificRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Looking up the job without a token should fail
@@ -4295,12 +4113,10 @@ func TestJobEndpoint_GetJob_Blocking(t *testing.T) {
 	})
 
 	req := &structs.JobSpecificRequest{
-		JobID: job2.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     job2.Namespace,
-			MinQueryIndex: 150,
-		},
+		JobID:         job2.ID,
+		Region:        "global",
+		Namespace:     job2.Namespace,
+		MinQueryIndex: 150,
 	}
 	start := time.Now()
 	var resp structs.SingleJobResponse
@@ -4356,11 +4172,9 @@ func TestJobEndpoint_GetJobVersions(t *testing.T) {
 	job := mock.Job()
 	job.Priority = 88
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -4377,11 +4191,9 @@ func TestJobEndpoint_GetJobVersions(t *testing.T) {
 
 	// Lookup the job
 	get := &structs.JobVersionsRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var versionsResp structs.JobVersionsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.GetJobVersions", get, &versionsResp); err != nil {
@@ -4436,10 +4248,8 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 			VariableFlags: map[string]string{"one": "1"},
 			Variables:     "two = 2",
 		},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// register the job first ime
@@ -4463,12 +4273,10 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 
 	// lookup the submission for v0
 	submissionRequestV0 := &structs.JobSubmissionRequest{
-		JobID:   job.ID,
-		Version: 0,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Version:   0,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var submissionResponse structs.JobSubmissionResponse
@@ -4485,12 +4293,10 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 
 	// lookup the submission for v1
 	submissionRequestV1 := &structs.JobSubmissionRequest{
-		JobID:   job.ID,
-		Version: 1,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Version:   1,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var submissionResponseV1 structs.JobSubmissionResponse
@@ -4507,12 +4313,10 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 
 	// lookup non-existent submission v2
 	submissionRequestV2 := &structs.JobSubmissionRequest{
-		JobID:   job.ID,
-		Version: 2,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Version:   2,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var submissionResponseV2 structs.JobSubmissionResponse
@@ -4522,12 +4326,10 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 
 	// create a deregister request
 	deRegisterRequest := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true, // force gc
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Purge:     true, // force gc
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	var deRegisterResponse structs.JobDeregisterResponse
@@ -4536,12 +4338,10 @@ func TestJobEndpoint_GetJobSubmission(t *testing.T) {
 
 	// lookup the submission for v0 again
 	submissionRequestV0 = &structs.JobSubmissionRequest{
-		JobID:   job.ID,
-		Version: 0,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Version:   0,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// should no longer exist
@@ -4566,10 +4366,8 @@ func TestJobEndpoint_GetJobSubmission_ACL(t *testing.T) {
 			Name:        "hashicorp",
 			Description: "My Namespace",
 		}},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			AuthToken: root.SecretID,
-		},
+		Region:    "global",
+		AuthToken: root.SecretID,
 	}
 
 	var namespaceUpsertResponse structs.GenericResponse
@@ -4587,11 +4385,9 @@ func TestJobEndpoint_GetJobSubmission_ACL(t *testing.T) {
 			VariableFlags: map[string]string{"one": "1"},
 			Variables:     "two = 2",
 		},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-			AuthToken: root.SecretID,
-		},
+		Region:    "global",
+		Namespace: job.Namespace,
+		AuthToken: root.SecretID,
 	}
 
 	// register the job
@@ -4601,12 +4397,10 @@ func TestJobEndpoint_GetJobSubmission_ACL(t *testing.T) {
 
 	// make a request with no token set
 	submissionRequest := &structs.JobSubmissionRequest{
-		JobID:   job.ID,
-		Version: 0,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Version:   0,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var submissionResponse structs.JobSubmissionResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.GetJobSubmission", submissionRequest, &submissionResponse)
@@ -4641,11 +4435,9 @@ func TestJobEndpoint_GetJobVersions_ACL(t *testing.T) {
 
 	// Lookup the job
 	get := &structs.JobVersionsRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Attempt to fetch without a token should fail
@@ -4698,11 +4490,9 @@ func TestJobEndpoint_GetJobVersions_Diff(t *testing.T) {
 	job := mock.Job()
 	job.Priority = 88
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -4725,12 +4515,10 @@ func TestJobEndpoint_GetJobVersions_Diff(t *testing.T) {
 
 	// Lookup the job
 	get := &structs.JobVersionsRequest{
-		JobID: job.ID,
-		Diffs: true,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Diffs:     true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var versionsResp structs.JobVersionsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.GetJobVersions", get, &versionsResp); err != nil {
@@ -4814,12 +4602,10 @@ func TestJobEndpoint_GetJobVersions_Blocking(t *testing.T) {
 	})
 
 	req := &structs.JobVersionsRequest{
-		JobID: job2.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     job2.Namespace,
-			MinQueryIndex: 150,
-		},
+		JobID:         job2.ID,
+		Region:        "global",
+		Namespace:     job2.Namespace,
+		MinQueryIndex: 150,
 	}
 	start := time.Now()
 	var resp structs.JobVersionsResponse
@@ -4845,12 +4631,10 @@ func TestJobEndpoint_GetJobVersions_Blocking(t *testing.T) {
 	})
 
 	req2 := &structs.JobVersionsRequest{
-		JobID: job3.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     job3.Namespace,
-			MinQueryIndex: 250,
-		},
+		JobID:         job3.ID,
+		Region:        "global",
+		Namespace:     job3.Namespace,
+		MinQueryIndex: 250,
 	}
 	var resp2 structs.JobVersionsResponse
 	start = time.Now()
@@ -4883,11 +4667,9 @@ func TestJobEndpoint_GetJobSummary(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -4901,11 +4683,9 @@ func TestJobEndpoint_GetJobSummary(t *testing.T) {
 
 	// Lookup the job summary
 	get := &structs.JobSummaryRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp2 structs.JobSummaryResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.Summary", get, &resp2); err != nil {
@@ -4945,11 +4725,9 @@ func TestJobEndpoint_Summary_ACL(t *testing.T) {
 	// Create the job
 	job := mock.Job()
 	reg := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	reg.AuthToken = root.SecretID
 
@@ -4965,11 +4743,9 @@ func TestJobEndpoint_Summary_ACL(t *testing.T) {
 	job.JobModifyIndex = regResp.JobModifyIndex
 
 	req := &structs.JobSummaryRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Expect failure for request without a token
@@ -5037,12 +4813,10 @@ func TestJobEndpoint_GetJobSummary_Blocking(t *testing.T) {
 
 	// Ensure the job summary request gets fired
 	req := &structs.JobSummaryRequest{
-		JobID: job1.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     job1.Namespace,
-			MinQueryIndex: 50,
-		},
+		JobID:         job1.ID,
+		Region:        "global",
+		Namespace:     job1.Namespace,
+		MinQueryIndex: 50,
 	}
 	var resp structs.JobSummaryResponse
 	start := time.Now()
@@ -5063,12 +4837,10 @@ func TestJobEndpoint_GetJobSummary_Blocking(t *testing.T) {
 		}
 	})
 	req = &structs.JobSummaryRequest{
-		JobID: job1.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     job1.Namespace,
-			MinQueryIndex: 199,
-		},
+		JobID:         job1.ID,
+		Region:        "global",
+		Namespace:     job1.Namespace,
+		MinQueryIndex: 199,
 	}
 	start = time.Now()
 	var resp1 structs.JobSummaryResponse
@@ -5128,10 +4900,8 @@ func TestJobEndpoint_ListJobs(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp2 structs.JobListResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.List", get, &resp2)
@@ -5144,11 +4914,9 @@ func TestJobEndpoint_ListJobs(t *testing.T) {
 
 	// Lookup the jobs by prefix
 	get = &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-			Prefix:    resp2.Jobs[0].ID[:4],
-		},
+		Region:    "global",
+		Namespace: job.Namespace,
+		Prefix:    resp2.Jobs[0].ID[:4],
 	}
 	var resp3 structs.JobListResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.List", get, &resp3)
@@ -5160,11 +4928,9 @@ func TestJobEndpoint_ListJobs(t *testing.T) {
 
 	// Lookup jobs with a meta parameter
 	get = &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-			Prefix:    resp2.Jobs[0].ID[:4],
-		},
+		Region:    "global",
+		Namespace: job.Namespace,
+		Prefix:    resp2.Jobs[0].ID[:4],
 		Fields: &structs.JobStubFields{
 			Meta: true,
 		},
@@ -5195,10 +4961,8 @@ func TestJobEndpoint_ListJobs_AllNamespaces_OSS(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "*",
-		},
+		Region:    "global",
+		Namespace: "*",
 	}
 	var resp2 structs.JobListResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.List", get, &resp2)
@@ -5210,11 +4974,9 @@ func TestJobEndpoint_ListJobs_AllNamespaces_OSS(t *testing.T) {
 
 	// Lookup the jobs by prefix
 	get = &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "*",
-			Prefix:    resp2.Jobs[0].ID[:4],
-		},
+		Region:    "global",
+		Namespace: "*",
+		Prefix:    resp2.Jobs[0].ID[:4],
 	}
 	var resp3 structs.JobListResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.List", get, &resp3)
@@ -5226,11 +4988,9 @@ func TestJobEndpoint_ListJobs_AllNamespaces_OSS(t *testing.T) {
 
 	// Lookup the jobs by prefix
 	get = &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "*",
-			Prefix:    "z" + resp2.Jobs[0].ID[:4],
-		},
+		Region:    "global",
+		Namespace: "*",
+		Prefix:    "z" + resp2.Jobs[0].ID[:4],
 	}
 	var resp4 structs.JobListResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.List", get, &resp4)
@@ -5259,10 +5019,8 @@ func TestJobEndpoint_ListJobs_WithACL(t *testing.T) {
 	require.Nil(err)
 
 	req := &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Expect failure for request without a token
@@ -5319,11 +5077,9 @@ func TestJobEndpoint_ListJobs_Blocking(t *testing.T) {
 	})
 
 	req := &structs.JobListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     job.Namespace,
-			MinQueryIndex: 50,
-		},
+		Region:        "global",
+		Namespace:     job.Namespace,
+		MinQueryIndex: 50,
 	}
 	start := time.Now()
 	var resp structs.JobListResponse
@@ -5514,14 +5270,12 @@ func TestJobEndpoint_ListJobs_PaginationFiltering(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.JobListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.namespace,
-					Prefix:    tc.prefix,
-					Filter:    tc.filter,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-				},
+				Region:    "global",
+				Namespace: tc.namespace,
+				Prefix:    tc.prefix,
+				Filter:    tc.filter,
+				PerPage:   tc.pageSize,
+				NextToken: tc.nextToken,
 			}
 			req.AuthToken = aclToken
 			var resp structs.JobListResponse
@@ -5599,12 +5353,10 @@ func TestJobEndpoint_ListJobs_NamespacePagination(t *testing.T) {
 		}
 
 		req := &structs.JobListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-				PerPage:   2,
-				NextToken: nextToken,
-			},
+			Region:    "global",
+			Namespace: "*",
+			PerPage:   2,
+			NextToken: nextToken,
 		}
 		req.AuthToken = aclToken
 		var resp structs.JobListResponse
@@ -5652,11 +5404,9 @@ func TestJobEndpoint_Allocations(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: alloc1.JobID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: alloc1.Job.Namespace,
-		},
+		JobID:     alloc1.JobID,
+		Region:    "global",
+		Namespace: alloc1.Job.Namespace,
 	}
 	var resp2 structs.JobAllocationsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.Allocations", get, &resp2); err != nil {
@@ -5692,11 +5442,9 @@ func TestJobEndpoint_Allocations_ACL(t *testing.T) {
 
 	// Look up allocations for that job
 	get := &structs.JobSpecificRequest{
-		JobID: alloc1.JobID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: alloc1.Job.Namespace,
-		},
+		JobID:     alloc1.JobID,
+		Region:    "global",
+		Namespace: alloc1.Job.Namespace,
 	}
 
 	// Attempt to fetch the response without a token should fail
@@ -5767,12 +5515,10 @@ func TestJobEndpoint_Allocations_Blocking(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: "job1",
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     alloc1.Job.Namespace,
-			MinQueryIndex: 150,
-		},
+		JobID:         "job1",
+		Region:        "global",
+		Namespace:     alloc1.Job.Namespace,
+		MinQueryIndex: 150,
 	}
 	var resp structs.JobAllocationsResponse
 	start := time.Now()
@@ -5802,11 +5548,9 @@ func TestJobEndpoint_Allocations_NoJobID(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	get := &structs.JobSpecificRequest{
-		JobID: "",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		JobID:     "",
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 
 	var resp structs.JobAllocationsResponse
@@ -5835,11 +5579,9 @@ func TestJobEndpoint_Evaluations(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: eval1.JobID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: eval1.Namespace,
-		},
+		JobID:     eval1.JobID,
+		Region:    "global",
+		Namespace: eval1.Namespace,
 	}
 	var resp2 structs.JobEvaluationsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Job.Evaluations", get, &resp2); err != nil {
@@ -5873,11 +5615,9 @@ func TestJobEndpoint_Evaluations_ACL(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: eval1.JobID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: eval1.Namespace,
-		},
+		JobID:     eval1.JobID,
+		Region:    "global",
+		Namespace: eval1.Namespace,
 	}
 
 	// Attempt to fetch without providing a token
@@ -5946,12 +5686,10 @@ func TestJobEndpoint_Evaluations_Blocking(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: "job1",
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     eval1.Namespace,
-			MinQueryIndex: 150,
-		},
+		JobID:         "job1",
+		Region:        "global",
+		Namespace:     eval1.Namespace,
+		MinQueryIndex: 150,
 	}
 	var resp structs.JobEvaluationsResponse
 	start := time.Now()
@@ -5995,11 +5733,9 @@ func TestJobEndpoint_Deployments(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: j.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: j.Namespace,
-		},
+		JobID:     j.ID,
+		Region:    "global",
+		Namespace: j.Namespace,
 	}
 	var resp structs.DeploymentListResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.Deployments", get, &resp), "RPC")
@@ -6031,11 +5767,9 @@ func TestJobEndpoint_Deployments_ACL(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: j.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: j.Namespace,
-		},
+		JobID:     j.ID,
+		Region:    "global",
+		Namespace: j.Namespace,
 	}
 	// Lookup with no token should fail
 	var resp structs.DeploymentListResponse
@@ -6100,12 +5834,10 @@ func TestJobEndpoint_Deployments_Blocking(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: d2.JobID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     d2.Namespace,
-			MinQueryIndex: 150,
-		},
+		JobID:         d2.JobID,
+		Region:        "global",
+		Namespace:     d2.Namespace,
+		MinQueryIndex: 150,
 	}
 	var resp structs.DeploymentListResponse
 	start := time.Now()
@@ -6144,11 +5876,9 @@ func TestJobEndpoint_LatestDeployment(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: j.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: j.Namespace,
-		},
+		JobID:     j.ID,
+		Region:    "global",
+		Namespace: j.Namespace,
 	}
 	var resp structs.SingleDeploymentResponse
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Job.LatestDeployment", get, &resp), "RPC")
@@ -6183,11 +5913,9 @@ func TestJobEndpoint_LatestDeployment_ACL(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: j.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: j.Namespace,
-		},
+		JobID:     j.ID,
+		Region:    "global",
+		Namespace: j.Namespace,
 	}
 
 	// Attempt to fetch the response without a token should fail
@@ -6256,12 +5984,10 @@ func TestJobEndpoint_LatestDeployment_Blocking(t *testing.T) {
 
 	// Lookup the jobs
 	get := &structs.JobSpecificRequest{
-		JobID: d2.JobID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     d2.Namespace,
-			MinQueryIndex: 150,
-		},
+		JobID:         d2.JobID,
+		Region:        "global",
+		Namespace:     d2.Namespace,
+		MinQueryIndex: 150,
 	}
 	var resp structs.SingleDeploymentResponse
 	start := time.Now()
@@ -6287,12 +6013,10 @@ func TestJobEndpoint_Plan_ACL(t *testing.T) {
 	// Create a plan request
 	job := mock.Job()
 	planReq := &structs.JobPlanRequest{
-		Job:  job,
-		Diff: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Diff:      true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Try without a token, expect failure
@@ -6321,11 +6045,9 @@ func TestJobEndpoint_Plan_WithDiff(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -6339,12 +6061,10 @@ func TestJobEndpoint_Plan_WithDiff(t *testing.T) {
 
 	// Create a plan request
 	planReq := &structs.JobPlanRequest{
-		Job:  job,
-		Diff: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Diff:      true,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -6381,11 +6101,9 @@ func TestJobEndpoint_Plan_NoDiff(t *testing.T) {
 	// Create the register request
 	job := mock.Job()
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -6399,12 +6117,10 @@ func TestJobEndpoint_Plan_NoDiff(t *testing.T) {
 
 	// Create a plan request
 	planReq := &structs.JobPlanRequest{
-		Job:  job,
-		Diff: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Diff:      false,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -6447,12 +6163,10 @@ func TestJobEndpoint_Plan_Scaling(t *testing.T) {
 	scaling := &structs.ScalingPolicy{Min: 1, Max: 100, Type: structs.ScalingPolicyTypeHorizontal}
 	tg.Scaling = scaling.TargetTaskGroup(job, tg)
 	planReq := &structs.JobPlanRequest{
-		Job:  job,
-		Diff: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Diff:      false,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Try without a token, expect failure
@@ -6496,11 +6210,9 @@ func TestJobEndpoint_ImplicitConstraints_Vault(t *testing.T) {
 		ChangeMode: structs.VaultChangeModeRestart,
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -6540,11 +6252,9 @@ func TestJobEndpoint_ValidateJob_ConsulConnect(t *testing.T) {
 
 	validateJob := func(j *structs.Job) error {
 		req := &structs.JobRegisterRequest{
-			Job: j,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: j.Namespace,
-			},
+			Job:       j,
+			Region:    "global",
+			Namespace: j.Namespace,
 		}
 		var resp structs.JobValidateResponse
 		if err := msgpackrpc.CallWithCodec(codec, "Job.Validate", req, &resp); err != nil {
@@ -6650,11 +6360,9 @@ func TestJobEndpoint_ImplicitConstraints_Signals(t *testing.T) {
 		},
 	}
 	req := &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Fetch the response
@@ -6742,11 +6450,9 @@ func TestJobEndpoint_ValidateJobUpdate_ACL(t *testing.T) {
 	job := mock.Job()
 
 	req := &structs.JobValidateRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Attempt to update without providing a valid token
@@ -6774,11 +6480,9 @@ func TestJobEndpoint_ValidateJob_PriorityNotOk(t *testing.T) {
 
 	validateJob := func(j *structs.Job) error {
 		req := &structs.JobRegisterRequest{
-			Job: j,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: j.Namespace,
-			},
+			Job:       j,
+			Region:    "global",
+			Namespace: j.Namespace,
 		}
 		var resp structs.JobValidateResponse
 		if err := msgpackrpc.CallWithCodec(codec, "Job.Validate", req, &resp); err != nil {
@@ -6838,11 +6542,9 @@ func TestJobEndpoint_Dispatch_ACL(t *testing.T) {
 	require.Nil(err)
 
 	req := &structs.JobDispatchRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Attempt to fetch the response without a token should fail
@@ -7112,11 +6814,9 @@ func TestJobEndpoint_Dispatch(t *testing.T) {
 
 			// Create the register request
 			regReq := &structs.JobRegisterRequest{
-				Job: tc.parameterizedJob,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: tc.parameterizedJob.Namespace,
-				},
+				Job:       tc.parameterizedJob,
+				Region:    "global",
+				Namespace: tc.parameterizedJob.Namespace,
 			}
 
 			// Fetch the response
@@ -7264,11 +6964,9 @@ func TestJobEndpoint_Dispatch_JobChildrenSummary(t *testing.T) {
 
 	// Create the register request
 	regReq := &structs.JobRegisterRequest{
-		Job: parameterizedJob,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: parameterizedJob.Namespace,
-		},
+		Job:       parameterizedJob,
+		Region:    "global",
+		Namespace: parameterizedJob.Namespace,
 	}
 	var regResp structs.JobRegisterResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", regReq, &regResp))
@@ -7283,11 +6981,9 @@ func TestJobEndpoint_Dispatch_JobChildrenSummary(t *testing.T) {
 
 	// dispatch a child job
 	dispatchReq := &structs.JobDispatchRequest{
-		JobID: parameterizedJob.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: parameterizedJob.Namespace,
-		},
+		JobID:     parameterizedJob.ID,
+		Region:    "global",
+		Namespace: parameterizedJob.Namespace,
 	}
 	var dispatchResp structs.JobDispatchResponse
 	err := msgpackrpc.CallWithCodec(codec, "Job.Dispatch", dispatchReq, &dispatchResp)
@@ -7367,11 +7063,9 @@ func TestJobEndpoint_Dispatch_ACL_RejectedBySchedulerConfig(t *testing.T) {
 	require.NoError(t, err)
 
 	dispatch := &structs.JobDispatchRequest{
-		JobID: job.ID,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	submitJobToken := mock.CreatePolicyAndToken(t, state, 1001, "test-valid-write",
@@ -7415,9 +7109,7 @@ func TestJobEndpoint_Dispatch_ACL_RejectedBySchedulerConfig(t *testing.T) {
 				Config: structs.SchedulerConfiguration{
 					RejectJobRegistration: tc.rejectEnabled,
 				},
-				WriteRequest: structs.WriteRequest{
-					Region: "global",
-				},
+				Region: "global",
 			}
 			cfgReq.AuthToken = root.SecretID
 			err := msgpackrpc.CallWithCodec(codec, "Operator.SchedulerSetConfiguration",
@@ -7462,9 +7154,9 @@ func TestJobEndpoint_Scale(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: groupName,
 		},
-		Count:   pointer.Of(int64(originalCount + 1)),
+		Count:   new(int64(originalCount + 1)),
 		Message: "because of the load",
-		Meta: map[string]interface{}{
+		Meta: map[string]any{
 			"metrics": map[string]string{
 				"1": "a",
 				"2": "b",
@@ -7472,10 +7164,8 @@ func TestJobEndpoint_Scale(t *testing.T) {
 			"other": "value",
 		},
 		PolicyOverride: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
@@ -7536,7 +7226,7 @@ func TestJobEndpoint_Scale_DeploymentBlocking(t *testing.T) {
 		originalCount := job.TaskGroups[0].Count
 		newCount := int64(originalCount + 1)
 		groupName := job.TaskGroups[0].Name
-		scalingMetadata := map[string]interface{}{
+		scalingMetadata := map[string]any{
 			"meta": "data",
 		}
 		scalingMessage := "original reason for scaling"
@@ -7545,13 +7235,11 @@ func TestJobEndpoint_Scale_DeploymentBlocking(t *testing.T) {
 			Target: map[string]string{
 				structs.ScalingTargetGroup: groupName,
 			},
-			Meta:    scalingMetadata,
-			Message: scalingMessage,
-			Count:   pointer.Of(newCount),
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Meta:      scalingMetadata,
+			Message:   scalingMessage,
+			Count:     new(newCount),
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 		var resp structs.JobRegisterResponse
 		err := msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
@@ -7613,7 +7301,7 @@ func TestJobEndpoint_Scale_InformationalEventsShouldNotBeBlocked(t *testing.T) {
 
 		// register informational scaling event
 		groupName := job.TaskGroups[0].Name
-		scalingMetadata := map[string]interface{}{
+		scalingMetadata := map[string]any{
 			"meta": "data",
 		}
 		scalingMessage := "original reason for scaling"
@@ -7622,12 +7310,10 @@ func TestJobEndpoint_Scale_InformationalEventsShouldNotBeBlocked(t *testing.T) {
 			Target: map[string]string{
 				structs.ScalingTargetGroup: groupName,
 			},
-			Meta:    scalingMetadata,
-			Message: scalingMessage,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Meta:      scalingMetadata,
+			Message:   scalingMessage,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 		var resp structs.JobRegisterResponse
 		err := msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
@@ -7663,11 +7349,9 @@ func TestJobEndpoint_Scale_ACL(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: job.TaskGroups[0].Name,
 		},
-		Message: "because of the load",
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Message:   "because of the load",
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Scale without a token should fail
@@ -7746,11 +7430,9 @@ func TestJobEndpoint_Scale_ACL_RejectedBySchedulerConfig(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: job.TaskGroups[0].Name,
 		},
-		Message: "because of the load",
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Message:   "because of the load",
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	submitJobToken := mock.CreatePolicyAndToken(t, state, 1001, "test-valid-write",
@@ -7794,9 +7476,7 @@ func TestJobEndpoint_Scale_ACL_RejectedBySchedulerConfig(t *testing.T) {
 				Config: structs.SchedulerConfiguration{
 					RejectJobRegistration: tc.rejectEnabled,
 				},
-				WriteRequest: structs.WriteRequest{
-					Region: "global",
-				},
+				Region: "global",
 			}
 			cfgReq.AuthToken = root.SecretID
 			err := msgpackrpc.CallWithCodec(codec, "Operator.SchedulerSetConfiguration",
@@ -7839,9 +7519,9 @@ func TestJobEndpoint_Scale_Invalid(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: job.TaskGroups[0].Name,
 		},
-		Count:   pointer.Of(int64(count) + 1),
+		Count:   new(int64(count) + 1),
 		Message: "this should fail",
-		Meta: map[string]interface{}{
+		Meta: map[string]any{
 			"metrics": map[string]string{
 				"1": "a",
 				"2": "b",
@@ -7849,10 +7529,8 @@ func TestJobEndpoint_Scale_Invalid(t *testing.T) {
 			"other": "value",
 		},
 		PolicyOverride: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	err := msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
@@ -7863,7 +7541,7 @@ func TestJobEndpoint_Scale_Invalid(t *testing.T) {
 	err = state.UpsertJob(structs.MsgTypeTestSetup, 1000, nil, job)
 	require.Nil(err)
 
-	scale.Count = pointer.Of(int64(10))
+	scale.Count = new(int64(10))
 	scale.Message = "error message"
 	scale.Error = true
 	err = msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
@@ -7896,19 +7574,17 @@ func TestJobEndpoint_Scale_OutOfBounds(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: job.TaskGroups[0].Name,
 		},
-		Count:          pointer.Of(pol.Max + 1),
+		Count:          new(pol.Max + 1),
 		Message:        "out of bounds",
 		PolicyOverride: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 	err = msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
 	require.Error(err)
 	require.Contains(err.Error(), "group count was greater than scaling policy maximum: 11 > 10")
 
-	scale.Count = pointer.Of(int64(2))
+	scale.Count = new(int64(2))
 	err = msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
 	require.Error(err)
 	require.Contains(err.Error(), "group count was less than scaling policy minimum: 2 < 3")
@@ -7929,11 +7605,9 @@ func TestJobEndpoint_Scale_NoEval(t *testing.T) {
 	originalCount := job.TaskGroups[0].Count
 	var resp structs.JobRegisterResponse
 	err := msgpackrpc.CallWithCodec(codec, "Job.Register", &structs.JobRegisterRequest{
-		Job: job,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Job:       job,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}, &resp)
 	jobCreateIndex := resp.Index
 	require.NoError(err)
@@ -7945,7 +7619,7 @@ func TestJobEndpoint_Scale_NoEval(t *testing.T) {
 		},
 		Count:   nil, // no count => no eval
 		Message: "something informative",
-		Meta: map[string]interface{}{
+		Meta: map[string]any{
 			"metrics": map[string]string{
 				"1": "a",
 				"2": "b",
@@ -7953,10 +7627,8 @@ func TestJobEndpoint_Scale_NoEval(t *testing.T) {
 			"other": "value",
 		},
 		PolicyOverride: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 	err = msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
 	require.NoError(err)
@@ -8002,13 +7674,11 @@ func TestJobEndpoint_Scale_Priority(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: groupName,
 		},
-		Count:          pointer.Of(int64(originalCount + 1)),
+		Count:          new(int64(originalCount + 1)),
 		Message:        "scotty, we need more power",
 		PolicyOverride: false,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Region:         "global",
+		Namespace:      job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
@@ -8046,11 +7716,9 @@ func TestJobEndpoint_Scale_SystemJob(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: mockSystemJob.TaskGroups[0].Name,
 		},
-		Count: pointer.Of(int64(13)),
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			Namespace: mockSystemJob.Namespace,
-		},
+		Count:     new(int64(13)),
+		Region:    DefaultRegion,
+		Namespace: mockSystemJob.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	must.ErrorContains(t, msgpackrpc.CallWithCodec(codec, "Job.Scale", scaleReq, &resp),
@@ -8074,11 +7742,9 @@ func TestJobEndpoint_Scale_BatchJob(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: mockBatchJob.TaskGroups[0].Name,
 		},
-		Count: pointer.Of(int64(13)),
-		WriteRequest: structs.WriteRequest{
-			Region:    DefaultRegion,
-			Namespace: mockBatchJob.Namespace,
-		},
+		Count:     new(int64(13)),
+		Region:    DefaultRegion,
+		Namespace: mockBatchJob.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Scale", scaleReq, &resp))
@@ -8114,11 +7780,9 @@ func TestJobEndpoint_InvalidCount(t *testing.T) {
 		Target: map[string]string{
 			structs.ScalingTargetGroup: job.TaskGroups[0].Name,
 		},
-		Count: pointer.Of(int64(-1)),
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		Count:     new(int64(-1)),
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 	var resp structs.JobRegisterResponse
 	err = msgpackrpc.CallWithCodec(codec, "Job.Scale", scale, &resp)
@@ -8140,11 +7804,9 @@ func TestJobEndpoint_GetScaleStatus(t *testing.T) {
 	// check before registration
 	// Fetch the scaling status
 	get := &structs.JobScaleStatusRequest{
-		JobID: jobV1.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: jobV1.Namespace,
-		},
+		JobID:     jobV1.ID,
+		Region:    "global",
+		Namespace: jobV1.Namespace,
 	}
 	var resp2 structs.JobScaleStatusResponse
 	require.NoError(msgpackrpc.CallWithCodec(codec, "Job.ScaleStatus", get, &resp2))
@@ -8168,7 +7830,7 @@ func TestJobEndpoint_GetScaleStatus(t *testing.T) {
 	a1.ClientStatus = structs.AllocClientStatusRunning
 	// healthy
 	a1.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 	a2 := mock.Alloc()
 	a2.Job = jobV2
@@ -8177,7 +7839,7 @@ func TestJobEndpoint_GetScaleStatus(t *testing.T) {
 	a2.ClientStatus = structs.AllocClientStatusPending
 	// unhealthy
 	a2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(false),
+		Healthy: new(false),
 	}
 	a3 := mock.Alloc()
 	a3.Job = jobV2
@@ -8186,7 +7848,7 @@ func TestJobEndpoint_GetScaleStatus(t *testing.T) {
 	a3.ClientStatus = structs.AllocClientStatusRunning
 	// canary
 	a3.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 		Canary:  true,
 	}
 	// no health
@@ -8200,10 +7862,10 @@ func TestJobEndpoint_GetScaleStatus(t *testing.T) {
 
 	event := &structs.ScalingEvent{
 		Time:    time.Now().Unix(),
-		Count:   pointer.Of(int64(5)),
+		Count:   new(int64(5)),
 		Message: "message",
 		Error:   false,
-		Meta: map[string]interface{}{
+		Meta: map[string]any{
 			"a": "b",
 		},
 		EvalID: nil,
@@ -8258,11 +7920,9 @@ func TestJobEndpoint_GetScaleStatus_ACL(t *testing.T) {
 
 	// Get the job scale status
 	get := &structs.JobScaleStatusRequest{
-		JobID: job.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: job.Namespace,
-		},
+		JobID:     job.ID,
+		Region:    "global",
+		Namespace: job.Namespace,
 	}
 
 	// Get without a token should fail
@@ -8369,11 +8029,9 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup and test the response.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: jobID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-					},
+					JobID:     jobID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -8400,11 +8058,9 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 				// job does not exist within the Nomad state meaning the
 				// service is orphaned or the caller used an incorrect job ID.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: services[0].JobID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[0].Namespace,
-						Region:    s.Region(),
-					},
+					JobID:     services[0].JobID,
+					Namespace: services[0].Namespace,
+					Region:    s.Region(),
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err := msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -8428,11 +8084,9 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup and test the response.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: job.ID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: job.Namespace,
-						Region:    s.Region(),
-					},
+					JobID:     job.ID,
+					Namespace: job.Namespace,
+					Region:    s.Region(),
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err := msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -8454,12 +8108,10 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup and test the response.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: jobID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: token.SecretID,
-					},
+					JobID:     jobID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: token.SecretID,
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -8485,12 +8137,10 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup and test the response.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: jobID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					JobID:     jobID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -8516,12 +8166,10 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup and test the response.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: jobID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					JobID:     jobID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -8547,12 +8195,10 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup and test the response.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: jobID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					JobID:     jobID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)
@@ -8579,12 +8225,10 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 
 				// Perform a lookup and test the response.
 				serviceRegReq := &structs.JobServiceRegistrationsRequest{
-					JobID: jobID,
-					QueryOptions: structs.QueryOptions{
-						Namespace: service.Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken,
-					},
+					JobID:     jobID,
+					Namespace: service.Namespace,
+					Region:    s.Region(),
+					AuthToken: authToken,
 				}
 				var serviceRegResp structs.JobServiceRegistrationsResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.JobServiceRegistrationsRPCMethod, serviceRegReq, &serviceRegResp)

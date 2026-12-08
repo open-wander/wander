@@ -9,7 +9,6 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -181,7 +180,7 @@ func TestEventsFromChanges_DeploymentPromotion(t *testing.T) {
 	c1.DeploymentID = d.ID
 	d.TaskGroups[c1.TaskGroup].PlacedCanaries = append(d.TaskGroups[c1.TaskGroup].PlacedCanaries, c1.ID)
 	c1.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 	c2 := mock.Alloc()
 	c2.JobID = j.ID
@@ -189,7 +188,7 @@ func TestEventsFromChanges_DeploymentPromotion(t *testing.T) {
 	d.TaskGroups[c2.TaskGroup].PlacedCanaries = append(d.TaskGroups[c2.TaskGroup].PlacedCanaries, c2.ID)
 	c2.TaskGroup = tg2.Name
 	c2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 
 	require.NoError(t, s.upsertAllocsImpl(10, []*structs.Allocation{c1, c2}, setupTx))
@@ -201,11 +200,9 @@ func TestEventsFromChanges_DeploymentPromotion(t *testing.T) {
 	// Request to promote canaries
 	msgType := structs.DeploymentPromoteRequestType
 	req := &structs.ApplyDeploymentPromoteRequest{
-		DeploymentPromoteRequest: structs.DeploymentPromoteRequest{
-			DeploymentID: d.ID,
-			All:          true,
-		},
-		Eval: e,
+		DeploymentID: d.ID,
+		All:          true,
+		Eval:         e,
 	}
 
 	require.NoError(t, s.UpdateDeploymentPromotion(msgType, 100, req))
@@ -258,7 +255,7 @@ func TestEventsFromChanges_DeploymentAllocHealthRequestType(t *testing.T) {
 	c1.DeploymentID = d.ID
 	d.TaskGroups[c1.TaskGroup].PlacedCanaries = append(d.TaskGroups[c1.TaskGroup].PlacedCanaries, c1.ID)
 	c1.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 	c2 := mock.Alloc()
 	c2.JobID = j.ID
@@ -266,7 +263,7 @@ func TestEventsFromChanges_DeploymentAllocHealthRequestType(t *testing.T) {
 	d.TaskGroups[c2.TaskGroup].PlacedCanaries = append(d.TaskGroups[c2.TaskGroup].PlacedCanaries, c2.ID)
 	c2.TaskGroup = tg2.Name
 	c2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 
 	require.NoError(t, s.upsertAllocsImpl(10, []*structs.Allocation{c1, c2}, setupTx))
@@ -277,11 +274,9 @@ func TestEventsFromChanges_DeploymentAllocHealthRequestType(t *testing.T) {
 	msgType := structs.DeploymentAllocHealthRequestType
 
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:           d.ID,
-			HealthyAllocationIDs:   []string{c1.ID},
-			UnhealthyAllocationIDs: []string{c2.ID},
-		},
+		DeploymentID:           d.ID,
+		HealthyAllocationIDs:   []string{c1.ID},
+		UnhealthyAllocationIDs: []string{c2.ID},
 		DeploymentUpdate: &structs.DeploymentStatusUpdate{
 			DeploymentID: d.ID,
 		},
@@ -506,10 +501,8 @@ func TestEventsFromChanges_ApplyPlanResultsRequestType(t *testing.T) {
 
 	msgType := structs.ApplyPlanResultsRequestType
 	req := &structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc, alloc2},
-			Job:   job,
-		},
+		Alloc:      []*structs.Allocation{alloc, alloc2},
+		Job:        job,
 		Deployment: d,
 		EvalID:     eval.ID,
 	}
@@ -557,9 +550,7 @@ func TestEventsFromChanges_BatchNodeUpdateDrainRequestType(t *testing.T) {
 	msgType := structs.BatchNodeUpdateDrainRequestType
 
 	expectedDrain := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: -1 * time.Second,
-		},
+		Deadline: -1 * time.Second,
 	}
 	event := &structs.NodeEvent{
 		Message:   "Drain strategy enabled",
@@ -662,7 +653,7 @@ func TestEventsFromChanges_AllocUpdateDesiredTransitionRequestType(t *testing.T)
 
 	req := &structs.AllocUpdateDesiredTransitionRequest{
 		Allocs: map[string]*structs.DesiredTransition{
-			alloc.ID: {Migrate: pointer.Of(true)},
+			alloc.ID: {Migrate: new(true)},
 		},
 		Evals: evals,
 	}
@@ -984,11 +975,9 @@ func TestNodeDrainEventFromChanges(t *testing.T) {
 	tx := s.db.WriteTxn(100)
 
 	strat := &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline:         10 * time.Minute,
-			IgnoreSystemJobs: false,
-		},
-		StartedAt: time.Now(),
+		Deadline:         10 * time.Minute,
+		IgnoreSystemJobs: false,
+		StartedAt:        time.Now(),
 	}
 	markEligible := false
 	updatedAt := time.Now()

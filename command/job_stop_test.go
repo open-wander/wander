@@ -13,7 +13,6 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/command/agent"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -36,7 +35,7 @@ func TestStopCommand_multi(t *testing.T) {
 
 	// create and run a handful of jobs
 	jobIDs := make([]string, 0, numJobs)
-	for i := 0; i < numJobs; i++ {
+	for range numJobs {
 		jobID := uuid.Generate()
 		jobIDs = append(jobIDs, jobID)
 	}
@@ -57,10 +56,10 @@ func TestStopCommand_multi(t *testing.T) {
 
 	for _, jobID := range jobIDs {
 		job := testJob(jobID)
-		job.TaskGroups[0].Tasks[0].Resources.MemoryMB = pointer.Of(16)
-		job.TaskGroups[0].Tasks[0].Resources.DiskMB = pointer.Of(32)
-		job.TaskGroups[0].Tasks[0].Resources.CPU = pointer.Of(10)
-		job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+		job.TaskGroups[0].Tasks[0].Resources.MemoryMB = new(16)
+		job.TaskGroups[0].Tasks[0].Resources.DiskMB = new(32)
+		job.TaskGroups[0].Tasks[0].Resources.CPU = new(10)
+		job.TaskGroups[0].Tasks[0].Config = map[string]any{
 			"run_for": "30s",
 		}
 
@@ -71,7 +70,7 @@ func TestStopCommand_multi(t *testing.T) {
 		err = os.WriteFile(jobFile, []byte(jobJSON), 0o644)
 		must.NoError(t, err)
 
-		cmd := &JobRunCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobRunCommand{Ui: ui}
 		code := cmd.Run([]string{"-address", addr, "-json", jobFile})
 		must.Zero(t, code,
 			must.Sprintf("job stop stdout: %s", ui.OutputWriter.String()),
@@ -81,7 +80,7 @@ func TestStopCommand_multi(t *testing.T) {
 
 	// helper for stopping a list of jobs
 	stop := func(args ...string) (stdout string, stderr string, code int) {
-		cmd := &JobStopCommand{Meta: Meta{Ui: ui}}
+		cmd := &JobStopCommand{Ui: ui}
 		code = cmd.Run(args)
 		return ui.OutputWriter.String(), ui.ErrorWriter.String(), code
 	}
@@ -102,7 +101,7 @@ func TestStopCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobStopCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobStopCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"-some", "-bad", "-args"})
@@ -137,7 +136,7 @@ func TestStopCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobStopCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobStopCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -223,7 +222,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobStopCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobStopCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 				"-yes",

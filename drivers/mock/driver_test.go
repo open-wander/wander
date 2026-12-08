@@ -50,10 +50,8 @@ func TestMockDriver_StartWaitRecoverWaitStop(t *testing.T) {
 		Env:     map[string]string{},
 	}
 	tc := &TaskConfig{
-		Command: Command{
-			RunFor:         "10s",
-			runForDuration: time.Second * 10,
-		},
+		RunFor:                  "10s",
+		runForDuration:          time.Second * 10,
 		PluginExitAfter:         "30s",
 		pluginExitAfterDuration: time.Second * 30,
 	}
@@ -71,13 +69,11 @@ func TestMockDriver_StartWaitRecoverWaitStop(t *testing.T) {
 
 	var waitDone bool
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		result := <-ch
 		must.Error(t, result.Err)
 		waitDone = true
-	}()
+	})
 
 	originalStatus, err := d.InspectTask(task.ID)
 	must.NoError(t, err)

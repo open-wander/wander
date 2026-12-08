@@ -10,7 +10,6 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
@@ -399,7 +398,7 @@ func (n *NodeDrainer) drainAllocs(future *structs.BatchFuture, allocs []*structs
 	transitions := make(map[string]*structs.DesiredTransition, len(allocs))
 	for _, alloc := range allocs {
 		transitions[alloc.ID] = &structs.DesiredTransition{
-			Migrate: pointer.Of(true),
+			Migrate: new(true),
 		}
 		jobs[alloc.JobNamespacedID()] = alloc
 	}

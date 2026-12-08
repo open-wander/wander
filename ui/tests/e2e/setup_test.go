@@ -9,8 +9,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -18,6 +20,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -59,7 +62,7 @@ func TestE2E(t *testing.T) {
 	}
 
 	// Check if node_modules exists
-	if _, err := os.Stat("node_modules"); os.IsNotExist(err) {
+	if _, err := os.Stat("node_modules"); errors.Is(err, fs.ErrNotExist) {
 		t.Skip("node_modules not found - run 'npm install' first")
 	}
 
@@ -319,12 +322,7 @@ func waitForRegion(t *testing.T, address, region string) {
 		if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&regions) != nil {
 			return false
 		}
-		for _, available := range regions {
-			if available == region {
-				return true
-			}
-		}
-		return false
+		return slices.Contains(regions, region)
 	})
 }
 
@@ -902,7 +900,7 @@ func requireResponseContains(t *testing.T, status int, body []byte, description 
 	}
 }
 
-func getJSON(t *testing.T, client *http.Client, endpoint, token string, target interface{}) {
+func getJSON(t *testing.T, client *http.Client, endpoint, token string, target any) {
 	t.Helper()
 	status, payload := request(t, client, http.MethodGet, endpoint, token, "", "")
 	if status != http.StatusOK {

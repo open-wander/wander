@@ -17,7 +17,6 @@ import (
 
 	"github.com/hashicorp/go-set"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -483,7 +482,7 @@ func TestSpreadIterator_MaxPenalty(t *testing.T) {
 	var nodes []*RankedNode
 
 	// Add nodes in dc3 to the state store
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		node := mock.Node()
 		node.Datacenter = "dc3"
 		if err := state.UpsertNode(structs.MsgTypeTestSetup, uint64(100+i), node); err != nil {
@@ -781,7 +780,7 @@ func TestSpreadOnLargeCluster(t *testing.T) {
 // evenly distributed in those racks
 func generateEvenRacks(nodes int, rackCount int) map[string]int {
 	racks := map[string]int{}
-	for i := 0; i < nodes; i++ {
+	for i := range nodes {
 		racks[fmt.Sprintf("r%d", i%rackCount)]++
 	}
 	return racks
@@ -791,7 +790,7 @@ func generateEvenRacks(nodes int, rackCount int) map[string]int {
 // of nodes in that rack
 func generateUnevenRacks(t *testing.T, nodes int, rackCount int) map[string]int {
 	rackNames := []string{}
-	for i := 0; i < rackCount; i++ {
+	for i := range rackCount {
 		rackNames = append(rackNames, fmt.Sprintf("r%d", i))
 	}
 
@@ -802,7 +801,7 @@ func generateUnevenRacks(t *testing.T, nodes int, rackCount int) map[string]int 
 	t.Logf("nodes=%d racks=%d seed=%d\n", nodes, rackCount, seed)
 
 	racks := map[string]int{}
-	for i := 0; i < nodes; i++ {
+	for range nodes {
 		idx := int(random.Int63()) % len(rackNames)
 		racks[rackNames[idx]]++
 	}
@@ -816,12 +815,12 @@ func upsertNodes(h *Harness, count int, racks map[string]int) error {
 	datacenters := []string{"dc-1", "dc-2"}
 	rackAssignments := []string{}
 	for rack, count := range racks {
-		for i := 0; i < count; i++ {
+		for range count {
 			rackAssignments = append(rackAssignments, rack)
 		}
 	}
 
-	for i := 0; i < count; i++ {
+	for i := range count {
 		node := mock.Node()
 		node.Datacenter = datacenters[i%2]
 		node.Meta = map[string]string{}
@@ -935,7 +934,7 @@ func TestSpreadPanicDowngrade(t *testing.T) {
 	h := NewHarness(t)
 
 	nodes := []*structs.Node{}
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		node := mock.Node()
 		nodes = append(nodes, node)
 		err := h.State.UpsertNode(structs.MsgTypeTestSetup,
@@ -977,13 +976,13 @@ func TestSpreadPanicDowngrade(t *testing.T) {
 	require.NoError(t, err)
 
 	allocs := []*structs.Allocation{}
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		alloc := mock.Alloc()
 		alloc.Job = job1
 		alloc.JobID = job1.ID
 		alloc.NodeID = nodes[i].ID
 		alloc.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy:     pointer.Of(true),
+			Healthy:     new(true),
 			Timestamp:   time.Now(),
 			Canary:      false,
 			ModifyIndex: h.NextIndex(),
@@ -1034,7 +1033,7 @@ func TestSpread_ImplicitTargets(t *testing.T) {
 		var nodes []*RankedNode
 
 		for i, dc := range dcs {
-			for n := 0; n < 4; n++ {
+			for range 4 {
 				node := mock.Node()
 				node.Datacenter = dc
 				must.NoError(t, h.State.UpsertNode(

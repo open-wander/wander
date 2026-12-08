@@ -32,7 +32,7 @@ func TestOperatorSnapshotSave_Works(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorSnapshotSaveCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorSnapshotSaveCommand{Ui: ui}
 
 	dest := filepath.Join(tmpDir, "backup.snap")
 	code := cmd.Run([]string{
@@ -54,7 +54,7 @@ func TestOperatorSnapshotSave_Fails(t *testing.T) {
 	ci.Parallel(t)
 
 	ui := cli.NewMockUi()
-	cmd := &OperatorSnapshotSaveCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorSnapshotSaveCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})

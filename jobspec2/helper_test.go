@@ -3,6 +3,7 @@
 
 package jobspec2
 
+//go:fix inline
 func intToPtr(v int) *int {
-	return &v
+	return new(v)
 }

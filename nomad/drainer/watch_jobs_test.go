@@ -14,7 +14,6 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
@@ -26,9 +25,7 @@ func testNodes(t *testing.T, state *state.StateStore) (drainingNode, runningNode
 	n1 := mock.Node()
 	n1.Name = "draining"
 	n1.DrainStrategy = &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: time.Minute,
-		},
+		Deadline:      time.Minute,
 		ForceDeadline: time.Now().Add(time.Minute),
 	}
 	require.Nil(t, state.UpsertNode(structs.MsgTypeTestSetup, 100, n1))
@@ -129,7 +126,7 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 	// 2 jobs with count 10, max parallel 3
 	jnss := make([]structs.NamespacedID, 2)
 	jobs := make([]*structs.Job, 2)
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		job := mock.Job()
 		jobs[i] = job
 		jnss[i] = structs.NamespacedID{Namespace: job.Namespace, ID: job.ID}
@@ -139,10 +136,10 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 		index++
 
 		var allocs []*structs.Allocation
-		for i := 0; i < count; i++ {
+		for range count {
 			a := newAlloc(drainingNode, job)
 			a.DeploymentStatus = &structs.AllocDeploymentStatus{
-				Healthy: pointer.Of(true),
+				Healthy: new(true),
 			}
 			allocs = append(allocs, a)
 		}
@@ -164,7 +161,7 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 	// the old ones
 	drainedAllocs := make([]*structs.Allocation, len(drains.Allocs))
 	for i, a := range drains.Allocs {
-		a.DesiredTransition.Migrate = pointer.Of(true)
+		a.DesiredTransition.Migrate = new(true)
 
 		// create a copy so we can reuse this slice
 		drainedAllocs[i] = a.Copy()
@@ -221,7 +218,7 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 	for _, a := range replacements {
 		a.ClientStatus = structs.AllocClientStatusRunning
 		a.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy: pointer.Of(true),
+			Healthy: new(true),
 		}
 	}
 	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, index, replacements))
@@ -235,7 +232,7 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 	// Fake migrations once more to finish the drain
 	drainedAllocs = make([]*structs.Allocation, len(drains.Allocs))
 	for i, a := range drains.Allocs {
-		a.DesiredTransition.Migrate = pointer.Of(true)
+		a.DesiredTransition.Migrate = new(true)
 
 		// create a copy so we can reuse this slice
 		drainedAllocs[i] = a.Copy()
@@ -265,7 +262,7 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 	for _, a := range replacements {
 		a.ClientStatus = structs.AllocClientStatusRunning
 		a.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy: pointer.Of(true),
+			Healthy: new(true),
 		}
 	}
 	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, index, replacements))
@@ -279,7 +276,7 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 	// Fake migrations once more to finish the drain
 	drainedAllocs = make([]*structs.Allocation, len(drains.Allocs))
 	for i, a := range drains.Allocs {
-		a.DesiredTransition.Migrate = pointer.Of(true)
+		a.DesiredTransition.Migrate = new(true)
 
 		// create a copy so we can reuse this slice
 		drainedAllocs[i] = a.Copy()
@@ -309,7 +306,7 @@ func TestDrainingJobWatcher_DrainJobs(t *testing.T) {
 	for _, a := range replacements {
 		a.ClientStatus = structs.AllocClientStatusRunning
 		a.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy: pointer.Of(true),
+			Healthy: new(true),
 		}
 	}
 	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, index, replacements))
@@ -387,7 +384,7 @@ func TestDrainingJobWatcher_HandleTaskGroup(t *testing.T) {
 			expectDone:     false,
 			addAllocFn: func(i int, a *structs.Allocation, drainingID, runningID string) {
 				if i == 0 {
-					a.DesiredTransition.Migrate = pointer.Of(true)
+					a.DesiredTransition.Migrate = new(true)
 					return
 				}
 				a.NodeID = runningID
@@ -580,7 +577,6 @@ func TestDrainingJobWatcher_HandleTaskGroup(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			ci.Parallel(t)
 
@@ -602,7 +598,7 @@ func TestDrainingJobWatcher_HandleTaskGroup(t *testing.T) {
 			must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, 102, nil, job))
 
 			var allocs []*structs.Allocation
-			for i := 0; i < 10; i++ {
+			for i := range 10 {
 				a := mock.Alloc()
 				if tc.batch {
 					a = mock.BatchAlloc()
@@ -614,7 +610,7 @@ func TestDrainingJobWatcher_HandleTaskGroup(t *testing.T) {
 				// Default to being healthy on the draining node
 				a.NodeID = drainingNode.ID
 				a.DeploymentStatus = &structs.AllocDeploymentStatus{
-					Healthy: pointer.Of(true),
+					Healthy: new(true),
 				}
 				if tc.addAllocFn != nil {
 					tc.addAllocFn(i, a, drainingNode.ID, runningNode.ID)
@@ -643,9 +639,7 @@ func TestHandleTaskGroup_Migrations(t *testing.T) {
 	state := state.TestStateStore(t)
 	n := mock.Node()
 	n.DrainStrategy = &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: 5 * time.Minute,
-		},
+		Deadline:      5 * time.Minute,
 		ForceDeadline: time.Now().Add(1 * time.Minute),
 	}
 	require.Nil(state.UpsertNode(structs.MsgTypeTestSetup, 100, n))
@@ -655,13 +649,13 @@ func TestHandleTaskGroup_Migrations(t *testing.T) {
 
 	// Create 10 done allocs
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		a := mock.Alloc()
 		a.Job = job
 		a.TaskGroup = job.TaskGroups[0].Name
 		a.NodeID = n.ID
 		a.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy: pointer.Of(false),
+			Healthy: new(false),
 		}
 
 		if i%2 == 0 {
@@ -713,9 +707,7 @@ func TestHandleTaskGroup_GarbageCollectedNode(t *testing.T) {
 	state := state.TestStateStore(t)
 	n := mock.Node()
 	n.DrainStrategy = &structs.DrainStrategy{
-		DrainSpec: structs.DrainSpec{
-			Deadline: 5 * time.Minute,
-		},
+		Deadline:      5 * time.Minute,
 		ForceDeadline: time.Now().Add(1 * time.Minute),
 	}
 	require.Nil(state.UpsertNode(structs.MsgTypeTestSetup, 100, n))
@@ -725,13 +717,13 @@ func TestHandleTaskGroup_GarbageCollectedNode(t *testing.T) {
 
 	// Create 10 done allocs
 	var allocs []*structs.Allocation
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		a := mock.Alloc()
 		a.Job = job
 		a.TaskGroup = job.TaskGroups[0].Name
 		a.NodeID = n.ID
 		a.DeploymentStatus = &structs.AllocDeploymentStatus{
-			Healthy: pointer.Of(false),
+			Healthy: new(false),
 		}
 
 		if i%2 == 0 {

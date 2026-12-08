@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/go-memdb"
 
 	"github.com/open-wander/wander/acl"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/state/paginator"
@@ -106,7 +105,7 @@ func (a *Alloc) List(args *structs.AllocListRequest, reply *structs.AllocListRes
 
 				var stubs []*structs.AllocListStub
 				paginator, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-					func(raw interface{}) error {
+					func(raw any) error {
 						allocation := raw.(*structs.Allocation)
 						stubs = append(stubs, allocation.Stub(args.Fields))
 						return nil
@@ -319,8 +318,8 @@ func (a *Alloc) Stop(args *structs.AllocStopRequest, reply *structs.AllocStopRes
 		Evals: []*structs.Evaluation{eval},
 		Allocs: map[string]*structs.DesiredTransition{
 			args.AllocID: {
-				Migrate:         pointer.Of(true),
-				NoShutdownDelay: pointer.Of(args.NoShutdownDelay),
+				Migrate:         new(true),
+				NoShutdownDelay: new(args.NoShutdownDelay),
 			},
 		},
 	}

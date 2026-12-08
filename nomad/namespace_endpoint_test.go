@@ -32,8 +32,8 @@ func TestNamespaceEndpoint_GetNamespace(t *testing.T) {
 
 	// Lookup the namespace
 	get := &structs.NamespaceSpecificRequest{
-		Name:         ns.Name,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Name:   ns.Name,
+		Region: "global",
 	}
 	var resp structs.SingleNamespaceResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Namespace.GetNamespace", get, &resp))
@@ -68,8 +68,8 @@ func TestNamespaceEndpoint_GetNamespace_ACL(t *testing.T) {
 		mock.NamespacePolicy(ns2.Name, "", []string{acl.NamespaceCapabilityReadJob}))
 
 	get := &structs.NamespaceSpecificRequest{
-		Name:         ns1.Name,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Name:   ns1.Name,
+		Region: "global",
 	}
 
 	// Lookup the namespace without a token and expect failure
@@ -133,11 +133,9 @@ func TestNamespaceEndpoint_GetNamespace_Blocking(t *testing.T) {
 
 	// Lookup the namespace
 	req := &structs.NamespaceSpecificRequest{
-		Name: ns2.Name,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		Name:          ns2.Name,
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	var resp structs.SingleNamespaceResponse
 	start := time.Now()
@@ -182,8 +180,8 @@ func TestNamespaceEndpoint_GetNamespaces(t *testing.T) {
 
 	// Lookup the namespace
 	get := &structs.NamespaceSetRequest{
-		Namespaces:   []string{ns1.Name, ns2.Name},
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Namespaces: []string{ns1.Name, ns2.Name},
+		Region:     "global",
 	}
 	var resp structs.NamespaceSetResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Namespace.GetNamespaces", get, &resp))
@@ -213,8 +211,8 @@ func TestNamespaceEndpoint_GetNamespaces_ACL(t *testing.T) {
 
 	// Lookup the namespace
 	get := &structs.NamespaceSetRequest{
-		Namespaces:   []string{ns1.Name, ns2.Name},
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Namespaces: []string{ns1.Name, ns2.Name},
+		Region:     "global",
 	}
 
 	// Lookup the namespaces without a token and expect a failure
@@ -267,11 +265,9 @@ func TestNamespaceEndpoint_GetNamespaces_Blocking(t *testing.T) {
 
 	// Lookup the namespace
 	req := &structs.NamespaceSetRequest{
-		Namespaces: []string{ns2.Name},
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		Namespaces:    []string{ns2.Name},
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	var resp structs.NamespaceSetResponse
 	start := time.Now()
@@ -319,7 +315,7 @@ func TestNamespaceEndpoint_List(t *testing.T) {
 
 	// Lookup the namespaces
 	get := &structs.NamespaceListRequest{
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 	var resp structs.NamespaceListResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Namespace.ListNamespaces", get, &resp))
@@ -328,10 +324,8 @@ func TestNamespaceEndpoint_List(t *testing.T) {
 
 	// Lookup the namespaces by prefix
 	get = &structs.NamespaceListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-			Prefix: "aaaabb",
-		},
+		Region: "global",
+		Prefix: "aaaabb",
 	}
 	var resp2 structs.NamespaceListResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Namespace.ListNamespaces", get, &resp2))
@@ -365,7 +359,7 @@ func TestNamespaceEndpoint_List_ACL(t *testing.T) {
 		mock.NamespacePolicy("invalid-namespace", "", []string{acl.NamespaceCapabilityReadJob}))
 
 	get := &structs.NamespaceListRequest{
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		Region: "global",
 	}
 
 	// Lookup the namespaces without a token and expect a failure
@@ -431,10 +425,8 @@ func TestNamespaceEndpoint_List_Blocking(t *testing.T) {
 	})
 
 	req := &structs.NamespaceListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	start := time.Now()
 	var resp structs.NamespaceListResponse
@@ -478,8 +470,8 @@ func TestNamespaceEndpoint_DeleteNamespaces(t *testing.T) {
 
 	// Lookup the namespaces
 	req := &structs.NamespaceDeleteRequest{
-		Namespaces:   []string{ns1.Name, ns2.Name},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: []string{ns1.Name, ns2.Name},
+		Region:     "global",
 	}
 	var resp structs.GenericResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Namespace.DeleteNamespaces", req, &resp))
@@ -506,8 +498,8 @@ func TestNamespaceEndpoint_DeleteNamespaces_NonTerminal_Local(t *testing.T) {
 
 	// Lookup the namespaces
 	req := &structs.NamespaceDeleteRequest{
-		Namespaces:   []string{ns1.Name, ns2.Name},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: []string{ns1.Name, ns2.Name},
+		Region:     "global",
 	}
 	var resp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec, "Namespace.DeleteNamespaces", req, &resp)
@@ -558,9 +550,7 @@ func TestNamespaceEndpoint_DeleteNamespaces_NonTerminal_Federated_ACL(t *testing
 	// Delete the namespaces without the correct permissions
 	req := &structs.NamespaceDeleteRequest{
 		Namespaces: []string{ns1.Name},
-		WriteRequest: structs.WriteRequest{
-			Region: "global",
-		},
+		Region:     "global",
 	}
 	var resp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec, "Namespace.DeleteNamespaces", req, &resp)
@@ -595,8 +585,8 @@ func TestNamespaceEndpoint_DeleteNamespaces_ACL(t *testing.T) {
 		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob}))
 
 	req := &structs.NamespaceDeleteRequest{
-		Namespaces:   []string{ns1.Name, ns2.Name},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: []string{ns1.Name, ns2.Name},
+		Region:     "global",
 	}
 
 	// Delete namespaces without a token and expect failure
@@ -662,8 +652,8 @@ func TestNamespaceEndpoint_DeleteNamespaces_Default(t *testing.T) {
 
 	// Delete the default namespace
 	req := &structs.NamespaceDeleteRequest{
-		Namespaces:   []string{structs.DefaultNamespace},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: []string{structs.DefaultNamespace},
+		Region:     "global",
 	}
 	var resp structs.GenericResponse
 	assert.NotNil(msgpackrpc.CallWithCodec(codec, "Namespace.DeleteNamespaces", req, &resp))
@@ -683,8 +673,8 @@ func TestNamespaceEndpoint_UpsertNamespaces(t *testing.T) {
 
 	// Lookup the namespaces
 	req := &structs.NamespaceUpsertRequest{
-		Namespaces:   []*structs.Namespace{ns1, ns2},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: []*structs.Namespace{ns1, ns2},
+		Region:     "global",
 	}
 	var resp structs.GenericResponse
 	assert.Nil(msgpackrpc.CallWithCodec(codec, "Namespace.UpsertNamespaces", req, &resp))
@@ -718,8 +708,8 @@ func TestNamespaceEndpoint_UpsertNamespaces_ACL(t *testing.T) {
 
 	// Create the register request
 	req := &structs.NamespaceUpsertRequest{
-		Namespaces:   []*structs.Namespace{ns1, ns2},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: []*structs.Namespace{ns1, ns2},
+		Region:     "global",
 	}
 
 	// Upsert the namespace without a token and expect failure

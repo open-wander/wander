@@ -46,8 +46,8 @@ func TestEvalEndpoint_GetEval(t *testing.T) {
 
 	t.Run("lookup eval", func(t *testing.T) {
 		get := &structs.EvalSpecificRequest{
-			EvalID:       eval1.ID,
-			QueryOptions: structs.QueryOptions{Region: "global"},
+			EvalID: eval1.ID,
+			Region: "global",
 		}
 		var resp structs.SingleEvalResponse
 		err := msgpackrpc.CallWithCodec(codec, "Eval.GetEval", get, &resp)
@@ -58,8 +58,8 @@ func TestEvalEndpoint_GetEval(t *testing.T) {
 
 	t.Run("lookup non-existing eval", func(t *testing.T) {
 		get := &structs.EvalSpecificRequest{
-			EvalID:       uuid.Generate(),
-			QueryOptions: structs.QueryOptions{Region: "global"},
+			EvalID: uuid.Generate(),
+			Region: "global",
 		}
 		var resp structs.SingleEvalResponse
 		err := msgpackrpc.CallWithCodec(codec, "Eval.GetEval", get, &resp)
@@ -71,7 +71,7 @@ func TestEvalEndpoint_GetEval(t *testing.T) {
 	t.Run("lookup related evals", func(t *testing.T) {
 		get := &structs.EvalSpecificRequest{
 			EvalID:         eval1.ID,
-			QueryOptions:   structs.QueryOptions{Region: "global"},
+			Region:         "global",
 			IncludeRelated: true,
 		}
 		var resp structs.SingleEvalResponse
@@ -112,8 +112,8 @@ func TestEvalEndpoint_GetEval_ACL(t *testing.T) {
 		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityListJobs}))
 
 	get := &structs.EvalSpecificRequest{
-		EvalID:       eval1.ID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		EvalID: eval1.ID,
+		Region: "global",
 	}
 
 	// Try with no token and expect permission denied
@@ -183,11 +183,9 @@ func TestEvalEndpoint_GetEval_Blocking(t *testing.T) {
 
 	// Lookup the eval
 	req := &structs.EvalSpecificRequest{
-		EvalID: eval2.ID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		EvalID:        eval2.ID,
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	var resp structs.SingleEvalResponse
 	start := time.Now()
@@ -249,7 +247,7 @@ func TestEvalEndpoint_Dequeue(t *testing.T) {
 	get := &structs.EvalDequeueRequest{
 		Schedulers:       defaultSched,
 		SchedulerVersion: scheduler.SchedulerVersion,
-		WriteRequest:     structs.WriteRequest{Region: "global"},
+		Region:           "global",
 	}
 	var resp structs.EvalDequeueResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", get, &resp); err != nil {
@@ -298,7 +296,7 @@ func TestEvalEndpoint_Dequeue_WaitIndex_Snapshot(t *testing.T) {
 	get := &structs.EvalDequeueRequest{
 		Schedulers:       defaultSched,
 		SchedulerVersion: scheduler.SchedulerVersion,
-		WriteRequest:     structs.WriteRequest{Region: "global"},
+		Region:           "global",
 	}
 	var resp structs.EvalDequeueResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", get, &resp); err != nil {
@@ -348,7 +346,7 @@ func TestEvalEndpoint_Dequeue_WaitIndex_Eval(t *testing.T) {
 	get := &structs.EvalDequeueRequest{
 		Schedulers:       defaultSched,
 		SchedulerVersion: scheduler.SchedulerVersion,
-		WriteRequest:     structs.WriteRequest{Region: "global"},
+		Region:           "global",
 	}
 	var resp structs.EvalDequeueResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", get, &resp))
@@ -397,10 +395,8 @@ func TestEvalEndpoint_Dequeue_UpdateWaitIndex(t *testing.T) {
 
 	// Create a plan result and apply it with a later index
 	res := structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc},
-			Job:   job,
-		},
+		Alloc:  []*structs.Allocation{alloc},
+		Job:    job,
 		EvalID: eval.ID,
 	}
 	assert := assert.New(t)
@@ -411,7 +407,7 @@ func TestEvalEndpoint_Dequeue_UpdateWaitIndex(t *testing.T) {
 	get := &structs.EvalDequeueRequest{
 		Schedulers:       defaultSched,
 		SchedulerVersion: scheduler.SchedulerVersion,
-		WriteRequest:     structs.WriteRequest{Region: "global"},
+		Region:           "global",
 	}
 	var resp structs.EvalDequeueResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", get, &resp); err != nil {
@@ -450,7 +446,7 @@ func TestEvalEndpoint_Dequeue_Version_Mismatch(t *testing.T) {
 	get := &structs.EvalDequeueRequest{
 		Schedulers:       defaultSched,
 		SchedulerVersion: 0,
-		WriteRequest:     structs.WriteRequest{Region: "global"},
+		Region:           "global",
 	}
 	var resp structs.EvalDequeueResponse
 	err := msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", get, &resp)
@@ -479,7 +475,7 @@ func TestEvalEndpoint_Dequeue_BrokerDisabled(t *testing.T) {
 	get := &structs.EvalDequeueRequest{
 		Schedulers:       defaultSched,
 		SchedulerVersion: scheduler.SchedulerVersion,
-		WriteRequest:     structs.WriteRequest{Region: "global"},
+		Region:           "global",
 	}
 	var resp structs.EvalDequeueResponse
 	require.NoError(t, msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", get, &resp))
@@ -512,9 +508,9 @@ func TestEvalEndpoint_Ack(t *testing.T) {
 
 	// Ack the eval
 	get := &structs.EvalAckRequest{
-		EvalID:       out.ID,
-		Token:        token,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		EvalID: out.ID,
+		Token:  token,
+		Region: "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Ack", get, &resp); err != nil {
@@ -554,9 +550,9 @@ func TestEvalEndpoint_Nack(t *testing.T) {
 
 	// Nack the eval
 	get := &structs.EvalAckRequest{
-		EvalID:       out.ID,
-		Token:        token,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		EvalID: out.ID,
+		Token:  token,
+		Region: "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Nack", get, &resp); err != nil {
@@ -610,9 +606,9 @@ func TestEvalEndpoint_Update(t *testing.T) {
 	eval2.Status = structs.EvalStatusComplete
 
 	get := &structs.EvalUpdateRequest{
-		Evals:        []*structs.Evaluation{eval2},
-		EvalToken:    token,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Evals:     []*structs.Evaluation{eval2},
+		EvalToken: token,
+		Region:    "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Update", get, &resp); err != nil {
@@ -660,9 +656,9 @@ func TestEvalEndpoint_Create(t *testing.T) {
 	eval1 := mock.Eval()
 	eval1.PreviousEval = prev.ID
 	get := &structs.EvalUpdateRequest{
-		Evals:        []*structs.Evaluation{eval1},
-		EvalToken:    token,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Evals:     []*structs.Evaluation{eval1},
+		EvalToken: token,
+		Region:    "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Create", get, &resp); err != nil {
@@ -697,8 +693,8 @@ func TestEvalEndpoint_Reap(t *testing.T) {
 
 	// Reap the eval
 	get := &structs.EvalReapRequest{
-		Evals:        []string{eval1.ID},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Evals:  []string{eval1.ID},
+		Region: "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Reap", get, &resp); err != nil {
@@ -761,10 +757,9 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		// Attempt to delete the eval, which should fail because the
 		// eval broker is not paused.
 		get := &structs.EvalDeleteRequest{
-			EvalIDs: []string{mockEval.ID},
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				AuthToken: rootToken.SecretID},
+			EvalIDs:   []string{mockEval.ID},
+			Region:    "global",
+			AuthToken: rootToken.SecretID,
 		}
 		var resp structs.EvalDeleteResponse
 		err := msgpackrpc.CallWithCodec(codec, structs.EvalDeleteRPCMethod, get, &resp)
@@ -791,8 +786,8 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		// Attempt to delete the eval, which should succeed as the eval
 		// broker is disabled.
 		get := &structs.EvalDeleteRequest{
-			EvalIDs:      []string{mockEval.ID},
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			EvalIDs: []string{mockEval.ID},
+			Region:  "global",
 		}
 		var resp structs.EvalDeleteResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.EvalDeleteRPCMethod, get, &resp))
@@ -821,11 +816,9 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		// Attempt to delete the eval, which should succeed as the eval
 		// broker is disabled, and we are using a management token.
 		get := &structs.EvalDeleteRequest{
-			EvalIDs: []string{mockEval.ID},
-			WriteRequest: structs.WriteRequest{
-				AuthToken: rootToken.SecretID,
-				Region:    "global",
-			},
+			EvalIDs:   []string{mockEval.ID},
+			AuthToken: rootToken.SecretID,
+			Region:    "global",
 		}
 		var resp structs.EvalDeleteResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.EvalDeleteRPCMethod, get, &resp))
@@ -857,11 +850,9 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		// Attempt to delete the eval, which should not succeed as we
 		// are using a non-management token.
 		get := &structs.EvalDeleteRequest{
-			EvalIDs: []string{mockEval.ID},
-			WriteRequest: structs.WriteRequest{
-				AuthToken: nonMgntToken.SecretID,
-				Region:    "global",
-			},
+			EvalIDs:   []string{mockEval.ID},
+			AuthToken: nonMgntToken.SecretID,
+			Region:    "global",
 		}
 		var resp structs.EvalDeleteResponse
 		err := msgpackrpc.CallWithCodec(codec, structs.EvalDeleteRPCMethod, get, &resp)
@@ -885,7 +876,7 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		// Create a large set of pending evaluations
 
 		evals := []*structs.Evaluation{}
-		for i := 0; i < evalCount; i++ {
+		for range evalCount {
 			mockEval := mock.Eval()
 			evals = append(evals, mockEval)
 		}
@@ -895,7 +886,7 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		// Create some evaluations we don't want to delete
 
 		evalsToKeep := []*structs.Evaluation{}
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			mockEval := mock.Eval()
 			mockEval.JobID = "keepme"
 			evalsToKeep = append(evalsToKeep, mockEval)
@@ -913,7 +904,7 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		must.NoError(t, store.UpsertJob(structs.MsgTypeTestSetup, index, nil, job))
 
 		evalsNotSafeToDelete := []*structs.Evaluation{}
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			mockEval := mock.Eval()
 			mockEval.JobID = job.ID
 			evalsNotSafeToDelete = append(evalsNotSafeToDelete, mockEval)
@@ -923,7 +914,7 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 			structs.MsgTypeTestSetup, index, evalsNotSafeToDelete))
 
 		allocs := []*structs.Allocation{}
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			alloc := mock.Alloc()
 			alloc.ClientStatus = structs.AllocClientStatusRunning
 			alloc.EvalID = evalsNotSafeToDelete[i].ID
@@ -935,8 +926,8 @@ func TestEvalEndpoint_Delete(t *testing.T) {
 		// Delete all the unwanted evals
 
 		get := &structs.EvalDeleteRequest{
-			Filter:       "JobID != \"keepme\"",
-			WriteRequest: structs.WriteRequest{AuthToken: rootToken.SecretID, Region: "global"},
+			Filter:    "JobID != \"keepme\"",
+			AuthToken: rootToken.SecretID, Region: "global",
 		}
 		var resp structs.EvalDeleteResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, structs.EvalDeleteRPCMethod, get, &resp))
@@ -975,10 +966,8 @@ func TestEvalEndpoint_List(t *testing.T) {
 
 	// Lookup the eval
 	get := &structs.EvalListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	var resp structs.EvalListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.List", get, &resp); err != nil {
@@ -994,11 +983,9 @@ func TestEvalEndpoint_List(t *testing.T) {
 
 	// Lookup the eval by prefix
 	get = &structs.EvalListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-			Prefix:    "aaaabb",
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
+		Prefix:    "aaaabb",
 	}
 	var resp2 structs.EvalListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.List", get, &resp2); err != nil {
@@ -1050,10 +1037,8 @@ func TestEvalEndpoint_List_order(t *testing.T) {
 	t.Run("default", func(t *testing.T) {
 		// Lookup the evaluations in the default order (oldest first)
 		get := &structs.EvalListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-			},
+			Region:    "global",
+			Namespace: "*",
 		}
 
 		var resp structs.EvalListResponse
@@ -1076,11 +1061,9 @@ func TestEvalEndpoint_List_order(t *testing.T) {
 	t.Run("reverse", func(t *testing.T) {
 		// Lookup the evaluations in reverse order (newest first)
 		get := &structs.EvalListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: "*",
-				Reverse:   true,
-			},
+			Region:    "global",
+			Namespace: "*",
+			Reverse:   true,
 		}
 
 		var resp structs.EvalListResponse
@@ -1118,10 +1101,8 @@ func TestEvalEndpoint_ListAllNamespaces(t *testing.T) {
 
 	// Lookup the eval
 	get := &structs.EvalListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "*",
-		},
+		Region:    "global",
+		Namespace: "*",
 	}
 	var resp structs.EvalListResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.List", get, &resp); err != nil {
@@ -1218,11 +1199,9 @@ func TestEvalEndpoint_List_ACL(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			get := &structs.EvalListRequest{
-				QueryOptions: structs.QueryOptions{
-					AuthToken: tc.token,
-					Region:    "global",
-					Namespace: tc.namespace,
-				},
+				AuthToken: tc.token,
+				Region:    "global",
+				Namespace: tc.namespace,
 			}
 
 			var resp structs.EvalListResponse
@@ -1264,11 +1243,9 @@ func TestEvalEndpoint_List_Blocking(t *testing.T) {
 	})
 
 	req := &structs.EvalListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			Namespace:     structs.DefaultNamespace,
-			MinQueryIndex: 1,
-		},
+		Region:        "global",
+		Namespace:     structs.DefaultNamespace,
+		MinQueryIndex: 1,
 	}
 	start := time.Now()
 	var resp structs.EvalListResponse
@@ -1612,14 +1589,12 @@ func TestEvalEndpoint_List_PaginationFiltering(t *testing.T) {
 			req := &structs.EvalListRequest{
 				FilterJobID:      tc.filterJobID,
 				FilterEvalStatus: tc.filterStatus,
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.namespace,
-					Prefix:    tc.prefix,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-					Filter:    tc.filter,
-				},
+				Region:           "global",
+				Namespace:        tc.namespace,
+				Prefix:           tc.prefix,
+				PerPage:          tc.pageSize,
+				NextToken:        tc.nextToken,
+				Filter:           tc.filter,
 			}
 			req.AuthToken = aclToken
 			var resp structs.EvalListResponse
@@ -1743,12 +1718,10 @@ func TestEvalEndpoint_Count(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.EvalCountRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.namespace,
-					Prefix:    tc.prefix,
-					Filter:    tc.filter,
-				},
+				Region:    "global",
+				Namespace: tc.namespace,
+				Prefix:    tc.prefix,
+				Filter:    tc.filter,
 			}
 			req.AuthToken = tc.token
 			var resp structs.EvalCountResponse
@@ -1782,8 +1755,8 @@ func TestEvalEndpoint_Allocations(t *testing.T) {
 
 	// Lookup the eval
 	get := &structs.EvalSpecificRequest{
-		EvalID:       alloc1.EvalID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		EvalID: alloc1.EvalID,
+		Region: "global",
 	}
 	var resp structs.EvalAllocationsResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Allocations", get, &resp); err != nil {
@@ -1823,8 +1796,8 @@ func TestEvalEndpoint_Allocations_ACL(t *testing.T) {
 		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityListJobs}))
 
 	get := &structs.EvalSpecificRequest{
-		EvalID:       alloc1.EvalID,
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		EvalID: alloc1.EvalID,
+		Region: "global",
 	}
 
 	// Try with no token and expect permission denied
@@ -1896,11 +1869,9 @@ func TestEvalEndpoint_Allocations_Blocking(t *testing.T) {
 
 	// Lookup the eval
 	get := &structs.EvalSpecificRequest{
-		EvalID: alloc2.EvalID,
-		QueryOptions: structs.QueryOptions{
-			Region:        "global",
-			MinQueryIndex: 150,
-		},
+		EvalID:        alloc2.EvalID,
+		Region:        "global",
+		MinQueryIndex: 150,
 	}
 	var resp structs.EvalAllocationsResponse
 	start := time.Now()
@@ -1946,9 +1917,9 @@ func TestEvalEndpoint_Reblock_Nonexistent(t *testing.T) {
 	}
 
 	get := &structs.EvalUpdateRequest{
-		Evals:        []*structs.Evaluation{eval1},
-		EvalToken:    token,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Evals:     []*structs.Evaluation{eval1},
+		EvalToken: token,
+		Region:    "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Reblock", get, &resp); err == nil {
@@ -1989,9 +1960,9 @@ func TestEvalEndpoint_Reblock_NonBlocked(t *testing.T) {
 	}
 
 	get := &structs.EvalUpdateRequest{
-		Evals:        []*structs.Evaluation{eval1},
-		EvalToken:    token,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Evals:     []*structs.Evaluation{eval1},
+		EvalToken: token,
+		Region:    "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Reblock", get, &resp); err == nil {
@@ -2033,9 +2004,9 @@ func TestEvalEndpoint_Reblock(t *testing.T) {
 	}
 
 	get := &structs.EvalUpdateRequest{
-		Evals:        []*structs.Evaluation{eval1},
-		EvalToken:    token,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Evals:     []*structs.Evaluation{eval1},
+		EvalToken: token,
+		Region:    "global",
 	}
 	var resp structs.GenericResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Eval.Reblock", get, &resp); err != nil {

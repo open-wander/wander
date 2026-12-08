@@ -44,7 +44,7 @@ func TestAllocations_Restart(t *testing.T) {
 		Attempts: 0,
 		Mode:     nstructs.RestartPolicyModeFail,
 	}
-	a.Job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	a.Job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "10s",
 	}
 	require.Nil(client.addAlloc(a, ""))
@@ -125,7 +125,7 @@ func TestAllocations_Restart_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -268,7 +268,7 @@ func TestAllocations_GarbageCollect(t *testing.T) {
 	}
 	a.Job.TaskGroups[0].RestartPolicy = rp
 	a.Job.TaskGroups[0].Tasks[0].RestartPolicy = rp
-	a.Job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	a.Job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "10ms",
 	}
 	require.Nil(client.addAlloc(a, ""))
@@ -310,7 +310,7 @@ func TestAllocations_GarbageCollect_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -409,7 +409,7 @@ func TestAllocations_Signal_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -515,7 +515,7 @@ func TestAllocations_Stats_ACL(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -676,9 +676,9 @@ func TestAlloc_ExecStreaming(t *testing.T) {
 	expectedStderr := "Hello from the other side\n"
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
-		"exec_command": map[string]interface{}{
+		"exec_command": map[string]any{
 			"run_for":       "1ms",
 			"stdout_string": expectedStdout,
 			"stderr_string": expectedStderr,
@@ -690,8 +690,8 @@ func TestAlloc_ExecStreaming(t *testing.T) {
 	testutil.WaitForRunning(t, s.RPC, job)
 
 	// Get the allocation ID
-	args := nstructs.AllocListRequest{}
-	args.Region = "global"
+	args := nstructs.AllocListRequest{
+		Region: "global"}
 	resp := nstructs.AllocListResponse{}
 	require.NoError(s.RPC("Alloc.List", &args, &resp))
 	require.Len(resp.Allocations, 1)
@@ -699,11 +699,11 @@ func TestAlloc_ExecStreaming(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.AllocExecRequest{
-		AllocID:      allocID,
-		Task:         job.TaskGroups[0].Tasks[0].Name,
-		Tty:          true,
-		Cmd:          []string{"placeholder command"},
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		AllocID: allocID,
+		Task:    job.TaskGroups[0].Tasks[0].Name,
+		Tty:     true,
+		Cmd:     []string{"placeholder command"},
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -778,11 +778,11 @@ func TestAlloc_ExecStreaming_NoAllocation(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.AllocExecRequest{
-		AllocID:      uuid.Generate(),
-		Task:         "testtask",
-		Tty:          true,
-		Cmd:          []string{"placeholder command"},
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Task:    "testtask",
+		Tty:     true,
+		Cmd:     []string{"placeholder command"},
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -834,11 +834,11 @@ func TestAlloc_ExecStreaming_DisableRemoteExec(t *testing.T) {
 
 	// Make the request
 	req := &cstructs.AllocExecRequest{
-		AllocID:      uuid.Generate(),
-		Task:         "testtask",
-		Tty:          true,
-		Cmd:          []string{"placeholder command"},
-		QueryOptions: nstructs.QueryOptions{Region: "global"},
+		AllocID: uuid.Generate(),
+		Task:    "testtask",
+		Tty:     true,
+		Cmd:     []string{"placeholder command"},
+		Region:  "global",
 	}
 
 	// Get the handler
@@ -897,7 +897,7 @@ func TestAlloc_ExecStreaming_ACL_Basic(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
 	}
 
@@ -931,15 +931,13 @@ func TestAlloc_ExecStreaming_ACL_Basic(t *testing.T) {
 
 			// Make the request
 			req := &cstructs.AllocExecRequest{
-				AllocID: alloc.ID,
-				Task:    "testtask",
-				Tty:     true,
-				Cmd:     []string{"placeholder command"},
-				QueryOptions: nstructs.QueryOptions{
-					Region:    "global",
-					AuthToken: c.Token,
-					Namespace: nstructs.DefaultNamespace,
-				},
+				AllocID:   alloc.ID,
+				Task:      "testtask",
+				Tty:       true,
+				Cmd:       []string{"placeholder command"},
+				Region:    "global",
+				AuthToken: c.Token,
+				Namespace: nstructs.DefaultNamespace,
 			}
 
 			// Get the handler
@@ -992,7 +990,7 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Image(t *testing.T) {
 		pluginConfig := []*nconfig.PluginConfig{
 			{
 				Name: "mock_driver",
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"fs_isolation": string(isolation),
 				},
 			},
@@ -1016,9 +1014,9 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Image(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
-		"exec_command": map[string]interface{}{
+		"exec_command": map[string]any{
 			"run_for":       "1ms",
 			"stdout_string": "some output",
 		},
@@ -1028,10 +1026,10 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Image(t *testing.T) {
 	testutil.WaitForRunningWithToken(t, s.RPC, job, root.SecretID)
 
 	// Get the allocation ID
-	args := nstructs.AllocListRequest{}
-	args.Region = "global"
-	args.AuthToken = root.SecretID
-	args.Namespace = nstructs.DefaultNamespace
+	args := nstructs.AllocListRequest{
+		Region:    "global",
+		AuthToken: root.SecretID,
+		Namespace: nstructs.DefaultNamespace}
 	resp := nstructs.AllocListResponse{}
 	require.NoError(t, s.RPC("Alloc.List", &args, &resp))
 	require.Len(t, resp.Allocations, 1)
@@ -1069,15 +1067,13 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Image(t *testing.T) {
 
 			// Make the request
 			req := &cstructs.AllocExecRequest{
-				AllocID: allocID,
-				Task:    job.TaskGroups[0].Tasks[0].Name,
-				Tty:     true,
-				Cmd:     []string{"placeholder command"},
-				QueryOptions: nstructs.QueryOptions{
-					Region:    "global",
-					AuthToken: c.Token,
-					Namespace: nstructs.DefaultNamespace,
-				},
+				AllocID:   allocID,
+				Task:      job.TaskGroups[0].Tasks[0].Name,
+				Tty:       true,
+				Cmd:       []string{"placeholder command"},
+				Region:    "global",
+				AuthToken: c.Token,
+				Namespace: nstructs.DefaultNamespace,
 			}
 
 			// Get the handler
@@ -1142,7 +1138,7 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Chroot(t *testing.T) {
 		pluginConfig := []*nconfig.PluginConfig{
 			{
 				Name: "mock_driver",
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"fs_isolation": string(isolation),
 				},
 			},
@@ -1166,9 +1162,9 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Chroot(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
-		"exec_command": map[string]interface{}{
+		"exec_command": map[string]any{
 			"run_for":       "1ms",
 			"stdout_string": "some output",
 		},
@@ -1178,10 +1174,10 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Chroot(t *testing.T) {
 	testutil.WaitForRunningWithToken(t, s.RPC, job, root.SecretID)
 
 	// Get the allocation ID
-	args := nstructs.AllocListRequest{}
-	args.Region = "global"
-	args.AuthToken = root.SecretID
-	args.Namespace = nstructs.DefaultNamespace
+	args := nstructs.AllocListRequest{
+		Region:    "global",
+		AuthToken: root.SecretID,
+		Namespace: nstructs.DefaultNamespace}
 	resp := nstructs.AllocListResponse{}
 	require.NoError(t, s.RPC("Alloc.List", &args, &resp))
 	require.Len(t, resp.Allocations, 1)
@@ -1219,15 +1215,13 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_Chroot(t *testing.T) {
 
 			// Make the request
 			req := &cstructs.AllocExecRequest{
-				AllocID: allocID,
-				Task:    job.TaskGroups[0].Tasks[0].Name,
-				Tty:     true,
-				Cmd:     []string{"placeholder command"},
-				QueryOptions: nstructs.QueryOptions{
-					Region:    "global",
-					AuthToken: c.Token,
-					Namespace: nstructs.DefaultNamespace,
-				},
+				AllocID:   allocID,
+				Task:      job.TaskGroups[0].Tasks[0].Name,
+				Tty:       true,
+				Cmd:       []string{"placeholder command"},
+				Region:    "global",
+				AuthToken: c.Token,
+				Namespace: nstructs.DefaultNamespace,
 			}
 
 			// Get the handler
@@ -1286,7 +1280,7 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_None(t *testing.T) {
 		pluginConfig := []*nconfig.PluginConfig{
 			{
 				Name: "mock_driver",
-				Config: map[string]interface{}{
+				Config: map[string]any{
 					"fs_isolation": string(isolation),
 				},
 			},
@@ -1310,9 +1304,9 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_None(t *testing.T) {
 
 	job := mock.BatchJob()
 	job.TaskGroups[0].Count = 1
-	job.TaskGroups[0].Tasks[0].Config = map[string]interface{}{
+	job.TaskGroups[0].Tasks[0].Config = map[string]any{
 		"run_for": "20s",
-		"exec_command": map[string]interface{}{
+		"exec_command": map[string]any{
 			"run_for":       "1ms",
 			"stdout_string": "some output",
 		},
@@ -1322,10 +1316,10 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_None(t *testing.T) {
 	testutil.WaitForRunningWithToken(t, s.RPC, job, root.SecretID)
 
 	// Get the allocation ID
-	args := nstructs.AllocListRequest{}
-	args.Region = "global"
-	args.AuthToken = root.SecretID
-	args.Namespace = nstructs.DefaultNamespace
+	args := nstructs.AllocListRequest{
+		Region:    "global",
+		AuthToken: root.SecretID,
+		Namespace: nstructs.DefaultNamespace}
 	resp := nstructs.AllocListResponse{}
 	require.NoError(t, s.RPC("Alloc.List", &args, &resp))
 	require.Len(t, resp.Allocations, 1)
@@ -1363,15 +1357,13 @@ func TestAlloc_ExecStreaming_ACL_WithIsolation_None(t *testing.T) {
 
 			// Make the request
 			req := &cstructs.AllocExecRequest{
-				AllocID: allocID,
-				Task:    job.TaskGroups[0].Tasks[0].Name,
-				Tty:     true,
-				Cmd:     []string{"placeholder command"},
-				QueryOptions: nstructs.QueryOptions{
-					Region:    "global",
-					AuthToken: c.Token,
-					Namespace: nstructs.DefaultNamespace,
-				},
+				AllocID:   allocID,
+				Task:      job.TaskGroups[0].Tasks[0].Name,
+				Tty:       true,
+				Cmd:       []string{"placeholder command"},
+				Region:    "global",
+				AuthToken: c.Token,
+				Namespace: nstructs.DefaultNamespace,
 			}
 
 			// Get the handler

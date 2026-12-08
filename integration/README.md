@@ -34,7 +34,7 @@ then builds the `wander-it-node:local` image around that binary, starts
 including its volumes.
 
 Requirements: a Linux host with Docker and cgroups v2 (the nodes run
-privileged), Go, a C compiler, and `templ` (`make templ-deps`). Allow about
+privileged), Go and a C compiler; the target runs the pinned `templ` itself. Allow about
 3 GB of RAM. The target needs about 15 minutes at most, and `go test` is given
 35.
 

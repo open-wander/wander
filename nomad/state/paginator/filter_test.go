@@ -20,7 +20,7 @@ func TestGenericFilter(t *testing.T) {
 	ids := []string{"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}
 
 	filters := []Filter{GenericFilter{
-		Allow: func(raw interface{}) (bool, error) {
+		Allow: func(raw any) (bool, error) {
 			result := raw.(*mockObject)
 			return result.id > "5", nil
 		},
@@ -32,7 +32,7 @@ func TestGenericFilter(t *testing.T) {
 	}
 	results := []string{}
 	paginator, err := NewPaginator(iter, tokenizer, filters, opts,
-		func(raw interface{}) error {
+		func(raw any) error {
 			result := raw.(*mockObject)
 			results = append(results, result.id)
 			return nil
@@ -92,7 +92,7 @@ func TestNamespaceFilter(t *testing.T) {
 
 			results := []string{}
 			paginator, err := NewPaginator(iter, tokenizer, filters, opts,
-				func(raw interface{}) error {
+				func(raw any) error {
 					result := raw.(*mockObject)
 					results = append(results, result.namespace)
 					return nil
@@ -177,7 +177,7 @@ func BenchmarkEvalListFilter(b *testing.B) {
 			tokenizer := NewStructsTokenizer(iter, StructsTokenizerOptions{WithID: true})
 
 			var evals []*structs.Evaluation
-			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw interface{}) error {
+			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw any) error {
 				eval := raw.(*structs.Evaluation)
 				evals = append(evals, eval)
 				return nil
@@ -202,7 +202,7 @@ func BenchmarkEvalListFilter(b *testing.B) {
 			tokenizer := NewStructsTokenizer(iter, StructsTokenizerOptions{WithID: true})
 
 			var evals []*structs.Evaluation
-			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw interface{}) error {
+			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw any) error {
 				eval := raw.(*structs.Evaluation)
 				evals = append(evals, eval)
 				return nil
@@ -240,7 +240,7 @@ func BenchmarkEvalListFilter(b *testing.B) {
 			tokenizer := NewStructsTokenizer(iter, StructsTokenizerOptions{WithID: true})
 
 			var evals []*structs.Evaluation
-			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw interface{}) error {
+			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw any) error {
 				eval := raw.(*structs.Evaluation)
 				evals = append(evals, eval)
 				return nil
@@ -279,7 +279,7 @@ func BenchmarkEvalListFilter(b *testing.B) {
 			tokenizer := NewStructsTokenizer(iter, StructsTokenizerOptions{WithID: true})
 
 			var evals []*structs.Evaluation
-			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw interface{}) error {
+			paginator, err := NewPaginator(iter, tokenizer, nil, opts, func(raw any) error {
 				eval := raw.(*structs.Evaluation)
 				evals = append(evals, eval)
 				return nil
@@ -315,7 +315,7 @@ func setupPopulatedState(b *testing.B, evalCount int) *state.StateStore {
 func generateEvals(count int) []*structs.Evaluation {
 	evals := []*structs.Evaluation{}
 	ns := structs.DefaultNamespace
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if i > count/2 {
 			ns = "other"
 		}

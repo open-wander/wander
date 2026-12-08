@@ -21,7 +21,6 @@ import (
 	"golang.org/x/time/rate"
 
 	vapi "github.com/hashicorp/vault/api"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
@@ -80,7 +79,7 @@ func defaultTestVaultAllowlistRoleAndToken(v *testutil.TestVault, t *testing.T, 
 		"nomad-role-create":     nomadRoleCreatePolicy,
 		"nomad-role-management": nomadRoleManagementPolicy,
 	}
-	d := make(map[string]interface{}, 2)
+	d := make(map[string]any, 2)
 	d["allowed_policies"] = "nomad-role-create,nomad-role-management"
 	d["period"] = rolePeriod
 	return testVaultRoleAndToken(v, t, vaultPolicies, d,
@@ -97,7 +96,7 @@ func defaultTestVaultDenylistRoleAndToken(v *testutil.TestVault, t *testing.T, r
 	}
 
 	// Create the role
-	d := make(map[string]interface{}, 2)
+	d := make(map[string]any, 2)
 	d["disallowed_policies"] = "nomad-role-create"
 	d["period"] = rolePeriod
 	testVaultRoleAndToken(v, t, vaultPolicies, d, []string{"default"})
@@ -123,7 +122,7 @@ func defaultTestVaultDenylistRoleAndToken(v *testutil.TestVault, t *testing.T, r
 // test role with the passed data. After that it derives a token from the role
 // with the tokenPolicies
 func testVaultRoleAndToken(v *testutil.TestVault, t *testing.T, vaultPolicies map[string]string,
-	data map[string]interface{}, tokenPolicies []string) string {
+	data map[string]any, tokenPolicies []string) string {
 	// Write the policies
 	sys := v.Client.Sys()
 	for p, data := range vaultPolicies {
@@ -297,7 +296,7 @@ func TestVaultClient_ValidateRole(t *testing.T) {
 		"nomad-role-create":     nomadRoleCreatePolicy,
 		"nomad-role-management": nomadRoleManagementPolicy,
 	}
-	data := map[string]interface{}{
+	data := map[string]any{
 		"allowed_policies":       "default,root",
 		"orphan":                 true,
 		"renewable":              true,
@@ -346,7 +345,7 @@ func TestVaultClient_ValidateRole_Success(t *testing.T) {
 		"nomad-role-create":     nomadRoleCreatePolicy,
 		"nomad-role-management": nomadRoleManagementPolicy,
 	}
-	data := map[string]interface{}{
+	data := map[string]any{
 		"allowed_policies": "default,root",
 		"orphan":           true,
 		"renewable":        true,
@@ -392,7 +391,7 @@ func TestVaultClient_ValidateRole_Deprecated_Success(t *testing.T) {
 		"nomad-role-create":     nomadRoleCreatePolicy,
 		"nomad-role-management": nomadRoleManagementPolicy,
 	}
-	data := map[string]interface{}{
+	data := map[string]any{
 		"allowed_policies": "default,root",
 		"orphan":           true,
 		"renewable":        true,
@@ -476,7 +475,7 @@ func TestVaultClient_ValidateToken(t *testing.T) {
 		"nomad-role-create": nomadRoleCreatePolicy,
 		"token-lookup":      tokenLookupPolicy,
 	}
-	data := map[string]interface{}{
+	data := map[string]any{
 		"allowed_policies": "token-lookup,nomad-role-create",
 		"period":           10,
 	}
@@ -631,7 +630,7 @@ func TestVaultClient_SetConfig_Deadlock(t *testing.T) {
 	}
 	defer client.Stop()
 
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		// Alternate configs to cause updates
 		conf := v.Config
 		if i%2 == 0 {
@@ -1303,7 +1302,7 @@ func TestVaultClient_CreateToken_Role_Unrecoverable(t *testing.T) {
 func TestVaultClient_CreateToken_Prestart(t *testing.T) {
 	ci.Parallel(t)
 	vconfig := &config.VaultConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Token:   uuid.Generate(),
 		Addr:    "http://127.0.0.1:0",
 	}
@@ -1335,7 +1334,7 @@ func TestVaultClient_CreateToken_Prestart(t *testing.T) {
 
 func TestVaultClient_MarkForRevocation(t *testing.T) {
 	vconfig := &config.VaultConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Token:   uuid.Generate(),
 		Addr:    "http://127.0.0.1:0",
 	}
@@ -1363,7 +1362,7 @@ func TestVaultClient_MarkForRevocation(t *testing.T) {
 func TestVaultClient_RevokeTokens_PreEstablishs(t *testing.T) {
 	ci.Parallel(t)
 	vconfig := &config.VaultConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Token:   uuid.Generate(),
 		Addr:    "http://127.0.0.1:0",
 	}
@@ -1409,7 +1408,7 @@ func TestVaultClient_RevokeTokens_PreEstablishs(t *testing.T) {
 func TestVaultClient_RevokeTokens_Failures_TTL(t *testing.T) {
 	ci.Parallel(t)
 	vconfig := &config.VaultConfig{
-		Enabled: pointer.Of(true),
+		Enabled: new(true),
 		Token:   uuid.Generate(),
 		Addr:    "http://127.0.0.1:0",
 	}
@@ -1674,14 +1673,14 @@ func TestVaultClient_RevokeDaemon_Bounded(t *testing.T) {
 
 	// Disable client until we can change settings for testing
 	conf := v.Config.Copy()
-	conf.Enabled = pointer.Of(false)
+	conf.Enabled = new(false)
 
 	const (
 		batchSize = 100
 		batches   = 3
 	)
 	resultCh := make(chan error, batches)
-	var totalPurges int64
+	var totalPurges atomic.Int64
 
 	// Purge function asserts batches are always < batchSize
 	purge := func(vas []*structs.VaultAccessor) error {
@@ -1690,7 +1689,7 @@ func TestVaultClient_RevokeDaemon_Bounded(t *testing.T) {
 		} else {
 			resultCh <- nil
 		}
-		atomic.AddInt64(&totalPurges, int64(len(vas)))
+		totalPurges.Add(int64(len(vas)))
 
 		return nil
 	}
@@ -1703,7 +1702,7 @@ func TestVaultClient_RevokeDaemon_Bounded(t *testing.T) {
 	client.maxRevokeBatchSize = batchSize
 	client.revocationIntv = 3 * time.Millisecond
 	conf = v.Config.Copy()
-	conf.Enabled = pointer.Of(true)
+	conf.Enabled = new(true)
 	require.NoError(t, client.SetConfig(conf))
 
 	client.SetActive(true)
@@ -1714,7 +1713,7 @@ func TestVaultClient_RevokeDaemon_Bounded(t *testing.T) {
 	// Create more tokens in Nomad than can fit in a batch; they don't need
 	// to exist in Vault.
 	accessors := make([]*structs.VaultAccessor, batchSize*batches)
-	for i := 0; i < len(accessors); i++ {
+	for i := range accessors {
 		accessors[i] = &structs.VaultAccessor{Accessor: "abcd"}
 	}
 
@@ -1722,7 +1721,7 @@ func TestVaultClient_RevokeDaemon_Bounded(t *testing.T) {
 	require.NoError(t, client.MarkForRevocation(accessors))
 
 	// Wait for tokens to be revoked
-	for i := 0; i < batches; i++ {
+	for i := range batches {
 		select {
 		case err := <-resultCh:
 			require.NoError(t, err)
@@ -1734,7 +1733,7 @@ func TestVaultClient_RevokeDaemon_Bounded(t *testing.T) {
 		}
 	}
 
-	require.Equal(t, int64(len(accessors)), atomic.LoadInt64(&totalPurges))
+	require.Equal(t, int64(len(accessors)), totalPurges.Load())
 }
 
 func waitForConnection(v *vaultClient, t *testing.T) {
@@ -1793,7 +1792,7 @@ func testRateLimit(t *testing.T, count int, client *vaultClient, fn func(context
 
 	cancels := 0
 	unblock := make(chan struct{})
-	for i := 0; i < count; i++ {
+	for range count {
 		go func() {
 			err := fn(ctx)
 			if err != nil {

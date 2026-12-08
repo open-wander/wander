@@ -38,7 +38,7 @@ func TestACLPolicyInfoCommand(t *testing.T) {
 	must.NoError(t, state.UpsertACLPolicies(structs.MsgTypeTestSetup, 1000, []*structs.ACLPolicy{policy}))
 
 	ui := cli.NewMockUi()
-	cmd := &ACLPolicyInfoCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLPolicyInfoCommand{Ui: ui, flagAddress: url}
 
 	// Attempt to apply a policy without a valid management token
 	invalidToken := mock.ACLToken()

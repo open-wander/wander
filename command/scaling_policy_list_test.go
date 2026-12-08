@@ -9,7 +9,6 @@ import (
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/stretchr/testify/require"
 )
 
@@ -20,7 +19,7 @@ func TestScalingPolicyListCommand_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &ScalingPolicyListCommand{Meta: Meta{Ui: ui}}
+	cmd := &ScalingPolicyListCommand{Ui: ui}
 
 	// Perform an initial list, which should return zero results.
 	code := cmd.Run([]string{"-address=" + url})
@@ -34,9 +33,9 @@ func TestScalingPolicyListCommand_Run(t *testing.T) {
 	// Generate an example scaling policy.
 	scalingPolicy := api.ScalingPolicy{
 		Type:    api.ScalingPolicyTypeHorizontal,
-		Enabled: pointer.Of(true),
-		Min:     pointer.Of(int64(1)),
-		Max:     pointer.Of(int64(1)),
+		Enabled: new(true),
+		Min:     new(int64(1)),
+		Max:     new(int64(1)),
 	}
 
 	// Iterate the jobs, add the scaling policy and register.

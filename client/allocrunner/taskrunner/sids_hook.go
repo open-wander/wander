@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -162,7 +163,7 @@ func (h *sidsHook) recoverToken(dir string) (string, error) {
 	tokenPath := filepath.Join(dir, sidsTokenFile)
 	token, err := os.ReadFile(tokenPath) // #nosec G304 -- path is the SI token file name inside the agent-built task secrets dir
 	if err != nil {
-		if !os.IsNotExist(err) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			h.logger.Error("failed to recover SI token", "error", err)
 			return "", fmt.Errorf("failed to recover SI token: %w", err)
 		}
@@ -271,10 +272,7 @@ func computeBackoff(attempt int) time.Duration {
 		// go fast on first retry, because a unit test should be fast
 		return 100 * time.Millisecond
 	default:
-		wait := time.Duration(attempt) * sidsBackoffBaseline
-		if wait > sidsBackoffLimit {
-			wait = sidsBackoffLimit
-		}
+		wait := min(time.Duration(attempt)*sidsBackoffBaseline, sidsBackoffLimit)
 		return wait
 	}
 }

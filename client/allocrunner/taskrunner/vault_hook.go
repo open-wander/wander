@@ -5,7 +5,9 @@ package taskrunner
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -147,7 +149,7 @@ func (h *vaultHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartRe
 	for _, path := range []string{h.privateDirTokenPath, h.secretsDirTokenPath} {
 		data, err := os.ReadFile(path) // #nosec G304 -- path is one of the two agent-built token paths in the task private and secrets dirs
 		if err != nil {
-			if !os.IsNotExist(err) {
+			if !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("failed to recover vault token from %s: %v", path, err)
 			}
 
@@ -337,7 +339,7 @@ func (h *vaultHook) writeToken(token string) error {
 	// exists. If it doesn't, this allocation probably existed before the
 	// private directory was introduced, so keep using the secret directory to
 	// prevent unnecessary errors during task recovery.
-	if _, err := os.Stat(path.Dir(h.privateDirTokenPath)); os.IsNotExist(err) {
+	if _, err := os.Stat(path.Dir(h.privateDirTokenPath)); errors.Is(err, fs.ErrNotExist) {
 		if err := file.WriteAtomicWithPerms(h.secretsDirTokenPath, []byte(token), 0o700, 0o666); err != nil {
 			return fmt.Errorf("failed to write vault token to secrets dir: %v", err)
 		}

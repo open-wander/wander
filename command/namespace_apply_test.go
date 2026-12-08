@@ -22,7 +22,7 @@ func TestNamespaceApplyCommand_Implements(t *testing.T) {
 func TestNamespaceApplyCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &NamespaceApplyCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceApplyCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -50,7 +50,7 @@ func TestNamespaceApplyCommand_Good(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceApplyCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceApplyCommand{Ui: ui}
 
 	// Create a namespace
 	name, desc := "foo", "bar"

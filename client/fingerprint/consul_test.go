@@ -245,7 +245,7 @@ func TestConsulFingerprint_segment(t *testing.T) {
 
 	t.Run("ok", func(t *testing.T) {
 		s, ok := fp.segment(agentconsul.Self{
-			"Member": {"Tags": map[string]interface{}{"segment": "seg1"}},
+			"Member": {"Tags": map[string]any{"segment": "seg1"}},
 		})
 		require.True(t, ok)
 		require.Equal(t, "seg1", s)
@@ -253,7 +253,7 @@ func TestConsulFingerprint_segment(t *testing.T) {
 
 	t.Run("segment missing", func(t *testing.T) {
 		_, ok := fp.segment(agentconsul.Self{
-			"Member": {"Tags": map[string]interface{}{}},
+			"Member": {"Tags": map[string]any{}},
 		})
 		require.False(t, ok)
 	})
@@ -267,7 +267,7 @@ func TestConsulFingerprint_segment(t *testing.T) {
 
 	t.Run("malformed", func(t *testing.T) {
 		_, ok := fp.segment(agentconsul.Self{
-			"Member": {"Tags": map[string]interface{}{"segment": 9000}},
+			"Member": {"Tags": map[string]any{"segment": 9000}},
 		})
 		require.False(t, ok)
 	})
@@ -410,7 +410,7 @@ func TestConsulFingerprint_namespaces(t *testing.T) {
 
 	t.Run("supports namespaces", func(t *testing.T) {
 		value, ok := fp.namespaces(agentconsul.Self{
-			"Stats": {"license": map[string]interface{}{"features": "Automated Backups, Automated Upgrades, Enhanced Read Scalability, Network Segments, Redundancy Zone, Advanced Network Federation, Namespaces, SSO, Audit Logging"}},
+			"Stats": {"license": map[string]any{"features": "Automated Backups, Automated Upgrades, Enhanced Read Scalability, Network Segments, Redundancy Zone, Advanced Network Federation, Namespaces, SSO, Audit Logging"}},
 		})
 		require.True(t, ok)
 		require.Equal(t, "true", value)
@@ -418,7 +418,7 @@ func TestConsulFingerprint_namespaces(t *testing.T) {
 
 	t.Run("no namespaces", func(t *testing.T) {
 		value, ok := fp.namespaces(agentconsul.Self{
-			"Stats": {"license": map[string]interface{}{"features": "Automated Backups, Automated Upgrades, Enhanced Read Scalability, Network Segments, Redundancy Zone, Advanced Network Federation, SSO, Audit Logging"}},
+			"Stats": {"license": map[string]any{"features": "Automated Backups, Automated Upgrades, Enhanced Read Scalability, Network Segments, Redundancy Zone, Advanced Network Federation, SSO, Audit Logging"}},
 		})
 		require.True(t, ok)
 		require.Equal(t, "false", value)
@@ -438,7 +438,7 @@ func TestConsulFingerprint_namespaces(t *testing.T) {
 	})
 
 	t.Run("features missing", func(t *testing.T) {
-		value, ok := fp.namespaces(agentconsul.Self{"Stats": {"license": map[string]interface{}{}}})
+		value, ok := fp.namespaces(agentconsul.Self{"Stats": {"license": map[string]any{}}})
 		require.True(t, ok)
 		require.Equal(t, "false", value)
 	})

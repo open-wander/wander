@@ -22,6 +22,7 @@ package integration
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -245,9 +246,7 @@ func dirExists(t *testing.T, svc, path string) bool {
 func volumeJob(t *testing.T, jobID, source, script string, extra map[string]string) string {
 	t.Helper()
 	vars := map[string]string{"source": source, "script": script}
-	for k, v := range extra {
-		vars[k] = v
-	}
+	maps.Copy(vars, extra)
 	return runJobAs(t, admin(), "host-volume", jobID, "", vars)
 }
 
@@ -294,7 +293,7 @@ func pluginDeleteCount(t *testing.T, svc string) float64 {
 	t.Helper()
 	out := mustExec(t, svc, "curl", "-sf", "http://127.0.0.1:4646/v1/metrics?format=prometheus")
 	var total float64
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if strings.HasPrefix(line, "#") ||
 			!strings.Contains(line, "client_host_volume_plugin_operation{") ||
 			!strings.Contains(line, `operation="delete"`) {

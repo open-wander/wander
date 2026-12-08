@@ -312,10 +312,7 @@ type boundedBuffer struct {
 }
 
 func (b *boundedBuffer) Write(p []byte) (int, error) {
-	room := b.limit - b.buf.Len()
-	if room < 0 {
-		room = 0
-	}
+	room := max(b.limit-b.buf.Len(), 0)
 	if len(p) > room {
 		b.buf.Write(p[:room])
 		if !b.overflow {
@@ -389,8 +386,7 @@ func (r Runner) fingerprint(ctx context.Context, c Candidate) Result {
 	case errors.Is(tctx.Err(), context.DeadlineExceeded):
 		return fail(ReasonTimeout, "")
 	case err != nil:
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
+		if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 			return fail(ReasonNonZeroExit, fmt.Sprintf("exit %d: %s", ee.ExitCode(), sanitize(res.Stderr)))
 		}
 		return fail(ReasonStartFailed, sanitize([]byte(err.Error())))

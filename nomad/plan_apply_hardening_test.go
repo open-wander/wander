@@ -124,7 +124,7 @@ func submitPlansTogether(t *testing.T, s *Server, plans ...*structs.Plan) []*str
 			<-start
 			resp := &structs.PlanResponse{}
 			errs[i] = s.RPC("Plan.Submit", &structs.PlanRequest{
-				Plan: plan, WriteRequest: structs.WriteRequest{Region: "global"}}, resp)
+				Plan: plan, Region: "global"}, resp)
 			resps[i] = resp
 		}(i, plan)
 	}

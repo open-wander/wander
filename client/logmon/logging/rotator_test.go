@@ -4,6 +4,7 @@
 package logging
 
 import (
+	crand "crypto/rand"
 	"fmt"
 	"math/rand"
 	"os"
@@ -297,11 +298,11 @@ func benchmarkRotatorWithInputSize(size int, b *testing.B) {
 	for n := 0; n < b.N; n++ {
 		// Generate some input
 		data := make([]byte, size)
-		_, err := rand.Read(data)
+		_, err := crand.Read(data)
 		require.NoError(b, err)
 
 		// Insert random new lines
-		for i := 0; i < 100; i++ {
+		for range 100 {
 			index := rand.Intn(size)
 			data[index] = '\n'
 		}

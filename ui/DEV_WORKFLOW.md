@@ -103,7 +103,7 @@ Or edit `.air.toml` to pass custom flags:
 
 ### Air not rebuilding
 - Check `ui-htmx/build-errors.log` for build errors
-- Ensure templ CLI is installed: `go install github.com/a-h/templ/cmd/templ@latest`
+- The templ CLI needs no install: air runs `go tool templ`, pinned in the root `go.mod`
 
 ### CSS not updating
 - Ensure Tailwind is watching: `make ui-css-watch`

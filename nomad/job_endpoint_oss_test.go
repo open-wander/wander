@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //go:build !ent
-// +build !ent
 
 package nomad
 
@@ -13,7 +12,6 @@ import (
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/command/agent/consul"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -30,7 +28,7 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 
 	s1, cleanupS1 := TestServer(t, func(c *Config) {
 		c.NumSchedulers = 0 // Prevent automatic dequeue
-		c.ConsulConfig.AllowUnauthenticated = pointer.Of(false)
+		c.ConsulConfig.AllowUnauthenticated = new(false)
 	})
 	defer cleanupS1()
 	codec := rpcClient(t, s1)
@@ -63,11 +61,9 @@ func TestJobEndpoint_Register_Connect_AllowUnauthenticatedFalse_oss(t *testing.T
 
 	newRequest := func(job *structs.Job) *structs.JobRegisterRequest {
 		return &structs.JobRegisterRequest{
-			Job: job,
-			WriteRequest: structs.WriteRequest{
-				Region:    "global",
-				Namespace: job.Namespace,
-			},
+			Job:       job,
+			Region:    "global",
+			Namespace: job.Namespace,
 		}
 	}
 
@@ -350,8 +346,8 @@ func TestJobEndpoint_Register_NodePool(t *testing.T) {
 	// Create test namespace.
 	ns := mock.Namespace()
 	nsReq := &structs.NamespaceUpsertRequest{
-		Namespaces:   []*structs.Namespace{ns},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Namespaces: []*structs.Namespace{ns},
+		Region:     "global",
 	}
 	var nsResp structs.GenericResponse
 	err := msgpackrpc.CallWithCodec(codec, "Namespace.UpsertNamespaces", nsReq, &nsResp)
@@ -360,8 +356,8 @@ func TestJobEndpoint_Register_NodePool(t *testing.T) {
 	// Create test node pool.
 	pool := mock.NodePool()
 	poolReq := &structs.NodePoolUpsertRequest{
-		NodePools:    []*structs.NodePool{pool},
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		NodePools: []*structs.NodePool{pool},
+		Region:    "global",
 	}
 	var poolResp structs.GenericResponse
 	err = msgpackrpc.CallWithCodec(codec, "NodePool.UpsertNodePools", poolReq, &poolResp)
@@ -401,11 +397,9 @@ func TestJobEndpoint_Register_NodePool(t *testing.T) {
 			job.NodePool = tc.nodePool
 
 			req := &structs.JobRegisterRequest{
-				Job: job,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: job.Namespace,
-				},
+				Job:       job,
+				Region:    "global",
+				Namespace: job.Namespace,
 			}
 			var resp structs.JobRegisterResponse
 			err = msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)

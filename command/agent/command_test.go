@@ -12,7 +12,6 @@ import (
 
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -424,7 +423,7 @@ func TestIsValidConfig(t *testing.T) {
 				Client: &ClientConfig{
 					Enabled: true,
 					Artifact: &config.ArtifactConfig{
-						HTTPReadTimeout: pointer.Of("-10m"),
+						HTTPReadTimeout: new("-10m"),
 					},
 				},
 			},

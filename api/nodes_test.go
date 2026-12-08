@@ -6,6 +6,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"testing"
@@ -41,7 +42,7 @@ func queryNodeList(t *testing.T, nodes *Nodes) ([]*NodeListStub, *QueryMeta) {
 			return fmt.Errorf("failed to list nodes: %w", err)
 		}
 		if len(nodeListStub) == 0 {
-			return fmt.Errorf("no nodes yet")
+			return errors.New("no nodes yet")
 		}
 		return nil
 	}
@@ -180,7 +181,7 @@ func TestNodes_NoSecretID(t *testing.T) {
 	// perform a raw http call and make sure that:
 	// - "ID" to make sure that raw decoding is working correctly
 	// - "SecretID" to make sure it's not present
-	resp := make(map[string]interface{})
+	resp := make(map[string]any)
 	_, err := c.query("/v1/node/"+nodeID, &resp, nil)
 	must.NoError(t, err)
 	must.Eq(t, nodeID, resp["ID"].(string))
@@ -222,8 +223,7 @@ func TestNodes_ToggleDrain(t *testing.T) {
 	assertWriteMeta(t, &drainOut.WriteMeta)
 
 	// Drain may have completed before we can check, use event stream
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 
 	streamCh, err := c.EventStream().Stream(ctx, map[Topic][]string{
 		TopicNode: {nodeID},
@@ -557,69 +557,69 @@ func TestNodeStatValueFormatting(t *testing.T) {
 	}{
 		{
 			"true",
-			StatValue{BoolVal: pointerOf(true)},
+			StatValue{BoolVal: new(true)},
 		},
 		{
 			"false",
-			StatValue{BoolVal: pointerOf(false)},
+			StatValue{BoolVal: new(false)},
 		},
 		{
 			"myvalue",
-			StatValue{StringVal: pointerOf("myvalue")},
+			StatValue{StringVal: new("myvalue")},
 		},
 		{
 			"2.718",
 			StatValue{
-				FloatNumeratorVal: float64ToPtr(2.718),
+				FloatNumeratorVal: new(2.718),
 			},
 		},
 		{
 			"2.718 / 3.14",
 			StatValue{
-				FloatNumeratorVal:   float64ToPtr(2.718),
-				FloatDenominatorVal: float64ToPtr(3.14),
+				FloatNumeratorVal:   new(2.718),
+				FloatDenominatorVal: new(3.14),
 			},
 		},
 		{
 			"2.718 MHz",
 			StatValue{
-				FloatNumeratorVal: float64ToPtr(2.718),
+				FloatNumeratorVal: new(2.718),
 				Unit:              "MHz",
 			},
 		},
 		{
 			"2.718 / 3.14 MHz",
 			StatValue{
-				FloatNumeratorVal:   float64ToPtr(2.718),
-				FloatDenominatorVal: float64ToPtr(3.14),
+				FloatNumeratorVal:   new(2.718),
+				FloatDenominatorVal: new(3.14),
 				Unit:                "MHz",
 			},
 		},
 		{
 			"2",
 			StatValue{
-				IntNumeratorVal: pointerOf(int64(2)),
+				IntNumeratorVal: new(int64(2)),
 			},
 		},
 		{
 			"2 / 3",
 			StatValue{
-				IntNumeratorVal:   pointerOf(int64(2)),
-				IntDenominatorVal: pointerOf(int64(3)),
+				IntNumeratorVal:   new(int64(2)),
+				IntDenominatorVal: new(int64(3)),
 			},
 		},
 		{
 			"2 MHz",
 			StatValue{
-				IntNumeratorVal: pointerOf(int64(2)),
+				IntNumeratorVal: new(int64(2)),
 				Unit:            "MHz",
 			},
 		},
 		{
 			"2 / 3 MHz",
 			StatValue{
-				IntNumeratorVal:   pointerOf(int64(2)),
-				IntDenominatorVal: pointerOf(int64(3)),
+				IntNumeratorVal:   new(int64(2)),
+				IntDenominatorVal: new(int64(3)),
 				Unit:              "MHz",
 			},
 		},

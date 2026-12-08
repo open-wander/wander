@@ -109,7 +109,7 @@ func TestExecutor_ExecAfterLauncherExit(t *testing.T) {
 	})
 
 	// Several runs, as a single one may pass by chance of timing.
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		out, code, err := ex.Exec(time.Now().Add(10*time.Second), "/bin/echo", []string{"hello"})
 		must.NoError(t, err, must.Sprintf("exec %d after the launcher exited", i))
 		must.Eq(t, 0, code)

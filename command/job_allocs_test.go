@@ -28,7 +28,7 @@ func TestJobAllocsCommand_Fails(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobAllocsCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobAllocsCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -61,7 +61,7 @@ func TestJobAllocsCommand_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobAllocsCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobAllocsCommand{Ui: ui}
 
 	// Create a job without an allocation
 	job := mock.Job()
@@ -104,7 +104,7 @@ func TestJobAllocsCommand_Template(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobAllocsCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobAllocsCommand{Ui: ui}
 
 	// Create a job
 	job := mock.Job()
@@ -163,7 +163,7 @@ func TestJobAllocsCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobAllocsCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobAllocsCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -257,7 +257,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobAllocsCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobAllocsCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

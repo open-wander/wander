@@ -22,7 +22,7 @@ func TestDeploymentPromoteCommand_Implements(t *testing.T) {
 func TestDeploymentPromoteCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &DeploymentPromoteCommand{Meta: Meta{Ui: ui}}
+	cmd := &DeploymentPromoteCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -50,7 +50,7 @@ func TestDeploymentPromoteCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &DeploymentPromoteCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &DeploymentPromoteCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake deployment
 	state := srv.Agent.Server().State()

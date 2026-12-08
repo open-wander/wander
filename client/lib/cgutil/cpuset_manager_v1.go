@@ -159,7 +159,7 @@ func (c *cpusetManagerV1) CgroupPathFor(allocID, task string) CgroupPathGetter {
 				break
 			}
 
-			if _, err := os.Stat(taskInfo.CgroupPath); os.IsNotExist(err) {
+			if _, err := os.Stat(taskInfo.CgroupPath); errors.Is(err, os.ErrNotExist) {
 				select {
 				case <-ctx.Done():
 					return taskInfo.CgroupPath, ctx.Err()
@@ -254,7 +254,7 @@ func (c *cpusetManagerV1) reconcileCpusets() {
 		c.logger.Error("could not write reserved cpuset.cpus", "path", c.reservedCpusetPath(), "cpuset.cpus", reservedCpuset.String(), "error", err)
 	}
 	for _, info := range taskCpusets {
-		if err := os.Mkdir(info.CgroupPath, 0755); err != nil && !os.IsExist(err) { // #nosec G301 -- cgroup directories are 0755 as the kernel and container runtimes expect
+		if err := os.Mkdir(info.CgroupPath, 0755); err != nil && !errors.Is(err, os.ErrExist) { // #nosec G301 -- cgroup directories are 0755 as the kernel and container runtimes expect
 			c.logger.Error("failed to create new cgroup path for task", "path", info.CgroupPath, "error", err)
 			info.Error = err
 			continue
@@ -365,7 +365,7 @@ func cpusetEnsureParentV1(current string) error {
 	if err := cpusetEnsureParentV1(parent); err != nil {
 		return err
 	}
-	if err := os.Mkdir(current, 0755); err != nil && !os.IsExist(err) { // #nosec G301 -- cgroup directories are 0755 as the kernel and container runtimes expect
+	if err := os.Mkdir(current, 0755); err != nil && !errors.Is(err, os.ErrExist) { // #nosec G301 -- cgroup directories are 0755 as the kernel and container runtimes expect
 		return err
 	}
 	return cpusetCopyIfNeededV1(current, parent)

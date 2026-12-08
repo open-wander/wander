@@ -40,10 +40,8 @@ func TestStatusLeader(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	arg := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     "global",
-			AllowStale: true,
-		},
+		Region:     "global",
+		AllowStale: true,
 	}
 	var leader string
 	if err := msgpackrpc.CallWithCodec(codec, "Status.Leader", arg, &leader); err != nil {
@@ -62,10 +60,8 @@ func TestStatusPeers(t *testing.T) {
 	codec := rpcClient(t, s1)
 
 	arg := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     "global",
-			AllowStale: true,
-		},
+		Region:     "global",
+		AllowStale: true,
 	}
 	var peers []string
 	if err := msgpackrpc.CallWithCodec(codec, "Status.Peers", arg, &peers); err != nil {
@@ -85,10 +81,8 @@ func TestStatusMembers(t *testing.T) {
 	assert := assert.New(t)
 
 	arg := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     "global",
-			AllowStale: true,
-		},
+		Region:     "global",
+		AllowStale: true,
 	}
 
 	var out structs.ServerMembersResponse
@@ -110,10 +104,8 @@ func TestStatusMembers_ACL(t *testing.T) {
 	invalidToken := mock.CreatePolicyAndToken(t, state, 1003, "test-invalid", mock.AgentPolicy(acl.PolicyRead))
 
 	arg := &structs.GenericRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     "global",
-			AllowStale: true,
-		},
+		Region:     "global",
+		AllowStale: true,
 	}
 
 	// Try without a token and expect failure
@@ -159,10 +151,8 @@ func TestStatus_HasClientConn(t *testing.T) {
 	require := require.New(t)
 
 	arg := &structs.NodeSpecificRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:     "global",
-			AllowStale: true,
-		},
+		Region:     "global",
+		AllowStale: true,
 	}
 
 	// Try without setting a node id

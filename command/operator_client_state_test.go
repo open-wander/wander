@@ -15,7 +15,7 @@ import (
 func TestOperatorClientStateCommand(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &OperatorClientStateCommand{Meta: Meta{Ui: ui}}
+	cmd := &OperatorClientStateCommand{Ui: ui}
 
 	failedCode := cmd.Run([]string{"some", "bad", "args"})
 	require.Equal(t, 1, failedCode)

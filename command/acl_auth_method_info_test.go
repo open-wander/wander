@@ -40,7 +40,7 @@ func TestACLAuthMethodInfoCommand(t *testing.T) {
 	must.NoError(t, state.UpsertACLAuthMethods(1000, []*structs.ACLAuthMethod{method}))
 
 	ui := cli.NewMockUi()
-	cmd := &ACLAuthMethodInfoCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &ACLAuthMethodInfoCommand{Ui: ui, flagAddress: url}
 
 	// Attempt to get info without a valid management token
 	invalidToken := mock.ACLToken()

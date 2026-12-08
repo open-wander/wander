@@ -6,7 +6,9 @@ package vaultcompat
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -149,7 +151,7 @@ func downloadVaultBuild(t *testing.T, b build) {
 	path := filepath.Join(os.TempDir(), binDir, b.Version)
 	must.NoError(t, os.MkdirAll(path, 0755))
 
-	if _, err := os.Stat(filepath.Join(path, "vault")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(path, "vault")); !errors.Is(err, fs.ErrNotExist) {
 		t.Log("download: already have vault at", path)
 		return
 	}

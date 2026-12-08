@@ -24,7 +24,7 @@ func TestNamespaceStatusCommand_Implements(t *testing.T) {
 func TestNamespaceStatusCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &NamespaceStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceStatusCommand{Ui: ui}
 
 	// Fails on misuse
 	code := cmd.Run([]string{"some", "bad", "args"})
@@ -49,7 +49,7 @@ func TestNamespaceStatusCommand_Run(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceStatusCommand{Ui: ui}
 
 	// Create a namespace
 	ns := &api.Namespace{
@@ -103,7 +103,7 @@ func TestNamespaceStatusCommand_Run_Quota(t *testing.T) {
 	}
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceStatusCommand{Ui: ui}
 
 	// Create a quota to delete
 	qs := testQuotaSpec()
@@ -139,7 +139,7 @@ func TestNamespaceStatusCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceStatusCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &NamespaceStatusCommand{Ui: ui, flagAddress: url}
 
 	// Create a namespace
 	ns := &api.Namespace{
@@ -168,7 +168,7 @@ func TestNamespaceStatusCommand_NamespaceMatchesPrefix(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &NamespaceStatusCommand{Meta: Meta{Ui: ui}}
+	cmd := &NamespaceStatusCommand{Ui: ui}
 
 	// Create a namespace that uses foo as a prefix
 	ns := &api.Namespace{Name: "fooBar"}

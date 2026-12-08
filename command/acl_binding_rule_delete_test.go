@@ -31,10 +31,8 @@ func TestACLBindingRuleDeleteCommand_Run(t *testing.T) {
 
 	ui := cli.NewMockUi()
 	cmd := &ACLBindingRuleDeleteCommand{
-		Meta: Meta{
-			Ui:          ui,
-			flagAddress: url,
-		},
+		Ui:          ui,
+		flagAddress: url,
 	}
 
 	// Try and delete more than one ACL binding rules.

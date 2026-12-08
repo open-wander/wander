@@ -29,7 +29,7 @@ func TestJobEvalCommand_Implements(t *testing.T) {
 func TestJobEvalCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &JobEvalCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobEvalCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -73,7 +73,7 @@ func TestJobEvalCommand_Run(t *testing.T) {
 	})
 
 	ui := cli.NewMockUi()
-	cmd := &JobEvalCommand{Meta: Meta{Ui: ui}}
+	cmd := &JobEvalCommand{Ui: ui}
 	require := require.New(t)
 
 	state := srv.Agent.Server().State()
@@ -116,7 +116,7 @@ func TestJobEvalCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &JobEvalCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &JobEvalCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake job
 	state := srv.Agent.Server().State()
@@ -222,7 +222,7 @@ namespace "default" {
 	for i, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &JobEvalCommand{Meta: Meta{Ui: ui}}
+			cmd := &JobEvalCommand{Ui: ui}
 			args := []string{
 				"-address", url,
 			}

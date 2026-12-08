@@ -26,7 +26,6 @@ import (
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/pool"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -472,7 +471,7 @@ func TestHTTP_AgentMonitor(t *testing.T) {
 func TestAgent_PprofRequest_Permissions(t *testing.T) {
 	ci.Parallel(t)
 
-	trueP, falseP := pointer.Of(true), pointer.Of(false)
+	trueP, falseP := new(true), new(false)
 	cases := []struct {
 		acl   *bool
 		debug *bool
@@ -1506,7 +1505,7 @@ type schedulerWorkerAPITest_testRequest struct {
 
 type schedulerWorkerAPITest_testExpect struct {
 	statusCode int
-	response   interface{}
+	response   any
 	err        error
 	isError    bool
 }
@@ -1707,7 +1706,7 @@ type schedulerWorkerConfigTest_testRequest struct {
 }
 type schedulerWorkerConfigTest_testExpect struct {
 	expectedResponseCode int
-	expectedResponse     interface{}
+	expectedResponse     any
 }
 
 // These test cases are run for both the ACL and Non-ACL enabled servers. When
@@ -1987,7 +1986,7 @@ func TestHTTP_AgentSchedulerWorkerConfigRequest_ACL(t *testing.T) {
 	httpACLTest(t, configFn, tests)
 }
 
-func schedulerWorkerTest_parseSuccess(t *testing.T, isACLEnabled bool, tc scheduleWorkerConfigTest_workerRequestTest, workersI interface{}, err error) {
+func schedulerWorkerTest_parseSuccess(t *testing.T, isACLEnabled bool, tc scheduleWorkerConfigTest_workerRequestTest, workersI any, err error) {
 	require.NoError(t, err)
 	require.NotNil(t, workersI)
 
@@ -2011,7 +2010,7 @@ func schedulerWorkerTest_parseSuccess(t *testing.T, isACLEnabled bool, tc schedu
 // schedulerWorkerTest_parseError parses the error response given
 // from the API call to make sure that it's a coded error and is the
 // expected value from the test case
-func schedulerWorkerTest_parseError(t *testing.T, isACLEnabled bool, tc scheduleWorkerConfigTest_workerRequestTest, workersI interface{}, err error) {
+func schedulerWorkerTest_parseError(t *testing.T, isACLEnabled bool, tc scheduleWorkerConfigTest_workerRequestTest, workersI any, err error) {
 	require.Error(t, err)
 	require.Nil(t, workersI)
 

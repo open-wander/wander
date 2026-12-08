@@ -27,18 +27,18 @@ func testJob() *Job {
 	task := NewTask("task1", "raw_exec").
 		SetConfig("command", "/bin/sleep").
 		Require(&Resources{
-			CPU:      pointerOf(100),
-			MemoryMB: pointerOf(256),
+			CPU:      new(100),
+			MemoryMB: new(256),
 		}).
 		SetLogConfig(&LogConfig{
-			MaxFiles:      pointerOf(1),
-			MaxFileSizeMB: pointerOf(2),
+			MaxFiles:      new(1),
+			MaxFileSizeMB: new(2),
 		})
 
 	group := NewTaskGroup("group1", 1).
 		AddTask(task).
 		RequireDisk(&EphemeralDisk{
-			SizeMB: pointerOf(25),
+			SizeMB: new(25),
 		})
 
 	job := NewBatchJob("job1", "redis", "global", 1).
@@ -59,19 +59,19 @@ func testServiceJob() *Job {
 func testJobWithScalingPolicy() *Job {
 	job := testJob()
 	job.TaskGroups[0].Scaling = &ScalingPolicy{
-		Policy:  map[string]interface{}{},
-		Min:     pointerOf(int64(1)),
-		Max:     pointerOf(int64(5)),
-		Enabled: pointerOf(true),
+		Policy:  map[string]any{},
+		Min:     new(int64(1)),
+		Max:     new(int64(5)),
+		Enabled: new(true),
 	}
 	return job
 }
 
 func testPeriodicJob() *Job {
 	job := testJob().AddPeriodicConfig(&PeriodicConfig{
-		Enabled:  pointerOf(true),
-		Spec:     pointerOf("*/30 * * * *"),
-		SpecType: pointerOf("cron"),
+		Enabled:  new(true),
+		Spec:     new("*/30 * * * *"),
+		SpecType: new("cron"),
 	})
 	return job
 }
@@ -86,7 +86,7 @@ func testRecommendation(job *Job) *Recommendation {
 		Task:      job.TaskGroups[0].Tasks[0].Name,
 		Resource:  "CPU",
 		Value:     *job.TaskGroups[0].Tasks[0].Resources.CPU * 2,
-		Meta: map[string]interface{}{
+		Meta: map[string]any{
 			"testing": true,
 			"mocked":  "also true",
 		},
@@ -117,8 +117,8 @@ func testQuotaSpec() *QuotaSpec {
 			{
 				Region: "global",
 				RegionLimit: &Resources{
-					CPU:      pointerOf(2000),
-					MemoryMB: pointerOf(2000),
+					CPU:      new(2000),
+					MemoryMB: new(2000),
 				},
 			},
 		},
@@ -129,8 +129,10 @@ func testQuotaSpec() *QuotaSpec {
 // added here to avoid linter warning
 
 // float64ToPtr returns the pointer to an float64
+//
+//go:fix inline
 func float64ToPtr(f float64) *float64 {
-	return &f
+	return new(f)
 }
 
 // generateUUID generates a uuid useful for testing only

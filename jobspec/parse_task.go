@@ -13,7 +13,6 @@ import (
 	"github.com/hashicorp/hcl/hcl/ast"
 	"github.com/mitchellh/mapstructure"
 	"github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/helper/pointer"
 )
 
 var (
@@ -97,7 +96,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 		return nil, err
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, item.Val); err != nil {
 		return nil, err
 	}
@@ -138,7 +137,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 	// If we have env, then parse them
 	if o := listVal.Filter("env"); len(o.Items) > 0 {
 		for _, o := range o.Elem().Items {
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, o.Val); err != nil {
 				return nil, err
 			}
@@ -163,7 +162,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 		}
 		i := o.Elem().Items[0]
 
-		var m map[string]interface{}
+		var m map[string]any
 		var cfg api.TaskCSIPluginConfig
 		if err := hcl.DecodeObject(&m, i.Val); err != nil {
 			return nil, err
@@ -187,7 +186,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 	// If we have config, then parse that
 	if o := listVal.Filter("config"); len(o.Items) > 0 {
 		for _, o := range o.Elem().Items {
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, o.Val); err != nil {
 				return nil, err
 			}
@@ -216,7 +215,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 	// to iterate over them and merge them.
 	if metaO := listVal.Filter("meta"); len(metaO.Items) > 0 {
 		for _, o := range metaO.Elem().Items {
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, o.Val); err != nil {
 				return nil, err
 			}
@@ -255,7 +254,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 		if len(o.Items) > 1 {
 			return nil, fmt.Errorf("only one logs block is allowed in a Task. Number of logs block found: %d", len(o.Items))
 		}
-		var m map[string]interface{}
+		var m map[string]any
 		logsBlock := o.Items[0]
 
 		// Check for invalid keys
@@ -312,9 +311,9 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 	// If we have a vault block, then parse that
 	if o := listVal.Filter("vault"); len(o.Items) > 0 {
 		v := &api.Vault{
-			Env:         boolToPtr(true),
-			DisableFile: boolToPtr(false),
-			ChangeMode:  stringToPtr("restart"),
+			Env:         new(true),
+			DisableFile: new(false),
+			ChangeMode:  new("restart"),
 		}
 
 		if err := parseVault(v, o); err != nil {
@@ -329,7 +328,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 		if len(o.Items) > 1 {
 			return nil, fmt.Errorf("only one dispatch_payload block is allowed in a task. Number of dispatch_payload blocks found: %d", len(o.Items))
 		}
-		var m map[string]interface{}
+		var m map[string]any
 		dispatchBlock := o.Items[0]
 
 		// Check for invalid keys
@@ -356,7 +355,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 			return nil, fmt.Errorf("only one lifecycle block is allowed in a task. Number of lifecycle blocks found: %d", len(o.Items))
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		lifecycleBlock := o.Items[0]
 
 		// Check for invalid keys
@@ -394,7 +393,7 @@ func parseArtifacts(result *[]*api.TaskArtifact, list *ast.ObjectList) error {
 			return err
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, o.Val); err != nil {
 			return err
 		}
@@ -436,7 +435,7 @@ func parseArtifactOption(result map[string]string, list *ast.ObjectList) error {
 	// Get our resource object
 	o := list.Items[0]
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return err
 	}
@@ -481,19 +480,19 @@ func parseTemplates(result *[]*api.Template, list *ast.ObjectList) error {
 			return err
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, o.Val); err != nil {
 			return err
 		}
 		delete(m, "change_script") // change_script is its own object
 
 		templ := &api.Template{
-			ChangeMode:    stringToPtr("restart"),
-			Splay:         timeToPtr(5 * time.Second),
-			Perms:         stringToPtr("0644"),
-			Uid:           pointer.Of(-1),
-			Gid:           pointer.Of(-1),
-			ErrMissingKey: pointer.Of(false),
+			ChangeMode:    new("restart"),
+			Splay:         new(5 * time.Second),
+			Perms:         new("0644"),
+			Uid:           new(-1),
+			Gid:           new(-1),
+			ErrMissingKey: new(false),
 		}
 
 		dec, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
@@ -515,7 +514,7 @@ func parseTemplates(result *[]*api.Template, list *ast.ObjectList) error {
 					"change_script -> expected single block, got %d", len(o.Items),
 				)
 			}
-			var m map[string]interface{}
+			var m map[string]any
 			changeScriptBlock := o.Items[0]
 
 			// check for invalid fields
@@ -633,7 +632,7 @@ func parseResources(result *api.Resources, list *ast.ObjectList) error {
 		return multierror.Prefix(err, "resources ->")
 	}
 
-	var m map[string]interface{}
+	var m map[string]any
 	if err := hcl.DecodeObject(&m, o.Val); err != nil {
 		return err
 	}
@@ -687,7 +686,7 @@ func parseResources(result *api.Resources, list *ast.ObjectList) error {
 			var r api.RequestedDevice
 			r.Name = name
 
-			var m map[string]interface{}
+			var m map[string]any
 			if err := hcl.DecodeObject(&m, do.Val); err != nil {
 				return err
 			}
@@ -734,7 +733,7 @@ func parseVolumeMounts(out *[]*api.VolumeMount, list *ast.ObjectList) error {
 			return err
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, item.Val); err != nil {
 			return err
 		}
@@ -781,7 +780,7 @@ func parseIdentities(t *api.Task, list *ast.ObjectList) error {
 			return err
 		}
 
-		var m map[string]interface{}
+		var m map[string]any
 		if err := hcl.DecodeObject(&m, o.Val); err != nil {
 			return err
 		}

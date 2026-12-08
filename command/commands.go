@@ -5,6 +5,7 @@ package command
 
 import (
 	"fmt"
+	"maps"
 	"os"
 
 	colorable "github.com/mattn/go-colorable"
@@ -899,23 +900,17 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		},
 		"recommendation apply": func() (cli.Command, error) {
 			return &RecommendationApplyCommand{
-				RecommendationAutocompleteCommand: RecommendationAutocompleteCommand{
-					Meta: meta,
-				},
+				Meta: meta,
 			}, nil
 		},
 		"recommendation dismiss": func() (cli.Command, error) {
 			return &RecommendationDismissCommand{
-				RecommendationAutocompleteCommand: RecommendationAutocompleteCommand{
-					Meta: meta,
-				},
+				Meta: meta,
 			}, nil
 		},
 		"recommendation info": func() (cli.Command, error) {
 			return &RecommendationInfoCommand{
-				RecommendationAutocompleteCommand: RecommendationAutocompleteCommand{
-					Meta: meta,
-				},
+				Meta: meta,
 			}, nil
 		},
 		"recommendation list": func() (cli.Command, error) {
@@ -1278,13 +1273,9 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		},
 	}
 
-	for k, v := range deprecated {
-		all[k] = v
-	}
+	maps.Copy(all, deprecated)
 
-	for k, v := range EntCommands(metaPtr, agentUi) {
-		all[k] = v
-	}
+	maps.Copy(all, EntCommands(metaPtr, agentUi))
 
 	return all
 }

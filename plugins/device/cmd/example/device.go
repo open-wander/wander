@@ -14,7 +14,6 @@ import (
 
 	log "github.com/hashicorp/go-hclog"
 	"github.com/kr/pretty"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/plugins/base"
 	"github.com/open-wander/wander/plugins/device"
 	"github.com/open-wander/wander/plugins/shared/hclspec"
@@ -346,23 +345,23 @@ func (d *FsDevice) collectStats() (*device.DeviceGroupStats, error) {
 
 		s := &device.DeviceStats{
 			Summary: &structs.StatValue{
-				IntNumeratorVal: pointer.Of(f.Size()),
+				IntNumeratorVal: new(f.Size()),
 				Unit:            "bytes",
 				Desc:            "Filesize in bytes",
 			},
 			Stats: &structs.StatObject{
 				Attributes: map[string]*structs.StatValue{
 					"size": {
-						IntNumeratorVal: pointer.Of(f.Size()),
+						IntNumeratorVal: new(f.Size()),
 						Unit:            "bytes",
 						Desc:            "Filesize in bytes",
 					},
 					"modify_time": {
-						StringVal: pointer.Of(f.ModTime().String()),
+						StringVal: new(f.ModTime().String()),
 						Desc:      "Last modified",
 					},
 					"mode": {
-						StringVal: pointer.Of(f.Mode().String()),
+						StringVal: new(f.Mode().String()),
 						Desc:      "File mode",
 					},
 				},

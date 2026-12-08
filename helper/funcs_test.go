@@ -5,6 +5,7 @@ package helper
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"testing"
@@ -13,7 +14,6 @@ import (
 	"github.com/hashicorp/go-set"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/exp/maps"
 )
 
 func TestIsSubset(t *testing.T) {
@@ -111,7 +111,6 @@ func TestCompareSliceSetString(t *testing.T) {
 	}
 
 	for i, tc := range cases {
-		tc := tc
 		t.Run(fmt.Sprintf("case-%da", i), func(t *testing.T) {
 			if res := SliceSetEq(tc.A, tc.B); res != tc.Result {
 				t.Fatalf("expected %t but CompareSliceSetString(%v, %v) -> %t",

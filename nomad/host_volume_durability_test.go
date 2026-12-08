@@ -19,8 +19,8 @@ func readHostVolume(t *testing.T, s *Server, id string) *structs.DynamicHostVolu
 	t.Helper()
 	var resp structs.HostVolumeGetResponse
 	must.NoError(t, s.RPC("HostVolume.Get", &structs.HostVolumeGetRequest{
-		ID:           id,
-		QueryOptions: structs.QueryOptions{Region: "global", Namespace: structs.DefaultNamespace},
+		ID:     id,
+		Region: "global", Namespace: structs.DefaultNamespace,
 	}, &resp))
 	return resp.Volume
 }
@@ -38,14 +38,14 @@ func writeReadyVolume(t *testing.T, s *Server) {
 	now := time.Now().UnixNano()
 	vol.CreateTime, vol.ModifyTime = now, now
 	_, _, err := s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeUpsertRequestType, &structs.DynamicHostVolumeUpsertRequest{
-		WriteRequest: structs.WriteRequest{Region: "global"},
-		Volumes:      []*structs.DynamicHostVolume{vol},
+		Region:  "global",
+		Volumes: []*structs.DynamicHostVolume{vol},
 	})
 	must.NoError(t, err)
 	_, _, err = s.dynamicHostVolumeRaftApply(structs.DynamicHostVolumeOutcomeRequestType, &structs.DynamicHostVolumeOutcomeRequest{
 		Key:   structs.DynamicHostVolumeKey{Namespace: structs.DefaultNamespace, ID: "volume-a"},
 		State: structs.DynamicHostVolumeStateReady, HostPath: "/synthetic/volume-a", CapacityBytes: 10,
-		ModifyTime: now, WriteRequest: structs.WriteRequest{Region: "global"},
+		ModifyTime: now, Region: "global",
 	})
 	must.NoError(t, err)
 }

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //go:build !windows
-// +build !windows
 
 // todo(shoenig): Once Connect is supported on Windows, we'll need to make this
 //  set of tests work there too.
@@ -12,7 +11,9 @@ package taskrunner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,7 +27,6 @@ import (
 	"github.com/open-wander/wander/client/testutil"
 	agentconsul "github.com/open-wander/wander/command/agent/consul"
 	"github.com/open-wander/wander/helper/args"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
@@ -88,7 +88,7 @@ func TestEnvoyBootstrapHook_maybeLoadSIToken(t *testing.T) {
 		h := newEnvoyBootstrapHook(&envoyBootstrapHookConfig{logger: testlog.HCLogger(t)})
 		cfg, err := h.maybeLoadSIToken("task1", f)
 		require.Error(t, err)
-		require.False(t, os.IsNotExist(err))
+		require.False(t, errors.Is(err, fs.ErrNotExist))
 		require.Equal(t, "", cfg)
 	})
 }
@@ -97,8 +97,8 @@ func TestEnvoyBootstrapHook_decodeTriState(t *testing.T) {
 	ci.Parallel(t)
 
 	require.Equal(t, "", decodeTriState(nil))
-	require.Equal(t, "true", decodeTriState(pointer.Of(true)))
-	require.Equal(t, "false", decodeTriState(pointer.Of(false)))
+	require.Equal(t, "true", decodeTriState(new(true)))
+	require.Equal(t, "false", decodeTriState(new(false)))
 }
 
 var (
@@ -602,7 +602,7 @@ func TestTaskRunner_EnvoyBootstrapHook_Noop(t *testing.T) {
 	// Assert no file was written
 	_, err := os.Open(filepath.Join(req.TaskDir.SecretsDir, "envoy_bootstrap.json"))
 	require.Error(t, err)
-	require.True(t, os.IsNotExist(err))
+	require.True(t, errors.Is(err, fs.ErrNotExist))
 }
 
 // TestTaskRunner_EnvoyBootstrapHook_RecoverableError asserts the Envoy
@@ -683,7 +683,7 @@ func TestTaskRunner_EnvoyBootstrapHook_RecoverableError(t *testing.T) {
 	// Assert no file was written
 	_, err = os.Open(filepath.Join(req.TaskDir.SecretsDir, "envoy_bootstrap.json"))
 	require.Error(t, err)
-	require.True(t, os.IsNotExist(err))
+	require.True(t, errors.Is(err, fs.ErrNotExist))
 }
 
 func TestTaskRunner_EnvoyBootstrapHook_retryTimeout(t *testing.T) {

@@ -7,11 +7,11 @@ import (
 	"context"
 	"crypto"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/armon/go-metrics"
 	"github.com/hashicorp/cap/jwt"
-	"golang.org/x/exp/slices"
 
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/structs"

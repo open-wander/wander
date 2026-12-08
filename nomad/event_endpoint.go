@@ -10,7 +10,6 @@ import (
 
 	"github.com/hashicorp/go-msgpack/codec"
 
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/stream"
 	"github.com/open-wander/wander/nomad/structs"
 )
@@ -35,7 +34,7 @@ func (e *Event) stream(conn io.ReadWriteCloser) {
 	encoder := codec.NewEncoder(conn, structs.MsgpackHandle)
 
 	if err := decoder.Decode(&args); err != nil {
-		handleJsonResultError(err, pointer.Of(int64(500)), encoder)
+		handleJsonResultError(err, new(int64(500)), encoder)
 		return
 	}
 
@@ -45,14 +44,14 @@ func (e *Event) stream(conn io.ReadWriteCloser) {
 	if args.Region != e.srv.config.Region {
 		err := e.forwardStreamingRPC(args.Region, "Event.Stream", args, conn)
 		if err != nil {
-			handleJsonResultError(err, pointer.Of(int64(500)), encoder)
+			handleJsonResultError(err, new(int64(500)), encoder)
 		}
 		return
 	}
 
 	e.srv.MeasureRPCRate("event", structs.RateMetricRead, &args)
 	if authErr != nil {
-		handleJsonResultError(structs.ErrPermissionDenied, pointer.Of(int64(403)), encoder)
+		handleJsonResultError(structs.ErrPermissionDenied, new(int64(403)), encoder)
 	}
 
 	// Generate the subscription request
@@ -66,7 +65,7 @@ func (e *Event) stream(conn io.ReadWriteCloser) {
 	// Get the servers broker and subscribe
 	publisher, err := e.srv.State().EventBroker()
 	if err != nil {
-		handleJsonResultError(err, pointer.Of(int64(500)), encoder)
+		handleJsonResultError(err, new(int64(500)), encoder)
 		return
 	}
 
@@ -84,7 +83,7 @@ func (e *Event) stream(conn io.ReadWriteCloser) {
 		subscription, subErr = publisher.Subscribe(subReq)
 	}
 	if subErr != nil {
-		handleJsonResultError(subErr, pointer.Of(int64(500)), encoder)
+		handleJsonResultError(subErr, new(int64(500)), encoder)
 		return
 	}
 	defer subscription.Unsubscribe()
@@ -169,13 +168,13 @@ OUTER:
 	}
 
 	if streamErr != nil {
-		handleJsonResultError(streamErr, pointer.Of(int64(500)), encoder)
+		handleJsonResultError(streamErr, new(int64(500)), encoder)
 		return
 	}
 
 }
 
-func (e *Event) forwardStreamingRPC(region string, method string, args interface{}, in io.ReadWriteCloser) error {
+func (e *Event) forwardStreamingRPC(region string, method string, args any, in io.ReadWriteCloser) error {
 	server, err := e.srv.findRegionServer(region)
 	if err != nil {
 		return err
@@ -184,7 +183,7 @@ func (e *Event) forwardStreamingRPC(region string, method string, args interface
 	return e.forwardStreamingRPCToServer(server, method, args, in)
 }
 
-func (e *Event) forwardStreamingRPCToServer(server *serverParts, method string, args interface{}, in io.ReadWriteCloser) error {
+func (e *Event) forwardStreamingRPCToServer(server *serverParts, method string, args any, in io.ReadWriteCloser) error {
 	srvConn, err := e.srv.streamingRpc(server, method)
 	if err != nil {
 		return err

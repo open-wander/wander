@@ -8,7 +8,6 @@ import (
 
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/shoenig/test/must"
 )
@@ -22,10 +21,10 @@ func TestJobs_ApiJobToStructsJob_VolumeFields(t *testing.T) {
 	ci.Parallel(t)
 
 	apiJob := &api.Job{
-		ID:   pointer.Of("fields-job"),
-		Name: pointer.Of("fields-job"),
+		ID:   new("fields-job"),
+		Name: new("fields-job"),
 		TaskGroups: []*api.TaskGroup{{
-			Name: pointer.Of("cache"),
+			Name: new("cache"),
 			Volumes: map[string]*api.VolumeRequest{
 				"full": {
 					Name: "full", Type: "host", Source: "data-a", ReadOnly: true, Sticky: true,
@@ -40,10 +39,10 @@ func TestJobs_ApiJobToStructsJob_VolumeFields(t *testing.T) {
 				Driver: "raw_exec",
 				VolumeMounts: []*api.VolumeMount{
 					{
-						Volume: pointer.Of("full"), Destination: pointer.Of("/data"),
-						ReadOnly: pointer.Of(true), PropagationMode: pointer.Of("bidirectional"),
+						Volume: new("full"), Destination: new("/data"),
+						ReadOnly: new(true), PropagationMode: new("bidirectional"),
 					},
-					{Volume: pointer.Of("spread"), Destination: pointer.Of("/spread")},
+					{Volume: new("spread"), Destination: new("/spread")},
 				},
 			}},
 		}},

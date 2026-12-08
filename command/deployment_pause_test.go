@@ -22,7 +22,7 @@ func TestDeploymentPauseCommand_Implements(t *testing.T) {
 func TestDeploymentPauseCommand_Fails(t *testing.T) {
 	ci.Parallel(t)
 	ui := cli.NewMockUi()
-	cmd := &DeploymentPauseCommand{Meta: Meta{Ui: ui}}
+	cmd := &DeploymentPauseCommand{Ui: ui}
 
 	// Fails on misuse
 	if code := cmd.Run([]string{"some", "bad", "args"}); code != 1 {
@@ -50,7 +50,7 @@ func TestDeploymentPauseCommand_AutocompleteArgs(t *testing.T) {
 	defer srv.Shutdown()
 
 	ui := cli.NewMockUi()
-	cmd := &DeploymentPauseCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+	cmd := &DeploymentPauseCommand{Ui: ui, flagAddress: url}
 
 	// Create a fake deployment
 	state := srv.Agent.Server().State()

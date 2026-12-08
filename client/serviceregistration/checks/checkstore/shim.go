@@ -4,14 +4,14 @@
 package checkstore
 
 import (
+	"maps"
+	"slices"
 	"sync"
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/open-wander/wander/client/serviceregistration/checks"
 	"github.com/open-wander/wander/client/state"
 	"github.com/open-wander/wander/nomad/structs"
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 // A Shim is used to track the latest check status information, one layer above

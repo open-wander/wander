@@ -7,7 +7,7 @@ all: build
 build: generate css render
 
 generate:
-	@templ generate -path templates
+	@go tool templ generate -path templates
 
 css:
 	@test -x $(TAILWIND) || (echo "Tailwind is missing; run make -C ../ui install-tailwind"; exit 1)

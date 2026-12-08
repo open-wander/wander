@@ -61,7 +61,7 @@ type VaultTokenRoleData struct {
 }
 
 // DecodeVaultSecretData decodes a Vault sercret Data map into a struct.
-func DecodeVaultSecretData(s *vapi.Secret, out interface{}) error {
+func DecodeVaultSecretData(s *vapi.Secret, out any) error {
 	if s == nil {
 		return fmt.Errorf("cannot decode nil Vault secret")
 	}

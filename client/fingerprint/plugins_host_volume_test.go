@@ -7,6 +7,7 @@ package fingerprint
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -120,9 +121,7 @@ func TestPluginsHostVolumeFingerprint_HealthChange(t *testing.T) {
 	node := &structs.Node{Attributes: map[string]string{"kernel.name": "linux"}}
 	resp := runHV(t, f, dir, node)
 	must.MapLen(t, 2, resp.Attributes)
-	for k, v := range resp.Attributes {
-		node.Attributes[k] = v
-	}
+	maps.Copy(node.Attributes, resp.Attributes)
 
 	// alpha is removed, beta is invalidated, gamma was never there
 	must.NoError(t, os.Remove(filepath.Join(dir, "alpha")))

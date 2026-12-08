@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/client/lib/cgutil"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/plugins/drivers"
 	"github.com/open-wander/wander/plugins/drivers/utils"
 	pstructs "github.com/open-wander/wander/plugins/shared/structs"
@@ -45,14 +44,14 @@ func (d *Driver) setDetected(detected bool) {
 // setFingerprintSuccess marks the driver as having fingerprinted successfully
 func (d *Driver) setFingerprintSuccess() {
 	d.fingerprintLock.Lock()
-	d.fingerprintSuccess = pointer.Of(true)
+	d.fingerprintSuccess = new(true)
 	d.fingerprintLock.Unlock()
 }
 
 // setFingerprintFailure marks the driver as having failed fingerprinting
 func (d *Driver) setFingerprintFailure() {
 	d.fingerprintLock.Lock()
-	d.fingerprintSuccess = pointer.Of(false)
+	d.fingerprintSuccess = new(false)
 	d.fingerprintLock.Unlock()
 }
 

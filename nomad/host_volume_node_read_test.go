@@ -176,7 +176,7 @@ func TestHostVolumeNodeRead_EmptyMapStaysNonNil(t *testing.T) {
 
 	var get structs.SingleNodeResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.GetNode", &structs.NodeSpecificRequest{
-		NodeID: node.ID, QueryOptions: structs.QueryOptions{Region: "global", AuthToken: tok.SecretID}}, &get))
+		NodeID: node.ID, Region: "global", AuthToken: tok.SecretID}, &get))
 	must.NotNil(t, get.Node)
 	must.NotNil(t, get.Node.HostVolumes)
 	must.MapLen(t, 0, get.Node.HostVolumes)
@@ -193,12 +193,12 @@ func TestHostVolumeNodeRead_ACLDisabled(t *testing.T) {
 
 	var get structs.SingleNodeResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.GetNode",
-		&structs.NodeSpecificRequest{NodeID: f.node.ID, QueryOptions: structs.QueryOptions{Region: "global"}}, &get))
+		&structs.NodeSpecificRequest{NodeID: f.node.ID, Region: "global"}, &get))
 	must.Eq(t, all, nodeReadNames(get.Node.HostVolumes))
 
 	var list structs.NodeListResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.List",
-		&structs.NodeListRequest{QueryOptions: structs.QueryOptions{Region: "global"}}, &list))
+		&structs.NodeListRequest{Region: "global"}, &list))
 	must.Eq(t, all, nodeReadNames(list.Nodes[0].HostVolumes))
 }
 
@@ -213,7 +213,7 @@ func TestHostVolumeNodeRead_ClientIdentityUnfiltered(t *testing.T) {
 
 	var get structs.SingleNodeResponse
 	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.GetNode", &structs.NodeSpecificRequest{
-		NodeID: f.node.ID, QueryOptions: structs.QueryOptions{Region: "global", AuthToken: f.node.SecretID}}, &get))
+		NodeID: f.node.ID, Region: "global", AuthToken: f.node.SecretID}, &get))
 	must.Eq(t, sortedNames(nrStatic, nrDynA, nrDynB, nrDynP, nrMoved, nrGhost), nodeReadNames(get.Node.HostVolumes))
 }
 

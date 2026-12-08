@@ -512,7 +512,7 @@ func (d *Deployment) List(args *structs.DeploymentListRequest, reply *structs.De
 
 			var deploys []*structs.Deployment
 			pnator, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					deploy := raw.(*structs.Deployment)
 					deploys = append(deploys, deploy)
 					return nil

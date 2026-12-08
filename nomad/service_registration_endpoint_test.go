@@ -42,11 +42,9 @@ func TestServiceRegistration_Upsert(t *testing.T) {
 
 				// Attempt to upsert without a token.
 				serviceRegReq := &structs.ServiceRegistrationUpsertRequest{
-					Services: services,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-					},
+					Services:  services,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
 				}
 				var serviceRegResp structs.ServiceRegistrationUpsertResponse
 				err := msgpackrpc.CallWithCodec(
@@ -95,12 +93,10 @@ func TestServiceRegistration_Upsert(t *testing.T) {
 				require.NotNil(t, node)
 
 				serviceRegReq := &structs.ServiceRegistrationUpsertRequest{
-					Services: services,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-						AuthToken: node.SecretID,
-					},
+					Services:  services,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
+					AuthToken: node.SecretID,
 				}
 				var serviceRegResp structs.ServiceRegistrationUpsertResponse
 				err = msgpackrpc.CallWithCodec(
@@ -125,11 +121,9 @@ func TestServiceRegistration_Upsert(t *testing.T) {
 
 				// Attempt to upsert without a token.
 				serviceRegReq := &structs.ServiceRegistrationUpsertRequest{
-					Services: services,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-					},
+					Services:  services,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
 				}
 				var serviceRegResp structs.ServiceRegistrationUpsertResponse
 				err := msgpackrpc.CallWithCodec(
@@ -177,12 +171,10 @@ func TestServiceRegistration_Upsert(t *testing.T) {
 				require.NotNil(t, node)
 
 				serviceRegReq := &structs.ServiceRegistrationUpsertRequest{
-					Services: services,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-						AuthToken: node.SecretID,
-					},
+					Services:  services,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
+					AuthToken: node.SecretID,
 				}
 				var serviceRegResp structs.ServiceRegistrationUpsertResponse
 				err = msgpackrpc.CallWithCodec(
@@ -223,11 +215,9 @@ func TestServiceRegistration_DeleteByID(t *testing.T) {
 				// Attempt to delete a service registration that does not
 				// exist.
 				serviceRegReq := &structs.ServiceRegistrationDeleteByIDRequest{
-					ID: "this-is-not-the-service-you're-looking-for",
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: "default",
-					},
+					ID:        "this-is-not-the-service-you're-looking-for",
+					Region:    DefaultRegion,
+					Namespace: "default",
 				}
 
 				var serviceRegResp structs.ServiceRegistrationDeleteByIDResponse
@@ -253,11 +243,9 @@ func TestServiceRegistration_DeleteByID(t *testing.T) {
 
 				// Try and delete one of the services that exist.
 				serviceRegReq := &structs.ServiceRegistrationDeleteByIDRequest{
-					ID: services[0].ID,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-					},
+					ID:        services[0].ID,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
 				}
 
 				var serviceRegResp structs.ServiceRegistrationDeleteByIDResponse
@@ -281,12 +269,10 @@ func TestServiceRegistration_DeleteByID(t *testing.T) {
 
 				// Try and delete one of the services that exist.
 				serviceRegReq := &structs.ServiceRegistrationDeleteByIDRequest{
-					ID: services[0].ID,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-						AuthToken: token.SecretID,
-					},
+					ID:        services[0].ID,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
+					AuthToken: token.SecretID,
 				}
 
 				var serviceRegResp structs.ServiceRegistrationDeleteByIDResponse
@@ -311,11 +297,9 @@ func TestServiceRegistration_DeleteByID(t *testing.T) {
 				// Try and delete one of the services that exist but don't set
 				// an auth token.
 				serviceRegReq := &structs.ServiceRegistrationDeleteByIDRequest{
-					ID: services[0].ID,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-					},
+					ID:        services[0].ID,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
 				}
 
 				var serviceRegResp structs.ServiceRegistrationDeleteByIDResponse
@@ -345,12 +329,10 @@ func TestServiceRegistration_DeleteByID(t *testing.T) {
 				// Try and delete one of the services that exist but don't set
 				// an auth token.
 				serviceRegReq := &structs.ServiceRegistrationDeleteByIDRequest{
-					ID: services[0].ID,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-						AuthToken: authToken,
-					},
+					ID:        services[0].ID,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
+					AuthToken: authToken,
 				}
 
 				var serviceRegResp structs.ServiceRegistrationDeleteByIDResponse
@@ -379,12 +361,10 @@ func TestServiceRegistration_DeleteByID(t *testing.T) {
 				// Try and delete one of the services that exist but don't set
 				// an auth token.
 				serviceRegReq := &structs.ServiceRegistrationDeleteByIDRequest{
-					ID: services[0].ID,
-					WriteRequest: structs.WriteRequest{
-						Region:    DefaultRegion,
-						Namespace: services[0].Namespace,
-						AuthToken: authToken,
-					},
+					ID:        services[0].ID,
+					Region:    DefaultRegion,
+					Namespace: services[0].Namespace,
+					AuthToken: authToken,
 				}
 
 				var serviceRegResp structs.ServiceRegistrationDeleteByIDResponse
@@ -429,10 +409,8 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.AllNamespacesSentinel,
-						Region:    DefaultRegion,
-					},
+					Namespace: structs.AllNamespacesSentinel,
+					Region:    DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -474,10 +452,8 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "platform",
-						Region:    DefaultRegion,
-					},
+					Namespace: "platform",
+					Region:    DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -508,10 +484,8 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "platform",
-						Region:    DefaultRegion,
-					},
+					Namespace: "platform",
+					Region:    DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -535,10 +509,8 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.AllNamespacesSentinel,
-						Region:    DefaultRegion,
-					},
+					Namespace: structs.AllNamespacesSentinel,
+					Region:    DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -562,10 +534,8 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "default",
-						Region:    DefaultRegion,
-					},
+					Namespace: "default",
+					Region:    DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -589,11 +559,9 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.AllNamespacesSentinel,
-						Region:    DefaultRegion,
-						AuthToken: token.SecretID,
-					},
+					Namespace: structs.AllNamespacesSentinel,
+					Region:    DefaultRegion,
+					AuthToken: token.SecretID,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -634,11 +602,9 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "default",
-						Region:    DefaultRegion,
-						AuthToken: token.SecretID,
-					},
+					Namespace: "default",
+					Region:    DefaultRegion,
+					AuthToken: token.SecretID,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -676,11 +642,9 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "platform",
-						Region:    DefaultRegion,
-						AuthToken: customToken,
-					},
+					Namespace: "platform",
+					Region:    DefaultRegion,
+					AuthToken: customToken,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -729,11 +693,9 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.AllNamespacesSentinel,
-						Region:    DefaultRegion,
-						AuthToken: customToken,
-					},
+					Namespace: structs.AllNamespacesSentinel,
+					Region:    DefaultRegion,
+					AuthToken: customToken,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -782,11 +744,9 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.AllNamespacesSentinel,
-						Region:    DefaultRegion,
-						AuthToken: customToken,
-					},
+					Namespace: structs.AllNamespacesSentinel,
+					Region:    DefaultRegion,
+					AuthToken: customToken,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -840,11 +800,9 @@ func TestServiceRegistration_List(t *testing.T) {
 				// Test a request while setting the auth token to the node
 				// secret ID.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "platform",
-						Region:    DefaultRegion,
-						AuthToken: node.SecretID,
-					},
+					Namespace: "platform",
+					Region:    DefaultRegion,
+					AuthToken: node.SecretID,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err = msgpackrpc.CallWithCodec(
@@ -914,11 +872,9 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request while setting the auth token to the signed token
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "platform",
-						Region:    DefaultRegion,
-						AuthToken: signedToken,
-					},
+					Namespace: "platform",
+					Region:    DefaultRegion,
+					AuthToken: signedToken,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err := msgpackrpc.CallWithCodec(
@@ -978,10 +934,8 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Lookup the first registration.
 				serviceRegReq := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[0].Namespace,
-						Region:    s.Region(),
-					},
+					Namespace:   services[0].Namespace,
+					Region:      s.Region(),
 				}
 				var serviceRegResp structs.ServiceRegistrationByNameResponse
 				err := msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq, &serviceRegResp)
@@ -993,10 +947,8 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Lookup the second registration.
 				serviceRegReq2 := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[1].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[1].Namespace,
-						Region:    s.Region(),
-					},
+					Namespace:   services[1].Namespace,
+					Region:      s.Region(),
 				}
 				var serviceRegResp2 structs.ServiceRegistrationByNameResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq2, &serviceRegResp2)
@@ -1009,10 +961,8 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// results.
 				serviceRegReq3 := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[1].Namespace,
-						Region:    s.Region(),
-					},
+					Namespace:   services[1].Namespace,
+					Region:      s.Region(),
 				}
 				var serviceRegResp3 structs.ServiceRegistrationByNameResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq3, &serviceRegResp3)
@@ -1042,10 +992,8 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// which should fail.
 				serviceRegReq := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[0].Namespace,
-						Region:    s.Region(),
-					},
+					Namespace:   services[0].Namespace,
+					Region:      s.Region(),
 				}
 				var serviceRegResp structs.ServiceRegistrationByNameResponse
 				err := msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1055,11 +1003,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Lookup the first registration using the management token.
 				serviceRegReq2 := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[0].Namespace,
-						Region:    s.Region(),
-						AuthToken: token.SecretID,
-					},
+					Namespace:   services[0].Namespace,
+					Region:      s.Region(),
+					AuthToken:   token.SecretID,
 				}
 				var serviceRegResp2 structs.ServiceRegistrationByNameResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq2, &serviceRegResp2)
@@ -1073,11 +1019,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 					mock.NamespacePolicy(structs.DefaultNamespace, "read", nil)).SecretID
 				serviceRegReq3 := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[0].Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken1,
-					},
+					Namespace:   services[0].Namespace,
+					Region:      s.Region(),
+					AuthToken:   authToken1,
 				}
 				var serviceRegResp3 structs.ServiceRegistrationByNameResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq3, &serviceRegResp3)
@@ -1088,11 +1032,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Attempting to lookup services in a different namespace should fail.
 				serviceRegReq4 := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[1].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[1].Namespace,
-						Region:    s.Region(),
-						AuthToken: authToken1,
-					},
+					Namespace:   services[1].Namespace,
+					Region:      s.Region(),
+					AuthToken:   authToken1,
 				}
 				var serviceRegResp4 structs.ServiceRegistrationByNameResponse
 				err = msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq4, &serviceRegResp4)
@@ -1131,11 +1073,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Test a request while setting the auth token to the node
 				// secret ID.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					QueryOptions: structs.QueryOptions{
-						Namespace: "platform",
-						Region:    DefaultRegion,
-						AuthToken: node.SecretID,
-					},
+					Namespace: "platform",
+					Region:    DefaultRegion,
+					AuthToken: node.SecretID,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
 				err = msgpackrpc.CallWithCodec(
@@ -1183,11 +1123,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Lookup the first registration.
 				serviceRegReq := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[0].Namespace,
-						Region:    s.Region(),
-						AuthToken: signedToken,
-					},
+					Namespace:   services[0].Namespace,
+					Region:      s.Region(),
+					AuthToken:   signedToken,
 				}
 				var serviceRegResp structs.ServiceRegistrationByNameResponse
 				err := msgpackrpc.CallWithCodec(codec, structs.ServiceRegistrationGetServiceRPCMethod, serviceRegReq, &serviceRegResp)
@@ -1228,11 +1166,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// datacenter "dc2" only.
 				serviceRegReq := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.DefaultNamespace,
-						Region:    DefaultRegion,
-						Filter:    `Datacenter == "dc2"`,
-					},
+					Namespace:   structs.DefaultNamespace,
+					Region:      DefaultRegion,
+					Filter:      `Datacenter == "dc2"`,
 				}
 				var serviceRegResp structs.ServiceRegistrationByNameResponse
 				err := msgpackrpc.CallWithCodec(
@@ -1248,7 +1184,7 @@ func TestServiceRegistration_GetService(t *testing.T) {
 
 					// We have two service registrations, therefore loop twice in
 					// order to check the return array and pagination details.
-					for i := 0; i < 2; i++ {
+					for i := range 2 {
 
 						// The message makes debugging test failures easier as we
 						// are inside a loop.
@@ -1274,11 +1210,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Test the default namespace pagnination.
 				serviceRegReq2 := structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[0].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.DefaultNamespace,
-						Region:    DefaultRegion,
-						PerPage:   1,
-					},
+					Namespace:   structs.DefaultNamespace,
+					Region:      DefaultRegion,
+					PerPage:     1,
 				}
 				var serviceRegResp2 structs.ServiceRegistrationByNameResponse
 				namespaceTestFn(&serviceRegReq2, &serviceRegResp2)
@@ -1286,11 +1220,9 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				// Test the platform namespace pagnination.
 				serviceRegReq3 := structs.ServiceRegistrationByNameRequest{
 					ServiceName: services[1].ServiceName,
-					QueryOptions: structs.QueryOptions{
-						Namespace: services[1].Namespace,
-						Region:    DefaultRegion,
-						PerPage:   1,
-					},
+					Namespace:   services[1].Namespace,
+					Region:      DefaultRegion,
+					PerPage:     1,
 				}
 				var serviceRegResp3 structs.ServiceRegistrationByNameResponse
 				namespaceTestFn(&serviceRegReq3, &serviceRegResp3)
@@ -1359,10 +1291,8 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				serviceRegReq := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: "s1",
 					Choose:      "2|abc123", // select 2 in consistent order
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.DefaultNamespace,
-						Region:    DefaultRegion,
-					},
+					Namespace:   structs.DefaultNamespace,
+					Region:      DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationByNameResponse
 				err := msgpackrpc.CallWithCodec(
@@ -1423,10 +1353,8 @@ func TestServiceRegistration_GetService(t *testing.T) {
 				serviceRegReq := &structs.ServiceRegistrationByNameRequest{
 					ServiceName: "s1",
 					Choose:      "3|abc123", // select 3 in consistent order (though there are only 2 total)
-					QueryOptions: structs.QueryOptions{
-						Namespace: structs.DefaultNamespace,
-						Region:    DefaultRegion,
-					},
+					Namespace:   structs.DefaultNamespace,
+					Region:      DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationByNameResponse
 				err := msgpackrpc.CallWithCodec(

@@ -62,11 +62,9 @@ func TestCSIVolumeEndpoint_Get(t *testing.T) {
 
 	// Create the register request
 	req := &structs.CSIVolumeGetRequest{
-		ID: id0,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: ns,
-		},
+		ID:        id0,
+		Region:    "global",
+		Namespace: ns,
 	}
 
 	var resp structs.CSIVolumeGetResponse
@@ -112,12 +110,10 @@ func TestCSIVolumeEndpoint_Get_ACL(t *testing.T) {
 
 	// Create the register request
 	req := &structs.CSIVolumeGetRequest{
-		ID: id0,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: ns,
-			AuthToken: validToken.SecretID,
-		},
+		ID:        id0,
+		Region:    "global",
+		Namespace: ns,
+		AuthToken: validToken.SecretID,
 	}
 
 	var resp structs.CSIVolumeGetResponse
@@ -253,11 +249,9 @@ func TestCSIVolumeEndpoint_Register(t *testing.T) {
 
 	// Create the register request
 	req1 := &structs.CSIVolumeRegisterRequest{
-		Volumes: vols,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: "",
-		},
+		Volumes:   vols,
+		Region:    "global",
+		Namespace: "",
 	}
 	resp1 := &structs.CSIVolumeRegisterResponse{}
 	err := msgpackrpc.CallWithCodec(codec, "CSIVolume.Register", req1, resp1)
@@ -266,11 +260,9 @@ func TestCSIVolumeEndpoint_Register(t *testing.T) {
 
 	// Get the volume back out
 	req2 := &structs.CSIVolumeGetRequest{
-		ID: id0,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: ns.Name,
-		},
+		ID:        id0,
+		Region:    "global",
+		Namespace: ns.Name,
 	}
 	resp2 := &structs.CSIVolumeGetResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Get", req2, resp2)
@@ -290,10 +282,8 @@ func TestCSIVolumeEndpoint_Register(t *testing.T) {
 	// Deregistration works
 	req3 := &structs.CSIVolumeDeregisterRequest{
 		VolumeIDs: []string{id0},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: ns.Name,
-		},
+		Region:    "global",
+		Namespace: ns.Name,
 	}
 	resp3 := &structs.CSIVolumeDeregisterResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Deregister", req3, resp3)
@@ -340,10 +330,8 @@ func TestCSIVolumeEndpoint_Claim(t *testing.T) {
 		Claim:          structs.CSIVolumeClaimWrite,
 		AccessMode:     structs.CSIVolumeAccessModeMultiNodeSingleWriter,
 		AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:         "global",
+		Namespace:      structs.DefaultNamespace,
 	}
 	claimResp := &structs.CSIVolumeClaimResponse{}
 	err := msgpackrpc.CallWithCodec(codec, "CSIVolume.Claim", claimReq, claimResp)
@@ -383,11 +371,9 @@ func TestCSIVolumeEndpoint_Claim(t *testing.T) {
 
 	// Verify that the volume exists, and is healthy
 	volGetReq := &structs.CSIVolumeGetRequest{
-		ID: id0,
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		ID:        id0,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	volGetResp := &structs.CSIVolumeGetResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Get", volGetReq, volGetResp)
@@ -531,11 +517,9 @@ func TestCSIVolumeEndpoint_ClaimWithController(t *testing.T) {
 		VolumeID:     id0,
 		AllocationID: alloc.ID,
 		Claim:        structs.CSIVolumeClaimWrite,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: ns,
-			AuthToken: accessToken.SecretID,
-		},
+		Region:       "global",
+		Namespace:    ns,
+		AuthToken:    accessToken.SecretID,
 	}
 	claimResp := &structs.CSIVolumeClaimResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Claim", claimReq, claimResp)
@@ -697,13 +681,11 @@ func TestCSIVolumeEndpoint_Unpublish(t *testing.T) {
 			// test: unpublish and check the results
 			claim.State = tc.startingState
 			req := &structs.CSIVolumeUnpublishRequest{
-				VolumeID: volID,
-				Claim:    claim,
-				WriteRequest: structs.WriteRequest{
-					Region:    "global",
-					Namespace: ns,
-					AuthToken: accessToken.SecretID,
-				},
+				VolumeID:  volID,
+				Claim:     claim,
+				Region:    "global",
+				Namespace: ns,
+				AuthToken: accessToken.SecretID,
 			}
 
 			alloc = alloc.Copy()
@@ -759,11 +741,9 @@ func TestCSIVolumeEndpoint_List(t *testing.T) {
 
 	// Empty list results
 	req := &structs.CSIVolumeListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: nsTok.SecretID,
-			Namespace: structs.DefaultNamespace,
-		},
+		Region:    "global",
+		AuthToken: nsTok.SecretID,
+		Namespace: structs.DefaultNamespace,
 	}
 	var resp structs.CSIVolumeListResponse
 	err := msgpackrpc.CallWithCodec(codec, "CSIVolume.List", req, &resp)
@@ -809,12 +789,10 @@ func TestCSIVolumeEndpoint_List(t *testing.T) {
 
 	// Query by PluginID in ns
 	req = &structs.CSIVolumeListRequest{
-		PluginID: "adam",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-			AuthToken: nsTok.SecretID,
-		},
+		PluginID:  "adam",
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
+		AuthToken: nsTok.SecretID,
 	}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.List", req, &resp)
 	require.NoError(t, err)
@@ -876,10 +854,8 @@ func TestCSIVolumeEndpoint_ListAllNamespaces(t *testing.T) {
 
 	// Lookup volumes in all namespaces
 	get := &structs.CSIVolumeListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: "*",
-		},
+		Region:    "global",
+		Namespace: "*",
 	}
 	var resp structs.CSIVolumeListResponse
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.List", get, &resp)
@@ -889,11 +865,9 @@ func TestCSIVolumeEndpoint_ListAllNamespaces(t *testing.T) {
 
 	// Lookup volumes in all namespaces with prefix
 	get = &structs.CSIVolumeListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Prefix:    id0[:4],
-			Namespace: "*",
-		},
+		Region:    "global",
+		Prefix:    id0[:4],
+		Namespace: "*",
 	}
 	var resp2 structs.CSIVolumeListResponse
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.List", get, &resp2)
@@ -1034,15 +1008,13 @@ func TestCSIVolumeEndpoint_List_WildcardNamespaceACL(t *testing.T) {
 				ns = structs.AllNamespacesSentinel
 			}
 			req := &structs.CSIVolumeListRequest{
-				NodeID: tc.nodeID,
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: ns,
-					AuthToken: tc.token,
-					Prefix:    tc.prefix,
-					Filter:    tc.filter,
-					PerPage:   tc.perPage,
-				},
+				NodeID:    tc.nodeID,
+				Region:    "global",
+				Namespace: ns,
+				AuthToken: tc.token,
+				Prefix:    tc.prefix,
+				Filter:    tc.filter,
+				PerPage:   tc.perPage,
 			}
 			must.SliceContainsAll(t, list(t, req), tc.expected)
 		})
@@ -1051,11 +1023,9 @@ func TestCSIVolumeEndpoint_List_WildcardNamespaceACL(t *testing.T) {
 	// A namespace the token has no grant for is still refused outright.
 	t.Run("list-volume hidden namespace denied", func(t *testing.T) {
 		req := &structs.CSIVolumeListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: nsHidden,
-				AuthToken: listVolTok.SecretID,
-			},
+			Region:    "global",
+			Namespace: nsHidden,
+			AuthToken: listVolTok.SecretID,
 		}
 		var resp structs.CSIVolumeListResponse
 		err := msgpackrpc.CallWithCodec(codec, "CSIVolume.List", req, &resp)
@@ -1066,11 +1036,9 @@ func TestCSIVolumeEndpoint_List_WildcardNamespaceACL(t *testing.T) {
 	// list volumes in any existing namespace.
 	t.Run("missing namespace grant keeps index", func(t *testing.T) {
 		req := &structs.CSIVolumeListRequest{
-			QueryOptions: structs.QueryOptions{
-				Region:    "global",
-				Namespace: structs.AllNamespacesSentinel,
-				AuthToken: missingNSTok.SecretID,
-			},
+			Region:    "global",
+			Namespace: structs.AllNamespacesSentinel,
+			AuthToken: missingNSTok.SecretID,
 		}
 		var resp structs.CSIVolumeListResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "CSIVolume.List", req, &resp))
@@ -1245,14 +1213,12 @@ func TestCSIVolumeEndpoint_List_PaginationFiltering(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			req := &structs.CSIVolumeListRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:    "global",
-					Namespace: tc.namespace,
-					Prefix:    tc.prefix,
-					Filter:    tc.filter,
-					PerPage:   tc.pageSize,
-					NextToken: tc.nextToken,
-				},
+				Region:    "global",
+				Namespace: tc.namespace,
+				Prefix:    tc.prefix,
+				Filter:    tc.filter,
+				PerPage:   tc.pageSize,
+				NextToken: tc.nextToken,
 			}
 			var resp structs.CSIVolumeListResponse
 			err := msgpackrpc.CallWithCodec(codec, "CSIVolume.List", req, &resp)
@@ -1300,7 +1266,7 @@ func TestCSIVolumeEndpoint_Create(t *testing.T) {
 		func(c *cconfig.Config) {
 			c.Servers = []string{srv.config.RPCAddr.String()}
 		},
-		map[string]interface{}{"CSI": fake},
+		map[string]any{"CSI": fake},
 	)
 	defer cleanup()
 
@@ -1310,8 +1276,8 @@ func TestCSIVolumeEndpoint_Create(t *testing.T) {
 	}).Node
 
 	req0 := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 	var resp0 structs.NodeUpdateResponse
 	err = client.RPC("Node.Register", req0, &resp0)
@@ -1381,11 +1347,9 @@ func TestCSIVolumeEndpoint_Create(t *testing.T) {
 
 	// Create the create request
 	req1 := &structs.CSIVolumeCreateRequest{
-		Volumes: vols,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: ns,
-		},
+		Volumes:   vols,
+		Region:    "global",
+		Namespace: ns,
 	}
 	resp1 := &structs.CSIVolumeCreateResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Create", req1, resp1)
@@ -1393,10 +1357,8 @@ func TestCSIVolumeEndpoint_Create(t *testing.T) {
 
 	// Get the volume back out
 	req2 := &structs.CSIVolumeGetRequest{
-		ID: volID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		ID:     volID,
+		Region: "global",
 	}
 	resp2 := &structs.CSIVolumeGetResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Get", req2, resp2)
@@ -1440,7 +1402,7 @@ func TestCSIVolumeEndpoint_Delete(t *testing.T) {
 		func(c *cconfig.Config) {
 			c.Servers = []string{srv.config.RPCAddr.String()}
 		},
-		map[string]interface{}{"CSI": fake},
+		map[string]any{"CSI": fake},
 	)
 	defer cleanup()
 
@@ -1450,8 +1412,8 @@ func TestCSIVolumeEndpoint_Delete(t *testing.T) {
 	}).Node
 
 	req0 := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 	var resp0 structs.NodeUpdateResponse
 	err = client.RPC("Node.Register", req0, &resp0)
@@ -1517,10 +1479,8 @@ func TestCSIVolumeEndpoint_Delete(t *testing.T) {
 	// Create an invalid delete request, ensure it doesn't hit the plugin
 	req1 := &structs.CSIVolumeDeleteRequest{
 		VolumeIDs: []string{"bad", volID},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: ns,
-		},
+		Region:    "global",
+		Namespace: ns,
 		Secrets: structs.CSISecrets{
 			"secret-key-1": "secret-val-1",
 		},
@@ -1531,10 +1491,8 @@ func TestCSIVolumeEndpoint_Delete(t *testing.T) {
 
 	// Make sure the valid volume wasn't deleted
 	req2 := &structs.CSIVolumeGetRequest{
-		ID: volID,
-		QueryOptions: structs.QueryOptions{
-			Region: "global",
-		},
+		ID:     volID,
+		Region: "global",
 	}
 	resp2 := &structs.CSIVolumeGetResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.Get", req2, resp2)
@@ -1555,10 +1513,8 @@ func TestCSIVolumeEndpoint_Delete(t *testing.T) {
 	// Create a delete request for a volume without plugin.
 	req3 := &structs.CSIVolumeDeleteRequest{
 		VolumeIDs: []string{noPluginVolID},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: ns,
-		},
+		Region:    "global",
+		Namespace: ns,
 		Secrets: structs.CSISecrets{
 			"secret-key-1": "secret-val-1",
 		},
@@ -1605,7 +1561,7 @@ func TestCSIVolumeEndpoint_ListExternal(t *testing.T) {
 		func(c *cconfig.Config) {
 			c.Servers = []string{srv.config.RPCAddr.String()}
 		},
-		map[string]interface{}{"CSI": fake},
+		map[string]any{"CSI": fake},
 	)
 	defer cleanup()
 
@@ -1615,8 +1571,8 @@ func TestCSIVolumeEndpoint_ListExternal(t *testing.T) {
 	}).Node
 
 	req0 := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 	var resp0 structs.NodeUpdateResponse
 	err = client.RPC("Node.Register", req0, &resp0)
@@ -1659,13 +1615,11 @@ func TestCSIVolumeEndpoint_ListExternal(t *testing.T) {
 	// List external volumes; note that none of these exist in the state store
 
 	req := &structs.CSIVolumeExternalListRequest{
-		PluginID: "minnie",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-			PerPage:   2,
-			NextToken: "page1",
-		},
+		PluginID:  "minnie",
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
+		PerPage:   2,
+		NextToken: "page1",
 	}
 	resp := &structs.CSIVolumeExternalListResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.ListExternal", req, resp)
@@ -1702,13 +1656,13 @@ func TestCSIVolumeEndpoint_CreateSnapshot(t *testing.T) {
 		func(c *cconfig.Config) {
 			c.Servers = []string{srv.config.RPCAddr.String()}
 		},
-		map[string]interface{}{"CSI": fake},
+		map[string]any{"CSI": fake},
 	)
 	defer cleanup()
 
 	req0 := &structs.NodeRegisterRequest{
-		Node:         client.Node(),
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   client.Node(),
+		Region: "global",
 	}
 	var resp0 structs.NodeUpdateResponse
 	err = client.RPC("Node.Register", req0, &resp0)
@@ -1762,10 +1716,8 @@ func TestCSIVolumeEndpoint_CreateSnapshot(t *testing.T) {
 			Secrets:        structs.CSISecrets{"mysecret": "secretvalue"},
 			Parameters:     map[string]string{"myparam": "paramvalue"},
 		}},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: ns,
-		},
+		Region:    "global",
+		Namespace: ns,
 	}
 	resp1 := &structs.CSISnapshotCreateResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.CreateSnapshot", req1, resp1)
@@ -1795,13 +1747,13 @@ func TestCSIVolumeEndpoint_DeleteSnapshot(t *testing.T) {
 		func(c *cconfig.Config) {
 			c.Servers = []string{srv.config.RPCAddr.String()}
 		},
-		map[string]interface{}{"CSI": fake},
+		map[string]any{"CSI": fake},
 	)
 	defer cleanup()
 
 	req0 := &structs.NodeRegisterRequest{
-		Node:         client.Node(),
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   client.Node(),
+		Region: "global",
 	}
 	var resp0 structs.NodeUpdateResponse
 	err = client.RPC("Node.Register", req0, &resp0)
@@ -1847,10 +1799,8 @@ func TestCSIVolumeEndpoint_DeleteSnapshot(t *testing.T) {
 				PluginID: "minnie",
 			},
 		},
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: ns,
-		},
+		Region:    "global",
+		Namespace: ns,
 	}
 
 	resp1 := &structs.CSISnapshotDeleteResponse{}
@@ -1894,13 +1844,13 @@ func TestCSIVolumeEndpoint_ListSnapshots(t *testing.T) {
 		func(c *cconfig.Config) {
 			c.Servers = []string{srv.config.RPCAddr.String()}
 		},
-		map[string]interface{}{"CSI": fake},
+		map[string]any{"CSI": fake},
 	)
 	defer cleanup()
 
 	req0 := &structs.NodeRegisterRequest{
-		Node:         client.Node(),
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   client.Node(),
+		Region: "global",
 	}
 	var resp0 structs.NodeUpdateResponse
 	err = client.RPC("Node.Register", req0, &resp0)
@@ -1938,12 +1888,10 @@ func TestCSIVolumeEndpoint_ListSnapshots(t *testing.T) {
 		Secrets: structs.CSISecrets{
 			"secret-key-1": "secret-val-1",
 		},
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-			PerPage:   2,
-			NextToken: "page1",
-		},
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
+		PerPage:   2,
+		NextToken: "page1",
 	}
 	resp := &structs.CSISnapshotListResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIVolume.ListSnapshots", req, resp)
@@ -2114,11 +2062,9 @@ func TestCSIPluginEndpoint_RegisterViaFingerprint(t *testing.T) {
 	getToken := mock.CreatePolicyAndToken(t, state, 1001, "plugin-read", policy)
 
 	req2 := &structs.CSIPluginGetRequest{
-		ID: "foo",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: getToken.SecretID,
-		},
+		ID:        "foo",
+		Region:    "global",
+		AuthToken: getToken.SecretID,
 	}
 	resp2 := &structs.CSIPluginGetResponse{}
 	err := msgpackrpc.CallWithCodec(codec, "CSIPlugin.Get", req2, resp2)
@@ -2133,10 +2079,8 @@ func TestCSIPluginEndpoint_RegisterViaFingerprint(t *testing.T) {
 
 	// List plugins
 	req3 := &structs.CSIPluginListRequest{
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: getToken.SecretID,
-		},
+		Region:    "global",
+		AuthToken: getToken.SecretID,
 	}
 	resp3 := &structs.CSIPluginListResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIPlugin.List", req3, resp3)
@@ -2180,8 +2124,8 @@ func TestCSIPluginEndpoint_RegisterViaJob(t *testing.T) {
 	}
 
 	req1 := &structs.JobRegisterRequest{
-		Job:          job,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Job:    job,
+		Region: "global",
 	}
 	resp1 := &structs.JobRegisterResponse{}
 	err := msgpackrpc.CallWithCodec(codec, "Job.Register", req1, resp1)
@@ -2189,8 +2133,8 @@ func TestCSIPluginEndpoint_RegisterViaJob(t *testing.T) {
 
 	// Verify that the plugin exists and is unhealthy
 	req2 := &structs.CSIPluginGetRequest{
-		ID:           "foo",
-		QueryOptions: structs.QueryOptions{Region: "global"},
+		ID:     "foo",
+		Region: "global",
 	}
 	resp2 := &structs.CSIPluginGetResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "CSIPlugin.Get", req2, resp2)
@@ -2223,12 +2167,10 @@ func TestCSIPluginEndpoint_RegisterViaJob(t *testing.T) {
 
 	// Job deregistration is necessary to gc the plugin
 	req3 := &structs.JobDeregisterRequest{
-		JobID: job.ID,
-		Purge: true,
-		WriteRequest: structs.WriteRequest{
-			Region:    "global",
-			Namespace: structs.DefaultNamespace,
-		},
+		JobID:     job.ID,
+		Purge:     true,
+		Region:    "global",
+		Namespace: structs.DefaultNamespace,
 	}
 	resp3 := &structs.JobDeregisterResponse{}
 	err = msgpackrpc.CallWithCodec(codec, "Job.Deregister", req3, resp3)
@@ -2263,11 +2205,9 @@ func TestCSIPluginEndpoint_DeleteViaGC(t *testing.T) {
 	getToken := mock.CreatePolicyAndToken(t, state, 1001, "plugin-read", policy)
 
 	reqGet := &structs.CSIPluginGetRequest{
-		ID: "foo",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: getToken.SecretID,
-		},
+		ID:        "foo",
+		Region:    "global",
+		AuthToken: getToken.SecretID,
 	}
 	respGet := &structs.CSIPluginGetResponse{}
 	err := msgpackrpc.CallWithCodec(codec, "CSIPlugin.Get", reqGet, respGet)
@@ -2276,11 +2216,9 @@ func TestCSIPluginEndpoint_DeleteViaGC(t *testing.T) {
 
 	// Delete plugin
 	reqDel := &structs.CSIPluginDeleteRequest{
-		ID: "foo",
-		QueryOptions: structs.QueryOptions{
-			Region:    "global",
-			AuthToken: getToken.SecretID,
-		},
+		ID:        "foo",
+		Region:    "global",
+		AuthToken: getToken.SecretID,
 	}
 	respDel := &structs.CSIPluginDeleteResponse{}
 
@@ -2419,7 +2357,7 @@ func TestCSI_SerializedControllerRPC(t *testing.T) {
 	go testFn("plugin1", 50*time.Millisecond)
 
 	totals := map[string]time.Duration{}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		pair := <-timeCh
 		totals[pair.First] += pair.Second
 	}
@@ -2483,7 +2421,7 @@ func testClientWithCSI(t *testing.T, srv *Server) (c *client.Client, m *MockClie
 				},
 			}
 		},
-		map[string]interface{}{"CSI": m}, // MockClientCSI
+		map[string]any{"CSI": m}, // MockClientCSI
 	)
 	t.Cleanup(func() { test.NoError(t, cleanup()) })
 	testutil.WaitForClient(t, srv.RPC, c.NodeID(), c.Region())
@@ -2502,7 +2440,7 @@ func testClientWithCSI(t *testing.T, srv *Server) (c *client.Client, m *MockClie
 				},
 			},
 		}},
-		WriteRequest: structs.WriteRequest{Region: srv.Region()},
+		Region: srv.Region(),
 	}
 	must.NoError(t, srv.RPC("CSIVolume.Register", req, &structs.CSIVolumeRegisterResponse{}))
 	t.Logf("CSI volume %s registered 👍", volID)

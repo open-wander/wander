@@ -6,6 +6,7 @@ package allocrunner
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/coreos/go-iptables/iptables"
 	hclog "github.com/hashicorp/go-hclog"
@@ -93,10 +94,8 @@ func ensureChain(ipt *iptables.IPTables, table, chain string) error {
 	if err != nil {
 		return fmt.Errorf("failed to list iptables chains: %v", err)
 	}
-	for _, ch := range chains {
-		if ch == chain {
-			return nil
-		}
+	if slices.Contains(chains, chain) {
+		return nil
 	}
 
 	err = ipt.NewChain(table, chain)

@@ -43,11 +43,10 @@ func TestTlsCertCreateCommand_InvalidArgs(t *testing.T) {
 	}
 
 	for name, tc := range cases {
-		tc := tc
 		t.Run(name, func(t *testing.T) {
 			ci.Parallel(t)
 			ui := cli.NewMockUi()
-			cmd := &TLSCertCreateCommand{Meta: Meta{Ui: ui}}
+			cmd := &TLSCertCreateCommand{Ui: ui}
 			require.NotEqual(t, 0, cmd.Run(tc.args))
 			got := ui.ErrorWriter.String()
 			if tc.expectErr == "" {
@@ -67,7 +66,7 @@ func TestTlsCertCreateCommandDefaults_fileCreate(t *testing.T) {
 	defer os.Chdir(previousDirectory)
 
 	ui := cli.NewMockUi()
-	caCmd := &TLSCACreateCommand{Meta: Meta{Ui: ui}}
+	caCmd := &TLSCACreateCommand{Ui: ui}
 
 	// Setup CA keys
 	caCmd.Run([]string{"nomad"})
@@ -142,10 +141,9 @@ func TestTlsCertCreateCommandDefaults_fileCreate(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		require.True(t, t.Run(tc.name, func(t *testing.T) {
 			ui := cli.NewMockUi()
-			cmd := &TLSCertCreateCommand{Meta: Meta{Ui: ui}}
+			cmd := &TLSCertCreateCommand{Ui: ui}
 			require.Equal(t, 0, cmd.Run(tc.args))
 			require.Equal(t, tc.errOut, ui.ErrorWriter.String())
 
@@ -309,7 +307,6 @@ func TestTlsRecordPreparation(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		require.True(t, t.Run(tc.name, func(t *testing.T) {
 			var ipAddresses []net.IP
 			for _, i := range tc.ipAddresses {

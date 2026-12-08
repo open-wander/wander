@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/open-wander/wander/nomad/structs"
 	"go.etcd.io/bbolt"
+	berrors "go.etcd.io/bbolt/errors"
 	"golang.org/x/crypto/blake2b"
 )
 
@@ -102,7 +103,7 @@ func (db *DB) createBucket(btx *bbolt.Tx, name []byte) (*Bucket, error) {
 	// While creating a bucket on a closed db would error, we must recheck
 	// after acquiring the lock to avoid races.
 	if db.isClosed() {
-		return nil, bbolt.ErrDatabaseNotOpen
+		return nil, berrors.ErrDatabaseNotOpen
 	}
 
 	// Always create a new Bucket since CreateBucket above fails if the
@@ -125,7 +126,7 @@ func (db *DB) createBucketIfNotExists(btx *bbolt.Tx, name []byte) (*Bucket, erro
 	// While creating a bucket on a closed db would error, we must recheck
 	// after acquiring the lock to avoid races.
 	if db.isClosed() {
-		return nil, bbolt.ErrDatabaseNotOpen
+		return nil, berrors.ErrDatabaseNotOpen
 	}
 
 	b, ok := db.rootBuckets[string(name)]
@@ -306,7 +307,7 @@ func newBucket(b *bucketMeta, bb *bbolt.Bucket) *Bucket {
 }
 
 // Put into boltdb iff it has changed since the last write.
-func (b *Bucket) Put(key []byte, val interface{}) error {
+func (b *Bucket) Put(key []byte, val any) error {
 	// buffer for writing serialized state to
 	var buf bytes.Buffer
 
@@ -341,7 +342,7 @@ func (b *Bucket) Put(key []byte, val interface{}) error {
 
 // Get value by key from boltdb or return an ErrNotFound error if key not
 // found.
-func (b *Bucket) Get(key []byte, obj interface{}) error {
+func (b *Bucket) Get(key []byte, obj any) error {
 	// Get the raw data from the underlying boltdb
 	data := b.boltBucket.Get(key)
 	if data == nil {
@@ -444,7 +445,7 @@ func (b *Bucket) CreateBucketIfNotExists(name []byte) (*Bucket, error) {
 func (b *Bucket) DeleteBucket(name []byte) error {
 	// Delete the bucket from the underlying boltdb
 	err := b.boltBucket.DeleteBucket(name)
-	if err == bbolt.ErrBucketNotFound {
+	if err == berrors.ErrBucketNotFound {
 		err = nil
 	}
 

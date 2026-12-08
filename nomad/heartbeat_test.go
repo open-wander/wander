@@ -242,8 +242,8 @@ func TestHeartbeat_Server_HeartbeatTTL_Failover(t *testing.T) {
 	// Create the register request
 	node := mock.Node()
 	req := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "global"},
+		Node:   node,
+		Region: "global",
 	}
 
 	// Fetch the response

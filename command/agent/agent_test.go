@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	hclog "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/raft"
 	"github.com/open-wander/wander/ci"
 	cstructs "github.com/open-wander/wander/client/structs"
@@ -282,7 +284,7 @@ func TestAgent_ServerConfig_Limits_Error(t *testing.T) {
 			expectedErr: "rpc_handshake_timeout must be >= 0",
 			limits: config.Limits{
 				RPCHandshakeTimeout:  "-5s",
-				RPCMaxConnsPerClient: pointer.Of(100),
+				RPCMaxConnsPerClient: new(100),
 			},
 		},
 		{
@@ -290,7 +292,7 @@ func TestAgent_ServerConfig_Limits_Error(t *testing.T) {
 			expectedErr: "error parsing rpc_handshake_timeout",
 			limits: config.Limits{
 				RPCHandshakeTimeout:  "s",
-				RPCMaxConnsPerClient: pointer.Of(100),
+				RPCMaxConnsPerClient: new(100),
 			},
 		},
 		{
@@ -298,7 +300,7 @@ func TestAgent_ServerConfig_Limits_Error(t *testing.T) {
 			expectedErr: "error parsing rpc_handshake_timeout",
 			limits: config.Limits{
 				RPCHandshakeTimeout:  "",
-				RPCMaxConnsPerClient: pointer.Of(100),
+				RPCMaxConnsPerClient: new(100),
 			},
 		},
 		{
@@ -306,7 +308,7 @@ func TestAgent_ServerConfig_Limits_Error(t *testing.T) {
 			expectedErr: "rpc_max_conns_per_client must be > 25; found: -100",
 			limits: config.Limits{
 				RPCHandshakeTimeout:  "5s",
-				RPCMaxConnsPerClient: pointer.Of(-100),
+				RPCMaxConnsPerClient: new(-100),
 			},
 		},
 		{
@@ -358,21 +360,21 @@ func TestAgent_ServerConfig_Limits_OK(t *testing.T) {
 			name: "Zeros are valid",
 			limits: config.Limits{
 				RPCHandshakeTimeout:  "0s",
-				RPCMaxConnsPerClient: pointer.Of(0),
+				RPCMaxConnsPerClient: new(0),
 			},
 		},
 		{
 			name: "Low limits are valid",
 			limits: config.Limits{
 				RPCHandshakeTimeout:  "1ms",
-				RPCMaxConnsPerClient: pointer.Of(26),
+				RPCMaxConnsPerClient: new(26),
 			},
 		},
 		{
 			name: "High limits are valid",
 			limits: config.Limits{
 				RPCHandshakeTimeout:  "5h",
-				RPCMaxConnsPerClient: pointer.Of(100000),
+				RPCMaxConnsPerClient: new(100000),
 			},
 		},
 	}
@@ -412,12 +414,12 @@ func TestAgent_ServerConfig_PlanRejectionTracker(t *testing.T) {
 		{
 			name: "valid config",
 			trackerConfig: &PlanRejectionTracker{
-				Enabled:       pointer.Of(true),
+				Enabled:       new(true),
 				NodeThreshold: 123,
 				NodeWindow:    17 * time.Minute,
 			},
 			expectedConfig: &PlanRejectionTracker{
-				Enabled:       pointer.Of(true),
+				Enabled:       new(true),
 				NodeThreshold: 123,
 				NodeWindow:    17 * time.Minute,
 			},
@@ -504,6 +506,31 @@ func TestAgent_ServerConfig_OIDCIssuer(t *testing.T) {
 	}
 }
 
+// TestWarnIgnoredConfig checks the start-up warnings for settings the agent
+// accepts but ignores, with tls_prefer_server_cipher_suites set, unset, and
+// with no tls block. Only the first logs a warning naming the setting.
+func TestWarnIgnoredConfig(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name string
+		tls  *config.TLSConfig
+		warn bool
+	}{
+		{name: "set", tls: &config.TLSConfig{TLSPreferServerCipherSuites: true}, warn: true},
+		{name: "unset", tls: &config.TLSConfig{}},
+		{name: "no tls block"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logger := hclog.New(&hclog.LoggerOptions{Output: &buf, Level: hclog.Warn})
+			warnIgnoredConfig(logger, &Config{TLSConfig: tc.tls})
+			must.Eq(t, tc.warn, strings.Contains(buf.String(), "tls_prefer_server_cipher_suites"))
+		})
+	}
+}
+
 func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 	ci.Parallel(t)
 
@@ -526,7 +553,7 @@ func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 		},
 
 		{
-			multiplier: pointer.Of(0),
+			multiplier: new(0),
 
 			electionTimout:     1 * time.Second,
 			heartbeatTimeout:   1 * time.Second,
@@ -534,7 +561,7 @@ func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 			commitTimeout:      50 * time.Millisecond,
 		},
 		{
-			multiplier: pointer.Of(1),
+			multiplier: new(1),
 
 			electionTimout:     1 * time.Second,
 			heartbeatTimeout:   1 * time.Second,
@@ -542,7 +569,7 @@ func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 			commitTimeout:      50 * time.Millisecond,
 		},
 		{
-			multiplier: pointer.Of(5),
+			multiplier: new(5),
 
 			electionTimout:     5 * time.Second,
 			heartbeatTimeout:   5 * time.Second,
@@ -550,7 +577,7 @@ func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 			commitTimeout:      250 * time.Millisecond,
 		},
 		{
-			multiplier: pointer.Of(6),
+			multiplier: new(6),
 
 			electionTimout:     6 * time.Second,
 			heartbeatTimeout:   6 * time.Second,
@@ -558,7 +585,7 @@ func TestAgent_ServerConfig_RaftMultiplier_Ok(t *testing.T) {
 			commitTimeout:      300 * time.Millisecond,
 		},
 		{
-			multiplier: pointer.Of(10),
+			multiplier: new(10),
 
 			electionTimout:     10 * time.Second,
 			heartbeatTimeout:   10 * time.Second,
@@ -617,18 +644,18 @@ func TestAgent_ServerConfig_RaftTrailingLogs(t *testing.T) {
 	cases := []struct {
 		name   string
 		value  *int
-		expect interface{}
+		expect any
 		isErr  bool
 	}{
 		{
 			name:   "bad",
-			value:  pointer.Of(int(-1)),
+			value:  new(int(-1)),
 			isErr:  true,
 			expect: "raft_trailing_logs must be non-negative",
 		},
 		{
 			name:   "good",
-			value:  pointer.Of(int(10)),
+			value:  new(int(10)),
 			expect: uint64(10),
 		},
 		{
@@ -666,18 +693,18 @@ func TestAgent_ServerConfig_RaftSnapshotThreshold(t *testing.T) {
 	cases := []struct {
 		name   string
 		value  *int
-		expect interface{}
+		expect any
 		isErr  bool
 	}{
 		{
 			name:   "bad",
-			value:  pointer.Of(int(-1)),
+			value:  new(int(-1)),
 			isErr:  true,
 			expect: "raft_snapshot_threshold must be non-negative",
 		},
 		{
 			name:   "good",
-			value:  pointer.Of(int(10)),
+			value:  new(int(10)),
 			expect: uint64(10),
 		},
 		{
@@ -780,7 +807,7 @@ func TestAgent_ClientConfig_discovery(t *testing.T) {
 	// Test the default, and then custom setting of the client service
 	// discovery boolean.
 	require.True(t, c.NomadServiceDiscovery)
-	conf.Client.NomadServiceDiscovery = pointer.Of(false)
+	conf.Client.NomadServiceDiscovery = new(false)
 	c, err = a.clientConfig()
 	require.NoError(t, err)
 	require.False(t, c.NomadServiceDiscovery)
@@ -790,7 +817,7 @@ func TestAgent_ClientConfig_JobMaxSourceSize(t *testing.T) {
 	ci.Parallel(t)
 
 	conf := DevConfig(nil)
-	must.Eq(t, conf.Server.JobMaxSourceSize, pointer.Of("1M"))
+	must.Eq(t, conf.Server.JobMaxSourceSize, new("1M"))
 	must.NoError(t, conf.normalizeAddrs())
 
 	// config conversion ensures value is set
@@ -845,7 +872,7 @@ func TestAgent_HTTPCheck(t *testing.T) {
 				AdvertiseAddrs:  &AdvertiseAddrs{HTTP: "advertise:4646"},
 				normalizedAddrs: &NormalizedAddrs{HTTP: []string{"normalized:4646"}},
 				Consul: &config.ConsulConfig{
-					ChecksUseAdvertise: pointer.Of(false),
+					ChecksUseAdvertise: new(false),
 				},
 				TLSConfig: &config.TLSConfig{EnableHTTP: false},
 			},
@@ -874,7 +901,7 @@ func TestAgent_HTTPCheck(t *testing.T) {
 
 	t.Run("Plain HTTP + ChecksUseAdvertise", func(t *testing.T) {
 		a := agent()
-		a.config.Consul.ChecksUseAdvertise = pointer.Of(true)
+		a.config.Consul.ChecksUseAdvertise = new(true)
 		check := a.agentHTTPCheck(false)
 		if check == nil {
 			t.Fatalf("expected non-nil check")
@@ -1262,9 +1289,9 @@ func TestServer_Reload_VaultConfig(t *testing.T) {
 	ci.Parallel(t)
 
 	agent := NewTestAgent(t, t.Name(), func(c *Config) {
-		c.Server.NumSchedulers = pointer.Of(0)
+		c.Server.NumSchedulers = new(0)
 		c.Vault = &config.VaultConfig{
-			Enabled:   pointer.Of(true),
+			Enabled:   new(true),
 			Token:     "vault-token",
 			Namespace: "vault-namespace",
 			Addr:      "https://vault.consul:8200",
@@ -1274,7 +1301,7 @@ func TestServer_Reload_VaultConfig(t *testing.T) {
 
 	newConfig := agent.GetConfig().Copy()
 	newConfig.Vault = &config.VaultConfig{
-		Enabled:   pointer.Of(true),
+		Enabled:   new(true),
 		Token:     "vault-token",
 		Namespace: "another-namespace",
 		Addr:      "https://vault.consul:8200",
@@ -1624,9 +1651,7 @@ func TestAgent_ProxyRPC_Dev(t *testing.T) {
 	id := agent.client.NodeID()
 	req := &structs.NodeSpecificRequest{
 		NodeID: id,
-		QueryOptions: structs.QueryOptions{
-			Region: agent.server.Region(),
-		},
+		Region: agent.server.Region(),
 	}
 
 	testutil.WaitForResultUntil(time.Second,
@@ -1657,19 +1682,19 @@ func TestAgent_ServerConfig_JobMaxPriority_Ok(t *testing.T) {
 		},
 
 		{
-			maxPriority:    pointer.Of(0),
+			maxPriority:    new(0),
 			jobMaxPriority: 100,
 		},
 		{
-			maxPriority:    pointer.Of(100),
+			maxPriority:    new(100),
 			jobMaxPriority: 100,
 		},
 		{
-			maxPriority:    pointer.Of(200),
+			maxPriority:    new(200),
 			jobMaxPriority: 200,
 		},
 		{
-			maxPriority:    pointer.Of(32766),
+			maxPriority:    new(32766),
 			jobMaxPriority: 32766,
 		},
 	}
@@ -1727,19 +1752,19 @@ func TestAgent_ServerConfig_JobDefaultPriority_Ok(t *testing.T) {
 		},
 
 		{
-			defaultPriority:    pointer.Of(0),
+			defaultPriority:    new(0),
 			jobDefaultPriority: 50,
 		},
 		{
-			defaultPriority:    pointer.Of(50),
+			defaultPriority:    new(50),
 			jobDefaultPriority: 50,
 		},
 		{
-			defaultPriority:    pointer.Of(60),
+			defaultPriority:    new(60),
 			jobDefaultPriority: 60,
 		},
 		{
-			defaultPriority:    pointer.Of(99),
+			defaultPriority:    new(99),
 			jobDefaultPriority: 99,
 		},
 	}

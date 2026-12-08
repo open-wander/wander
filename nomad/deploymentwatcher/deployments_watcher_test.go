@@ -10,7 +10,6 @@ import (
 
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
@@ -330,7 +329,7 @@ func TestWatcher_SetAllocHealth_Unhealthy_Rollback(t *testing.T) {
 			Status:            structs.DeploymentStatusFailed,
 			StatusDescription: structs.DeploymentStatusDescriptionFailedAllocations,
 		},
-		JobVersion: pointer.Of(uint64(0)),
+		JobVersion: new(uint64(0)),
 	}
 	matcher := matchDeploymentAllocHealthRequest(matchConfig)
 	m.On("UpdateDeploymentAllocHealth", mocker.MatchedBy(matcher)).Return(nil)
@@ -440,7 +439,7 @@ func TestWatcher_PromoteDeployment_HealthyCanaries(t *testing.T) {
 	d.TaskGroups[a.TaskGroup].DesiredCanaries = 1
 	d.TaskGroups[a.TaskGroup].PlacedCanaries = []string{a.ID}
 	a.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy: pointer.Of(true),
+		Healthy: new(true),
 	}
 	a.DeploymentID = d.ID
 	require.Nil(m.state.UpsertJob(structs.MsgTypeTestSetup, m.nextIndex(), nil, j), "UpsertJob")
@@ -1081,7 +1080,7 @@ func TestDeploymentWatcher_Watch_NoProgressDeadline(t *testing.T) {
 		DeploymentID:      d.ID,
 		Status:            structs.DeploymentStatusFailed,
 		StatusDescription: structs.DeploymentStatusDescriptionRollback(structs.DeploymentStatusDescriptionFailedAllocations, 0),
-		JobVersion:        pointer.Of(uint64(0)),
+		JobVersion:        new(uint64(0)),
 		Eval:              true,
 	}
 	m2 := matchDeploymentStatusUpdateRequest(c)
@@ -1092,12 +1091,10 @@ func TestDeploymentWatcher_Watch_NoProgressDeadline(t *testing.T) {
 		func(err error) { require.Equal(1, watchersCount(w), "Should have 1 deployment") })
 
 	// Update the allocs health to healthy which should create an evaluation
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		req := &structs.ApplyDeploymentAllocHealthRequest{
-			DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-				DeploymentID:         d.ID,
-				HealthyAllocationIDs: []string{a.ID},
-			},
+			DeploymentID:         d.ID,
+			HealthyAllocationIDs: []string{a.ID},
 		}
 		require.Nil(m.state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, m.nextIndex(), req), "UpsertDeploymentAllocHealth")
 	}
@@ -1122,10 +1119,8 @@ func TestDeploymentWatcher_Watch_NoProgressDeadline(t *testing.T) {
 	// Update the allocs health to unhealthy which should create a job rollback,
 	// status update and eval
 	req2 := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:           d.ID,
-			UnhealthyAllocationIDs: []string{a.ID},
-		},
+		DeploymentID:           d.ID,
+		UnhealthyAllocationIDs: []string{a.ID},
 	}
 	require.Nil(m.state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, m.nextIndex(), req2), "UpsertDeploymentAllocHealth")
 
@@ -1154,7 +1149,7 @@ func TestDeploymentWatcher_Watch_NoProgressDeadline(t *testing.T) {
 		DeploymentID:      d.ID,
 		Status:            structs.DeploymentStatusFailed,
 		StatusDescription: structs.DeploymentStatusDescriptionRollback(structs.DeploymentStatusDescriptionFailedAllocations, 0),
-		JobVersion:        pointer.Of(uint64(2)),
+		JobVersion:        new(uint64(2)),
 		Eval:              true,
 	}
 	m3 := matchDeploymentStatusUpdateRequest(c2)
@@ -1203,7 +1198,7 @@ func TestDeploymentWatcher_Watch_ProgressDeadline(t *testing.T) {
 	// Update the alloc to be unhealthy and require that nothing happens.
 	a2 := a.Copy()
 	a2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy:   pointer.Of(false),
+		Healthy:   new(false),
 		Timestamp: now,
 	}
 	require.Nil(m.state.UpdateAllocsFromClient(structs.MsgTypeTestSetup, 100, []*structs.Allocation{a2}))
@@ -1307,7 +1302,7 @@ func TestDeploymentWatcher_ProgressCutoff(t *testing.T) {
 
 	// Update the first allocation to be healthy
 	a3 := a.Copy()
-	a3.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: pointer.Of(true)}
+	a3.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: new(true)}
 	require.Nil(m.state.UpsertAllocs(structs.MsgTypeTestSetup, m.nextIndex(), []*structs.Allocation{a3}), "UpsertAllocs")
 
 	// Get the updated deployment
@@ -1326,7 +1321,7 @@ func TestDeploymentWatcher_ProgressCutoff(t *testing.T) {
 
 	// Update the second allocation to be healthy
 	a4 := a2.Copy()
-	a4.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: pointer.Of(true)}
+	a4.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: new(true)}
 	require.Nil(m.state.UpsertAllocs(structs.MsgTypeTestSetup, m.nextIndex(), []*structs.Allocation{a4}), "UpsertAllocs")
 
 	// Get the updated deployment
@@ -1387,7 +1382,7 @@ func TestDeploymentWatcher_Watch_ProgressDeadline_Canaries(t *testing.T) {
 	// Update the alloc to be unhealthy and require that nothing happens.
 	a2 := a.Copy()
 	a2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy:   pointer.Of(true),
+		Healthy:   new(true),
 		Timestamp: now,
 	}
 	require.Nil(m.state.UpdateAllocsFromClient(structs.MsgTypeTestSetup, m.nextIndex(), []*structs.Allocation{a2}))
@@ -1460,7 +1455,7 @@ func TestDeploymentWatcher_PromotedCanary_UpdatedAllocs(t *testing.T) {
 	a.ModifyTime = now.UnixNano()
 	a.DeploymentID = d.ID
 	a.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy:   pointer.Of(true),
+		Healthy:   new(true),
 		Timestamp: now,
 	}
 	require.Nil(m.state.UpsertJob(structs.MsgTypeTestSetup, m.nextIndex(), nil, j), "UpsertJob")
@@ -1481,7 +1476,7 @@ func TestDeploymentWatcher_PromotedCanary_UpdatedAllocs(t *testing.T) {
 	a2.CreateTime = now.UnixNano()
 	a2.ModifyTime = now.UnixNano()
 	a2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy:   pointer.Of(true),
+		Healthy:   new(true),
 		Timestamp: now,
 	}
 	d.TaskGroups["web"].RequireProgressBy = time.Now().Add(2 * time.Second)
@@ -1609,7 +1604,7 @@ func TestDeploymentWatcher_ProgressDeadline_LatePromote(t *testing.T) {
 	canary2.ModifyTime = now.UnixNano()
 	canary2.DeploymentStatus = &structs.AllocDeploymentStatus{
 		Canary:    true,
-		Healthy:   pointer.Of(true),
+		Healthy:   new(true),
 		Timestamp: now,
 	}
 
@@ -1628,7 +1623,7 @@ func TestDeploymentWatcher_ProgressDeadline_LatePromote(t *testing.T) {
 	canary1.ModifyTime = now.UnixNano()
 	canary1.DeploymentStatus = &structs.AllocDeploymentStatus{
 		Canary:    true,
-		Healthy:   pointer.Of(true),
+		Healthy:   new(true),
 		Timestamp: now,
 	}
 
@@ -1684,7 +1679,7 @@ func TestDeploymentWatcher_ProgressDeadline_LatePromote(t *testing.T) {
 	alloc1a.ModifyTime = now.UnixNano()
 	alloc1a.DeploymentStatus = &structs.AllocDeploymentStatus{
 		Canary:    false,
-		Healthy:   pointer.Of(true),
+		Healthy:   new(true),
 		Timestamp: now,
 	}
 
@@ -1693,7 +1688,7 @@ func TestDeploymentWatcher_ProgressDeadline_LatePromote(t *testing.T) {
 	alloc1b.ModifyTime = now.UnixNano()
 	alloc1b.DeploymentStatus = &structs.AllocDeploymentStatus{
 		Canary:    false,
-		Healthy:   pointer.Of(true),
+		Healthy:   new(true),
 		Timestamp: now,
 	}
 
@@ -1766,7 +1761,7 @@ func TestDeploymentWatcher_Watch_StartWithoutProgressDeadline(t *testing.T) {
 	// Update the alloc to be unhealthy
 	a2 := a.Copy()
 	a2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy:   pointer.Of(false),
+		Healthy:   new(false),
 		Timestamp: time.Now(),
 	}
 	require.Nil(m.state.UpdateAllocsFromClient(structs.MsgTypeTestSetup, m.nextIndex(), []*structs.Allocation{a2}))
@@ -1830,7 +1825,7 @@ func TestDeploymentWatcher_Watch_FailEarly(t *testing.T) {
 	// Update the alloc to be unhealthy
 	a2 := a.Copy()
 	a2.DeploymentStatus = &structs.AllocDeploymentStatus{
-		Healthy:   pointer.Of(false),
+		Healthy:   new(false),
 		Timestamp: now,
 	}
 	must.Nil(t, m.state.UpdateAllocsFromClient(structs.MsgTypeTestSetup, m.nextIndex(), []*structs.Allocation{a2}))
@@ -1918,12 +1913,10 @@ func TestDeploymentWatcher_RollbackFailed(t *testing.T) {
 		func(err error) { require.Equal(1, watchersCount(w), "Should have 1 deployment") })
 
 	// Update the allocs health to healthy which should create an evaluation
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		req := &structs.ApplyDeploymentAllocHealthRequest{
-			DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-				DeploymentID:         d.ID,
-				HealthyAllocationIDs: []string{a.ID},
-			},
+			DeploymentID:         d.ID,
+			HealthyAllocationIDs: []string{a.ID},
 		}
 		require.Nil(m.state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, m.nextIndex(), req), "UpsertDeploymentAllocHealth")
 	}
@@ -1948,10 +1941,8 @@ func TestDeploymentWatcher_RollbackFailed(t *testing.T) {
 	// Update the allocs health to unhealthy which will cause attempting a rollback,
 	// fail in that step, do status update and eval
 	req2 := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:           d.ID,
-			UnhealthyAllocationIDs: []string{a.ID},
-		},
+		DeploymentID:           d.ID,
+		UnhealthyAllocationIDs: []string{a.ID},
 	}
 	require.Nil(m.state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, m.nextIndex(), req2), "UpsertDeploymentAllocHealth")
 
@@ -2029,18 +2020,14 @@ func TestWatcher_BatchAllocUpdates(t *testing.T) {
 
 	// Update the allocs health to healthy which should create an evaluation
 	req := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:         d1.ID,
-			HealthyAllocationIDs: []string{a1.ID},
-		},
+		DeploymentID:         d1.ID,
+		HealthyAllocationIDs: []string{a1.ID},
 	}
 	require.Nil(m.state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, m.nextIndex(), req), "UpsertDeploymentAllocHealth")
 
 	req2 := &structs.ApplyDeploymentAllocHealthRequest{
-		DeploymentAllocHealthRequest: structs.DeploymentAllocHealthRequest{
-			DeploymentID:         d2.ID,
-			HealthyAllocationIDs: []string{a2.ID},
-		},
+		DeploymentID:         d2.ID,
+		HealthyAllocationIDs: []string{a2.ID},
 	}
 	require.Nil(m.state.UpdateDeploymentAllocHealth(structs.MsgTypeTestSetup, m.nextIndex(), req2), "UpsertDeploymentAllocHealth")
 

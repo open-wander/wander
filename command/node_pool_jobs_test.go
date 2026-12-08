@@ -15,7 +15,6 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper"
-	"github.com/open-wander/wander/helper/pointer"
 )
 
 func TestNodePoolJobsListCommand_Run(t *testing.T) {
@@ -40,8 +39,8 @@ func TestNodePoolJobsListCommand_Run(t *testing.T) {
 	// Register some jobs
 	registerJob := func(np, ns, id string) {
 		job := testJob(id)
-		job.Namespace = pointer.Of(ns)
-		job.NodePool = pointer.Of(np)
+		job.Namespace = new(ns)
+		job.NodePool = new(np)
 		_, _, err := client.Jobs().Register(job, nil)
 		must.NoError(t, err)
 	}
@@ -112,7 +111,7 @@ func TestNodePoolJobsListCommand_Run(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			// Initialize UI and command.
 			ui := cli.NewMockUi()
-			cmd := &NodePoolJobsCommand{Meta: Meta{Ui: ui}}
+			cmd := &NodePoolJobsCommand{Ui: ui}
 
 			// Run command, always in JSON so we can easily parse results
 			args := []string{"-address", url, "-json"}

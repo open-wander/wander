@@ -112,15 +112,12 @@ jobs:
       - name: Build dependencies
         run: make deps
 
-      - name: Install templ
-        run: go install github.com/a-h/templ/cmd/templ@v0.3.977
-
       - name: Generate UI assets
         run: |
           cd ui
           npm ci
           make install-tailwind build-css
-          templ generate
+          go tool templ generate
 
       - name: Build
         env:
@@ -190,11 +187,10 @@ jobs:
 
       - name: Generate UI assets
         run: |
-          make templ-deps
           cd ui
           npm ci
           make install-tailwind build-css
-          templ generate
+          go tool templ generate
 
       - name: Set gcc
         run: |
@@ -315,15 +311,12 @@ jobs:
       - name: Build dependencies
         run: make deps
 
-      - name: Install templ
-        run: go install github.com/a-h/templ/cmd/templ@v0.3.977
-
       - name: Generate UI assets
         run: |
           cd ui
           npm ci
           make install-tailwind build-css
-          templ generate
+          go tool templ generate
 
       - name: Build
         env:

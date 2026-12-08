@@ -234,13 +234,11 @@ func (vw *volumeWatcher) collectPastClaims(vol *structs.CSIVolume) *structs.CSIV
 func (vw *volumeWatcher) unpublish(vol *structs.CSIVolume, claim *structs.CSIVolumeClaim) error {
 	vw.logger.Trace("unpublishing volume", "alloc", claim.AllocationID)
 	req := &structs.CSIVolumeUnpublishRequest{
-		VolumeID: vol.ID,
-		Claim:    claim,
-		WriteRequest: structs.WriteRequest{
-			Namespace: vol.Namespace,
-			Region:    vw.state.Config().Region,
-			AuthToken: vw.leaderAcl,
-		},
+		VolumeID:  vol.ID,
+		Claim:     claim,
+		Namespace: vol.Namespace,
+		Region:    vw.state.Config().Region,
+		AuthToken: vw.leaderAcl,
 	}
 	err := vw.rpc.Unpublish(req, &structs.CSIVolumeUnpublishResponse{})
 	if err != nil {

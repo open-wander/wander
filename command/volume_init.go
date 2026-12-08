@@ -4,7 +4,9 @@
 package command
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 
@@ -106,11 +108,11 @@ func (c *VolumeInitCommand) Run(args []string) int {
 
 	// Check if the file already exists
 	_, err := os.Stat(fileName)
-	if err != nil && !os.IsNotExist(err) {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		c.Ui.Error(fmt.Sprintf("Failed to stat %q: %v", fileName, err))
 		return 1
 	}
-	if !os.IsNotExist(err) {
+	if !errors.Is(err, fs.ErrNotExist) {
 		c.Ui.Error(fmt.Sprintf("Volume specification %q already exists", fileName))
 		return 1
 	}

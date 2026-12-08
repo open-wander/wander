@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/shoenig/test/must"
 )
 
@@ -51,7 +50,7 @@ func TestSchedulerConfiguration_WithNodePool(t *testing.T) {
 			},
 			pool: &NodePool{
 				SchedulerConfiguration: &NodePoolSchedulerConfiguration{
-					MemoryOversubscriptionEnabled: pointer.Of(true),
+					MemoryOversubscriptionEnabled: new(true),
 				},
 			},
 			expected: &SchedulerConfiguration{

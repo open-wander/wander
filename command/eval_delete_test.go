@@ -29,10 +29,8 @@ func TestEvalDeleteCommand_Run(t *testing.T) {
 				// Create the UI and command.
 				ui := cli.NewMockUi()
 				cmd := &EvalDeleteCommand{
-					Meta: Meta{
-						Ui:          ui,
-						flagAddress: url,
-					},
+					Ui:          ui,
+					flagAddress: url,
 				}
 
 				// Test basic command input validation.
@@ -74,10 +72,8 @@ func TestEvalDeleteCommand_Run(t *testing.T) {
 				// Create the UI and command.
 				ui := cli.NewMockUi()
 				cmd := &EvalDeleteCommand{
-					Meta: Meta{
-						Ui:          ui,
-						flagAddress: url,
-					},
+					Ui:          ui,
+					flagAddress: url,
 				}
 
 				// Paused the eval broker.
@@ -95,7 +91,7 @@ func TestEvalDeleteCommand_Run(t *testing.T) {
 				testJob := testJob("eval-delete")
 
 				evalIDs := make([]string, 3)
-				for i := 0; i < 3; i++ {
+				for i := range 3 {
 					regResp, _, err := client.Jobs().Register(testJob, nil)
 					require.NoError(t, err)
 					require.NotNil(t, regResp)

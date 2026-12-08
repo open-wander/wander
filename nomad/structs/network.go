@@ -5,12 +5,11 @@ package structs
 
 import (
 	"fmt"
+	"maps"
 	"math/rand"
 	"net"
+	"slices"
 	"sync"
-
-	"golang.org/x/exp/maps"
-	"golang.org/x/exp/slices"
 )
 
 const (
@@ -721,7 +720,7 @@ func getDynamicPortsPrecise(nodeUsed Bitmap, portsInOffer []int, minDynamicPort,
 	}
 
 	numAvailable := len(availablePorts)
-	for i := 0; i < numDyn; i++ {
+	for i := range numDyn {
 		j := rand.Intn(numAvailable) // #nosec G404 -- dynamic port choice; a port number is not a secret
 		availablePorts[i], availablePorts[j] = availablePorts[j], availablePorts[i]
 	}
@@ -741,7 +740,7 @@ func getDynamicPortsStochastic(nodeUsed Bitmap, portsInOffer []int, minDynamicPo
 		reserved = append(reserved, port.Value)
 	}
 
-	for i := 0; i < count; i++ {
+	for range count {
 		attempts := 0
 	PICK:
 		attempts++
@@ -777,12 +776,7 @@ func getDynamicPortsStochastic(nodeUsed Bitmap, portsInOffer []int, minDynamicPo
 
 // IntContains scans an integer slice for a value
 func isPortReserved(haystack []int, needle int) bool {
-	for _, item := range haystack {
-		if item == needle {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(haystack, needle)
 }
 
 // AllocatedPortsToNetworkResouce is a COMPAT(1.0) remove when NetworkResource

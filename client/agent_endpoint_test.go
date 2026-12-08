@@ -156,12 +156,10 @@ func TestMonitor_Monitor_ACL(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			req := &cstructs.MonitorRequest{
-				LogLevel: "unknown",
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: tc.Token,
-				},
+				LogLevel:  "unknown",
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: tc.Token,
 			}
 
 			handler, err := c.StreamingRpcHandler("Agent.Monitor")
@@ -342,12 +340,10 @@ func TestAgentProfile_ACL(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			req := &structs.AgentPprofRequest{
-				ReqType: pprof.CmdReq,
-				QueryOptions: structs.QueryOptions{
-					Namespace: structs.DefaultNamespace,
-					Region:    "global",
-					AuthToken: tc.Token,
-				},
+				ReqType:   pprof.CmdReq,
+				Namespace: structs.DefaultNamespace,
+				Region:    "global",
+				AuthToken: tc.Token,
 			}
 
 			reply := &structs.AgentPprofResponse{}
@@ -430,9 +426,7 @@ func TestAgentHost_ACL(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
 			req := structs.HostDataRequest{
-				QueryOptions: structs.QueryOptions{
-					AuthToken: tc.Token,
-				},
+				AuthToken: tc.Token,
 			}
 			var resp structs.HostDataResponse
 

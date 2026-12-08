@@ -14,7 +14,6 @@ import (
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
@@ -185,7 +184,7 @@ func TestMeta_JobByPrefix(t *testing.T) {
 	}
 	for _, j := range jobs {
 		job := testJob(j.id)
-		job.Namespace = pointer.Of(j.namespace)
+		job.Namespace = new(j.namespace)
 
 		_, err := client.Namespaces().Register(&api.Namespace{Name: j.namespace}, nil)
 		must.NoError(t, err)

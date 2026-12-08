@@ -48,9 +48,12 @@ and [docs/plans/license-safe-parity-method.md](docs/plans/license-safe-parity-me
 - Lint: `go vet ./...` and `ci/gosec.sh` (gosec over the whole repository; HIGH
   and MEDIUM findings fail CI).
 - Generated code: after changing types in `nomad/structs`, run
-  `make generate-structs`. After changing `.templ` files, run templ at the
-  version pinned in `go.mod`:
-  `go run github.com/a-h/templ/cmd/templ@$(go list -m -f '{{.Version}}' github.com/a-h/templ) generate -path ui`.
+  `make generate-structs`. After changing `.templ` files, run
+  `go tool templ generate -path ui`. `make all-tools` runs every generator and
+  then every lint and sync check.
+- Development tools are pinned with `tool` directives: templ in `go.mod`, the
+  rest in the modules under `tools/`. Make targets run them with `go tool`;
+  nothing needs installing.
 - Integration tests: `make integration-test` (needs Docker).
 
 ## Rules for changes

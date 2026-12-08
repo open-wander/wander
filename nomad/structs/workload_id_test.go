@@ -360,7 +360,7 @@ func TestAllocation_ToWorkloadIdentityClaims_UniqueJTI(t *testing.T) {
 	wi := &WorkloadIdentity{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour}
 
 	seen := make(map[string]struct{}, 10000)
-	for i := 0; i < 10000; i++ {
+	for range 10000 {
 		seen[alloc.ToWorkloadIdentityClaims(job, "t", wi, "").ID] = struct{}{}
 	}
 	must.MapLen(t, 10000, seen)

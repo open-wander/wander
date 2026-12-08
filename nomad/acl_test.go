@@ -12,7 +12,6 @@ import (
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/ci"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
@@ -77,7 +76,7 @@ func TestAuthenticate_mTLS(t *testing.T) {
 	must.NoError(t, msgpackrpc.CallWithCodec(codec,
 		"ACL.Bootstrap", &structs.ACLTokenBootstrapRequest{
 			BootstrapSecret: rootToken,
-			WriteRequest:    structs.WriteRequest{Region: "regionFoo"},
+			Region:          "regionFoo",
 		}, &bootstrapResp))
 	must.NotNil(t, bootstrapResp)
 	must.Len(t, 1, bootstrapResp.Tokens)
@@ -99,8 +98,8 @@ func TestAuthenticate_mTLS(t *testing.T) {
 
 	node := mock.Node()
 	nodeRegisterReq := &structs.NodeRegisterRequest{
-		Node:         node,
-		WriteRequest: structs.WriteRequest{Region: "regionFoo"},
+		Node:   node,
+		Region: "regionFoo",
 	}
 	var nodeRegisterResp structs.NodeUpdateResponse
 
@@ -142,10 +141,8 @@ func TestAuthenticate_mTLS(t *testing.T) {
 	alloc2.SignedIdentities = map[string]string{"web": claims2Token}
 
 	planReq := &structs.ApplyPlanResultsRequest{
-		AllocUpdateRequest: structs.AllocUpdateRequest{
-			Alloc: []*structs.Allocation{alloc1, alloc2},
-			Job:   job,
-		},
+		Alloc: []*structs.Allocation{alloc1, alloc2},
+		Job:   job,
 	}
 	_, _, err = leader.raftApply(structs.ApplyPlanResultsRequestType, planReq)
 	must.NoError(t, err)
@@ -263,11 +260,9 @@ func TestAuthenticate_mTLS(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 
 			req := &structs.GenericRequest{
-				QueryOptions: structs.QueryOptions{
-					Region:     "regionFoo",
-					AllowStale: tc.stale,
-					AuthToken:  tc.testToken,
-				},
+				Region:     "regionFoo",
+				AllowStale: tc.stale,
+				AuthToken:  tc.testToken,
 			}
 			var resp structs.ACLWhoAmIResponse
 			var err error
@@ -421,7 +416,7 @@ func TestResolveACLToken(t *testing.T) {
 				// Create a mock token with an expiration time long in the
 				// past, and upsert.
 				token := mock.ACLToken()
-				token.ExpirationTime = pointer.Of(time.Date(
+				token.ExpirationTime = new(time.Date(
 					1970, time.January, 1, 0, 0, 0, 0, time.UTC))
 
 				err := testServer.State().UpsertACLTokens(
@@ -695,7 +690,7 @@ func TestResolveSecretToken(t *testing.T) {
 				// Create a mock token with an expiration time long in the
 				// past, and upsert.
 				token := mock.ACLToken()
-				token.ExpirationTime = pointer.Of(time.Date(
+				token.ExpirationTime = new(time.Date(
 					1970, time.January, 1, 0, 0, 0, 0, time.UTC))
 
 				err := testServer.State().UpsertACLTokens(

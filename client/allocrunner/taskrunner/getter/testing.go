@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	cconfig "github.com/open-wander/wander/client/config"
-	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	sconfig "github.com/open-wander/wander/nomad/structs/config"
 	"github.com/shoenig/test/must"
@@ -19,8 +18,8 @@ import (
 // artifact config. It is good enough for tests so no mock implementation exists.
 func TestSandbox(t *testing.T) *Sandbox {
 	defaultConfig := sconfig.DefaultArtifactConfig()
-	defaultConfig.DecompressionSizeLimit = pointer.Of("1MB")
-	defaultConfig.DecompressionFileCountLimit = pointer.Of(10)
+	defaultConfig.DecompressionSizeLimit = new("1MB")
+	defaultConfig.DecompressionFileCountLimit = new(10)
 	ac, err := cconfig.ArtifactConfigFromAgent(defaultConfig)
 	must.NoError(t, err)
 	return New(ac, testlog.HCLogger(t))

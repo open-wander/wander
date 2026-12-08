@@ -4,6 +4,7 @@
 package consul
 
 import (
+	"maps"
 	"sync"
 
 	"github.com/open-wander/wander/helper/uuid"
@@ -77,9 +78,7 @@ func (mtc *MockServiceIdentitiesClient) DeriveTokenErrors() map[string]map[strin
 
 	m := make(map[string]map[string]error)
 	for aID, tasks := range mtc.deriveTokenErrors {
-		for task, err := range tasks {
-			m[aID][task] = err
-		}
+		maps.Copy(m[aID], tasks)
 	}
 	return m
 }

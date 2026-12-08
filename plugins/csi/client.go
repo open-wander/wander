@@ -6,15 +6,16 @@ package csi
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"net"
 	"os"
+	"slices"
 	"time"
 
 	csipbv1 "github.com/container-storage-interface/spec/lib/go/csi"
 	"github.com/hashicorp/go-hclog"
 	multierror "github.com/hashicorp/go-multierror"
-	"golang.org/x/exp/maps"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -609,11 +610,8 @@ NEXT_CAP:
 
 		for _, expectedFlag := range expectedMount.MountFlags {
 			var ok bool
-			for _, flag := range capMount.MountFlags {
-				if expectedFlag == flag {
-					ok = true
-					break
-				}
+			if slices.Contains(capMount.MountFlags, expectedFlag) {
+				ok = true
 			}
 			if !ok {
 				// mount flags can contain sensitive data, so we can't log details

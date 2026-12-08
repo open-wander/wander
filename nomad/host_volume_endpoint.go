@@ -120,7 +120,7 @@ func (v *HostVolume) List(args *structs.HostVolumeListRequest, reply *structs.Ho
 			// cannot read.
 			filters := []paginator.Filter{
 				paginator.NamespaceFilter{AllowableNamespaces: allowable},
-				paginator.GenericFilter{Allow: func(raw interface{}) (bool, error) {
+				paginator.GenericFilter{Allow: func(raw any) (bool, error) {
 					vol := raw.(*structs.DynamicHostVolume)
 					if wildcard && prefix != "" && !strings.HasPrefix(vol.ID, prefix) {
 						return false, nil
@@ -137,7 +137,7 @@ func (v *HostVolume) List(args *structs.HostVolumeListRequest, reply *structs.Ho
 
 			stubs := []*structs.DynamicHostVolumeStub{}
 			pager, err := paginator.NewPaginator(iter, tokenizer, filters, args.QueryOptions,
-				func(raw interface{}) error {
+				func(raw any) error {
 					stubs = append(stubs, raw.(*structs.DynamicHostVolume).Stub())
 					return nil
 				})

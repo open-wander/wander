@@ -25,7 +25,7 @@ func TestVarGetCommand_Fails(t *testing.T) {
 	t.Run("bad_args", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarGetCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarGetCommand{Ui: ui}
 		code := cmd.Run([]string{"some", "bad", "args"})
 		out := ui.ErrorWriter.String()
 		require.Equal(t, 1, code, "expected exit code 1, got: %d")
@@ -34,7 +34,7 @@ func TestVarGetCommand_Fails(t *testing.T) {
 	t.Run("bad_address", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarGetCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarGetCommand{Ui: ui}
 		code := cmd.Run([]string{"-address=nope", "foo"})
 		out := ui.ErrorWriter.String()
 		require.Equal(t, 1, code, "expected exit code 1, got: %d")
@@ -44,7 +44,7 @@ func TestVarGetCommand_Fails(t *testing.T) {
 	t.Run("missing_template", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarGetCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarGetCommand{Ui: ui}
 		code := cmd.Run([]string{`-out=go-template`, "foo"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -54,7 +54,7 @@ func TestVarGetCommand_Fails(t *testing.T) {
 	t.Run("unexpected_template", func(t *testing.T) {
 		ci.Parallel(t)
 		ui := cli.NewMockUi()
-		cmd := &VarGetCommand{Meta: Meta{Ui: ui}}
+		cmd := &VarGetCommand{Ui: ui}
 		code := cmd.Run([]string{`-out=json`, `-template="bad"`, "foo"})
 		out := strings.TrimSpace(ui.ErrorWriter.String())
 		require.Equal(t, 1, code, "expected exit code 1, got: %d", code)
@@ -125,7 +125,7 @@ func TestVarGetCommand(t *testing.T) {
 
 			// Build and run the command
 			ui := cli.NewMockUi()
-			cmd := &VarGetCommand{Meta: Meta{Ui: ui}}
+			cmd := &VarGetCommand{Ui: ui}
 			args := []string{
 				"-address=" + url,
 				"-namespace=" + testNS,
@@ -167,7 +167,7 @@ func TestVarGetCommand(t *testing.T) {
 		ci.Parallel(t)
 
 		ui := cli.NewMockUi()
-		cmd := &VarGetCommand{Meta: Meta{Ui: ui, flagAddress: url}}
+		cmd := &VarGetCommand{Ui: ui, flagAddress: url}
 
 		// Create a var
 		testNS := strings.Map(validNS, t.Name())

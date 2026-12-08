@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //go:build !ent
-// +build !ent
 
 package nomad
 
@@ -18,12 +17,12 @@ func (s *Server) autopilotPromoter() autopilot.Promoter {
 
 // autopilotServerExt returns the autopilot-enterprise.Server extensions needed
 // for ENT feature support, but this is the empty OSS implementation.
-func (s *Server) autopilotServerExt(_ *serverParts) interface{} {
+func (s *Server) autopilotServerExt(_ *serverParts) any {
 	return nil
 }
 
 // autopilotConfigExt returns the autopilot-enterprise.Config extensions needed
 // for ENT feature support, but this is the empty OSS implementation.
-func autopilotConfigExt(_ *structs.AutopilotConfig) interface{} {
+func autopilotConfigExt(_ *structs.AutopilotConfig) any {
 	return nil
 }

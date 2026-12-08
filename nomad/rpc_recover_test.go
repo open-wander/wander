@@ -47,11 +47,10 @@ func TestRPC_MalformedKeyIDHeader(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 	codec := rpcClient(t, s1)
 
-	req := &structs.JobListRequest{QueryOptions: structs.QueryOptions{
+	req := &structs.JobListRequest{
 		Region:    "global",
 		Namespace: structs.DefaultNamespace,
-		AuthToken: unsignedToken(`{"alg":"EdDSA","kid":1}`),
-	}}
+		AuthToken: unsignedToken(`{"alg":"EdDSA","kid":1}`)}
 	var resp structs.JobListResponse
 	err := msgpackrpc.CallWithCodec(codec, "Job.List", req, &resp)
 	must.Error(t, err)

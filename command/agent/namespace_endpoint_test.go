@@ -22,8 +22,8 @@ func TestHTTP_NamespaceList(t *testing.T) {
 		ns2 := mock.Namespace()
 		ns3 := mock.Namespace()
 		args := structs.NamespaceUpsertRequest{
-			Namespaces:   []*structs.Namespace{ns1, ns2, ns3},
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Namespaces: []*structs.Namespace{ns1, ns2, ns3},
+			Region:     "global",
 		}
 		var resp structs.GenericResponse
 		assert.Nil(s.Agent.RPC("Namespace.UpsertNamespaces", &args, &resp))
@@ -38,9 +38,9 @@ func TestHTTP_NamespaceList(t *testing.T) {
 		assert.Nil(err)
 
 		// Check for the index
-		assert.NotZero(respW.HeaderMap.Get("X-Nomad-Index"))
-		assert.Equal("true", respW.HeaderMap.Get("X-Nomad-KnownLeader"))
-		assert.NotZero(respW.HeaderMap.Get("X-Nomad-LastContact"))
+		assert.NotZero(respW.Header().Get("X-Nomad-Index"))
+		assert.Equal("true", respW.Header().Get("X-Nomad-KnownLeader"))
+		assert.NotZero(respW.Header().Get("X-Nomad-LastContact"))
 
 		// Check the output (the 3 we register + default)
 		assert.Len(obj.([]*structs.Namespace), 4)
@@ -53,8 +53,8 @@ func TestHTTP_NamespaceQuery(t *testing.T) {
 	httpTest(t, nil, func(s *TestAgent) {
 		ns1 := mock.Namespace()
 		args := structs.NamespaceUpsertRequest{
-			Namespaces:   []*structs.Namespace{ns1},
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Namespaces: []*structs.Namespace{ns1},
+			Region:     "global",
 		}
 		var resp structs.GenericResponse
 		assert.Nil(s.Agent.RPC("Namespace.UpsertNamespaces", &args, &resp))
@@ -69,9 +69,9 @@ func TestHTTP_NamespaceQuery(t *testing.T) {
 		assert.Nil(err)
 
 		// Check for the index
-		assert.NotZero(respW.HeaderMap.Get("X-Nomad-Index"))
-		assert.Equal("true", respW.HeaderMap.Get("X-Nomad-KnownLeader"))
-		assert.NotZero(respW.HeaderMap.Get("X-Nomad-LastContact"))
+		assert.NotZero(respW.Header().Get("X-Nomad-Index"))
+		assert.Equal("true", respW.Header().Get("X-Nomad-KnownLeader"))
+		assert.NotZero(respW.Header().Get("X-Nomad-LastContact"))
 
 		// Check the output
 		assert.Equal(ns1.Name, obj.(*structs.Namespace).Name)
@@ -95,7 +95,7 @@ func TestHTTP_NamespaceCreate(t *testing.T) {
 		assert.Nil(obj)
 
 		// Check for the index
-		assert.NotZero(respW.HeaderMap.Get("X-Nomad-Index"))
+		assert.NotZero(respW.Header().Get("X-Nomad-Index"))
 
 		// Check policy was created
 		state := s.Agent.server.State()
@@ -126,7 +126,7 @@ func TestHTTP_NamespaceUpdate(t *testing.T) {
 		assert.Nil(obj)
 
 		// Check for the index
-		assert.NotZero(respW.HeaderMap.Get("X-Nomad-Index"))
+		assert.NotZero(respW.Header().Get("X-Nomad-Index"))
 
 		// Check policy was created
 		state := s.Agent.server.State()
@@ -146,8 +146,8 @@ func TestHTTP_NamespaceDelete(t *testing.T) {
 	httpTest(t, nil, func(s *TestAgent) {
 		ns1 := mock.Namespace()
 		args := structs.NamespaceUpsertRequest{
-			Namespaces:   []*structs.Namespace{ns1},
-			WriteRequest: structs.WriteRequest{Region: "global"},
+			Namespaces: []*structs.Namespace{ns1},
+			Region:     "global",
 		}
 		var resp structs.GenericResponse
 		assert.Nil(s.Agent.RPC("Namespace.UpsertNamespaces", &args, &resp))
@@ -163,7 +163,7 @@ func TestHTTP_NamespaceDelete(t *testing.T) {
 		assert.Nil(obj)
 
 		// Check for the index
-		assert.NotZero(respW.HeaderMap.Get("X-Nomad-Index"))
+		assert.NotZero(respW.Header().Get("X-Nomad-Index"))
 
 		// Check policy was created
 		state := s.Agent.server.State()

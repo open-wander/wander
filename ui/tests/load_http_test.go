@@ -29,7 +29,7 @@ func mockJobsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	io.WriteString(w, `<!DOCTYPE html><html><body><h1>Jobs</h1><table>`)
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		io.WriteString(w, `<tr><td>job-`)
 		io.WriteString(w, string(rune('0'+i%10)))
 		io.WriteString(w, `</td></tr>`)
@@ -47,7 +47,7 @@ func mockAllocationsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	io.WriteString(w, `<!DOCTYPE html><html><body><h1>Allocations</h1><table>`)
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		io.WriteString(w, `<tr><td>alloc-`)
 		io.WriteString(w, string(rune('0'+i%10)))
 		io.WriteString(w, `</td></tr>`)
