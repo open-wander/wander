@@ -83,7 +83,7 @@ func (j *Job) admissionControllers(job *structs.Job) (out *structs.Job, warnings
 		return nil, nil, err
 	}
 
-	validateWarnings, err := j.admissionValidators(job)
+	validateWarnings, err := j.admissionValidators(out)
 	if err != nil {
 		return nil, nil, err
 	}

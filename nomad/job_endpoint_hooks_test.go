@@ -4,9 +4,12 @@
 package nomad
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/open-wander/wander/ci"
+	"github.com/open-wander/wander/helper/testlog"
+	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
@@ -805,4 +808,72 @@ func TestJob_submissionController(t *testing.T) {
 		must.ErrorContains(t, err, "job source size of 33 B exceeds maximum of 1 B and will be discarded")
 		must.Nil(t, args.Submission)
 	})
+}
+
+// copyingMutator sets a meta key on a copy of the job and returns the copy,
+// as a controller that decodes its reply into a new job would.
+type copyingMutator struct{}
+
+func (copyingMutator) Name() string { return "copying-mutator" }
+
+func (copyingMutator) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+	out := job.Copy()
+	if out.Meta == nil {
+		out.Meta = map[string]string{}
+	}
+	out.Meta["mutated"] = "true"
+	return out, nil, nil
+}
+
+// inPlaceMutator sets the same meta key on the job it is given.
+type inPlaceMutator struct{}
+
+func (inPlaceMutator) Name() string { return "in-place-mutator" }
+
+func (inPlaceMutator) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+	if job.Meta == nil {
+		job.Meta = map[string]string{}
+	}
+	job.Meta["mutated"] = "true"
+	return job, nil, nil
+}
+
+// refuseMutatedValidator refuses any job carrying the meta key the mutators set.
+type refuseMutatedValidator struct{}
+
+func (refuseMutatedValidator) Name() string { return "refuse-mutated" }
+
+func (refuseMutatedValidator) Validate(job *structs.Job) ([]error, error) {
+	if job.Meta["mutated"] != "" {
+		return nil, errors.New("job was mutated")
+	}
+	return nil, nil
+}
+
+// TestJob_admissionControllers_ValidatesMutatedJob checks that validators see
+// the job the mutators returned, whether a mutator changes the job in place or
+// returns a new one. A validator that only saw the submitted job would let a
+// mutator add anything to the stored job unchecked.
+func TestJob_admissionControllers_ValidatesMutatedJob(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name    string
+		mutator jobMutator
+	}{
+		{name: "in place", mutator: inPlaceMutator{}},
+		{name: "copy", mutator: copyingMutator{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			j := &Job{
+				logger:     testlog.HCLogger(t),
+				mutators:   []jobMutator{tc.mutator},
+				validators: []jobValidator{refuseMutatedValidator{}},
+			}
+			out, _, err := j.admissionControllers(mock.Job())
+			must.ErrorContains(t, err, "job was mutated")
+			must.Nil(t, out)
+		})
+	}
 }
