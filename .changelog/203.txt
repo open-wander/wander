@@ -1,0 +1,3 @@
+```release-note:improvement
+client: A Vault token from a workload identity login that cannot be renewed, such as a batch token, is replaced by a new login once 70 to 73 percent of its TTL has passed, instead of about half, so the task's `change_mode` fires less often. The point within that range is random, so tasks started together do not log in together.
+```

@@ -34,8 +34,10 @@ const renewalRetryLease = 30
 
 // VaultClient is the interface which nomad client uses to interact with vault and
 // periodically renews the tokens and secrets. LoginWithJWT logs in to the JWT
-// auth method with a task's workload identity token and role, and LookupSelf
-// reads a token's own properties, such as whether it can be renewed.
+// auth method with a task's workload identity token and role, LookupSelf
+// reads a token's own properties, such as whether it can be renewed, and
+// LifetimeWatcher watches a token that cannot be renewed until it is due for
+// replacement.
 type VaultClient interface {
 	// Start initiates the renewal loop of tokens and secrets
 	Start()
@@ -61,6 +63,7 @@ type VaultClient interface {
 
 	LoginWithJWT(ctx context.Context, jwt, role string) (*vaultapi.SecretAuth, error)
 	LookupSelf(ctx context.Context, token string) (*vaultapi.Secret, error)
+	LifetimeWatcher(token string, ttl time.Duration) (*vaultapi.LifetimeWatcher, error)
 }
 
 // Implementation of VaultClient interface to interact with vault and perform
@@ -376,6 +379,26 @@ func (c *vaultClient) LookupSelf(ctx context.Context, token string) (*vaultapi.S
 		return nil, requestError(fmt.Errorf("Vault token lookup failed: %w", err))
 	}
 	return secret, nil
+}
+
+// LifetimeWatcher returns a Vault API lifetime watcher for token, which cannot
+// be renewed and expires ttl from now. Once started, it reports on its DoneCh
+// when the token is due for replacement by a new login, and makes no Vault
+// calls, as renewal is disabled.
+func (c *vaultClient) LifetimeWatcher(token string, ttl time.Duration) (*vaultapi.LifetimeWatcher, error) {
+	if !c.config.IsEnabled() {
+		return nil, fmt.Errorf("vault client not enabled")
+	}
+	return newLifetimeWatcher(c.client, token, ttl)
+}
+
+// newLifetimeWatcher returns a lifetime watcher on client for token, which
+// cannot be renewed and expires ttl from now, with renewal disabled.
+func newLifetimeWatcher(client *vaultapi.Client, token string, ttl time.Duration) (*vaultapi.LifetimeWatcher, error) {
+	return client.NewLifetimeWatcher(&vaultapi.LifetimeWatcherInput{
+		Secret:        &vaultapi.Secret{Auth: &vaultapi.SecretAuth{ClientToken: token, LeaseDuration: int(ttl / time.Second)}},
+		RenewBehavior: vaultapi.RenewBehaviorRenewDisabled,
+	})
 }
 
 // RenewToken renews the supplied token for a given duration (in seconds) and

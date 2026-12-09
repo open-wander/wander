@@ -6,7 +6,6 @@ package taskrunner
 import (
 	"context"
 	"fmt"
-	"math/rand"
 	"path/filepath"
 	"sync"
 	"time"
@@ -58,12 +57,12 @@ const (
 )
 
 // vaultRenewal says whether the hook renews a Vault token and the increment,
-// in seconds, it asks for on each renewal, or else, when relogin is set, how
-// long it keeps a token it cannot renew before logging in again.
+// in seconds, it asks for on each renewal, or else, when reloginTTL is set,
+// that it replaces a token it cannot renew, which expires that long from now.
 type vaultRenewal struct {
-	renew     bool
-	increment int
-	relogin   time.Duration
+	renew      bool
+	increment  int
+	reloginTTL time.Duration
 }
 
 // legacyRenewal is how the hook renews a token derived by the servers.
@@ -330,12 +329,17 @@ func (h *vaultHook) run(token string) {
 			h.updater.updatedVaultToken(token)
 		}
 
-		var reloginCh <-chan time.Time
-		stopTimer := func() {}
-		if renewal.relogin > 0 {
-			var timer *time.Timer
-			timer, stopTimer = helper.NewSafeTimer(renewal.relogin)
-			reloginCh = timer.C
+		var reloginCh <-chan error
+		stopWatcher := func() {}
+		if renewal.reloginTTL > 0 {
+			watcher, err := h.client.LifetimeWatcher(token, renewal.reloginTTL)
+			if err != nil {
+				h.logger.Error("failed to watch Vault token expiry", "error", err)
+				changemode.KillFailed(h.ctx, h.lifecycle, fmt.Sprintf("Vault: failed to watch Vault token expiry: %v", err))
+				return
+			}
+			go watcher.Start()
+			reloginCh, stopWatcher = watcher.DoneCh(), watcher.Stop
 		}
 
 		// Start watching for renewal errors
@@ -347,15 +351,16 @@ func (h *vaultHook) run(token string) {
 			stopRenewal()
 			updatedToken = true
 		case <-reloginCh:
+			// The watcher reports an error only for an empty token, which needs a new login too
 			token = ""
 			h.logger.Debug("logging in to Vault again before a token that cannot be renewed expires")
 			updatedToken = true
 		case <-h.ctx.Done():
-			stopTimer()
+			stopWatcher()
 			stopRenewal()
 			return
 		}
-		stopTimer()
+		stopWatcher()
 	}
 }
 
@@ -504,8 +509,9 @@ func (h *vaultHook) recoveredRenewal(token string) (renewal vaultRenewal, keep, 
 // identityRenewal decides how to keep a token from a workload identity login
 // valid. A renewable token is renewed with an increment of 0, so Vault applies
 // the role's own ttl, and one that cannot be renewed is replaced by a new login
-// once about half its ttl has passed. A token with no lease, or one the task
-// lets expire, is left alone.
+// when the Vault API's lifetime watcher reports it due, 70 to 73 percent of the
+// way through its ttl. A token with no lease, or one the task lets expire, is
+// left alone.
 func (h *vaultHook) identityRenewal(renewable bool, ttl time.Duration) vaultRenewal {
 	switch {
 	case ttl <= 0 || h.vaultBlock.AllowTokenExpiration:
@@ -513,7 +519,7 @@ func (h *vaultHook) identityRenewal(renewable bool, ttl time.Duration) vaultRene
 	case renewable:
 		return vaultRenewal{renew: true}
 	default:
-		return vaultRenewal{relogin: helper.RenewalTime(rand.Intn, ttl)}
+		return vaultRenewal{reloginTTL: ttl}
 	}
 }
 

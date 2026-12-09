@@ -378,30 +378,34 @@ func TestVaultHook_Identity_Renewal(t *testing.T) {
 	}
 }
 
-// TestVaultHook_Identity_ReloginBeforeExpiry logs in and gets a token that
-// cannot be renewed and has a one-second lease, for a task with and without
-// allow_token_expiration. Without it the hook logs in again before the token
-// expires, signals the task as its change_mode asks, and hands it the new
-// token; with it the hook keeps the token and lets it expire. Neither token is
-// renewed.
+// TestVaultHook_Identity_ReloginBeforeExpiry logs in to tokens that cannot be
+// renewed, with a short, a typical and a long ttl, and watches the hook for two
+// and a half seconds. Only the token with the short ttl of two seconds is
+// replaced, by a new login 1.3 to 2 seconds after the task got it, and the
+// task gets its change signal. With allow_token_expiration set the token is
+// kept. No token is renewed.
 func TestVaultHook_Identity_ReloginBeforeExpiry(t *testing.T) {
 	ci.Parallel(t)
 
 	cases := []struct {
 		name            string
+		ttl             int
 		allowExpiration bool
-		logins          int
 		signals         []string
 		tokens          []string
 	}{
-		{name: "logs in again", logins: 2, signals: []string{"SIGHUP"}, tokens: []string{"token-1", "token-2"}},
-		{name: "allow_token_expiration", allowExpiration: true, logins: 1, tokens: []string{"token-1"}},
+		{name: "short ttl", ttl: 2, signals: []string{"SIGHUP"}, tokens: []string{"token-1", "token-2"}},
+		{name: "typical ttl", ttl: 3600, tokens: []string{"token-1"}},
+		{name: "long ttl", ttl: 86400, tokens: []string{"token-1"}},
+		{name: "allow_token_expiration", ttl: 2, allowExpiration: true, tokens: []string{"token-1"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			ci.Parallel(t)
+
 			client := vaultclient.NewMockVaultClient()
 			logins := testVaultLogins(client,
-				vaultTestLogin{auth: testVaultAuth("token-1", false, 1)},
+				vaultTestLogin{auth: testVaultAuth("token-1", false, tc.ttl)},
 				vaultTestLogin{auth: testVaultAuth("token-2", false, 3600)},
 			)
 			jwt := &vaultTestJWT{}
@@ -414,18 +418,24 @@ func TestVaultHook_Identity_ReloginBeforeExpiry(t *testing.T) {
 			h, req, task := testVaultIdentityHook(t, client, vault, "", jwt)
 
 			testVaultPrestart(t, h, req)
+			start := time.Now()
 
 			testWaitFor(t, func() bool {
 				_, _, _, tokens := task.state()
 				return len(tokens) == len(tc.tokens)
 			})
-			time.Sleep(1500 * time.Millisecond)
+			if len(tc.tokens) > 1 {
+				// The watcher replaces a token 70 to 73 percent of the way through its ttl
+				must.Between(t, 1300*time.Millisecond, time.Since(start), 2*time.Second)
+			}
+			time.Sleep(time.Until(start.Add(2500 * time.Millisecond)))
+
 			signals, kills, _, tokens := task.state()
 			must.Eq(t, tc.tokens, tokens)
 			must.Eq(t, tc.signals, signals)
 			must.SliceEmpty(t, kills)
 			jwts, _ := logins()
-			must.Len(t, tc.logins, jwts)
+			must.Len(t, len(tc.tokens), jwts)
 			must.MapEmpty(t, client.RenewTokenIncrements())
 		})
 	}

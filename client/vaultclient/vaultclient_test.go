@@ -4,7 +4,10 @@
 package vaultclient
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -329,4 +332,36 @@ func TestVaultClient_SetUserAgent(t *testing.T) {
 
 	ua := c.client.Headers().Get("User-Agent")
 	must.Eq(t, useragent.String(), ua)
+}
+
+// TestVaultClient_LifetimeWatcher watches a token with a two second ttl that
+// cannot be renewed, against a Vault that counts every request. The watcher
+// must report the token due for replacement, with no error, 1.3 to 2 seconds
+// after it starts, and Vault must see no request.
+func TestVaultClient_LifetimeWatcher(t *testing.T) {
+	ci.Parallel(t)
+
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	c, err := NewVaultClient(&structsconfig.VaultConfig{Enabled: new(true), Addr: srv.URL}, testlog.HCLogger(t), nil)
+	must.NoError(t, err)
+
+	watcher, err := c.LifetimeWatcher("task-token", 2*time.Second)
+	must.NoError(t, err)
+	start := time.Now()
+	go watcher.Start()
+	t.Cleanup(watcher.Stop)
+
+	select {
+	case err := <-watcher.DoneCh():
+		must.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the watcher never reported the token due")
+	}
+	must.Between(t, 1300*time.Millisecond, time.Since(start), 2*time.Second)
+	must.Zero(t, requests.Load())
 }

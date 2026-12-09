@@ -286,10 +286,13 @@ login.
 4. It renews the token with an increment of 0, so Vault applies the role's
    own TTL, unless the token is a batch token, cannot be renewed, has no
    lease, or the task sets `allow_token_expiration`. A token that cannot be
-   renewed, such as a batch token, is replaced by a new login once about half
-   its TTL has passed, and `change_mode` applies, unless the task sets
-   `allow_token_expiration`. With `change_mode = "restart"`, a task whose role
-   issues 1h batch tokens therefore restarts about every 30 minutes.
+   renewed, such as a batch token, is replaced by a new login once 70 to 73
+   percent of its TTL has passed, and `change_mode` applies, unless the task
+   sets `allow_token_expiration`. The Vault API's lifetime watcher picks that
+   point, at random within the range so that tasks started together do not
+   log in together, and the rest of the TTL leaves time to retry a failed
+   login. With `change_mode = "restart"`, a task whose role issues 1h batch
+   tokens therefore restarts about every 43 minutes.
 5. When renewal fails, it logs in again with the task's current identity
    token, writes the new Vault token, and applies `change_mode`.
 6. After a client restart, it looks the recovered token up and keeps it if
