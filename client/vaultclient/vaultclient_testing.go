@@ -136,8 +136,6 @@ func (vc *MockVaultClient) Start() {}
 
 func (vc *MockVaultClient) Stop() {}
 
-func (vc *MockVaultClient) GetConsulACL(string, string) (*vaultapi.Secret, error) { return nil, nil }
-
 // LoginWithJWT calls LoginWithJWTFn when set, and otherwise returns a new
 // renewable service token with a one-minute lease.
 func (vc *MockVaultClient) LoginWithJWT(ctx context.Context, jwt, role string) (*vaultapi.SecretAuth, error) {

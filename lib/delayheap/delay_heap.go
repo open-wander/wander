@@ -134,6 +134,15 @@ func (p *DelayHeap) Contains(heapNode HeapNode) bool {
 	return ok
 }
 
+// Get returns the node stored under id and namespace, or nil when the heap
+// holds none, so a caller can tell whether a node it pushed is still there.
+func (p *DelayHeap) Get(id, namespace string) HeapNode {
+	if node, ok := p.index[structs.NamespacedID{ID: id, Namespace: namespace}]; ok {
+		return node.Node
+	}
+	return nil
+}
+
 func (p *DelayHeap) Update(heapNode HeapNode, waitUntil time.Time) error {
 	tuple := structs.NamespacedID{
 		ID:        heapNode.ID(),
