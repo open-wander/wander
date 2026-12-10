@@ -67,7 +67,7 @@ templ Layout(title string, description string) {
 				<div class="site-shell grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
 					<div class="sm:col-span-2">
 						<div class="flex items-center gap-2 font-bold">@BrandMark("h-7 w-7") Wander</div>
-						<p class="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">An open workload orchestrator revived from the Nomad 1.6.5 open-source baseline, with a new independently developed interface.</p>
+						<p class="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">An open-source workload orchestrator, continued from Nomad 1.6.5.</p>
 					</div>
 					<div><h2 class="font-semibold">Project</h2><ul class="mt-3 space-y-2 text-sm text-neutral-600 dark:text-neutral-400"><li><a href="https://github.com/open-wander/wander">Source</a></li><li><a href="https://github.com/open-wander/wander/releases">Releases</a></li><li><a href="https://github.com/open-wander/wander/discussions">Discussions</a></li></ul></div>
 					<div><h2 class="font-semibold">Help</h2><ul class="mt-3 space-y-2 text-sm text-neutral-600 dark:text-neutral-400"><li><a href="/wander/docs/">Documentation</a></li><li><a href="https://github.com/open-wander/wander/security">Security</a></li><li><a href="https://github.com/open-wander/wander/issues">Issues</a></li></ul></div>
@@ -78,16 +78,16 @@ templ Layout(title string, description string) {
 }
 
 templ HomePage() {
-	@Layout("Wander — open workload orchestration", "Run and operate workloads with Wander, a clean continuation of the Nomad 1.6.5 open-source baseline.") {
+	@Layout("Wander — open workload orchestration", "Run and operate workloads with Wander, an open-source workload orchestrator continued from Nomad 1.6.5.") {
 		<section class="relative overflow-hidden border-b border-neutral-200 bg-neutral-50 py-20 sm:py-28 dark:border-neutral-800 dark:bg-neutral-950">
 			<div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(37,99,235,0.16),_transparent_42%)]"></div>
 			<div class="site-shell relative grid items-center gap-14 lg:grid-cols-[1.1fr_.9fr]">
 				<div>
 					<p class="eyebrow">Open workload orchestration</p>
-					<h1 class="mt-5 max-w-3xl text-5xl font-bold tracking-tight text-neutral-950 sm:text-6xl dark:text-white">Keep proven scheduling. Move forward openly.</h1>
-					<p class="mt-6 max-w-2xl text-xl leading-8 text-neutral-600 dark:text-neutral-300">Wander revives the open-source Nomad 1.6.5 foundation, modernises its security and build chain, and ships a clean web interface in one downloadable binary.</p>
+					<h1 class="mt-5 max-w-3xl text-5xl font-bold tracking-tight text-neutral-950 sm:text-6xl dark:text-white">An open-source workload orchestrator, continued from Nomad 1.6.5.</h1>
+					<p class="mt-6 max-w-2xl text-xl leading-8 text-neutral-600 dark:text-neutral-300">Wander deploys and manages containers and other workloads across a cluster. The server, client, CLI and web UI are one binary.</p>
 					<div class="mt-9 flex flex-col gap-3 sm:flex-row"><a class="button-primary" href="/wander/tutorials/getting-started/">Run Wander locally</a><a class="button-secondary" href="https://github.com/open-wander/wander/releases">Download 0.1.x</a></div>
-					<p class="mt-5 text-sm text-neutral-500 dark:text-neutral-400">Existing Nomad 1.6.5 users can follow the tested rolling migration boundary.</p>
+					<p class="mt-5 text-sm text-neutral-500 dark:text-neutral-400">Clusters running open-source Nomad 1.6.5 can migrate with a rolling upgrade.</p>
 				</div>
 				<div class="surface relative overflow-hidden p-6 sm:p-8" aria-label="Illustration of workloads scheduled across a Wander cluster">
 					<div class="flex items-center justify-between"><span class="text-sm font-semibold">wander cluster</span><span class="rounded-full bg-success-100 px-3 py-1 text-xs font-semibold text-success-700 dark:bg-success-950 dark:text-success-300">healthy</span></div>
@@ -102,12 +102,12 @@ templ HomePage() {
 		</section>
 		<section class="py-20 sm:py-24">
 			<div class="site-shell">
-				<p class="eyebrow">A deliberate continuation</p>
-				<h2 class="mt-3 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">Compatibility where operators need it, clean ownership where the project needs it.</h2>
+				<p class="eyebrow">About Wander</p>
+				<h2 class="mt-3 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">Compatible with Nomad 1.6.5. Developed independently since.</h2>
 				<div class="mt-12 grid gap-6 md:grid-cols-3">
 					<article class="surface p-7"><h3 class="text-xl font-semibold">One operational binary</h3><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">The API, scheduler, client, CLI, and embedded UI arrive together. Running the interface requires no Node.js service.</p></article>
-					<article class="surface p-7"><h3 class="text-xl font-semibold">A tested migration line</h3><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">Wander preserves the open Nomad 1.6.5 state, API, job, plugin, and configuration contracts needed for a controlled rolling replacement.</p></article>
-					<article class="surface p-7"><h3 class="text-xl font-semibold">Independent new work</h3><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">The Wander brand, web UI, release process, and this site are independently developed rather than copied from later licensed releases.</p></article>
+					<article class="surface p-7"><h3 class="text-xl font-semibold">Rolling migration from Nomad 1.6.5</h3><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">Wander preserves the open Nomad 1.6.5 state, API, job, plugin, and configuration contracts needed for a controlled rolling replacement.</p></article>
+					<article class="surface p-7"><h3 class="text-xl font-semibold">Independent development</h3><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">Wander continues the MPL-2.0 code of Nomad 1.6.5. It contains no code from later Nomad releases.</p></article>
 				</div>
 			</div>
 		</section>
@@ -119,13 +119,13 @@ templ HomePage() {
 
 templ DocsPage() {
 	@Layout("Documentation — Wander", "Install, migrate, operate, and contribute to Wander.") {
-		<section class="border-b border-neutral-200 bg-neutral-50 py-16 dark:border-neutral-800 dark:bg-neutral-950"><div class="site-shell"><p class="eyebrow">Documentation</p><h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Operate Wander with a clear boundary.</h1><p class="mt-5 max-w-3xl text-xl leading-8 text-neutral-600 dark:text-neutral-300">Start with the supported 0.1.x path. The repository runbook remains the detailed source for migration, rollback, backup, and troubleshooting.</p></div></section>
+		<section class="border-b border-neutral-200 bg-neutral-50 py-16 dark:border-neutral-800 dark:bg-neutral-950"><div class="site-shell"><p class="eyebrow">Documentation</p><h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Wander documentation</h1><p class="mt-5 max-w-3xl text-xl leading-8 text-neutral-600 dark:text-neutral-300">Start with the supported 0.1.x path. The repository runbook remains the detailed source for migration, rollback, backup, and troubleshooting.</p></div></section>
 		<section class="py-16">
 			<div class="site-shell grid gap-6 md:grid-cols-2">
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="/wander/tutorials/getting-started/"><span class="eyebrow">First run</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Getting started</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Verify a release, start a development agent, and open the embedded UI.</p></a>
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/docs/operations/0.1.0-runbook.md"><span class="eyebrow">Operations</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">0.1.x operator runbook</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Migration, upgrades, rollback, snapshots, known limitations, and troubleshooting.</p></a>
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/releases"><span class="eyebrow">Install</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Release archives</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Download checksummed binaries and packages for supported operating systems.</p></a>
-				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/CONTRIBUTING.md"><span class="eyebrow">Project</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Contribute</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Build, test, report problems, and help extend the clean Wander codebase.</p></a>
+				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/CONTRIBUTING.md"><span class="eyebrow">Project</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Contribute</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Build and test Wander, report problems and send changes.</p></a>
 			</div>
 		</section>
 		<section class="pb-20"><div class="site-shell"><div class="rounded-3xl border border-warning-200 bg-warning-50 p-7 dark:border-warning-900 dark:bg-warning-950/40"><h2 class="text-xl font-semibold">Compatibility note</h2><p class="mt-3 max-w-4xl leading-7 text-neutral-700 dark:text-neutral-300">Wander 0.1.x supports new clusters and rolling migration from open-source Nomad 1.6.5. Newer Nomad state formats and Enterprise-only features are not supported migration sources.</p></div></div></section>
