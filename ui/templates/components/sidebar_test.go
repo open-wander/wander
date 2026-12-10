@@ -46,3 +46,13 @@ func TestSidebarLinksDynamicHostVolumesNextToCSI(t *testing.T) {
 		t.Fatalf("Host Volumes link (%d) must follow the unchanged CSI link (%d)", hostVolumes, csi)
 	}
 }
+
+func TestSidebarShowsWanderIcon(t *testing.T) {
+	var output bytes.Buffer
+	if err := Sidebar(SidebarProps{}).Render(context.Background(), &output); err != nil {
+		t.Fatalf("render sidebar: %v", err)
+	}
+	if !strings.Contains(output.String(), `<img src="/ui/static/favicon.svg" alt=""`) {
+		t.Fatal("sidebar does not show the Wander icon")
+	}
+}

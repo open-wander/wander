@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: The sidebar shows the Wander icon, and every page, including the error pages, has it as its favicon.
+```
