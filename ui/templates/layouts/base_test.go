@@ -23,6 +23,7 @@ func TestBaseLayoutExposesResolvedSelectionToScopeHelper(t *testing.T) {
 	for _, expected := range []string{
 		`data-wander-namespace="team-a"`,
 		`data-wander-region="region-a"`,
+		`<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">`,
 		`src="/ui/static/js/theme.js"`,
 		`src="/ui/static/js/selection-scope.js"`,
 		`src="/ui/static/js/keyboard-shortcuts.js"`,

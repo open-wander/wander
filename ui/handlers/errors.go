@@ -122,6 +122,7 @@ func renderForbiddenPage(err ForbiddenError) string {
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>403 Forbidden - Wander</title>
+	<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">
 	<script src="/ui/static/js/theme.js"></script>
 	<link rel="stylesheet" href="/ui/static/css/output.css">
 </head>
@@ -278,6 +279,7 @@ func renderNotFoundPage(err NotFoundError) string {
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>404 Not Found - Wander</title>
+	<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">
 	<script src="/ui/static/js/theme.js"></script>
 	<link rel="stylesheet" href="/ui/static/css/output.css">
 </head>
@@ -423,6 +425,7 @@ func renderClusterUnavailablePage(err ClusterUnavailableError) string {
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Cluster Unavailable - Wander</title>
+	<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">
 	<script src="/ui/static/js/theme.js"></script>
 	<link rel="stylesheet" href="/ui/static/css/output.css">
 	<meta http-equiv="refresh" content="10">

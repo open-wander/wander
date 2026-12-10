@@ -24,6 +24,7 @@ func TestUIRuntimeContract(t *testing.T) {
 		baseURL := "http://" + s.Agent.config.AdvertiseAddrs.HTTP
 		assertUIResponse(t, baseURL+"/ui/jobs", "Wander")
 		assertUIResponse(t, baseURL+"/ui/static/css/output.css", "--tw-")
+		assertUIResponse(t, baseURL+"/ui/static/favicon.svg", "<svg")
 	})
 
 	t.Run("disabled by inherited ui configuration", func(t *testing.T) {

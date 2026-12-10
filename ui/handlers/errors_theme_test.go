@@ -22,6 +22,9 @@ func TestStandaloneErrorPagesApplyThemeBeforeStyles(t *testing.T) {
 			if !strings.Contains(page, "dark:bg-neutral-950") {
 				t.Fatal("error page must provide a dark background")
 			}
+			if !strings.Contains(page, `<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">`) {
+				t.Fatal("error page must link the Wander icon")
+			}
 		})
 	}
 }
