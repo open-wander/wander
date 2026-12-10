@@ -22,6 +22,10 @@ func TestPagesHaveDocumentLandmarks(t *testing.T) {
 					t.Errorf("missing %q", required)
 				}
 			}
+			// The header and the footer each show the same icon as the browser tab
+			if got := strings.Count(html, `<img src="/assets/favicon.svg" alt=""`); got != 2 {
+				t.Errorf("expected the Wander icon twice, got %d", got)
+			}
 		})
 	}
 }
