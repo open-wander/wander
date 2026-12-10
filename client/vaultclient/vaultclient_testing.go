@@ -7,6 +7,7 @@ import (
 	"context"
 	"maps"
 	"sync"
+	"time"
 
 	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/open-wander/wander/helper/uuid"
@@ -159,6 +160,12 @@ func (vc *MockVaultClient) LookupSelf(ctx context.Context, token string) (*vault
 		return fn(ctx, token)
 	}
 	return &vaultapi.Secret{Data: map[string]any{"renewable": true, "ttl": 60, "type": "service"}}, nil
+}
+
+// LifetimeWatcher returns a real Vault API lifetime watcher for token, as the
+// Vault client does. Renewal is disabled, so it never calls its empty client.
+func (vc *MockVaultClient) LifetimeWatcher(token string, ttl time.Duration) (*vaultapi.LifetimeWatcher, error) {
+	return newLifetimeWatcher(new(vaultapi.Client), token, ttl)
 }
 
 // StoppedTokens tracks the tokens that have stopped renewing

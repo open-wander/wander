@@ -343,9 +343,9 @@ For the Vault login, Wander deliberately differs from the reference here:
   and gets another token after a backoff. After five new tokens in a row, in
   either flow, it kills the task as failed.
 - **A token that cannot be renewed is replaced before it expires.** A batch or
-  non-renewable token with a lease gets a new login once about half its ttl
-  has passed, with `change_mode`, unless the task sets
-  `allow_token_expiration`.
+  non-renewable token with a lease gets a new login once 70 to 73 percent of
+  its ttl has passed, as the Vault API's lifetime watcher decides, with
+  `change_mode`, unless the task sets `allow_token_expiration`.
 - **Restore checks the token.** A recovered token is looked up with
   lookup-self, then renewed only if it is renewable, has a lease, and the task
   does not set `allow_token_expiration`. A batch token is kept without
