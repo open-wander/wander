@@ -10,8 +10,12 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+)
 
-	mobyresolvconf "github.com/moby/moby/v2/daemon/libnetwork/resolvconf"
+const (
+	hostPath     = "/etc/resolv.conf"
+	resolvedPath = "/run/systemd/resolve/resolv.conf"
+	resolvedStub = "127.0.0.53"
 )
 
 // Config contains the parts of resolv.conf used by task DNS configuration.
@@ -21,9 +25,20 @@ type Config struct {
 	Options     []string
 }
 
-// SystemPath returns the host resolver configuration selected by Moby.
+// SystemPath returns the host resolver configuration to copy into tasks. When
+// systemd-resolved manages the host, /etc/resolv.conf names only its stub
+// listener, which a task in its own network namespace cannot reach, so the
+// file that lists the upstream servers is used instead.
 func SystemPath() string {
-	return mobyresolvconf.Path()
+	return systemPath(hostPath, resolvedPath)
+}
+
+func systemPath(host, resolved string) string {
+	config, err := Read(host)
+	if err == nil && len(config.Nameservers) == 1 && config.Nameservers[0] == resolvedStub {
+		return resolved
+	}
+	return host
 }
 
 // Read parses a resolver configuration file.

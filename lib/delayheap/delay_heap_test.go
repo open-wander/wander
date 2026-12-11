@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/ci"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -120,4 +121,55 @@ func getHeapEntries(delayHeap *DelayHeap, now time.Time) []*delayHeapNode {
 		node = delayHeap.Pop()
 	}
 	return entries
+}
+
+// TestDelayHeap_Get looks up nodes by ID and namespace: a pushed node, the same
+// ID in another namespace, an unknown ID, the node Update put in its place, and
+// a removed node. Only the node stored under that ID and namespace comes back.
+func TestDelayHeap_Get(t *testing.T) {
+	ci.Parallel(t)
+
+	now := time.Now()
+	pushed := &heapNodeImpl{dataObject: "pushed", id: "101", namespace: "default"}
+	replacement := &heapNodeImpl{dataObject: "replacement", id: "101", namespace: "default"}
+
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, h *DelayHeap)
+		id    string
+		ns    string
+		want  HeapNode
+	}{
+		{name: "pushed", id: "101", ns: "default", want: pushed},
+		{name: "other namespace", id: "101", ns: "other"},
+		{name: "unknown id", id: "999", ns: "default"},
+		{
+			name:  "after update",
+			setup: func(t *testing.T, h *DelayHeap) { must.NoError(t, h.Update(replacement, now)) },
+			id:    "101",
+			ns:    "default",
+			want:  replacement,
+		},
+		{
+			name:  "after remove",
+			setup: func(t *testing.T, h *DelayHeap) { must.NoError(t, h.Remove(pushed)) },
+			id:    "101",
+			ns:    "default",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := NewDelayHeap()
+			must.NoError(t, h.Push(pushed, now))
+			if tc.setup != nil {
+				tc.setup(t, h)
+			}
+			got := h.Get(tc.id, tc.ns)
+			if tc.want == nil {
+				must.Nil(t, got)
+				return
+			}
+			must.Eq(t, tc.want, got)
+		})
+	}
 }

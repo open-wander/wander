@@ -1,0 +1,3 @@
+```release-note:improvement
+client: A Vault token renewal waiting on a slow Vault no longer delays the renewal of other tasks' tokens, and stopping the client ends renewals still in progress. Vault logins and token lookups no longer rebuild the Vault client and read the `VAULT_*` environment again for each request.
+```
