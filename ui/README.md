@@ -42,7 +42,7 @@ The following files are auto-generated and should not be committed:
 
 ## Prerequisites
 
-- Go 1.27.4
+- Go 1.27.5
 - Templ CLI: nothing to install; `go tool templ` runs the version pinned in the root `go.mod`
 - Air (for hot-reload): `go install github.com/air-verse/air@latest`
 - Node.js 24 LTS (for the locked Tailwind CSS toolchain)
