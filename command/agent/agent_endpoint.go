@@ -19,7 +19,6 @@ import (
 	log "github.com/hashicorp/go-hclog"
 	"github.com/hashicorp/go-msgpack/codec"
 	"github.com/hashicorp/serf/serf"
-	"github.com/moby/moby/v2/pkg/ioutils"
 	"github.com/open-wander/wander/api"
 	cstructs "github.com/open-wander/wander/client/structs"
 	"github.com/open-wander/wander/command/agent/host"
@@ -252,7 +251,7 @@ func (s *HTTPServer) AgentMonitor(resp http.ResponseWriter, req *http.Request) (
 	}()
 
 	// Create an output that gets flushed on every write
-	output := ioutils.NewWriteFlusher(resp)
+	output := flushWriter{resp: resp}
 
 	// create an error channel to handle errors
 	errCh := make(chan HTTPCodedError, 2)
