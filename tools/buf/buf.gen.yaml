@@ -16,4 +16,7 @@ plugins:
       ,Mplugins/shared/structs/proto/attribute.proto=github.com/open-wander/wander/plugins/shared/structs/proto\
       ,Mplugins/shared/structs/proto/recoverable_error.proto=github.com/open-wander/wander/plugins/shared/structs/proto\
       ,Mplugins/drivers/proto/driver.proto=github.com/open-wander/wander/plugins/drivers/proto\
+      ,Mgoogle/protobuf/duration.proto=github.com/golang/protobuf/ptypes/duration\
+      ,Mgoogle/protobuf/timestamp.proto=github.com/golang/protobuf/ptypes/timestamp\
+      ,Mgoogle/protobuf/wrappers.proto=github.com/golang/protobuf/ptypes/wrappers\
       "
