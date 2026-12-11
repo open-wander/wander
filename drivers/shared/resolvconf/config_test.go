@@ -43,3 +43,51 @@ func TestWrite_rejectsInvalidNameserver(t *testing.T) {
 	err := Write(path, []string{"not-an-address"}, nil, nil)
 	must.ErrorContains(t, err, "bad nameserver address")
 }
+
+func TestSystemPath(t *testing.T) {
+	cases := []struct {
+		name         string
+		content      string
+		missing      bool
+		wantResolved bool
+	}{
+		{
+			name:         "systemd-resolved stub only",
+			content:      "nameserver 127.0.0.53\noptions edns0 trust-ad\nsearch .\n",
+			wantResolved: true,
+		},
+		{
+			name:    "other nameserver",
+			content: "nameserver 1.1.1.1\n",
+		},
+		{
+			name:    "stub and another nameserver",
+			content: "nameserver 127.0.0.53\nnameserver 1.1.1.1\n",
+		},
+		{
+			name:    "no nameserver",
+			content: "search example.test\n",
+		},
+		{
+			name:    "missing file",
+			missing: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			host := filepath.Join(dir, "resolv.conf")
+			resolved := filepath.Join(dir, "resolved.conf")
+			if !tc.missing {
+				must.NoError(t, os.WriteFile(host, []byte(tc.content), 0o600))
+			}
+
+			want := host
+			if tc.wantResolved {
+				want = resolved
+			}
+			must.Eq(t, want, systemPath(host, resolved))
+		})
+	}
+}

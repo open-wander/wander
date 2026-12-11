@@ -1,6 +1,6 @@
 module github.com/open-wander/wander/tools/codecgen
 
-go 1.27.4
+go 1.27.5
 
 tool github.com/hashicorp/go-msgpack/codec/codecgen
 

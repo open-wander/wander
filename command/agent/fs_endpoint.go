@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-msgpack/codec"
-	"github.com/moby/moby/v2/pkg/ioutils"
 	cstructs "github.com/open-wander/wander/client/structs"
 	"github.com/open-wander/wander/nomad/structs"
 )
@@ -374,7 +373,7 @@ func (s *HTTPServer) fsStreamImpl(resp http.ResponseWriter,
 	}()
 
 	// Create an output that gets flushed on every write
-	output := ioutils.NewWriteFlusher(resp)
+	output := flushWriter{resp: resp}
 
 	// Create a channel that decodes the results
 	errCh := make(chan HTTPCodedError)
