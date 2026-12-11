@@ -4,7 +4,6 @@
 package vaultclient
 
 import (
-	"container/heap"
 	"context"
 	"errors"
 	"fmt"
@@ -19,6 +18,7 @@ import (
 	vaultapi "github.com/hashicorp/vault/api"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/useragent"
+	"github.com/open-wander/wander/lib/delayheap"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
 )
@@ -33,25 +33,22 @@ type TokenDeriverFunc func(*structs.Allocation, []string, *vaultapi.Client) (map
 const renewalRetryLease = 30
 
 // VaultClient is the interface which nomad client uses to interact with vault and
-// periodically renews the tokens and secrets. LoginWithJWT logs in to the JWT
+// periodically renews tokens. LoginWithJWT logs in to the JWT
 // auth method with a task's workload identity token and role, LookupSelf
 // reads a token's own properties, such as whether it can be renewed, and
 // LifetimeWatcher watches a token that cannot be renewed until it is due for
 // replacement.
 type VaultClient interface {
-	// Start initiates the renewal loop of tokens and secrets
+	// Start starts the token renewal loop
 	Start()
 
-	// Stop terminates the renewal loop for tokens and secrets
+	// Stop stops the token renewal loop and ends renewals in progress
 	Stop()
 
 	// DeriveToken contacts the nomad server and fetches wrapped tokens for
 	// a set of tasks. The wrapped tokens will be unwrapped using vault and
 	// returned.
 	DeriveToken(*structs.Allocation, []string) (map[string]string, error)
-
-	// GetConsulACL fetches the Consul ACL token required for the task
-	GetConsulACL(string, string) (*vaultapi.Secret, error)
 
 	// RenewToken renews a token with the given increment and adds it to
 	// the min-heap for periodic renewal.
@@ -67,7 +64,7 @@ type VaultClient interface {
 }
 
 // Implementation of VaultClient interface to interact with vault and perform
-// token and lease renewals periodically.
+// token renewals periodically.
 type vaultClient struct {
 	// tokenDeriver is a function pointer passed in by the client to derive
 	// tokens by making RPC calls to the nomad server. The wrapped tokens
@@ -78,7 +75,9 @@ type vaultClient struct {
 	// running indicates if the renewal loop is active or not
 	running bool
 
-	// client is the API client to interact with vault
+	// client is the API client to interact with vault. It is never changed
+	// after NewVaultClient, which is what lets requestClient copy it without
+	// a lock.
 	client *vaultapi.Client
 
 	// updateCh is the channel to notify heap modifications to the renewal
@@ -88,51 +87,47 @@ type vaultClient struct {
 	// stopCh is the channel to trigger termination of renewal loop
 	stopCh chan struct{}
 
-	// heap is the min-heap to keep track of both tokens and leases
-	heap *vaultClientHeap
+	// ctx is cancelled by Stop, which ends any renewal still waiting on Vault
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	// renewals tracks the renewals the loop has started, so Stop can wait
+	// for them
+	renewals sync.WaitGroup
+
+	// heap holds the tokens being renewed, ordered by next renewal time
+	heap *delayheap.DelayHeap
 
 	// config is the configuration to connect to vault
 	config *config.VaultConfig
 
+	// lock guards running and heap. No Vault call is made while holding it.
 	lock   sync.RWMutex
 	logger hclog.Logger
 }
 
-// vaultClientRenewalRequest is a request object for renewal of both tokens and
-// secret's leases.
+// vaultClientRenewalRequest is a request object for renewal of a token.
 type vaultClientRenewalRequest struct {
 	// errCh is the channel into which any renewal error will be sent to
 	errCh chan error
 
-	// id is an identifier which represents either a token or a lease
+	// id is the token to renew
 	id string
 
-	// increment is the duration for which the token or lease should be
-	// renewed for
+	// increment is the duration for which the token should be renewed for
 	increment int
-
-	// isToken indicates whether the 'id' field is a token or not
-	isToken bool
 }
 
-// Element representing an entry in the renewal heap
-type vaultClientHeapEntry struct {
-	req   *vaultClientRenewalRequest
-	next  time.Time
-	index int
-}
+// ID returns the token, which the renewal heap indexes requests by. A token
+// has no namespace.
+func (r *vaultClientRenewalRequest) ID() string { return r.id }
 
-// Wrapper around the actual heap to provide additional semantics on top of
-// functions provided by the heap interface. In order to achieve that, an
-// additional map is placed beside the actual heap. This map can be used to
-// check if an entry is already present in the heap.
-type vaultClientHeap struct {
-	heapMap map[string]*vaultClientHeapEntry
-	heap    vaultDataHeapImp
-}
+// Namespace returns no namespace, as renewal requests are keyed by token alone.
+func (r *vaultClientRenewalRequest) Namespace() string { return "" }
 
-// Data type of the heap
-type vaultDataHeapImp []*vaultClientHeapEntry
+// Data returns the request itself, which the renewal loop reads back from the
+// heap.
+func (r *vaultClientRenewalRequest) Data() any { return r }
 
 // NewVaultClient returns a new vault client from the given config.
 func NewVaultClient(config *config.VaultConfig, logger hclog.Logger, tokenDeriver TokenDeriverFunc) (*vaultClient, error) {
@@ -142,12 +137,15 @@ func NewVaultClient(config *config.VaultConfig, logger hclog.Logger, tokenDerive
 
 	logger = logger.Named("vault")
 
+	ctx, cancel := context.WithCancel(context.Background())
 	c := &vaultClient{
 		config: config,
 		stopCh: make(chan struct{}),
+		ctx:    ctx,
+		cancel: cancel,
 		// Update channel should be a buffered channel
 		updateCh:     make(chan struct{}, 1),
-		heap:         newVaultClientHeap(),
+		heap:         delayheap.NewDelayHeap(),
 		logger:       logger,
 		tokenDeriver: tokenDeriver,
 	}
@@ -184,24 +182,11 @@ func NewVaultClient(config *config.VaultConfig, logger hclog.Logger, tokenDerive
 	return c, nil
 }
 
-// newVaultClientHeap returns a new vault client heap with both the heap and a
-// map which is a secondary index for heap elements, both initialized.
-func newVaultClientHeap() *vaultClientHeap {
-	return &vaultClientHeap{
-		heapMap: make(map[string]*vaultClientHeapEntry),
-		heap:    make(vaultDataHeapImp, 0),
-	}
-}
-
-// isTracked returns if a given identifier is already present in the heap and
-// hence is being renewed. Lock should be held before calling this method.
-func (c *vaultClient) isTracked(id string) bool {
-	if id == "" {
-		return false
-	}
-
-	_, ok := c.heap.heapMap[id]
-	return ok
+// isEntry reports whether req is the heap's entry for its token, rather than
+// absent or replaced by another request for the same token. Lock should be
+// held before calling this method.
+func (c *vaultClient) isEntry(req *vaultClientRenewalRequest) bool {
+	return c.heap.Get(req.ID(), req.Namespace()) == req
 }
 
 // isRunning returns true if the client is running.
@@ -225,37 +210,31 @@ func (c *vaultClient) Start() {
 	go c.run()
 }
 
-// Stop stops the renewal loop of vault client
+// Stop stops the renewal loop of vault client, ends any renewal still waiting
+// on Vault, and waits for the renewals the loop started to return.
 func (c *vaultClient) Stop() {
 	c.lock.Lock()
-	defer c.lock.Unlock()
-
 	if !c.config.IsEnabled() || !c.running {
+		c.lock.Unlock()
 		return
 	}
-
 	c.running = false
 	close(c.stopCh)
-}
-
-// requestClient returns a copy of the Vault API client with its headers, such as
-// the namespace, and with token set, so a request needs neither the client lock
-// nor the shared client's token, which renewals change.
-func (c *vaultClient) requestClient(token string) (*vaultapi.Client, error) {
-	client, err := c.client.Clone()
-	if err != nil {
-		return nil, fmt.Errorf("failed to copy Vault client: %w", err)
-	}
-	client.SetHeaders(c.client.Headers())
-	client.SetToken(token)
-	return client, nil
-}
-
-// unlockAndUnset is used to unset the vault token on the client and release the
-// lock. Helper method for deferring a call that does both.
-func (c *vaultClient) unlockAndUnset() {
-	c.client.SetToken("")
+	c.cancel()
 	c.lock.Unlock()
+
+	// A renewal needs the lock to finish, so this waits only once it is free
+	c.renewals.Wait()
+}
+
+// requestClient returns a shallow copy of the Vault API client with token set.
+// The copy shares the client's HTTP client and headers, such as the namespace,
+// so a request needs neither the client lock nor a new client: Clone would
+// read the VAULT_* environment and CA files again for every request.
+func (c *vaultClient) requestClient(token string) *vaultapi.Client {
+	client := c.client.WithRequestCallbacks()
+	client.SetToken(token)
+	return client
 }
 
 // DeriveToken takes in an allocation and a set of tasks and for each of the
@@ -270,42 +249,14 @@ func (c *vaultClient) DeriveToken(alloc *structs.Allocation, taskNames []string)
 		return nil, fmt.Errorf("vault client is not running")
 	}
 
-	c.lock.Lock()
-	defer c.unlockAndUnset()
-
-	// Use the token supplied to interact with vault
-	c.client.SetToken("")
-
-	tokens, err := c.tokenDeriver(alloc, taskNames, c.client)
+	// Unwrapping sets the wrapping token on the client it is given, so it gets a copy
+	tokens, err := c.tokenDeriver(alloc, taskNames, c.requestClient(""))
 	if err != nil {
 		c.logger.Error("error deriving token", "error", err, "alloc_id", alloc.ID, "task_names", taskNames)
 		return nil, err
 	}
 
 	return tokens, nil
-}
-
-// GetConsulACL creates a vault API client and reads from vault a consul ACL
-// token used by the task.
-func (c *vaultClient) GetConsulACL(token, path string) (*vaultapi.Secret, error) {
-	if !c.config.IsEnabled() {
-		return nil, fmt.Errorf("vault client not enabled")
-	}
-	if token == "" {
-		return nil, fmt.Errorf("missing token")
-	}
-	if path == "" {
-		return nil, fmt.Errorf("missing consul ACL token vault path")
-	}
-
-	c.lock.Lock()
-	defer c.unlockAndUnset()
-
-	// Use the token supplied to interact with vault
-	c.client.SetToken(token)
-
-	// Read the consul ACL token and return the secret directly
-	return c.client.Logical().Read(path)
 }
 
 // LoginWithJWT logs in to the configured JWT auth mount with a workload
@@ -324,11 +275,7 @@ func (c *vaultClient) LoginWithJWT(ctx context.Context, jwt, role string) (*vaul
 	}
 
 	// The agent environment's VAULT_TOKEN must never travel with a login
-	client, err := c.requestClient("")
-	if err != nil {
-		return nil, err
-	}
-	secret, err := client.Logical().WriteWithContext(ctx, "auth/"+mount+"/login", map[string]any{
+	secret, err := c.requestClient("").Logical().WriteWithContext(ctx, "auth/"+mount+"/login", map[string]any{
 		"jwt":  jwt,
 		"role": role,
 	})
@@ -370,11 +317,7 @@ func (c *vaultClient) LookupSelf(ctx context.Context, token string) (*vaultapi.S
 		return nil, fmt.Errorf("missing token")
 	}
 
-	client, err := c.requestClient(token)
-	if err != nil {
-		return nil, err
-	}
-	secret, err := client.Auth().Token().LookupSelfWithContext(ctx)
+	secret, err := c.requestClient(token).Auth().Token().LookupSelfWithContext(ctx)
 	if err != nil {
 		return nil, requestError(fmt.Errorf("Vault token lookup failed: %w", err))
 	}
@@ -421,18 +364,16 @@ func (c *vaultClient) RenewToken(token string, increment int) (<-chan error, err
 	// Create a buffered error channel
 	errCh := make(chan error, 1)
 
-	// Create a renewal request and indicate that the identifier in the
-	// request is a token and not a lease
+	// Create a renewal request for the token
 	renewalReq := &vaultClientRenewalRequest{
 		errCh:     errCh,
 		id:        token,
-		isToken:   true,
 		increment: increment,
 	}
 
 	// Perform the renewal of the token and send any error to the dedicated
 	// error channel.
-	if err := c.renew(renewalReq); err != nil {
+	if err := c.renew(renewalReq, false); err != nil {
 		c.logger.Error("error during renewal of token", "error", err)
 		metrics.IncrCounter([]string{"client", "vault", "renew_token_failure"}, 1)
 		return nil, err
@@ -441,15 +382,14 @@ func (c *vaultClient) RenewToken(token string, increment int) (<-chan error, err
 	return errCh, nil
 }
 
-// renew is a common method to handle renewal of both tokens and secret leases.
-// It invokes a token renewal or a secret's lease renewal. If renewal is
-// successful, min-heap is updated based on the duration after which it needs
-// renewal again. The next renewal time is randomly selected to avoid spikes in
-// the number of APIs periodically.
-func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
-	c.lock.Lock()
-	defer c.lock.Unlock()
-
+// renew renews a token and schedules its next renewal in the heap at a random
+// point in its new lease, to avoid spikes in the number of renewals. The Vault
+// call runs without the lock and with a context Stop cancels, so a slow Vault
+// holds up neither other renewals nor StopRenewToken and Stop. The result is
+// dropped when the client stops, or the token's renewal is stopped or
+// replaced, while the call runs. tracked says the renewal loop claimed req as
+// the heap's entry for its token; RenewToken passes false.
+func (c *vaultClient) renew(req *vaultClientRenewalRequest, tracked bool) error {
 	if req == nil {
 		return fmt.Errorf("nil renewal request")
 	}
@@ -457,21 +397,27 @@ func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
 		return fmt.Errorf("renewal request error channel nil")
 	}
 
-	if !c.config.IsEnabled() {
-		close(req.errCh)
-		return fmt.Errorf("vault client not enabled")
+	c.lock.RLock()
+	running := c.running
+	c.lock.RUnlock()
+
+	var invalid error
+	switch {
+	case !c.config.IsEnabled():
+		invalid = fmt.Errorf("vault client not enabled")
+	case !running:
+		invalid = fmt.Errorf("vault client is not running")
+	case req.id == "":
+		invalid = fmt.Errorf("missing id in renewal request")
+	case req.increment < 0:
+		invalid = fmt.Errorf("increment cannot be negative")
 	}
-	if !c.running {
-		close(req.errCh)
-		return fmt.Errorf("vault client is not running")
-	}
-	if req.id == "" {
-		close(req.errCh)
-		return fmt.Errorf("missing id in renewal request")
-	}
-	if req.increment < 0 {
-		close(req.errCh)
-		return fmt.Errorf("increment cannot be negative")
+	if invalid != nil {
+		// A renewal the loop started reports nothing once the client stops
+		if !tracked {
+			close(req.errCh)
+		}
+		return invalid
 	}
 
 	var renewalErr error
@@ -479,39 +425,31 @@ func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
 	if leaseDuration < 1 {
 		leaseDuration = renewalRetryLease
 	}
-	if req.isToken {
-		// Set the token in the API client to the one that needs renewal
-		c.client.SetToken(req.id)
-
-		// Renew the token
-		renewResp, err := c.client.Auth().Token().RenewSelf(req.increment)
-		if err != nil {
-			renewalErr = fmt.Errorf("failed to renew the vault token: %v", err)
-		} else if renewResp == nil || renewResp.Auth == nil {
-			renewalErr = fmt.Errorf("failed to renew the vault token")
-		} else {
-			// Don't set this if renewal fails
-			leaseDuration = renewResp.Auth.LeaseDuration
-		}
-
-		// Reset the token in the API client before returning
-		c.client.SetToken("")
+	renewResp, err := c.client.Auth().Token().RenewTokenAsSelfWithContext(c.ctx, req.id, req.increment)
+	if err != nil {
+		renewalErr = fmt.Errorf("failed to renew the vault token: %v", err)
+	} else if renewResp == nil || renewResp.Auth == nil {
+		renewalErr = fmt.Errorf("failed to renew the vault token")
 	} else {
-		// Renew the secret
-		renewResp, err := c.client.Sys().Renew(req.id, req.increment)
-		if err != nil {
-			renewalErr = fmt.Errorf("failed to renew vault secret: %v", err)
-		} else if renewResp == nil {
-			renewalErr = fmt.Errorf("failed to renew vault secret")
-		} else {
-			// Don't set this if renewal fails
-			leaseDuration = renewResp.LeaseDuration
-		}
+		// Don't set this if renewal fails
+		leaseDuration = renewResp.Auth.LeaseDuration
 	}
 
 	// Determine the next renewal time
 	renewalDuration := helper.RenewalTime(rand.Intn, time.Duration(leaseDuration)*time.Second)
 	next := time.Now().Add(renewalDuration)
+
+	c.lock.Lock()
+	defer c.lock.Unlock()
+
+	if !c.running {
+		// Stop cancelled the call, and nothing reads the result once the client stops
+		return fmt.Errorf("vault client is not running")
+	}
+	if tracked && !c.isEntry(req) {
+		// StopRenewToken, or a new request for the same token, took over while Vault answered
+		return nil
+	}
 
 	fatal := false
 	if renewalErr != nil &&
@@ -523,17 +461,17 @@ func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
 		fatal = true
 	} else if renewalErr != nil {
 		c.logger.Debug("renewal error details", "req.increment", req.increment, "lease_duration", leaseDuration, "renewal_duration", renewalDuration)
-		c.logger.Error("error during renewal of lease or token failed due to a non-fatal error; retrying",
+		c.logger.Error("failed to renew token due to a non-fatal error; retrying",
 			"error", renewalErr, "period", next)
 	}
 
-	if c.isTracked(req.id) {
+	if c.heap.Contains(req) {
 		if fatal {
-			// If encountered with an error where in a lease or a
-			// token is not valid at all with vault, and if that
-			// item is tracked by the renewal loop, stop renewing
-			// it by removing the corresponding heap entry.
-			if err := c.heap.Remove(req.id); err != nil {
+			// If encountered with an error where in a token is not
+			// valid at all with vault, and if that item is tracked by
+			// the renewal loop, stop renewing it by removing the
+			// corresponding heap entry.
+			if err := c.heap.Remove(req); err != nil {
 				return fmt.Errorf("failed to remove heap entry: %v", err)
 			}
 
@@ -545,19 +483,16 @@ func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
 		}
 
 		// If the identifier is already tracked, this indicates a
-		// subsequest renewal. In this case, update the existing
+		// subsequent renewal. In this case, update the existing
 		// element in the heap with the new renewal time.
 		if err := c.heap.Update(req, next); err != nil {
 			return fmt.Errorf("failed to update heap entry. err: %v", err)
 		}
-
-		// There is no need to signal an update to the renewal loop
-		// here because this case is hit from the renewal loop itself.
 	} else {
 		if fatal {
-			// If encountered with an error where in a lease or a
-			// token is not valid at all with vault, and if that
-			// item is not tracked by renewal loop, don't add it.
+			// If encountered with an error where in a token is not
+			// valid at all with vault, and if that item is not tracked
+			// by renewal loop, don't add it.
 
 			// Report the fatal error to the client
 			req.errCh <- renewalErr
@@ -572,22 +507,25 @@ func (c *vaultClient) renew(req *vaultClientRenewalRequest) error {
 		if err := c.heap.Push(req, next); err != nil {
 			return fmt.Errorf("failed to push an entry to heap.  err: %v", err)
 		}
-
-		// Signal an update for the renewal loop to trigger a fresh
-		// computation for the next best candidate for renewal.
-		if c.running {
-			select {
-			case c.updateCh <- struct{}{}:
-			default:
-			}
-		}
 	}
 
+	// The loop picks the next renewal again, since this one may now be due first
+	c.signalUpdate()
 	return nil
 }
 
-// run is the renewal loop which performs the periodic renewals of both the
-// tokens and the secret leases.
+// signalUpdate tells the renewal loop that the heap changed, so it picks the
+// next renewal again. Lock should be held before calling this method.
+func (c *vaultClient) signalUpdate() {
+	if c.running {
+		select {
+		case c.updateCh <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// run is the renewal loop which performs the periodic renewals of the tokens.
 func (c *vaultClient) run() {
 	if !c.config.IsEnabled() {
 		return
@@ -598,7 +536,8 @@ func (c *vaultClient) run() {
 		// Fetches the candidate for next renewal
 		renewalReq, renewalTime := c.nextRenewal()
 		if renewalTime.IsZero() {
-			// If the heap is empty, don't do anything
+			// If the heap is empty, or every token in it is being
+			// renewed, don't do anything
 			renewalCh = nil
 		} else {
 			now := time.Now()
@@ -620,10 +559,7 @@ func (c *vaultClient) run() {
 
 		select {
 		case <-renewalCh:
-			if err := c.renew(renewalReq); err != nil {
-				c.logger.Error("error renewing token", "error", err)
-				metrics.IncrCounter([]string{"client", "vault", "renew_token_error"}, 1)
-			}
+			c.startRenewal(renewalReq)
 		case <-c.updateCh:
 			continue
 		case <-c.stopCh:
@@ -633,6 +569,31 @@ func (c *vaultClient) run() {
 	}
 }
 
+// startRenewal renews req in its own goroutine, so a slow Vault response does
+// not hold up other renewals. It first moves req to the back of the heap, with
+// a zero time, so the loop does not pick it again while the renewal runs. It
+// skips req when the client has stopped or req is no longer the heap's entry
+// for its token. Stop waits for the goroutine.
+func (c *vaultClient) startRenewal(req *vaultClientRenewalRequest) {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+
+	if !c.running || !c.isEntry(req) {
+		return
+	}
+	if err := c.heap.Update(req, time.Time{}); err != nil {
+		// The heap's error names the token, so it is not logged
+		c.logger.Debug("token renewal is no longer in the heap; skipping it")
+		return
+	}
+	c.renewals.Go(func() {
+		if err := c.renew(req, true); err != nil && c.ctx.Err() == nil {
+			c.logger.Error("error renewing token", "error", err)
+			metrics.IncrCounter([]string{"client", "vault", "renew_token_error"}, 1)
+		}
+	})
+}
+
 // StopRenewToken removes the item from the heap which represents the given
 // token.
 func (c *vaultClient) StopRenewToken(token string) error {
@@ -640,27 +601,22 @@ func (c *vaultClient) StopRenewToken(token string) error {
 }
 
 // stopRenew removes the given identifier from the heap and signals the renewal
-// loop to compute the next best candidate for renewal.
+// loop to compute the next best candidate for renewal. A renewal of it that is
+// still waiting on Vault is dropped when it returns.
 func (c *vaultClient) stopRenew(id string) error {
 	c.lock.Lock()
 	defer c.lock.Unlock()
 
-	if !c.isTracked(id) {
+	node := c.heap.Get(id, "")
+	if node == nil {
 		return nil
 	}
-
-	if err := c.heap.Remove(id); err != nil {
+	if err := c.heap.Remove(node); err != nil {
 		return fmt.Errorf("failed to remove heap entry: %v", err)
 	}
 
 	// Signal an update to the renewal loop.
-	if c.running {
-		select {
-		case c.updateCh <- struct{}{}:
-		default:
-		}
-	}
-
+	c.signalUpdate()
 	return nil
 }
 
@@ -671,131 +627,11 @@ func (c *vaultClient) nextRenewal() (*vaultClientRenewalRequest, time.Time) {
 	c.lock.RLock()
 	defer c.lock.RUnlock()
 
-	if c.heap.Length() == 0 {
-		return nil, time.Time{}
-	}
-
 	// Fetches the root element in the min-heap
 	nextEntry := c.heap.Peek()
 	if nextEntry == nil {
 		return nil, time.Time{}
 	}
 
-	return nextEntry.req, nextEntry.next
-}
-
-// Additional helper functions on top of interface methods
-
-// Length returns the number of elements in the heap
-func (h *vaultClientHeap) Length() int {
-	return len(h.heap)
-}
-
-// Returns the root node of the min-heap
-func (h *vaultClientHeap) Peek() *vaultClientHeapEntry {
-	if len(h.heap) == 0 {
-		return nil
-	}
-
-	return h.heap[0]
-}
-
-// Push adds the secondary index and inserts an item into the heap
-func (h *vaultClientHeap) Push(req *vaultClientRenewalRequest, next time.Time) error {
-	if req == nil {
-		return fmt.Errorf("nil request")
-	}
-
-	if _, ok := h.heapMap[req.id]; ok {
-		return fmt.Errorf("entry %v already exists", req.id)
-	}
-
-	heapEntry := &vaultClientHeapEntry{
-		req:  req,
-		next: next,
-	}
-	h.heapMap[req.id] = heapEntry
-	heap.Push(&h.heap, heapEntry)
-	return nil
-}
-
-// Update will modify the existing item in the heap with the new data and the
-// time, and fixes the heap.
-func (h *vaultClientHeap) Update(req *vaultClientRenewalRequest, next time.Time) error {
-	if entry, ok := h.heapMap[req.id]; ok {
-		entry.req = req
-		entry.next = next
-		heap.Fix(&h.heap, entry.index)
-		return nil
-	}
-
-	return fmt.Errorf("heap doesn't contain %v", req.id)
-}
-
-// Remove will remove an identifier from the secondary index and deletes the
-// corresponding node from the heap.
-func (h *vaultClientHeap) Remove(id string) error {
-	if entry, ok := h.heapMap[id]; ok {
-		heap.Remove(&h.heap, entry.index)
-		delete(h.heapMap, id)
-		return nil
-	}
-
-	return fmt.Errorf("heap doesn't contain entry for %v", id)
-}
-
-// The heap interface requires the following methods to be implemented.
-// * Push(x interface{}) // add x as element Len()
-// * Pop() interface{}   // remove and return element Len() - 1.
-// * sort.Interface
-//
-// sort.Interface comprises of the following methods:
-// * Len() int
-// * Less(i, j int) bool
-// * Swap(i, j int)
-
-// Part of sort.Interface
-func (h vaultDataHeapImp) Len() int { return len(h) }
-
-// Part of sort.Interface
-func (h vaultDataHeapImp) Less(i, j int) bool {
-	// Two zero times should return false.
-	// Otherwise, zero is "greater" than any other time.
-	// (To sort it at the end of the list.)
-	// Sort such that zero times are at the end of the list.
-	iZero, jZero := h[i].next.IsZero(), h[j].next.IsZero()
-	if iZero && jZero {
-		return false
-	} else if iZero {
-		return false
-	} else if jZero {
-		return true
-	}
-
-	return h[i].next.Before(h[j].next)
-}
-
-// Part of sort.Interface
-func (h vaultDataHeapImp) Swap(i, j int) {
-	h[i], h[j] = h[j], h[i]
-	h[i].index = i
-	h[j].index = j
-}
-
-// Part of heap.Interface
-func (h *vaultDataHeapImp) Push(x any) {
-	n := len(*h)
-	entry := x.(*vaultClientHeapEntry)
-	entry.index = n
-	*h = append(*h, entry)
-}
-
-// Part of heap.Interface
-func (h *vaultDataHeapImp) Pop() any {
-	old := *h
-	n := len(old)
-	entry := old[n-1]
-	entry.index = -1 // for safety
-	*h = old[0 : n-1]
-	return entry
+	return nextEntry.Node.(*vaultClientRenewalRequest), nextEntry.WaitUntil
 }
