@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"crypto/rand"
+	"html/template"
 	"net/http"
 
 	"github.com/hashicorp/go-hclog"
@@ -205,7 +206,7 @@ func (h *Handler) CheckClusterError(w http.ResponseWriter, r *http.Request, err 
 		h.RenderClusterUnavailable(w, r, ClusterUnavailableError{
 			Message: "The Wander cluster is currently unavailable. No cluster leader has been elected.",
 			Details: "This usually happens when the cluster is starting up, during a leader election, or when there are network issues between server nodes.",
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Wait a few moments for leader election to complete",
 				"Check that all Wander server nodes are running and can communicate",
 				"Verify network connectivity between server nodes",

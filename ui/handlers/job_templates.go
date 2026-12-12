@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"sort"
@@ -49,7 +50,7 @@ func (h *JobTemplatesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		h.handler.RenderNotFound(w, r, NotFoundError{
 			Message:     "The job template page you requested could not be found.",
 			RequestPath: r.URL.Path,
-			Suggestions: []string{`Go to <a href="/ui/jobs/run/templates" class="underline">Job Templates</a>`},
+			Suggestions: []template.HTML{`Go to <a href="/ui/jobs/run/templates" class="underline">Job Templates</a>`},
 		})
 	}
 }
@@ -344,11 +345,11 @@ func (h *JobTemplatesHandler) redirect(w http.ResponseWriter, r *http.Request, d
 
 func (h *JobTemplatesHandler) renderTemplateForbidden(w http.ResponseWriter, r *http.Request, capability, namespace, path string) {
 	h.handler.RenderForbidden(w, r, ForbiddenError{
-		Message:    "You do not have permission to " + capability + " job templates",
+		Message:    "You do not have permission to " + capability + " job templates at " + path,
 		Capability: "variables: " + capability,
 		Namespace:  namespace,
-		Suggestions: []string{
-			"Request variable access for " + path,
+		Suggestions: []template.HTML{
+			"Request variable access for that path",
 			"Ensure you are using a valid ACL token with the required variable capability",
 		},
 	})

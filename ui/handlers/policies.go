@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"sort"
@@ -142,7 +143,7 @@ func (h *PoliciesHandler) List(w http.ResponseWriter, r *http.Request) {
 		h.handler.RenderForbidden(w, r, ForbiddenError{
 			Message:    "You do not have permission to view ACL policies",
 			Capability: "management token",
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"ACL policy management requires a management token",
 				"Contact your administrator to request management access",
 			},
@@ -236,7 +237,7 @@ func (h *PoliciesHandler) showDetail(w http.ResponseWriter, r *http.Request, pol
 		h.handler.RenderForbidden(w, r, ForbiddenError{
 			Message:    "You do not have permission to view ACL policy details",
 			Capability: "management token",
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"ACL policy management requires a management token",
 				"Contact your administrator to request management access",
 			},
