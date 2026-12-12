@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -346,6 +347,151 @@ func TestAllocDir_ReadAt_SecretDir(t *testing.T) {
 	// ReadAt of a file in the task secrets dir should fail
 	_, err = d.ReadAt(target, 0)
 	require.EqualError(t, err, "Reading secret file prohibited: web/secrets/test_file")
+}
+
+// A task can create symlinks inside its own directories. None of the file
+// system calls may reach the secrets or private directory through one.
+func TestAllocDir_ProtectedDirs(t *testing.T) {
+	ci.Parallel(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs extra privileges on Windows")
+	}
+
+	d := NewAllocDir(testlog.HCLogger(t), t.TempDir(), "test")
+	require.NoError(t, d.Build())
+	t.Cleanup(func() { _ = d.Destroy() })
+
+	td := d.NewTaskDir(t1.Name)
+	require.NoError(t, td.Build(false, nil))
+
+	require.NoError(t, os.WriteFile(filepath.Join(td.SecretsDir, "vault_token"), []byte("secret"), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(td.PrivateDir, "state"), []byte("private"), 0600))
+	require.NoError(t, os.WriteFile(filepath.Join(td.LocalDir, "plain"), []byte("plain"), 0600))
+
+	link := func(name, target string) string {
+		require.NoError(t, os.Symlink(target, filepath.Join(td.LocalDir, name)))
+		return filepath.Join(t1.Name, TaskLocal, name)
+	}
+	secretFile := link("token", filepath.Join("..", TaskSecrets, "vault_token"))
+	privateFile := link("state", filepath.Join("..", TaskPrivate, "state"))
+	secretDir := link("sdir", filepath.Join("..", TaskSecrets))
+	privateDir := link("pdir", filepath.Join("..", TaskPrivate))
+	plainLink := link("plainlink", "plain")
+
+	refused := []struct {
+		name string
+		path string
+		kind string
+	}{
+		{name: "secret file", path: filepath.Join(t1.Name, TaskSecrets, "vault_token"), kind: "secret"},
+		{name: "secrets dir", path: filepath.Join(t1.Name, TaskSecrets), kind: "secret"},
+		{name: "private file", path: filepath.Join(t1.Name, TaskPrivate, "state"), kind: "private"},
+		{name: "symlink to secret file", path: secretFile, kind: "secret"},
+		{name: "symlink to private file", path: privateFile, kind: "private"},
+		{name: "file through symlinked secrets dir", path: filepath.Join(secretDir, "vault_token"), kind: "secret"},
+		{name: "file through symlinked private dir", path: filepath.Join(privateDir, "state"), kind: "private"},
+		{name: "missing file through symlinked secrets dir", path: filepath.Join(secretDir, "later"), kind: "secret"},
+	}
+	for _, tc := range refused {
+		t.Run(tc.name, func(t *testing.T) {
+			want := fmt.Sprintf("Reading %s file prohibited: %s", tc.kind, tc.path)
+
+			_, err := d.ReadAt(tc.path, 0)
+			require.EqualError(t, err, want, "ReadAt")
+			_, err = d.Stat(tc.path)
+			require.EqualError(t, err, want, "Stat")
+			_, err = d.List(tc.path)
+			require.EqualError(t, err, want, "List")
+			_, err = d.BlockUntilExists(context.Background(), tc.path)
+			require.EqualError(t, err, want, "BlockUntilExists")
+			_, err = d.ChangeEvents(context.Background(), tc.path, 0)
+			require.EqualError(t, err, want, "ChangeEvents")
+		})
+	}
+
+	t.Run("symlink to a plain file is readable", func(t *testing.T) {
+		r, err := d.ReadAt(plainLink, 0)
+		require.NoError(t, err)
+		b, err := io.ReadAll(r)
+		require.NoError(t, r.Close())
+		require.NoError(t, err)
+		require.Equal(t, "plain", string(b))
+
+		_, err = d.Stat(plainLink)
+		require.NoError(t, err)
+	})
+
+	t.Run("task dir lists its secrets dir by name", func(t *testing.T) {
+		files, err := d.List(t1.Name)
+		require.NoError(t, err)
+		names := make([]string, 0, len(files))
+		for _, f := range files {
+			names = append(names, f.Name)
+		}
+		require.Contains(t, names, TaskSecrets)
+	})
+
+	t.Run("missing file outside protected dirs can be waited for", func(t *testing.T) {
+		_, err := d.Stat(filepath.Join(t1.Name, TaskLocal, "later"))
+		require.ErrorIs(t, err, fs.ErrNotExist)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		_, err = d.BlockUntilExists(ctx, filepath.Join(t1.Name, TaskLocal, "later"))
+		require.NoError(t, err)
+	})
+}
+
+func TestResolveExisting(t *testing.T) {
+	ci.Parallel(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs extra privileges on Windows")
+	}
+
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "real"), 0700))
+	require.NoError(t, os.Symlink("real", filepath.Join(dir, "link")))
+
+	cases := []struct {
+		name string
+		path string
+		want string
+	}{
+		{name: "existing dir", path: filepath.Join(dir, "real"), want: filepath.Join(dir, "real")},
+		{name: "symlinked dir", path: filepath.Join(dir, "link"), want: filepath.Join(dir, "real")},
+		{name: "missing file below symlink", path: filepath.Join(dir, "link", "a", "b"), want: filepath.Join(dir, "real", "a", "b")},
+		{name: "missing file below real dir", path: filepath.Join(dir, "real", "a"), want: filepath.Join(dir, "real", "a")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := resolveExisting(tc.path)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestSameFile(t *testing.T) {
+	ci.Parallel(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("creating symlinks needs extra privileges on Windows")
+	}
+
+	dir := t.TempDir()
+	a := filepath.Join(dir, "a")
+	b := filepath.Join(dir, "b")
+	require.NoError(t, os.WriteFile(a, []byte("a"), 0600))
+	require.NoError(t, os.WriteFile(b, []byte("b"), 0600))
+	require.NoError(t, os.Symlink(a, filepath.Join(dir, "to-a")))
+
+	f, err := os.Open(a)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = f.Close() })
+
+	require.NoError(t, sameFile(f, a))
+	require.EqualError(t, sameFile(f, b), "file changed while it was opened")
+	// A symlink to the opened file is not the file itself.
+	require.EqualError(t, sameFile(f, filepath.Join(dir, "to-a")), "file changed while it was opened")
 }
 
 func TestPathWithin(t *testing.T) {
