@@ -1,0 +1,3 @@
+```release-note:security
+client: Refuse files in a task's `secrets/` and `private/` directories when they are reached through a symlink, and refuse listing, statting and watching those directories through the file system endpoints. Earlier versions allowed a user with `read-fs` to read a secret file through a symlink the task created.
+```

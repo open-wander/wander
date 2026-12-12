@@ -380,6 +380,9 @@ func (d *AllocDir) List(path string) ([]*cstructs.AllocFileInfo, error) {
 	}
 
 	p := filepath.Join(d.AllocDir, path)
+	if _, err := d.checkProtected(path, p); err != nil {
+		return nil, err
+	}
 	finfos, err := os.ReadDir(p)
 	if err != nil {
 		return []*cstructs.AllocFileInfo{}, err
@@ -410,6 +413,9 @@ func (d *AllocDir) Stat(path string) (*cstructs.AllocFileInfo, error) {
 	}
 
 	p := filepath.Join(d.AllocDir, path)
+	if _, err := d.checkProtected(path, p); err != nil {
+		return nil, err
+	}
 	info, err := os.Stat(p)
 	if err != nil {
 		return nil, err
@@ -460,23 +466,24 @@ func (d *AllocDir) ReadAt(path string, offset int64) (io.ReadCloser, error) {
 	}
 
 	p := filepath.Join(d.AllocDir, path)
-
-	// Check if it is trying to read into a secret directory
-	d.mu.RLock()
-	for _, dir := range d.TaskDirs {
-		if pathWithin(p, dir.SecretsDir, foldPathCase) {
-			d.mu.RUnlock()
-			return nil, fmt.Errorf("Reading secret file prohibited: %s", path)
-		}
-		if pathWithin(p, dir.PrivateDir, foldPathCase) {
-			d.mu.RUnlock()
-			return nil, fmt.Errorf("Reading private file prohibited: %s", path)
-		}
+	if _, err := d.checkProtected(path, p); err != nil {
+		return nil, err
 	}
-	d.mu.RUnlock()
 
-	f, err := os.Open(p) // #nosec G304 -- p is under the alloc dir: PathEscapesAllocDir rejects escaping paths and secrets/private dirs are refused above
+	f, err := os.Open(p) // #nosec G304 -- p is under the alloc dir: PathEscapesAllocDir rejects escaping paths and checkProtected refuses the secrets and private dirs
 	if err != nil {
+		return nil, err
+	}
+
+	// The task can swap a symlink between the check above and the open.
+	// Resolve again and require that the opened file is the one the
+	// resolved path names, so a swap to a protected file is refused.
+	resolved, err := d.checkProtected(path, p)
+	if err == nil {
+		err = sameFile(f, resolved)
+	}
+	if err != nil {
+		_ = f.Close()
 		return nil, err
 	}
 	if _, err := f.Seek(offset, 0); err != nil {
@@ -499,6 +506,77 @@ func pathWithin(p, dir string, foldCase bool) bool {
 	return p == dir || strings.HasPrefix(p, dir+string(filepath.Separator))
 }
 
+// checkProtected refuses p, the alloc dir path for the requested path rel,
+// if it lies in a task's secrets or private directory, either as written or
+// once symlinks are resolved. A task can create symlinks in its own
+// directories, so checking only the path as written would let a link such
+// as local/x -> ../secrets/vault_token through. It returns the resolved
+// path.
+func (d *AllocDir) checkProtected(rel, p string) (string, error) {
+	resolved, err := resolveExisting(p)
+	if err != nil {
+		return "", err
+	}
+
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	for _, dir := range d.TaskDirs {
+		for _, guarded := range []struct{ dir, kind string }{
+			{dir.SecretsDir, "secret"},
+			{dir.PrivateDir, "private"},
+		} {
+			// The alloc dir itself can sit below a symlink, such as /tmp on
+			// macOS, so the guarded directory is compared in both forms.
+			resolvedDir, err := resolveExisting(guarded.dir)
+			if err != nil {
+				return "", err
+			}
+			if pathWithin(p, guarded.dir, foldPathCase) || pathWithin(resolved, resolvedDir, foldPathCase) {
+				return "", fmt.Errorf("Reading %s file prohibited: %s", guarded.kind, rel)
+			}
+		}
+	}
+	return resolved, nil
+}
+
+// resolveExisting resolves symlinks in the longest part of p that exists
+// and appends the rest unchanged. Log following waits for files that do not
+// exist yet, and a missing file below a symlinked directory must still be
+// checked against where that directory points.
+func resolveExisting(p string) (string, error) {
+	rest := ""
+	for {
+		resolved, err := filepath.EvalSymlinks(p)
+		if err == nil {
+			return filepath.Join(resolved, rest), nil
+		}
+		parent := filepath.Dir(p)
+		if !errors.Is(err, fs.ErrNotExist) || parent == p {
+			return "", err
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = parent
+	}
+}
+
+// sameFile returns an error unless the open file f is the file at path.
+// path is already resolved, so Lstat does not follow a symlink put in its
+// place since.
+func sameFile(f *os.File, path string) error {
+	opened, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	current, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(opened, current) {
+		return errors.New("file changed while it was opened")
+	}
+	return nil
+}
+
 // BlockUntilExists blocks until the passed file relative the allocation
 // directory exists. The block can be cancelled with the passed context.
 func (d *AllocDir) BlockUntilExists(ctx context.Context, path string) (chan error, error) {
@@ -510,6 +588,9 @@ func (d *AllocDir) BlockUntilExists(ctx context.Context, path string) (chan erro
 
 	// Get the path relative to the alloc directory
 	p := filepath.Join(d.AllocDir, path)
+	if _, err := d.checkProtected(path, p); err != nil {
+		return nil, err
+	}
 	watcher := getFileWatcher(p)
 	returnCh := make(chan error, 1)
 	t := &tomb.Tomb{}
@@ -534,14 +615,17 @@ func (d *AllocDir) ChangeEvents(ctx context.Context, path string, curOffset int6
 		return nil, fmt.Errorf("Path escapes the alloc directory")
 	}
 
+	p := filepath.Join(d.AllocDir, path)
+	if _, err := d.checkProtected(path, p); err != nil {
+		return nil, err
+	}
+
 	t := &tomb.Tomb{}
 	go func() {
 		<-ctx.Done()
 		t.Kill(nil)
 	}()
 
-	// Get the path relative to the alloc directory
-	p := filepath.Join(d.AllocDir, path)
 	watcher := getFileWatcher(p)
 	return watcher.ChangeEvents(t, curOffset)
 }

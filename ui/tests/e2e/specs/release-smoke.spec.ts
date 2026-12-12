@@ -1119,10 +1119,12 @@ test.describe('Wander release smoke', () => {
     await deepDirectory.click();
     await expect(deepDirectory).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByText('file-30.txt', { exact: true })).toBeVisible({ timeout: 30_000 });
-    const privateDirectory = page.getByRole('button', { name: /private/ });
-    await privateDirectory.focus();
+    // Expand a directory with the keyboard. The task's private and secrets
+    // directories are refused by the file system API, so use one in local.
+    const nestedDirectory = page.getByRole('button', { name: /nested/ });
+    await nestedDirectory.focus();
     await page.keyboard.press('Enter');
-    await expect(privateDirectory).toHaveAttribute('aria-expanded', 'true');
+    await expect(nestedDirectory).toHaveAttribute('aria-expanded', 'true');
     const fileTree = page.locator('[data-file-tree-scroll]');
     const fileTreeLayout = await fileTree.evaluate(element => {
       const style = window.getComputedStyle(element);
