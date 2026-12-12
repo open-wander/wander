@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"html/template"
 	"net/http"
 	"strings"
 
@@ -38,30 +39,31 @@ func (h *Handler) renderScopedReadError(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// writeErrorHTML writes an error page. The header has to be set before
+// WriteHeader, or it is not sent.
+func writeErrorHTML(w http.ResponseWriter, status int, body string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(body))
+}
+
 // ForbiddenError represents a 403 Forbidden error with details
 type ForbiddenError struct {
 	Message     string
 	Capability  string
 	Namespace   string
-	Suggestions []string
+	Suggestions []template.HTML
 }
 
 // RenderForbidden renders a 403 Forbidden error response.
 // For HTMX requests, it returns a partial error message.
 // For full page requests, it returns a full error page.
 func (h *Handler) RenderForbidden(w http.ResponseWriter, r *http.Request, err ForbiddenError) {
-	w.WriteHeader(http.StatusForbidden)
-
-	// For HTMX requests, return a simple error message
 	if IsHTMXFromRequest(r) {
-		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(renderForbiddenPartial(err)))
+		writeErrorHTML(w, http.StatusForbidden, renderForbiddenPartial(err))
 		return
 	}
-
-	// For full page requests, render a complete error page
-	w.Header().Set("Content-Type", "text/html")
-	_, _ = w.Write([]byte(renderForbiddenPage(err)))
+	writeErrorHTML(w, http.StatusForbidden, renderForbiddenPage(err))
 }
 
 // renderForbiddenPartial returns HTML for a partial error display (HTMX requests)
@@ -81,12 +83,12 @@ func renderForbiddenPartial(err ForbiddenError) string {
 		<div class="ml-3">
 			<h3 class="text-sm font-medium text-red-800 dark:text-red-300">Access Denied</h3>
 			<div class="mt-2 text-sm text-red-700 dark:text-red-300">
-				<p>` + message + `</p>`
+				<p>` + template.HTMLEscapeString(message) + `</p>`
 
 	if err.Capability != "" {
-		html += `<p class="mt-2"><strong>Required capability:</strong> <code class="px-1.5 py-0.5 bg-red-100 dark:bg-red-900 rounded-sm">` + err.Capability + `</code>`
+		html += `<p class="mt-2"><strong>Required capability:</strong> <code class="px-1.5 py-0.5 bg-red-100 dark:bg-red-900 rounded-sm">` + template.HTMLEscapeString(err.Capability) + `</code>`
 		if err.Namespace != "" {
-			html += ` in namespace <code class="px-1.5 py-0.5 bg-red-100 dark:bg-red-900 rounded-sm">` + err.Namespace + `</code>`
+			html += ` in namespace <code class="px-1.5 py-0.5 bg-red-100 dark:bg-red-900 rounded-sm">` + template.HTMLEscapeString(err.Namespace) + `</code>`
 		}
 		html += `</p>`
 	}
@@ -96,7 +98,7 @@ func renderForbiddenPartial(err ForbiddenError) string {
 					<p class="font-medium">What you can do:</p>
 					<ul class="list-disc list-inside mt-1 space-y-1">`
 		for _, suggestion := range err.Suggestions {
-			html += `<li>` + suggestion + `</li>`
+			html += `<li>` + string(suggestion) + `</li>`
 		}
 		html += `</ul></div>`
 	}
@@ -140,15 +142,15 @@ func renderForbiddenPage(err ForbiddenError) string {
 			</div>
 
 			<div class="bg-white dark:bg-neutral-800 shadow-lg rounded-lg p-8 mb-6">
-				<p class="text-gray-700 dark:text-neutral-300 text-lg mb-4">` + message + `</p>`
+				<p class="text-gray-700 dark:text-neutral-300 text-lg mb-4">` + template.HTMLEscapeString(message) + `</p>`
 
 	if err.Capability != "" {
 		html += `<div class="bg-gray-50 dark:bg-neutral-950 border border-gray-200 dark:border-neutral-700 rounded-lg p-4 mb-4">
 					<p class="text-sm font-medium text-gray-700 dark:text-neutral-300 mb-2">Required Permission:</p>
 					<div class="font-mono text-sm bg-white dark:bg-neutral-800 px-3 py-2 rounded-sm border border-gray-300 dark:border-neutral-600">
-						<span class="text-blue-600">` + err.Capability + `</span>`
+						<span class="text-blue-600">` + template.HTMLEscapeString(err.Capability) + `</span>`
 		if err.Namespace != "" {
-			html += ` <span class="text-gray-500 dark:text-neutral-400">in namespace</span> <span class="text-green-600">` + err.Namespace + `</span>`
+			html += ` <span class="text-gray-500 dark:text-neutral-400">in namespace</span> <span class="text-green-600">` + template.HTMLEscapeString(err.Namespace) + `</span>`
 		}
 		html += `</div>
 				</div>`
@@ -163,7 +165,7 @@ func renderForbiddenPage(err ForbiddenError) string {
 						<svg class="h-5 w-5 text-blue-500 mr-2 mt-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
 						</svg>
-						<span class="text-gray-700 dark:text-neutral-300">` + suggestion + `</span>
+						<span class="text-gray-700 dark:text-neutral-300">` + string(suggestion) + `</span>
 					</li>`
 		}
 		html += `</ul></div>`
@@ -201,25 +203,18 @@ func (h *Handler) CheckPermission(w http.ResponseWriter, r *http.Request, check 
 type NotFoundError struct {
 	Message     string
 	RequestPath string
-	Suggestions []string
+	Suggestions []template.HTML
 }
 
 // RenderNotFound renders a 404 Not Found error response.
 // For HTMX requests, it returns a partial error message.
 // For full page requests, it returns a full error page.
 func (h *Handler) RenderNotFound(w http.ResponseWriter, r *http.Request, err NotFoundError) {
-	w.WriteHeader(http.StatusNotFound)
-
-	// For HTMX requests, return a simple error message
 	if IsHTMXFromRequest(r) {
-		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(renderNotFoundPartial(err)))
+		writeErrorHTML(w, http.StatusNotFound, renderNotFoundPartial(err))
 		return
 	}
-
-	// For full page requests, render a complete error page
-	w.Header().Set("Content-Type", "text/html")
-	_, _ = w.Write([]byte(renderNotFoundPage(err)))
+	writeErrorHTML(w, http.StatusNotFound, renderNotFoundPage(err))
 }
 
 // renderNotFoundPartial returns HTML for a partial error display (HTMX requests)
@@ -239,10 +234,10 @@ func renderNotFoundPartial(err NotFoundError) string {
 		<div class="ml-3">
 			<h3 class="text-sm font-medium text-yellow-800 dark:text-yellow-300">Page Not Found</h3>
 			<div class="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
-				<p>` + message + `</p>`
+				<p>` + template.HTMLEscapeString(message) + `</p>`
 
 	if err.RequestPath != "" {
-		html += `<p class="mt-2"><strong>Requested:</strong> <code class="px-1.5 py-0.5 bg-yellow-100 dark:bg-yellow-900 rounded-sm">` + err.RequestPath + `</code></p>`
+		html += `<p class="mt-2"><strong>Requested:</strong> <code class="px-1.5 py-0.5 bg-yellow-100 dark:bg-yellow-900 rounded-sm">` + template.HTMLEscapeString(err.RequestPath) + `</code></p>`
 	}
 
 	if len(err.Suggestions) > 0 {
@@ -250,7 +245,7 @@ func renderNotFoundPartial(err NotFoundError) string {
 					<p class="font-medium">You might want to:</p>
 					<ul class="list-disc list-inside mt-1 space-y-1">`
 		for _, suggestion := range err.Suggestions {
-			html += `<li>` + suggestion + `</li>`
+			html += `<li>` + string(suggestion) + `</li>`
 		}
 		html += `</ul></div>`
 	}
@@ -297,13 +292,13 @@ func renderNotFoundPage(err NotFoundError) string {
 			</div>
 
 			<div class="bg-white dark:bg-neutral-800 shadow-lg rounded-lg p-8 mb-6">
-				<p class="text-gray-700 dark:text-neutral-300 text-lg mb-4">` + message + `</p>`
+				<p class="text-gray-700 dark:text-neutral-300 text-lg mb-4">` + template.HTMLEscapeString(message) + `</p>`
 
 	if err.RequestPath != "" {
 		html += `<div class="bg-gray-50 dark:bg-neutral-950 border border-gray-200 dark:border-neutral-700 rounded-lg p-4 mb-4">
 					<p class="text-sm font-medium text-gray-700 dark:text-neutral-300 mb-2">Requested Path:</p>
 					<div class="font-mono text-sm bg-white dark:bg-neutral-800 px-3 py-2 rounded-sm border border-gray-300 dark:border-neutral-600">
-						<span class="text-gray-900 dark:text-neutral-100">` + err.RequestPath + `</span>
+						<span class="text-gray-900 dark:text-neutral-100">` + template.HTMLEscapeString(err.RequestPath) + `</span>
 					</div>
 				</div>`
 	}
@@ -317,7 +312,7 @@ func renderNotFoundPage(err NotFoundError) string {
 						<svg class="h-5 w-5 text-blue-500 mr-2 mt-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
 						</svg>
-						<span class="text-gray-700 dark:text-neutral-300">` + suggestion + `</span>
+						<span class="text-gray-700 dark:text-neutral-300">` + string(suggestion) + `</span>
 					</li>`
 		}
 		html += `</ul></div>`
@@ -345,25 +340,18 @@ func renderNotFoundPage(err NotFoundError) string {
 type ClusterUnavailableError struct {
 	Message     string
 	Details     string
-	Suggestions []string
+	Suggestions []template.HTML
 }
 
 // RenderClusterUnavailable renders a 503 Service Unavailable error for cluster issues.
 // For HTMX requests, it returns a partial error message.
 // For full page requests, it returns a full error page with auto-refresh.
 func (h *Handler) RenderClusterUnavailable(w http.ResponseWriter, r *http.Request, err ClusterUnavailableError) {
-	w.WriteHeader(http.StatusServiceUnavailable)
-
-	// For HTMX requests, return a simple error message
 	if IsHTMXFromRequest(r) {
-		w.Header().Set("Content-Type", "text/html")
-		_, _ = w.Write([]byte(renderClusterUnavailablePartial(err)))
+		writeErrorHTML(w, http.StatusServiceUnavailable, renderClusterUnavailablePartial(err))
 		return
 	}
-
-	// For full page requests, render a complete error page
-	w.Header().Set("Content-Type", "text/html")
-	_, _ = w.Write([]byte(renderClusterUnavailablePage(err)))
+	writeErrorHTML(w, http.StatusServiceUnavailable, renderClusterUnavailablePage(err))
 }
 
 // renderClusterUnavailablePartial returns HTML for a partial error display (HTMX requests)
@@ -383,10 +371,10 @@ func renderClusterUnavailablePartial(err ClusterUnavailableError) string {
 		<div class="ml-3">
 			<h3 class="text-sm font-medium text-orange-800 dark:text-orange-300">Cluster Unavailable</h3>
 			<div class="mt-2 text-sm text-orange-700 dark:text-orange-300">
-				<p>` + message + `</p>`
+				<p>` + template.HTMLEscapeString(message) + `</p>`
 
 	if err.Details != "" {
-		html += `<p class="mt-2 text-orange-600 dark:text-orange-300 font-medium">` + err.Details + `</p>`
+		html += `<p class="mt-2 text-orange-600 dark:text-orange-300 font-medium">` + template.HTMLEscapeString(err.Details) + `</p>`
 	}
 
 	if len(err.Suggestions) > 0 {
@@ -394,7 +382,7 @@ func renderClusterUnavailablePartial(err ClusterUnavailableError) string {
 					<p class="font-medium">What you can do:</p>
 					<ul class="list-disc list-inside mt-1 space-y-1">`
 		for _, suggestion := range err.Suggestions {
-			html += `<li>` + suggestion + `</li>`
+			html += `<li>` + string(suggestion) + `</li>`
 		}
 		html += `</ul></div>`
 	}
@@ -444,12 +432,12 @@ func renderClusterUnavailablePage(err ClusterUnavailableError) string {
 			</div>
 
 			<div class="bg-white dark:bg-neutral-800 shadow-lg rounded-lg p-8 mb-6">
-				<p class="text-gray-700 dark:text-neutral-300 text-lg mb-4">` + message + `</p>`
+				<p class="text-gray-700 dark:text-neutral-300 text-lg mb-4">` + template.HTMLEscapeString(message) + `</p>`
 
 	if err.Details != "" {
 		html += `<div class="bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900 rounded-lg p-4 mb-4">
 					<p class="text-sm font-medium text-orange-800 dark:text-orange-300 mb-2">Details:</p>
-					<p class="text-sm text-orange-700 dark:text-orange-300">` + err.Details + `</p>
+					<p class="text-sm text-orange-700 dark:text-orange-300">` + template.HTMLEscapeString(err.Details) + `</p>
 				</div>`
 	}
 
@@ -462,7 +450,7 @@ func renderClusterUnavailablePage(err ClusterUnavailableError) string {
 						<svg class="h-5 w-5 text-blue-500 mr-2 mt-0.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
 						</svg>
-						<span class="text-gray-700 dark:text-neutral-300">` + suggestion + `</span>
+						<span class="text-gray-700 dark:text-neutral-300">` + string(suggestion) + `</span>
 					</li>`
 		}
 		html += `</ul></div>`

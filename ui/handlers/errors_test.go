@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,7 +28,7 @@ func TestRenderNotFound(t *testing.T) {
 			err: NotFoundError{
 				Message:     "Test page not found",
 				RequestPath: "/ui/test/path",
-				Suggestions: []string{"Go back", "Try again"},
+				Suggestions: []template.HTML{"Go back", "Try again"},
 			},
 			wantStatus: http.StatusNotFound,
 			wantContent: []string{
@@ -45,7 +46,7 @@ func TestRenderNotFound(t *testing.T) {
 			err: NotFoundError{
 				Message:     "Test partial not found",
 				RequestPath: "/ui/test/partial",
-				Suggestions: []string{"Suggestion 1"},
+				Suggestions: []template.HTML{"Suggestion 1"},
 			},
 			wantStatus: http.StatusNotFound,
 			wantContent: []string{
@@ -106,7 +107,7 @@ func TestNotFoundError_FullPage(t *testing.T) {
 	handler.RenderNotFound(w, req, NotFoundError{
 		Message:     "Custom not found message",
 		RequestPath: "/ui/nonexistent",
-		Suggestions: []string{
+		Suggestions: []template.HTML{
 			`Go to <a href="/ui/jobs" class="underline">Jobs</a>`,
 			`Return to <a href="/ui/" class="underline">Home</a>`,
 		},
@@ -167,5 +168,72 @@ func TestNotFoundError_HTMXPartial(t *testing.T) {
 	// Should contain error styling
 	if !strings.Contains(body, "bg-yellow-50") {
 		t.Error("Response should contain error styling classes")
+	}
+}
+
+// Error pages put request data such as the path and the namespace into HTML.
+// It must arrive escaped, in both the full page and the htmx partial.
+func TestErrorPages_EscapeRequestData(t *testing.T) {
+	const payload = `<div hx-post="/ui/x" hx-trigger="load">"'&`
+	const escaped = `&lt;div hx-post=&#34;/ui/x&#34; hx-trigger=&#34;load&#34;&gt;&#34;&#39;&amp;`
+
+	handler := NewHandler(hclog.NewNullLogger())
+
+	pages := []struct {
+		name   string
+		render func(w http.ResponseWriter, r *http.Request)
+		status int
+	}{
+		{
+			name: "not found",
+			render: func(w http.ResponseWriter, r *http.Request) {
+				handler.RenderNotFound(w, r, NotFoundError{Message: payload, RequestPath: payload})
+			},
+			status: http.StatusNotFound,
+		},
+		{
+			name: "forbidden",
+			render: func(w http.ResponseWriter, r *http.Request) {
+				handler.RenderForbidden(w, r, ForbiddenError{Message: payload, Capability: payload, Namespace: payload})
+			},
+			status: http.StatusForbidden,
+		},
+		{
+			name: "cluster unavailable",
+			render: func(w http.ResponseWriter, r *http.Request) {
+				handler.RenderClusterUnavailable(w, r, ClusterUnavailableError{Message: payload, Details: payload})
+			},
+			status: http.StatusServiceUnavailable,
+		},
+	}
+	for _, page := range pages {
+		for _, htmx := range []bool{false, true} {
+			name := page.name + " full page"
+			if htmx {
+				name = page.name + " htmx partial"
+			}
+			t.Run(name, func(t *testing.T) {
+				req := httptest.NewRequest(http.MethodGet, "/ui/test", nil)
+				if htmx {
+					req.Header.Set("HX-Request", "true")
+				}
+				rec := httptest.NewRecorder()
+				page.render(rec, req)
+
+				if rec.Code != page.status {
+					t.Fatalf("status = %d, want %d", rec.Code, page.status)
+				}
+				if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+					t.Errorf("Content-Type = %q, want text/html; charset=utf-8", got)
+				}
+				body := rec.Body.String()
+				if strings.Contains(body, "<div hx-post") {
+					t.Errorf("body contains unescaped request data:\n%s", body)
+				}
+				if !strings.Contains(body, escaped) {
+					t.Errorf("body does not contain the escaped request data %q", escaped)
+				}
+			})
+		}
 	}
 }

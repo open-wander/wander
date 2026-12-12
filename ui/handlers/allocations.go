@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"math"
 	"mime"
@@ -101,7 +102,7 @@ func (h *AllocationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.handler.RenderNotFound(w, r, NotFoundError{
 		Message:     "The allocation page you requested could not be found.",
 		RequestPath: path,
-		Suggestions: []string{
+		Suggestions: []template.HTML{
 			`Go to <a href="/ui/allocations" class="underline">Allocations List</a>`,
 			`Return to <a href="/ui/" class="underline">Home</a>`,
 		},
@@ -125,7 +126,7 @@ func (h *AllocationsHandler) List(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to list allocations",
 			Capability: "list-jobs",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Allocations inherit job permissions. You need the 'list-jobs' capability",
 				"Contact your administrator to request appropriate permissions",
 			},
@@ -647,7 +648,7 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to view this allocation",
 			Capability: "read-job",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Allocations inherit job permissions. You need the 'read-job' capability",
 				"Contact your administrator to request appropriate permissions",
 			},
@@ -1150,7 +1151,7 @@ func (h *AllocationsHandler) renderAllocationFetchError(w http.ResponseWriter, r
 		h.handler.RenderNotFound(w, r, NotFoundError{
 			Message:     fmt.Sprintf("Allocation %q was not found.", allocID),
 			RequestPath: r.URL.Path,
-			Suggestions: []string{`Go to <a href="/ui/allocations" class="underline">Allocations</a>`},
+			Suggestions: []template.HTML{`Go to <a href="/ui/allocations" class="underline">Allocations</a>`},
 		})
 		return
 	}
@@ -1241,7 +1242,7 @@ func (h *AllocationsHandler) authorizeAllocationTab(w http.ResponseWriter, r *ht
 		return true
 	}
 
-	forbidden.Suggestions = []string{"Contact your administrator to request the required capability", "You may still be able to view other allocation details"}
+	forbidden.Suggestions = []template.HTML{"Contact your administrator to request the required capability", "You may still be able to view other allocation details"}
 	h.handler.RenderForbidden(w, r, *forbidden)
 	return false
 }

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"sort"
@@ -143,7 +144,7 @@ func (h *ServicesHandler) renderServiceNotFound(w http.ResponseWriter, r *http.R
 	h.handler.RenderNotFound(w, r, NotFoundError{
 		Message:     fmt.Sprintf("Service %q was not found.", serviceName),
 		RequestPath: r.URL.Path,
-		Suggestions: []string{`Go to <a href="/ui/services" class="underline">Services</a>`},
+		Suggestions: []template.HTML{`Go to <a href="/ui/services" class="underline">Services</a>`},
 	})
 }
 
@@ -179,7 +180,7 @@ func (h *ServicesHandler) canReadServices(w http.ResponseWriter, r *http.Request
 		Message:    "You do not have permission to view service registrations",
 		Capability: "read-job",
 		Namespace:  namespace,
-		Suggestions: []string{
+		Suggestions: []template.HTML{
 			"Contact your administrator to request the 'read-job' capability",
 		},
 	})

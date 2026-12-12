@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"html/template"
 	"math"
 	"net/http"
 	"net/url"
@@ -96,7 +97,7 @@ func (h *ClientsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.handler.RenderNotFound(w, r, NotFoundError{
 		Message:     "The client page you requested could not be found.",
 		RequestPath: path,
-		Suggestions: []string{
+		Suggestions: []template.HTML{
 			`Go to <a href="/ui/clients" class="underline">Clients List</a>`,
 			`Return to <a href="/ui/" class="underline">Home</a>`,
 		},
@@ -114,7 +115,7 @@ func (h *ClientsHandler) List(w http.ResponseWriter, r *http.Request) {
 		h.handler.RenderForbidden(w, r, ForbiddenError{
 			Message:    "You do not have permission to view client nodes",
 			Capability: "node:read",
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'node:read' capability",
 				"This capability allows viewing Wander client node information",
 			},
@@ -398,7 +399,7 @@ func (h *ClientsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		h.handler.RenderForbidden(w, r, ForbiddenError{
 			Message:    "You do not have permission to view client node details",
 			Capability: "node:read",
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'node:read' capability",
 				"This capability allows viewing Wander client node information",
 			},

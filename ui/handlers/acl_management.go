@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"sort"
@@ -90,7 +91,7 @@ func (h *ACLManagementHandler) requireManagement(w http.ResponseWriter, r *http.
 	h.handler.RenderForbidden(w, r, ForbiddenError{
 		Message:    "You do not have permission to manage ACL resources",
 		Capability: "management token",
-		Suggestions: []string{
+		Suggestions: []template.HTML{
 			"ACL token and role management requires a management token",
 			"Sign in with a management token or contact your administrator",
 		},
