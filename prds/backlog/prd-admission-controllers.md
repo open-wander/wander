@@ -11,11 +11,13 @@ that handles the RPC (`nomad/job_endpoint_hooks.go`). Mutators run first,
 then validators. The chain is fixed in `NewJobEndpoints`
 (`nomad/job_endpoint.go`):
 
-- mutators: `jobCanonicalizer`, `jobConnectHook`, `jobExposeCheckHook`,
-  `jobImpliedConstraints`, `jobNodePoolMutatingHook`
+- mutators: `jobCanonicalizer`, `jobImplicitIdentitiesHook`,
+  `jobConnectHook`, `jobExposeCheckHook`, `jobImpliedConstraints`,
+  `jobNodePoolMutatingHook`
 - validators: `jobConnectHook`, `jobExposeCheckHook`, `jobVaultHook`,
   `jobNamespaceConstraintCheckHook`, `jobNodePoolValidatingHook`,
-  `jobValidate`, `memoryOversubscriptionValidate`
+  `jobWorkloadIdentityVersionHook`, `jobValidate`,
+  `memoryOversubscriptionValidate`
 
 Operators cannot add to it. Teams that need organisation rules today put a
 reverse proxy in front of the HTTP API. NACP (Nomad Admission Control Proxy)
@@ -170,6 +172,11 @@ so that one implementation works as a plugin and as a remote service.
   version, supported protocol versions and a list of roles (`mutate`,
   `validate`). An unknown role is ignored with a warning, so later roles and
   object kinds need no change to how controllers start.
+- [ ] The report may also list the operations a controller wants
+  (`register`, `plan`, `validate`, `scale`, `dispatch`). An empty list means
+  all. The server does not call a controller for an operation it left out,
+  so a controller that has no rules about counts never adds latency to
+  `job scale` or the autoscaler.
 - [ ] A controller with no supported protocol version in common with the
   server is not used and is logged.
 - [ ] `Mutate` and `Validate` receive an `AdmissionRequest`: request ID,
@@ -202,8 +209,14 @@ controllers cannot undo each other's checks or the built-in mutators.
      for Validate
   3. external mutators, in configured order
   4. `jobCanonicalizer` again
-  5. the remaining built-in mutators
-  6. all validators, external and built-in, on the final job
+  5. the remaining built-in mutators, in their existing order:
+     `jobImplicitIdentitiesHook`, `jobConnectHook`, `jobExposeCheckHook`,
+     `jobImpliedConstraints`, `jobNodePoolMutatingHook`
+  6. all validators, external and built-in, on the final job. The built-in
+     ones are `jobConnectHook`, `jobExposeCheckHook`, `jobVaultHook`,
+     `jobNamespaceConstraintCheckHook`, `jobNodePoolValidatingHook`,
+     `jobWorkloadIdentityVersionHook`, `jobValidate` and
+     `memoryOversubscriptionValidate`
 - [ ] **Decision:** mutate and validate are never interleaved per
   controller, and there is no setting to choose a strategy. Per-controller
   interleaving would let a later controller undo an earlier check, and no
@@ -212,7 +225,13 @@ controllers cannot undo each other's checks or the built-in mutators.
   one set, and the last writer of a field wins.
 - [ ] A controller that adds a `vault` block, a service or a task group gets
   the same implied constraints, Connect sidecars and defaults as if the
-  submitter had written it.
+  submitter had written it. In particular, a `vault` block on the default
+  cluster added by a controller gets the servers' `vault_default` identity
+  from `jobImplicitIdentitiesHook`, and a named identity added by a
+  controller is refused by `jobWorkloadIdentityVersionHook` while a server
+  in the region is too old to sign it.
+- [ ] A built-in hook added to `NewJobEndpoints` later joins step 5 (a
+  mutator) or step 6 (a validator) without a change to this pipeline.
 - [ ] Every validator runs even after one rejects the job, and all
   violations are returned together, as `admissionValidators` does today.
 - [ ] A job cannot opt out of a controller. A controller that cares about
@@ -230,9 +249,23 @@ changes a job so that a rule such as a maximum count cannot be bypassed with
 
 **Acceptance Criteria:**
 - [ ] `Job.Scale` builds the candidate job (the existing job with the new
-  count, as it does today before the Raft write) and runs all validators on
-  it, external and built-in. It does not run mutators. A rejection fails the
-  scale request with the violations.
+  count, as it does today before the Raft write) and runs only the external
+  validators on it. A rejection fails the scale request with the violations.
+- [ ] `Job.Scale` runs no mutators, external or built-in. A scale changes
+  only the count; a mutator that changed anything else would create a job
+  version the user did not ask for, and the autoscaler would create such
+  versions on every scale.
+- [ ] `Job.Scale` runs no built-in validators, as today. The stored job
+  passed them at register, and they check the job against the server's
+  current configuration (for example `jobVaultHook` fails a job whose Vault
+  cluster has since been disabled). Running them on scale would block an
+  urgent scale-up of a healthy job for a reason the count change did not
+  cause.
+- [ ] The scale request carries the previous and the new count for each
+  changed group, so a controller can enforce count rules (maximum per
+  namespace, minimum in production, GPU limits) and pass everything else.
+- [ ] A controller that did not list `scale` in its operations (US-003) is
+  not called for scale requests.
 - [ ] A scale request that changes no count, such as a scaling event only,
   does not call controllers.
 - [ ] `Job.Dispatch` runs the full pipeline (US-004) on the dispatched child
@@ -251,6 +284,12 @@ without seeing credentials.
   names and role names, or that ACLs are disabled. Never the secret ID.
 - [ ] `Job.VaultToken` and `Job.ConsulToken` are removed from the job and from
   the existing version before either is sent.
+- [ ] After the last controller, the server puts back the submitted
+  `VaultToken` and `ConsulToken` on the final job, from the original
+  request and never from a patch. `Job.Register` then uses them for its
+  Vault and Consul permission checks and clears them before the Raft write,
+  as it does today. A job that submits a token and passes through a mutator
+  is admitted exactly as it would be without controllers.
 - [ ] The operator documentation states that a controller sees the rest of
   the job, including secrets in `env`, `template` data and `meta`, and must
   be trusted like the server.
@@ -262,8 +301,11 @@ policy.
 
 **Acceptance Criteria:**
 - [ ] A patch that changes `ID`, `Namespace`, `Region`, `ParentID`,
-  `Dispatched`, `DispatchIdempotencyToken` or `NomadTokenID` fails the
-  submission with an error naming the controller and the path.
+  `Dispatched`, `DispatchIdempotencyToken`, `NomadTokenID`, `VaultToken` or
+  `ConsulToken` fails the submission with an error naming the controller
+  and the path. The token fields are guarded even though the controller
+  never sees them: a patch that adds one would let a controller give the
+  job Vault or Consul rights the submitter does not have.
 - [ ] A patch that does not apply, or produces a job that cannot be
   decoded, fails the submission.
 - [ ] A job too large to send within the controller's message size limit,
@@ -285,11 +327,44 @@ can see which controller changed or rejected what.
 - [ ] The record never contains a job value, a patch value or a token.
 - [ ] The paths in one record are capped at 100, with a count of the ones
   left out.
-- [ ] The leader writes the record to the server log and emits it as a
-  `JobAdmission` event on the `Job` topic. Reading the event needs
-  `read-job` on the namespace, as other `Job` events do.
-- [ ] Register, revert, scale and dispatch emit events. Plan and Validate
-  log at debug level only.
+- [ ] Paths are stored in stable form against the final job, not as patch
+  positions, because later mutators can shift list positions. Groups,
+  tasks and services are addressed by name. Map keys are already stable.
+  Unnamed list entries get a position plus a short content fingerprint.
+- [ ] For an admitted write, the record travels as an optional `Admission`
+  field of the `JobRegisterRequest` that writes the job version (register,
+  revert, scale and dispatch all use it). The FSM stores it in its own
+  state table keyed by namespace, job ID and version, like
+  `job_submission` (`nomad/state/schema.go`), in the same transaction as
+  the job. It is not a field on `structs.Job`, so `Job.SpecChanged` and
+  `job plan` diffs are unaffected. It is removed with its job version and
+  included in snapshot and restore.
+- [ ] Every server builds the audit event from that Raft apply, as it does
+  for `JobRegistered` today (`nomad/state/events.go`), so every server's
+  event stream carries the same event at the same index. No server emits
+  an admission event outside the Raft apply.
+- [ ] The event has its own topic, `JobAdmission`, with the event type of
+  the Raft message (`JobRegistered`). Events on the `Job` and `Evaluation`
+  topics are unchanged, so consumers that call `event.Job()` on every
+  `Job` event keep working. Subscribing to `JobAdmission` needs `read-job`
+  on the namespace; the event stream's ACL check gains the new topic.
+- [ ] The server that handled the write also logs the record.
+- [ ] Rejections are not written to Raft: a rejected job has no Raft entry,
+  and writing one per rejection would let anyone with `submit-job` load
+  every server's log and snapshots. The handling server logs a rejection
+  at info level with the request ID, and the metrics count it. A
+  controller that needs a durable rejection record keeps its own, linked
+  by the request ID.
+- [ ] Plan and Validate are dry runs: no Raft write, no event, a debug log
+  line only.
+- [ ] In a mixed-version region, older servers would drop the unknown
+  field and their event streams would differ. The leader writes the record
+  only once every server in the region is new enough, using the same kind
+  of version gate as `jobWorkloadIdentityVersionHook`. Until then,
+  controllers still run and their decisions still apply; the record is
+  logged only, with a warning that the audit event is held back. It is not
+  carried as a new Raft message type, so a downgrade drops only the
+  records.
 - [ ] Metrics count calls per controller and result, and time each call.
 - [ ] The documentation states that paths can contain names, such as
   `/TaskGroups/0/Tasks/0/Env/DB_PASSWORD`, but never values.
@@ -384,33 +459,19 @@ controller over a plugin.
 - [ ] The operations guide compares plugin and remote controllers and shows
   a remote NACP example with mutual TLS.
 
-### Optional: durable audit
+### Optional: admission markers
 
 ### US-014: Admission summary per job version
 **Description:** As a job owner, I want to see which parts of a stored job a
 controller provided, after logs and events are gone.
 
-Logs rotate and stay on the server that was leader. The event stream keeps
-100 events per server by default, in memory. Wander stores both the
-submitted source and the resulting job, but nothing explains the difference.
+Logs rotate and stay on the server that handled the write. The event stream
+keeps 100 events per server by default, in memory. Since US-008, Wander
+stores the admission record per job version, but no command shows it.
 
 **Acceptance Criteria:**
-- [ ] For each job version, Wander stores the controllers that ran, their
-  results, and the paths each mutator changed. No values. The cap from
-  US-008 applies.
-- [ ] The summary lives in its own state table keyed by namespace, job ID
-  and version, like `job_submission` (`nomad/state/schema.go`). It is not a
-  field on `structs.Job`, so `Job.SpecChanged` and `job plan` diffs are
-  unaffected.
-- [ ] It is written in the same Raft apply as the job version, removed with
-  it, and included in snapshot and restore.
-- [ ] In a mixed-version cluster, older servers ignore the summary. It is
-  carried as an optional field of the existing request, not as a new Raft
-  message type. A downgrade drops only the summaries.
-- [ ] Paths are stored in stable form against the final job, not as patch
-  positions, because later mutators can shift list positions. Groups,
-  tasks and services are addressed by name. Map keys are already stable.
-  Unnamed list entries get a position plus a short content fingerprint.
+- [ ] The summary is read from the US-008 record of each job version. This
+  story adds no new storage and no new Raft data.
 - [ ] Each path has one owner: the last controller that wrote it.
 - [ ] `job inspect`, `job history` and the UI job Definition tab mark added
   blocks "added by <controller>" and changed fields "changed by
@@ -435,15 +496,21 @@ submitted source and the resulting job, but nothing explains the difference.
   in configured order, canonicalizer, built-in mutators, all validators on
   the final job.
 - FR-7: `Job.Register`, `Job.Revert`, `Job.Plan`, `Job.Validate`,
-  `Job.Scale` (validators only) and `Job.Dispatch` run the pipeline.
+  `Job.Scale` (external validators only, no mutators, no built-in hooks)
+  and `Job.Dispatch` run the pipeline. A controller is called only for the
+  operations it reports (all, if it reports none).
 - FR-8: Mutations are RFC 6902 JSON patches. Patches that change identity
-  fields fail the submission regardless of failure policy.
+  fields or `VaultToken` / `ConsulToken` fail the submission regardless of
+  failure policy.
 - FR-9: The job is sent as Wander `api.Job` JSON without `VaultToken` and
-  `ConsulToken`, with the submitter's identity but never a secret.
+  `ConsulToken`, with the submitter's identity but never a secret. The
+  server restores the submitted tokens on the final job before its own
+  Vault and Consul checks.
 - FR-10: `failure_policy` covers technical failures only and defaults to
   `fail`. Skips are logged, counted and returned as warnings.
-- FR-11: Every admission produces an audit record in the log and on the
-  event stream, without values.
+- FR-11: Every admitted write carries an audit record, without values, in
+  its Raft entry. Every server derives the same `JobAdmission` event from
+  it. Rejections and dry runs are logged and counted only.
 - FR-12: Each server publishes a fingerprint of its admission configuration
   and warns about peers that differ.
 - FR-13: With no controller configured, admission behaves exactly as
@@ -480,6 +547,12 @@ submitted source and the resulting job, but nothing explains the difference.
   response would drop them, which is why the protocol uses patches.
 - **Leader only:** admission runs on the server that handles the write after
   forwarding, so each controller is called once per write.
+- **Audit through Raft:** events in Wander are derived from Raft applies,
+  so each server's stream is the same. The admission record therefore
+  rides in the `JobRegisterRequest` that writes the job, as `Submission`
+  and `Eval` already do, and gets its own table and event topic. An event
+  emitted by the leader alone would be missing on followers and lost when
+  the leader fails between the Raft commit and the emit.
 - **Plugin runtime:** a plugin is a long-lived child process. A call is a
   gRPC request over a local socket, in the order of tens to hundreds of
   microseconds. The controller's own work dominates. Admission runs once
@@ -506,7 +579,11 @@ submitted source and the resulting job, but nothing explains the difference.
   - a plugin whose binary changed on disk is not started;
   - a crashed plugin under `fail` fails submissions, and under `ignore`
     returns a warning;
-  - an audit event is emitted for each register and contains no value.
+  - each register produces one `JobAdmission` event with the same index
+    on every server, and it contains no value;
+  - a rejection produces a log line and a metric, but no Raft write;
+  - with an older server in the region, admission still runs and no
+    record is written.
 - NACP runs as a plugin against a Wander dev cluster with its existing OPA
   policies unchanged.
 - The recovery runbook is exercised in an end-to-end test.
