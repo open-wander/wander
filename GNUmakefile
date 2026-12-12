@@ -397,23 +397,6 @@ help: ## Display this usage information
 	@echo "This host will build the following targets if 'make release' is invoked:"
 	@echo $(ALL_TARGETS) | sed 's/^/    /'
 
-.PHONY: ui-screenshots
-ui-screenshots: ## Collect  UI screenshots
-	@echo "==> Collecting UI screenshots..."
-        # Build the screenshots image if it doesn't exist yet
-	@if [[ "$$(docker images -q wander-ui-screenshots 2> /dev/null)" == "" ]]; then \
-		docker build --tag="wander-ui-screenshots" ./scripts/screenshots; \
-	fi
-	@docker run \
-		--rm \
-		--volume "$(shell pwd)/scripts/screenshots/screenshots:/screenshots" \
-		wander-ui-screenshots
-
-.PHONY: ui-screenshots-local
-ui-screenshots-local: ## Collect UI screenshots (local)
-	@echo "==> Collecting UI screenshots (local)..."
-	@cd scripts/screenshots/src && SCREENSHOTS_DIR="../screenshots" node index.js
-
 .PHONY: ui-generate
 ui-generate: ## Generate Go code from templ templates
 	@echo "==> Generating templ templates..."
