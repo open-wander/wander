@@ -306,6 +306,21 @@ policy.
   and the path. The token fields are guarded even though the controller
   never sees them: a patch that adds one would let a controller give the
   job Vault or Consul rights the submitter does not have.
+- [ ] A patch that changes a field the server maintains fails the
+  submission the same way: `Version`, `Stable`, `Status`,
+  `StatusDescription`, `CreateIndex`, `ModifyIndex`, `JobModifyIndex` and
+  `SubmitTime`. A patch may change only the job definition. The state store
+  keeps a submitted `Version` that is higher than the existing one, and
+  treats a lower one as a revert and may attach that old version's
+  submitted source; a patched `Stable = true` would make an unproven
+  version an auto-revert target. The other fields are overwritten by the
+  server, so a patch to them would only put a change that never happened
+  into the audit record.
+- [ ] Fields that the submitter could set themselves, or that a check after
+  admission covers, stay mutable: for example `Name`, `Priority`, `Meta`,
+  `Stop`, volumes and `vault` blocks. `validateJobUpdate` still refuses a
+  type, periodic or parameterized change of an existing job, and the
+  volume, CSI, Vault and Consul checks run on the final job.
 - [ ] A patch that does not apply, or produces a job that cannot be
   decoded, fails the submission.
 - [ ] A job too large to send within the controller's message size limit,
@@ -500,8 +515,9 @@ stores the admission record per job version, but no command shows it.
   and `Job.Dispatch` run the pipeline. A controller is called only for the
   operations it reports (all, if it reports none).
 - FR-8: Mutations are RFC 6902 JSON patches. Patches that change identity
-  fields or `VaultToken` / `ConsulToken` fail the submission regardless of
-  failure policy.
+  fields, `VaultToken` / `ConsulToken`, or fields the server maintains
+  (`Version`, `Stable`, status and index fields, `SubmitTime`) fail the
+  submission regardless of failure policy.
 - FR-9: The job is sent as Wander `api.Job` JSON without `VaultToken` and
   `ConsulToken`, with the submitter's identity but never a secret. The
   server restores the submitted tokens on the final job before its own
