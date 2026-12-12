@@ -1628,12 +1628,17 @@ func (swpa SchedulerWorkerPoolArgs) IsInvalid() bool {
 	return !swpa.IsValid()
 }
 
-// IsValid verifies that the pool arguments are valid. That is, they have a non-negative
-// numSchedulers value and the enabledSchedulers list has _core and only refers to known
-// schedulers.
+// MaxSchedulerWorkers is the largest scheduler worker pool a server accepts.
+// The pool size can be set through the agent API, and the server allocates
+// and starts one worker per scheduler, so an unbounded value could exhaust
+// its memory. The default is one worker per CPU core.
+const MaxSchedulerWorkers = 1024
+
+// IsValid verifies that the pool arguments are valid. That is, they have a
+// numSchedulers value between zero and MaxSchedulerWorkers and the
+// enabledSchedulers list has _core and only refers to known schedulers.
 func (swpa SchedulerWorkerPoolArgs) IsValid() bool {
-	if swpa.NumSchedulers < 0 {
-		// the pool has to be non-negative
+	if swpa.NumSchedulers < 0 || swpa.NumSchedulers > MaxSchedulerWorkers {
 		return false
 	}
 

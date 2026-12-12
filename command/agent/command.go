@@ -33,6 +33,7 @@ import (
 	gatedwriter "github.com/open-wander/wander/helper/gated-writer"
 	"github.com/open-wander/wander/helper/logging"
 	"github.com/open-wander/wander/helper/winsvc"
+	"github.com/open-wander/wander/nomad"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/version"
@@ -385,6 +386,11 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 
 	if err := config.Server.DefaultSchedulerConfig.Validate(); err != nil {
 		c.Ui.Error(err.Error())
+		return false
+	}
+
+	if n := config.Server.NumSchedulers; n != nil && (*n < 0 || *n > nomad.MaxSchedulerWorkers) {
+		c.Ui.Error(fmt.Sprintf("num_schedulers must be between 0 and %d, got %d", nomad.MaxSchedulerWorkers, *n))
 		return false
 	}
 

@@ -751,6 +751,31 @@ func TestServer_ReloadSchedulers_InvalidSchedulers(t *testing.T) {
 	require.Equal(t, origWC, currentWC)
 }
 
+func TestSchedulerWorkerPoolArgs_IsValid(t *testing.T) {
+	ci.Parallel(t)
+
+	all := []string{structs.JobTypeCore, structs.JobTypeService, structs.JobTypeBatch}
+	cases := []struct {
+		name  string
+		args  SchedulerWorkerPoolArgs
+		valid bool
+	}{
+		{name: "none", args: SchedulerWorkerPoolArgs{NumSchedulers: 0, EnabledSchedulers: all}, valid: true},
+		{name: "some", args: SchedulerWorkerPoolArgs{NumSchedulers: 8, EnabledSchedulers: all}, valid: true},
+		{name: "at the limit", args: SchedulerWorkerPoolArgs{NumSchedulers: MaxSchedulerWorkers, EnabledSchedulers: all}, valid: true},
+		{name: "above the limit", args: SchedulerWorkerPoolArgs{NumSchedulers: MaxSchedulerWorkers + 1, EnabledSchedulers: all}, valid: false},
+		{name: "huge", args: SchedulerWorkerPoolArgs{NumSchedulers: 1 << 40, EnabledSchedulers: all}, valid: false},
+		{name: "negative", args: SchedulerWorkerPoolArgs{NumSchedulers: -1, EnabledSchedulers: all}, valid: false},
+		{name: "no core scheduler", args: SchedulerWorkerPoolArgs{NumSchedulers: 1, EnabledSchedulers: []string{structs.JobTypeService}}, valid: false},
+		{name: "unknown scheduler", args: SchedulerWorkerPoolArgs{NumSchedulers: 1, EnabledSchedulers: []string{structs.JobTypeCore, "foo"}}, valid: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			must.Eq(t, tc.valid, tc.args.IsValid())
+		})
+	}
+}
+
 func TestServer_PreventRaftDowngrade(t *testing.T) {
 	ci.Parallel(t)
 
