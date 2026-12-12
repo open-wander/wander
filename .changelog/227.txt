@@ -1,0 +1,3 @@
+```release-note:security
+server: Limit the scheduler worker pool to 1024 workers in the agent API, on reload and in the agent configuration. Earlier versions accepted any number, so a token with `agent:write` could exhaust a server's memory.
+```
