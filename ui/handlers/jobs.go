@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"html/template"
 	"maps"
 	"math"
 	"net/http"
@@ -151,7 +152,7 @@ func (h *JobsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.handler.RenderNotFound(w, r, NotFoundError{
 		Message:     "The job page you requested could not be found.",
 		RequestPath: path,
-		Suggestions: []string{
+		Suggestions: []template.HTML{
 			`Go to <a href="/ui/jobs" class="underline">Jobs List</a>`,
 			`Return to <a href="/ui/" class="underline">Home</a>`,
 		},
@@ -174,7 +175,7 @@ func (h *JobsHandler) List(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to list jobs",
 			Capability: "list-jobs",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'list-jobs' capability",
 				"Ensure you are using a valid ACL token with appropriate permissions",
 			},
@@ -277,7 +278,7 @@ func (h *JobsHandler) RunPage(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to submit jobs",
 			Capability: "submit-job",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'submit-job' capability",
 				"Ensure you are using a valid ACL token with appropriate permissions",
 			},
@@ -353,7 +354,7 @@ func (h *JobsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to view this job",
 			Capability: "read-job",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'read-job' capability",
 				"Ensure you are using a valid ACL token with appropriate permissions",
 			},

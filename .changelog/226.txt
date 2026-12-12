@@ -1,0 +1,3 @@
+```release-note:security
+ui: Escape the request path, namespace and other request data on the not found, forbidden and cluster unavailable pages. Earlier versions put them into the page unescaped, so a crafted link could add markup to an error page.
+```

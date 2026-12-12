@@ -4,6 +4,7 @@
 package handlers
 
 import (
+	"html/template"
 	"math"
 	"net/http"
 	"sort"
@@ -333,7 +334,7 @@ func (h *HostVolumesHandler) renderHostVolumeForbidden(w http.ResponseWriter, r 
 func (h *HostVolumesHandler) renderHostVolumeForbiddenFor(w http.ResponseWriter, r *http.Request, message, capability, namespace string) {
 	h.handler.RenderForbidden(w, r, ForbiddenError{
 		Message: message, Capability: capability, Namespace: namespace,
-		Suggestions: []string{"Contact your administrator to request the '" + capability + "' capability"},
+		Suggestions: []template.HTML{"Contact your administrator to request the capability shown above"},
 	})
 }
 

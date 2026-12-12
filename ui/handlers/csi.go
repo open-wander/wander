@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"html/template"
 	"math"
 	"net/http"
 	"net/url"
@@ -117,7 +118,7 @@ func (h *CSIHandler) VolumesList(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to list CSI volumes",
 			Capability: "csi-list-volume",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'csi-list-volume' capability",
 				"This capability allows viewing CSI volume information",
 			},
@@ -421,7 +422,7 @@ func (h *CSIHandler) VolumeDetail(w http.ResponseWriter, r *http.Request, volume
 			Message:    "You do not have permission to view CSI volume details",
 			Capability: "csi-read-volume",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'csi-read-volume' capability",
 				"This capability allows viewing detailed CSI volume information",
 			},
@@ -636,7 +637,7 @@ func (h *CSIHandler) PluginsList(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to view CSI plugins",
 			Capability: "csi-list-volume",
 			Namespace:  "default",
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'csi-list-volume' capability",
 				"This capability allows viewing CSI plugin information",
 			},

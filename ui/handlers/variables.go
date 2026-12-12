@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"math"
 	"net/http"
 	"net/url"
@@ -105,7 +106,7 @@ func (h *VariablesHandler) List(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to list variables",
 			Capability: "variables: list",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'list' capability for variables",
 				"Variables require specific path-based permissions",
 			},
@@ -329,7 +330,7 @@ func (h *VariablesHandler) ShowCreate(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to create variables",
 			Capability: "variables: write",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'write' capability for variables",
 				"Variables require specific path-based permissions",
 			},
@@ -476,7 +477,7 @@ func (h *VariablesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			Message:    "You do not have permission to read this variable",
 			Capability: "variables: read",
 			Namespace:  namespace,
-			Suggestions: []string{
+			Suggestions: []template.HTML{
 				"Contact your administrator to request the 'read' capability for this variable path",
 				"Variable permissions are path-specific",
 			},
