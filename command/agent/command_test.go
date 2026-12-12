@@ -12,6 +12,8 @@ import (
 
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/ci"
+	"github.com/open-wander/wander/helper/pointer"
+	"github.com/open-wander/wander/nomad"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -269,6 +271,27 @@ func TestIsValidConfig(t *testing.T) {
 				DataDir: "/tmp",
 				Client:  &ClientConfig{Enabled: true},
 			},
+		},
+		{
+			name: "NumSchedulersAtLimit",
+			conf: Config{
+				DataDir: "/tmp",
+				Server:  &ServerConfig{Enabled: true, NumSchedulers: pointer.Of(nomad.MaxSchedulerWorkers)},
+			},
+		},
+		{
+			name: "NumSchedulersAboveLimit",
+			conf: Config{
+				Server: &ServerConfig{Enabled: true, NumSchedulers: pointer.Of(nomad.MaxSchedulerWorkers + 1)},
+			},
+			err: "num_schedulers must be between 0 and 1024, got 1025",
+		},
+		{
+			name: "NumSchedulersNegative",
+			conf: Config{
+				Server: &ServerConfig{Enabled: true, NumSchedulers: pointer.Of(-1)},
+			},
+			err: "num_schedulers must be between 0 and 1024, got -1",
 		},
 		{
 			name: "NoMode",
