@@ -97,7 +97,8 @@ Plan Options:
     to true, but ignored if "-hcl1" is also defined.
 
   -policy-override
-    Sets the flag to force override any soft mandatory Sentinel policies.
+    Sets the policy override flag. Wander has no policy engine, so it has no
+    effect.
 
   -vault-token
     Used to validate if the user submitting the job has permission to run the job

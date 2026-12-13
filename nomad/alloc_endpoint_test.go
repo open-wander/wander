@@ -1188,7 +1188,7 @@ func TestAllocEndpoint_List_AllNamespaces_ACL_OSS(t *testing.T) {
 		acl.NamespaceCapabilityAllocExec,
 		acl.NamespaceCapabilityAllocNodeExec,
 		acl.NamespaceCapabilityAllocLifecycle,
-		acl.NamespaceCapabilitySentinelOverride,
+		acl.NamespaceCapabilityPolicyOverride,
 		acl.NamespaceCapabilityCSIRegisterPlugin,
 		acl.NamespaceCapabilityCSIWriteVolume,
 		acl.NamespaceCapabilityCSIReadVolume,

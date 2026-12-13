@@ -432,7 +432,7 @@ func getResourceIter(context structs.Context, aclObj *acl.ACL, namespace, prefix
 // if objects from every namespace should be considered when iterating, and that
 // additional ACL checks will be necessary.
 func wildcard(namespace string) bool {
-	return namespace == structs.AllNamespacesSentinel
+	return namespace == structs.AllNamespacesWildcard
 }
 
 func getFuzzyResourceIterator(context structs.Context, aclObj *acl.ACL, namespace string, ws memdb.WatchSet, store *state.StateStore) (memdb.ResultIterator, error) {

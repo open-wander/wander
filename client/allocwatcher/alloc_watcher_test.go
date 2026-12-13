@@ -240,7 +240,7 @@ func TestPrevAlloc_StreamAllocDir_Error(t *testing.T) {
 	}
 
 	// Now write the error file
-	contents := []byte("SENTINEL ERROR")
+	contents := []byte("MARKER ERROR")
 	err = tw.WriteHeader(&tar.Header{
 		Name:       allocdir.SnapshotErrorFilename(prevAlloc.prevAllocID),
 		Mode:       0666,
@@ -251,10 +251,10 @@ func TestPrevAlloc_StreamAllocDir_Error(t *testing.T) {
 		Typeflag:   tar.TypeReg,
 	})
 	if err != nil {
-		t.Fatalf("error writing sentinel file header: %v", err)
+		t.Fatalf("error writing marker file header: %v", err)
 	}
 	if _, err := tw.Write(contents); err != nil {
-		t.Fatalf("error writing sentinel file: %v", err)
+		t.Fatalf("error writing marker file: %v", err)
 	}
 
 	// Assert streamAllocDir fails

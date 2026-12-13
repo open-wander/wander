@@ -190,8 +190,8 @@ func (p *UserPermissions) HasCapability(namespace, capability string) bool {
 	// The server allows it when any namespace does and then filters the
 	// results, but the UI uses the answer to offer actions on every
 	// namespace, so a token scoped to one namespace must not get it.
-	if namespace == acl.AllNamespacesSentinel {
-		caps := p.namespaceCapabilities[acl.AllNamespacesSentinel]
+	if namespace == acl.AllNamespacesWildcard {
+		caps := p.namespaceCapabilities[acl.AllNamespacesWildcard]
 		return caps[capability] && !caps[acl.NamespaceCapabilityDeny]
 	}
 

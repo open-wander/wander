@@ -1116,13 +1116,13 @@ func TestHostVolumeNamespaceCapabilities(t *testing.T) {
 		})
 	}
 
-	t.Run("all namespaces sentinel", func(t *testing.T) {
+	t.Run("all namespaces wildcard", func(t *testing.T) {
 		p, err := Parse(`namespace "team-a" { policy = "read" }`)
 		must.NoError(t, err)
 		a, err := NewACL(false, []*Policy{p})
 		must.NoError(t, err)
-		must.True(t, a.AllowNamespaceOperation(AllNamespacesSentinel, read))
-		must.False(t, a.AllowNamespaceOperation(AllNamespacesSentinel, write))
+		must.True(t, a.AllowNamespaceOperation(AllNamespacesWildcard, read))
+		must.False(t, a.AllowNamespaceOperation(AllNamespacesWildcard, write))
 	})
 
 	t.Run("nil ACL means ACLs are disabled", func(t *testing.T) {

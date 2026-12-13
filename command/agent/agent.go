@@ -169,6 +169,9 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 // warnIgnoredConfig logs a warning for each setting in config that the agent
 // accepts but no longer acts on, so operators learn it without the changelog.
 func warnIgnoredConfig(logger log.Logger, config *Config) {
+	if config.RetiredPolicyBlock != nil {
+		logger.Warn("the sentinel block in the agent configuration has no effect and is ignored; remove it", "reason", "Wander has no policy engine")
+	}
 	if config.TLSConfig != nil && config.TLSConfig.TLSPreferServerCipherSuites {
 		logger.Warn("tls_prefer_server_cipher_suites has no effect, because Go chooses the TLS cipher suite itself")
 	}
@@ -300,9 +303,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 	}
 	if agentConfig.ACL.TokenMaxExpirationTTL != 0 {
 		conf.ACLTokenMaxExpirationTTL = agentConfig.ACL.TokenMaxExpirationTTL
-	}
-	if agentConfig.Sentinel != nil {
-		conf.SentinelConfig = agentConfig.Sentinel
 	}
 	if agentConfig.Server.NonVotingServer {
 		conf.NonVoter = true

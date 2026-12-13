@@ -5403,7 +5403,7 @@ func TestStateStore_EvalsByIDPrefix_Namespaces(t *testing.T) {
 	require.NoError(t, err)
 	iter2, err := state.EvalsByIDPrefix(ws, ns2.Name, sharedPrefix, SortDefault)
 	require.NoError(t, err)
-	iter3, err := state.EvalsByIDPrefix(ws, structs.AllNamespacesSentinel, sharedPrefix, SortDefault)
+	iter3, err := state.EvalsByIDPrefix(ws, structs.AllNamespacesWildcard, sharedPrefix, SortDefault)
 	require.NoError(t, err)
 
 	evalsNs1 := gatherEvals(iter1)

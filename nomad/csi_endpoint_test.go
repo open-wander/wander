@@ -1005,7 +1005,7 @@ func TestCSIVolumeEndpoint_List_WildcardNamespaceACL(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ns := tc.ns
 			if ns == "" {
-				ns = structs.AllNamespacesSentinel
+				ns = structs.AllNamespacesWildcard
 			}
 			req := &structs.CSIVolumeListRequest{
 				NodeID:    tc.nodeID,
@@ -1037,7 +1037,7 @@ func TestCSIVolumeEndpoint_List_WildcardNamespaceACL(t *testing.T) {
 	t.Run("missing namespace grant keeps index", func(t *testing.T) {
 		req := &structs.CSIVolumeListRequest{
 			Region:    "global",
-			Namespace: structs.AllNamespacesSentinel,
+			Namespace: structs.AllNamespacesWildcard,
 			AuthToken: missingNSTok.SecretID,
 		}
 		var resp structs.CSIVolumeListResponse

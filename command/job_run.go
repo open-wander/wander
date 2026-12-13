@@ -109,7 +109,8 @@ Run Options:
     the job.
 
   -policy-override
-    Sets the flag to force override any soft mandatory Sentinel policies.
+    Sets the policy override flag. Wander has no policy engine, so it has no
+    effect.
 
   -preserve-counts
     If set, the existing task group counts will be preserved when updating a job.

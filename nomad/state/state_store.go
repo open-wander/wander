@@ -711,7 +711,7 @@ func deploymentNamespaceFilter(namespace string) func(any) bool {
 			return true
 		}
 
-		return namespace != structs.AllNamespacesSentinel &&
+		return namespace != structs.AllNamespacesWildcard &&
 			d.Namespace != namespace
 	}
 }
@@ -2158,7 +2158,7 @@ func (s *StateStore) JobByIDTxn(ws memdb.WatchSet, namespace, id string, txn Txn
 // JobsByIDPrefix is used to lookup a job by prefix. If querying all namespaces
 // the prefix will not be filtered by an index.
 func (s *StateStore) JobsByIDPrefix(ws memdb.WatchSet, namespace, id string) (memdb.ResultIterator, error) {
-	if namespace == structs.AllNamespacesSentinel {
+	if namespace == structs.AllNamespacesWildcard {
 		return s.jobsByIDPrefixAllNamespaces(ws, id)
 	}
 
@@ -2541,7 +2541,7 @@ func (s *StateStore) CSIVolumesByPluginID(ws memdb.WatchSet, namespace, prefix, 
 // also denormalize the plugins. If using a prefix with the wildcard namespace,
 // the results will not use the index prefix.
 func (s *StateStore) CSIVolumesByIDPrefix(ws memdb.WatchSet, namespace, volumeID string) (memdb.ResultIterator, error) {
-	if namespace == structs.AllNamespacesSentinel {
+	if namespace == structs.AllNamespacesWildcard {
 		return s.csiVolumeByIDPrefixAllNamespaces(ws, volumeID)
 	}
 
@@ -3662,7 +3662,7 @@ func evalNamespaceFilter(namespace string) func(any) bool {
 			return true
 		}
 
-		return namespace != structs.AllNamespacesSentinel &&
+		return namespace != structs.AllNamespacesWildcard &&
 			eval.Namespace != namespace
 	}
 }
@@ -4214,7 +4214,7 @@ func allocNamespaceFilter(namespace string) func(any) bool {
 			return true
 		}
 
-		if namespace == structs.AllNamespacesSentinel {
+		if namespace == structs.AllNamespacesWildcard {
 			return false
 		}
 
@@ -6294,7 +6294,7 @@ func (s *StateStore) ACLTokensByGlobal(ws memdb.WatchSet, globalVal bool, sort S
 func (s *StateStore) CanBootstrapACLToken() (bool, uint64, error) {
 	txn := s.db.ReadTxn()
 
-	// Lookup the bootstrap sentinel
+	// Lookup the bootstrap marker
 	out, err := txn.First("index", "id", "acl_token_bootstrap")
 	if err != nil {
 		return false, 0, err

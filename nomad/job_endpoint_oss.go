@@ -9,7 +9,8 @@ import (
 	"github.com/open-wander/wander/nomad/structs"
 )
 
-// enforceSubmitJob is used to check any Sentinel policies for the submit-job scope
+// enforceSubmitJob is the policy enforcement hook for job submission. Wander
+// has no policy engine, so every job passes.
 func (j *Job) enforceSubmitJob(override bool, job *structs.Job, nomadACLToken *structs.ACLToken, ns *structs.Namespace) (error, error) {
 	return nil, nil
 }

@@ -278,20 +278,6 @@ var basicConfig = &Config{
 	HTTPAPIResponseHeaders: map[string]string{
 		"Access-Control-Allow-Origin": "*",
 	},
-	Sentinel: &config.SentinelConfig{
-		Imports: []*config.SentinelImport{
-			{
-				Name: "foo",
-				Path: "foo",
-				Args: []string{"a", "b", "c"},
-			},
-			{
-				Name: "bar",
-				Path: "bar",
-				Args: []string{"x", "y", "z"},
-			},
-		},
-	},
 	Autopilot: &config.AutopilotConfig{
 		CleanupDeadServers:         &trueValue,
 		ServerStabilizationTime:    23057 * time.Second,
@@ -375,7 +361,6 @@ var pluginConfig = &Config{
 	Vault:                     nil,
 	TLSConfig:                 nil,
 	HTTPAPIResponseHeaders:    map[string]string{},
-	Sentinel:                  nil,
 	Plugins: []*config.PluginConfig{
 		{
 			Name: "docker",
@@ -441,7 +426,6 @@ var nonoptConfig = &Config{
 	Vault:                     nil,
 	TLSConfig:                 nil,
 	HTTPAPIResponseHeaders:    map[string]string{},
-	Sentinel:                  nil,
 }
 
 func TestConfig_ParseMerge(t *testing.T) {
@@ -1050,4 +1034,35 @@ func TestConfig_Parse_HostVolumeCannotSetNamespace(t *testing.T) {
 	require.Equal(t, "/synthetic/data", cfg.Client.HostVolumes[0].Path)
 	require.Empty(t, cfg.Client.HostVolumes[0].Namespace)
 	require.Empty(t, cfg.Client.HostVolumes[0].ID)
+}
+
+// TestConfig_ParseRetiredPolicyBlock checks that a Nomad 1.6.5 configuration
+// carrying the policy engine block still loads, in HCL and JSON, and that the
+// block survives a merge so the agent can warn about it.
+func TestConfig_ParseRetiredPolicyBlock(t *testing.T) {
+	ci.Parallel(t)
+
+	files := map[string]string{
+		"retired.hcl": `sentinel {
+  import "foo" {
+    path = "foo"
+    args = ["a", "b"]
+  }
+}
+`,
+		"retired.json": `{"sentinel": [{"import": [{"foo": [{"path": "foo", "args": ["a", "b"]}]}]}]}`,
+	}
+	for name, body := range files {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), name)
+			must.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+
+			parsed, err := ParseConfigFile(path)
+			must.NoError(t, err)
+			must.NotNil(t, parsed.RetiredPolicyBlock)
+
+			merged := DefaultConfig().Merge(parsed)
+			must.NotNil(t, merged.RetiredPolicyBlock)
+		})
+	}
 }

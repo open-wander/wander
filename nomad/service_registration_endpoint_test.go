@@ -409,7 +409,7 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					Namespace: structs.AllNamespacesSentinel,
+					Namespace: structs.AllNamespacesWildcard,
 					Region:    DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
@@ -509,7 +509,7 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					Namespace: structs.AllNamespacesSentinel,
+					Namespace: structs.AllNamespacesWildcard,
 					Region:    DefaultRegion,
 				}
 				var serviceRegResp structs.ServiceRegistrationListResponse
@@ -559,7 +559,7 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					Namespace: structs.AllNamespacesSentinel,
+					Namespace: structs.AllNamespacesWildcard,
 					Region:    DefaultRegion,
 					AuthToken: token.SecretID,
 				}
@@ -693,7 +693,7 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					Namespace: structs.AllNamespacesSentinel,
+					Namespace: structs.AllNamespacesWildcard,
 					Region:    DefaultRegion,
 					AuthToken: customToken,
 				}
@@ -744,7 +744,7 @@ func TestServiceRegistration_List(t *testing.T) {
 
 				// Test a request without setting an ACL token.
 				serviceRegReq := &structs.ServiceRegistrationListRequest{
-					Namespace: structs.AllNamespacesSentinel,
+					Namespace: structs.AllNamespacesWildcard,
 					Region:    DefaultRegion,
 					AuthToken: customToken,
 				}

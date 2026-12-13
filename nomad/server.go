@@ -1418,7 +1418,7 @@ func (s *Server) setupRaft() error {
 		// For an existing cluster being upgraded to the new version of
 		// Raft, we almost never want to run recovery based on the old
 		// peers.json file. We create a peers.info file with a helpful
-		// note about where peers.json went, and use that as a sentinel
+		// note about where peers.json went, and use that as a marker
 		// to avoid ingesting the old one that first time (if we have to
 		// create the peers.info file because it's not there, we also
 		// blow away any existing peers.json file).
@@ -1430,7 +1430,7 @@ func (s *Server) setupRaft() error {
 			}
 
 			// Blow away the peers.json file if present, since the
-			// peers.info sentinel wasn't there.
+			// peers.info marker wasn't there.
 			if _, err := os.Stat(peersFile); err == nil {
 				if err := os.Remove(peersFile); err != nil {
 					return fmt.Errorf("failed to delete peers.json, please delete manually (see peers.info for details): %v", err)

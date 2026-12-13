@@ -591,7 +591,7 @@ func TestHTTPContract_HostVolumePermissionDenied(t *testing.T) {
 		none := hvcToken(t, s, 300, "no-caps", "default", acl.NamespaceCapabilityListJobs)
 		elsewhere := hvcToken(t, s, 310, "elsewhere", "ns-b",
 			acl.NamespaceCapabilityHostVolumeWrite, acl.NamespaceCapabilityHostVolumeRead)
-		sentinel := hvcToken(t, s, 320, "sentinel", "default", acl.NamespaceCapabilitySentinelOverride)
+		override := hvcToken(t, s, 320, "override", "default", acl.NamespaceCapabilityPolicyOverride)
 		put := `{"Volume":{"Name":"data-z","PluginID":"mkdir","NodePool":"pool-none",` + hostVolumeCaps + `}}`
 		for _, tc := range []struct {
 			name, method, path, body string
@@ -606,7 +606,7 @@ func TestHTTPContract_HostVolumePermissionDenied(t *testing.T) {
 			{"claim delete", http.MethodDelete, "/v1/volumes/claim/c-aaa", ""},
 		} {
 			for who, tok := range map[string]*structs.ACLToken{
-				"no token": nil, "other capability": none, "other namespace": elsewhere, "sentinel only": sentinel,
+				"no token": nil, "other capability": none, "other namespace": elsewhere, "override only": override,
 			} {
 				resp := hostVolumeServe(t, s, tc.method, tc.path, tc.body, tok)
 				mustFixedError(t, resp, 403, "Permission denied")
@@ -690,7 +690,7 @@ func TestHTTPContract_HostVolumePolicyOverride(t *testing.T) {
 		seedWritableHostVolumes(t, s)
 		creator := hvcToken(t, s, 300, "creator", "default", acl.NamespaceCapabilityHostVolumeCreate)
 		registrar := hvcToken(t, s, 310, "registrar", "default", acl.NamespaceCapabilityHostVolumeRegister)
-		sentinel := hvcToken(t, s, 320, "sentinel", "default", acl.NamespaceCapabilitySentinelOverride)
+		override := hvcToken(t, s, 320, "override", "default", acl.NamespaceCapabilityPolicyOverride)
 		const warning = "PolicyOverride has no effect: Wander has no policy engine"
 
 		volume := `"Volume":{"Name":"data-a","PluginID":"mkdir","NodePool":"pool-none",` + hostVolumeCaps + `}`
@@ -710,7 +710,7 @@ func TestHTTPContract_HostVolumePolicyOverride(t *testing.T) {
 			{"create, absent", "create", `{` + volume + `}`, creator, 200, false},
 			{"update, true", "create", `{"PolicyOverride":true,"Volume":` + hvcUpdateBody("pc-1", "pc-name", "plug", "o")[10:], creator, 200, true},
 			{"register update, true", "register", `{"PolicyOverride":true,"Volume":` + hvcUpdateBody("reg-1", "reg-name", "", "o")[10:], registrar, 200, true},
-			{"sentinel alone does not create", "create", `{"PolicyOverride":true,` + volume + `}`, sentinel, 403, false},
+			{"override alone does not create", "create", `{"PolicyOverride":true,` + volume + `}`, override, 403, false},
 			{"wrong type", "create", `{"PolicyOverride":"yes",` + volume + `}`, creator, 400, false},
 		} {
 			resp := hostVolumeServe(t, s, http.MethodPut, "/v1/volume/host/"+tc.path, tc.body, tc.tok)

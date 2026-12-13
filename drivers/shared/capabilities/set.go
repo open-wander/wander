@@ -15,7 +15,7 @@ type nothing struct{}
 var null = nothing{}
 
 // Set represents a group linux capabilities, implementing some useful set
-// operations, taking care of name normalization, and sentinel value expansions.
+// operations, taking care of name normalization, and the expansion of special values such as "all".
 //
 // Linux capabilities can be expressed in multiple ways when working with docker
 // and/or executor, along with Nomad configuration.

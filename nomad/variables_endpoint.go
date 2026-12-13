@@ -291,7 +291,7 @@ func (sv *Variables) List(
 
 	// If the caller has requested to list variables across all namespaces, use
 	// the custom function to perform this.
-	if args.RequestNamespace() == structs.AllNamespacesSentinel {
+	if args.RequestNamespace() == structs.AllNamespacesWildcard {
 		return sv.listAllVariables(args, reply)
 	}
 

@@ -964,39 +964,39 @@ func TestManager_CreateBeforeRestore(t *testing.T) {
 }
 
 func TestManager_ParameterValuesNeverLeak(t *testing.T) {
-	const sentinel = "SENTINEL-param-9d41c7"
+	const canary = "CANARY-param-9d41c7"
 	e := newMgrEnv(t)
 	body := `case "$1" in
 fingerprint) echo '{"version":"1.0.0"}' ;;
-create) echo '{"error":"cannot use ` + sentinel + ` here"}'; exit 1 ;;
+create) echo '{"error":"cannot use ` + canary + ` here"}'; exit 1 ;;
 esac`
 	writePlugin(t, e.plugins, "plug", body, 0o755)
 
 	req := e.req("vol-a", "data")
-	req.Parameters = map[string]string{"token": sentinel}
+	req.Parameters = map[string]string{"token": canary}
 	m := e.manager()
 	_, err := m.Create(ctx5(t), "plug", req)
 	must.Error(t, err)
-	must.StrNotContains(t, err.Error(), sentinel)
+	must.StrNotContains(t, err.Error(), canary)
 
 	rec := e.pluginRec("vol-b", "other")
-	rec.Parameters = map[string]string{"token": sentinel}
+	rec.Parameters = map[string]string{"token": canary}
 	e.seed(rec)
 	m2 := e.manager()
 	m2.Restore(ctx5(t))
 	st := mustStatus(t, m2, "vol-b")
 	must.Eq(t, hvstate.ReasonRestoreFailed, st.Reason)
 	must.StrContains(t, st.Message, "[redacted]")
-	must.StrNotContains(t, st.Message, sentinel)
+	must.StrNotContains(t, st.Message, canary)
 
 	stored := e.stored("vol-b")
-	must.StrNotContains(t, stored.Message, sentinel)
-	must.StrNotContains(t, stored.Reason, sentinel)
-	must.StrNotContains(t, e.logText(), sentinel)
+	must.StrNotContains(t, stored.Message, canary)
+	must.StrNotContains(t, stored.Reason, canary)
+	must.StrNotContains(t, e.logText(), canary)
 
 	// A parameter value that is also a plugin error cut by the bound is
 	// redacted before it is cut.
-	long := strings.Repeat("x", hvstate.MaxMessageLen-3) + sentinel
+	long := strings.Repeat("x", hvstate.MaxMessageLen-3) + canary
 	must.StrNotContains(t, boundMessage("failed: "+long, map[string]string{"token": long}), "xxxx")
 }
 

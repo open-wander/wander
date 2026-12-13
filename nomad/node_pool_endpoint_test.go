@@ -1231,7 +1231,7 @@ func TestNodePoolEndpoint_ListJobs_ACLs(t *testing.T) {
 	req := &structs.NodePoolJobsRequest{
 		Name:      "dev-1",
 		Region:    "global",
-		Namespace: structs.AllNamespacesSentinel,
+		Namespace: structs.AllNamespacesWildcard,
 	}
 
 	// Expect failure for request without a token
@@ -1314,7 +1314,7 @@ func TestNodePoolEndpoint_ListJobs_Blocking(t *testing.T) {
 	req := &structs.NodePoolJobsRequest{
 		Name:      "default",
 		Region:    "global",
-		Namespace: structs.AllNamespacesSentinel,
+		Namespace: structs.AllNamespacesWildcard,
 	}
 
 	// List the job and get the index

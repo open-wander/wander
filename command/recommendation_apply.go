@@ -45,8 +45,8 @@ Recommendation Apply Options:
     recommendations for multiple jobs, this value will always be true.
 
   -policy-override
-    If set, any soft mandatory Sentinel policies will be overridden. This allows
-    a recommendation to be applied when it would be denied by a policy.
+    Sets the policy override flag. Wander has no policy engine, so it has no
+    effect.
 
   -verbose
     Display full information.

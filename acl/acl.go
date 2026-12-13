@@ -13,7 +13,7 @@ import (
 )
 
 // Redefine this value from structs to avoid circular dependency.
-const AllNamespacesSentinel = "*"
+const AllNamespacesWildcard = "*"
 
 // ManagementACL is a singleton used for management tokens
 var ManagementACL *ACL
@@ -326,7 +326,7 @@ func (a *ACL) AllowNamespaceOperation(ns string, op string) bool {
 
 	// If using the all namespaces wildcard, allow if any namespace allows the
 	// operation.
-	if ns == AllNamespacesSentinel && a.anyNamespaceAllowsOp(op) {
+	if ns == AllNamespacesWildcard && a.anyNamespaceAllowsOp(op) {
 		return true
 	}
 
@@ -354,7 +354,7 @@ func (a *ACL) AllowNamespace(ns string) bool {
 
 	// If using the all namespaces wildcard, allow if any namespace allows any
 	// operation.
-	if ns == AllNamespacesSentinel && a.anyNamespaceAllowsAnyOp() {
+	if ns == AllNamespacesWildcard && a.anyNamespaceAllowsAnyOp() {
 		return true
 	}
 

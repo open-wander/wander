@@ -1185,13 +1185,13 @@ func TestEvalEndpoint_List_ACL(t *testing.T) {
 		{
 			name:          "root token all namespaces",
 			token:         root.SecretID,
-			namespace:     structs.AllNamespacesSentinel,
+			namespace:     structs.AllNamespacesWildcard,
 			expectedEvals: []string{eval1.ID, eval2.ID, eval3.ID},
 		},
 		{
 			name:          "dev token all namespaces",
 			token:         devToken.SecretID,
-			namespace:     structs.AllNamespacesSentinel,
+			namespace:     structs.AllNamespacesWildcard,
 			expectedEvals: []string{eval3.ID},
 		},
 	}

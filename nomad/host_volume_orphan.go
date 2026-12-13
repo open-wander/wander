@@ -185,7 +185,7 @@ func orphansOfNode(ws memdb.WatchSet, snap *state.StateSnapshot, aclObj *acl.ACL
 // advertised namespace belongs to no namespace the caller could be granted
 // access to, so it needs the right to read nodes and the wildcard.
 func orphanVisible(aclObj *acl.ACL, reqNS, advNS string) bool {
-	wildcard := reqNS == structs.AllNamespacesSentinel
+	wildcard := reqNS == structs.AllNamespacesWildcard
 	if advNS == "" {
 		return wildcard && aclObj.AllowNodeRead()
 	}
@@ -268,7 +268,7 @@ func (v *HostVolume) RemoveOrphan(args *structs.HostVolumeOrphanRemoveRequest, r
 // held. The error texts are fixed: a client message, a host path and the
 // advertised name never reach them.
 func (v *HostVolume) removeOrphan(ns, nodeID, id, mode string) error {
-	if ns == structs.AllNamespacesSentinel {
+	if ns == structs.AllNamespacesWildcard {
 		return hostVolumeCoded(http.StatusBadRequest, hostVolumeErrSingleNamespace)
 	}
 	if nodeID == "" {

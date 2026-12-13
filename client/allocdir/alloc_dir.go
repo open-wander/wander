@@ -35,7 +35,7 @@ const (
 )
 
 var (
-	// SnapshotErrorTime is the sentinel time that will be used on the
+	// SnapshotErrorTime is the special time that will be used on the
 	// error file written by Snapshot when it encounters as error.
 	SnapshotErrorTime = time.Date(2000, 0, 0, 0, 0, 0, 0, time.UTC)
 

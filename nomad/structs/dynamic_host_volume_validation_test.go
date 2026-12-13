@@ -28,7 +28,7 @@ func validDynamicHostVolumeForValidation() *DynamicHostVolume {
 func requireDynamicHostVolumeValidationError(t *testing.T, err, code error, fields ...string) {
 	t.Helper()
 	require.Error(t, err)
-	require.True(t, errors.Is(err, code), "missing sentinel %v in %v", code, err)
+	require.True(t, errors.Is(err, code), "missing coded error %v in %v", code, err)
 	for _, field := range fields {
 		require.Contains(t, err.Error(), field)
 	}

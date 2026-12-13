@@ -40,7 +40,7 @@ const (
 	NamespaceCapabilityAllocExec            = "alloc-exec"
 	NamespaceCapabilityAllocNodeExec        = "alloc-node-exec"
 	NamespaceCapabilityAllocLifecycle       = "alloc-lifecycle"
-	NamespaceCapabilitySentinelOverride     = "sentinel-override"
+	NamespaceCapabilityPolicyOverride       = "policy-override"
 	NamespaceCapabilityCSIRegisterPlugin    = "csi-register-plugin"
 	NamespaceCapabilityCSIWriteVolume       = "csi-write-volume"
 	NamespaceCapabilityCSIReadVolume        = "csi-read-volume"
@@ -57,6 +57,12 @@ const (
 	NamespaceCapabilityHostVolumeWrite      = "host-volume-write"
 	NamespaceCapabilityHostVolumeDelete     = "host-volume-delete"
 )
+
+// LegacyNamespaceCapabilityPolicyOverride is the name Nomad 1.6.5 gave the
+// policy override capability. Parse still accepts it and maps it to
+// NamespaceCapabilityPolicyOverride, so ACL policies migrated from Nomad keep
+// parsing. It is deprecated.
+const LegacyNamespaceCapabilityPolicyOverride = "sentinel-override"
 
 var (
 	validNamespace = regexp.MustCompile("^[a-zA-Z0-9-*]{1,128}$")
@@ -118,6 +124,13 @@ type Policy struct {
 	Quota       *QuotaPolicy        `hcl:"quota"`
 	Plugin      *PluginPolicy       `hcl:"plugin"`
 	Raw         string              `hcl:"-"`
+
+	// UsesPolicyOverride and UsesLegacyPolicyOverride record which name of the
+	// policy override capability the rules spell, before Parse maps the legacy
+	// name to the current one. Servers gate the current name on version, and
+	// warn about the legacy one.
+	UsesPolicyOverride       bool `hcl:"-"`
+	UsesLegacyPolicyOverride bool `hcl:"-"`
 }
 
 // IsEmpty checks to make sure that at least one policy has been set and is not
@@ -213,10 +226,11 @@ func isNamespaceCapabilityValid(cap string) bool {
 		NamespaceCapabilityCSIReadVolume, NamespaceCapabilityCSIWriteVolume, NamespaceCapabilityCSIListVolume, NamespaceCapabilityCSIMountVolume, NamespaceCapabilityCSIRegisterPlugin,
 		NamespaceCapabilityListScalingPolicies, NamespaceCapabilityReadScalingPolicy, NamespaceCapabilityReadJobScaling, NamespaceCapabilityScaleJob,
 		NamespaceCapabilityHostVolumeCreate, NamespaceCapabilityHostVolumeRegister, NamespaceCapabilityHostVolumeRead,
-		NamespaceCapabilityHostVolumeWrite, NamespaceCapabilityHostVolumeDelete:
+		NamespaceCapabilityHostVolumeWrite, NamespaceCapabilityHostVolumeDelete,
+		NamespaceCapabilityPolicyOverride:
 		return true
 	// Separate the enterprise-only capabilities
-	case NamespaceCapabilitySentinelOverride, NamespaceCapabilitySubmitRecommendation:
+	case NamespaceCapabilitySubmitRecommendation:
 		return true
 	default:
 		return false
@@ -442,7 +456,15 @@ func Parse(rules string) (*Policy, error) {
 		if ns.Policy != "" && !isPolicyValid(ns.Policy) {
 			return nil, fmt.Errorf("Invalid namespace policy: %#v", ns)
 		}
-		for _, cap := range ns.Capabilities {
+		for i, cap := range ns.Capabilities {
+			switch cap {
+			case NamespaceCapabilityPolicyOverride:
+				p.UsesPolicyOverride = true
+			case LegacyNamespaceCapabilityPolicyOverride:
+				p.UsesLegacyPolicyOverride = true
+				cap = NamespaceCapabilityPolicyOverride
+				ns.Capabilities[i] = cap
+			}
 			if !isNamespaceCapabilityValid(cap) {
 				return nil, fmt.Errorf("Invalid namespace capability '%s': %#v", cap, ns)
 			}

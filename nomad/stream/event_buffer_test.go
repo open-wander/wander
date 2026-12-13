@@ -153,7 +153,7 @@ func TestEventBuffer_MaxSize(t *testing.T) {
 
 // TestEventBuffer_Emptying_Buffer tests the behavior when all items
 // are removed, the event buffer should advance its head down to the last message
-// and insert a placeholder sentinel value.
+// and insert a placeholder value.
 func TestEventBuffer_Emptying_Buffer(t *testing.T) {
 	ci.Parallel(t)
 
@@ -169,12 +169,12 @@ func TestEventBuffer_Emptying_Buffer(t *testing.T) {
 	require.Equal(t, 10, int(b.Len()))
 
 	// empty the buffer, which will bring the event buffer down
-	// to a single sentinel value
+	// to a single placeholder value
 	for range 16 {
 		b.advanceHead()
 	}
 
-	// head and tail are now a sentinel value
+	// head and tail are now a placeholder value
 	head := b.Head()
 	tail := b.Tail()
 	require.Equal(t, 0, int(head.Events.Index))

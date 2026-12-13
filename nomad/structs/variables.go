@@ -159,7 +159,7 @@ var (
 
 func (vd VariableDecrypted) Validate() error {
 
-	if vd.Namespace == AllNamespacesSentinel {
+	if vd.Namespace == AllNamespacesWildcard {
 		return errors.New("can not target wildcard (\"*\")namespace")
 	}
 

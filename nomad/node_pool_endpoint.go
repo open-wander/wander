@@ -435,7 +435,7 @@ func (n *NodePool) ListJobs(args *structs.NodePoolJobsRequest, reply *structs.No
 					},
 				}
 
-				if namespace == structs.AllNamespacesSentinel {
+				if namespace == structs.AllNamespacesWildcard {
 					iter, err = store.JobsByPool(ws, args.Name)
 				} else {
 					iter, err = store.JobsByNamespace(ws, namespace)

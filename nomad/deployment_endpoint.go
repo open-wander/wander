@@ -485,7 +485,7 @@ func (d *Deployment) List(args *structs.DeploymentListRequest, reply *structs.De
 				opts = paginator.StructsTokenizerOptions{
 					WithID: true,
 				}
-			} else if namespace != structs.AllNamespacesSentinel {
+			} else if namespace != structs.AllNamespacesWildcard {
 				iter, err = store.DeploymentsByNamespaceOrdered(ws, namespace, sort)
 				opts = paginator.StructsTokenizerOptions{
 					WithCreateIndex: true,

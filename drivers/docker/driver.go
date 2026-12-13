@@ -1392,7 +1392,7 @@ func (d *Driver) createContainerConfig(task *drivers.TaskConfig, driverConfig *T
 	}
 
 	if driverConfig.Healthchecks.Disabled() {
-		// Override any image-supplied health-check with disable sentinel.
+		// Override any image-supplied health-check with the NONE test, which disables it.
 		// https://github.com/docker/engine-api/blob/master/types/container/config.go#L16
 		config.Healthcheck = &docker.HealthConfig{Test: []string{"NONE"}}
 		logger.Debug("setting container healthchecks to be disabled")

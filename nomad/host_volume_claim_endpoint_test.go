@@ -198,7 +198,7 @@ func TestHostVolumeClaim_List_Wildcard(t *testing.T) {
 		mock.NamespacePolicy("ns-a", "", []string{acl.NamespaceCapabilityHostVolumeRead}))
 	list := func(mutate func(*structs.HostVolumeClaimListRequest)) (*structs.HostVolumeClaimListResponse, error) {
 		req := &structs.HostVolumeClaimListRequest{}
-		req.Namespace, req.AuthToken = structs.AllNamespacesSentinel, tok.SecretID
+		req.Namespace, req.AuthToken = structs.AllNamespacesWildcard, tok.SecretID
 		mutate(req)
 		return listClaims(codec, req)
 	}
@@ -274,10 +274,10 @@ func TestHostVolumeClaim_List_Filters(t *testing.T) {
 		}, []string{"default/abc-1"}},
 		{"no match", func(r *structs.HostVolumeClaimListRequest) { r.JobID = "job-z" }, []string{}},
 		{"wildcard with filter", func(r *structs.HostVolumeClaimListRequest) {
-			r.Namespace, r.JobID, r.TaskGroup = structs.AllNamespacesSentinel, "job-a", "web"
+			r.Namespace, r.JobID, r.TaskGroup = structs.AllNamespacesWildcard, "job-a", "web"
 		}, []string{"default/abc-1", "other/abc-9"}},
 		{"wildcard with prefix", func(r *structs.HostVolumeClaimListRequest) {
-			r.Namespace, r.Prefix = structs.AllNamespacesSentinel, "abd"
+			r.Namespace, r.Prefix = structs.AllNamespacesWildcard, "abd"
 		}, []string{"default/abd-3"}},
 	}
 	for _, tc := range cases {
@@ -373,7 +373,7 @@ func TestHostVolumeClaim_Delete(t *testing.T) {
 	})
 
 	t.Run("wildcard namespace and bad IDs are 400", func(t *testing.T) {
-		_, err := deleteClaim(codec, structs.AllNamespacesSentinel, "free", "")
+		_, err := deleteClaim(codec, structs.AllNamespacesWildcard, "free", "")
 		mustCoded(t, err, 400, "a claim delete needs a single namespace")
 		_, err = deleteClaim(codec, "default", "", "")
 		mustCoded(t, err, 400, "missing claim ID")

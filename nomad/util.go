@@ -184,7 +184,8 @@ const wanderVersionTag = "wander_version"
 //     Nomad 1.6.5 or an older Wander, whatever its build tag says);
 //   - a failed server counts, because it rejoins and replays the log;
 //   - left and leaving servers are ignored, as are other regions, which have
-//     their own Raft;
+//     their own Raft, unless region is AllRegions, for state that replicates
+//     between regions;
 //   - no server at all, not even the caller, does not pass.
 //
 // The comparison drops the prerelease and metadata, so 0.1.2-dev meets 0.1.2.
@@ -192,7 +193,7 @@ func ServersMeetMinimumWanderVersion(members []serf.Member, region string, minVe
 	seen := false
 	minCore := minVersion.Core()
 	for _, member := range members {
-		if member.Tags["role"] != "nomad" || member.Tags["region"] != region {
+		if member.Tags["role"] != "nomad" || (region != AllRegions && member.Tags["region"] != region) {
 			continue
 		}
 		if member.Status != serf.StatusAlive && member.Status != serf.StatusFailed {

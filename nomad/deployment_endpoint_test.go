@@ -1015,7 +1015,7 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 	// Lookup the deployments with wildcard namespace
 	get = &structs.DeploymentListRequest{
 		Region:    "global",
-		Namespace: structs.AllNamespacesSentinel,
+		Namespace: structs.AllNamespacesWildcard,
 	}
 	must.Nil(t, msgpackrpc.CallWithCodec(codec, "Deployment.List", get, &resp), must.Sprint("RPC"))
 	must.Eq(t, resp.Index, 1003, must.Sprint("Wrong Index"))
@@ -1026,7 +1026,7 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 	get = &structs.DeploymentListRequest{
 		Region:    "global",
 		Prefix:    d.ID[:4],
-		Namespace: structs.AllNamespacesSentinel,
+		Namespace: structs.AllNamespacesWildcard,
 	}
 
 	must.Nil(t, msgpackrpc.CallWithCodec(codec, "Deployment.List", get, &resp3), must.Sprint("RPC"))
@@ -1039,7 +1039,7 @@ func TestDeploymentEndpoint_List(t *testing.T) {
 	get = &structs.DeploymentListRequest{
 		Region:    "global",
 		Prefix:    d2.ID[:4],
-		Namespace: structs.AllNamespacesSentinel,
+		Namespace: structs.AllNamespacesWildcard,
 	}
 
 	must.Nil(t, msgpackrpc.CallWithCodec(codec, "Deployment.List", get, &resp4), must.Sprint("RPC"))
@@ -1194,7 +1194,7 @@ func TestDeploymentEndpoint_List_ACL(t *testing.T) {
 		{
 			name:                "root token all namespaces",
 			token:               root.SecretID,
-			namespace:           structs.AllNamespacesSentinel,
+			namespace:           structs.AllNamespacesWildcard,
 			expectedDeployments: []string{d1.ID, d2.ID},
 		},
 
@@ -1207,7 +1207,7 @@ func TestDeploymentEndpoint_List_ACL(t *testing.T) {
 		{
 			name:                "dev token all namespaces",
 			token:               devToken.SecretID,
-			namespace:           structs.AllNamespacesSentinel,
+			namespace:           structs.AllNamespacesWildcard,
 			expectedDeployments: []string{d2.ID},
 		},
 	}
