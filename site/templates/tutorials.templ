@@ -161,3 +161,83 @@ templ MultiNodeDevelopmentPage() {
 		<div class="not-prose mt-10 flex flex-col gap-3 border-t border-neutral-200 pt-8 sm:flex-row dark:border-neutral-800"><a class="button-primary" href="/wander/tutorials/">View the tutorial roadmap</a><a class="button-secondary" href="/wander/docs/">Read the operator docs</a></div>
 	}
 }
+
+templ OpenBaoWorkloadIdentityPage() {
+	@TutorialFrame(
+		"Read OpenBao secrets with workload identity",
+		"Log a task in to OpenBao with its Wander workload identity and render a secret into the task.",
+		"20 minutes",
+		[]TutorialSection{
+			{ID: "how", Label: "How it works"},
+			{ID: "prerequisites", Label: "Prerequisites"},
+			{ID: "openbao", Label: "Start OpenBao"},
+			{ID: "wander", Label: "Start Wander"},
+			{ID: "jwt", Label: "Set up JWT auth"},
+			{ID: "secret", Label: "Store a secret"},
+			{ID: "job", Label: "Run the job"},
+			{ID: "refused", Label: "See a refused login"},
+			{ID: "cleanup", Label: "Clean up"},
+			{ID: "production", Label: "Before production"},
+		},
+	) {
+		<p class="lead">Wander 0.2.0 tasks can log in to OpenBao with their own signed identity. The Wander servers hold no OpenBao token, and each job only gets the policies its role allows.</p>
+		<div class="not-prose my-8 rounded-2xl border border-warning-200 bg-warning-50 p-5 text-neutral-800 dark:border-warning-900 dark:bg-warning-950/40 dark:text-neutral-200"><strong>Disposable lab only.</strong> OpenBao and Wander both run in development mode, in memory, without TLS. Everything is lost when they stop.</div>
+		<h2 id="how">How it works</h2>
+		<p>Wander signs an identity token for each task and publishes the public keys at <code>/.well-known/jwks.json</code>. OpenBao's JWT auth method checks the token against those keys. When the token's claims match a role, OpenBao returns a token with the role's policies, and the Wander client renews it while the task runs.</p>
+		<h2 id="prerequisites">Prerequisites</h2>
+		<p>Complete <a href="/wander/tutorials/getting-started/">Run Wander locally</a> with Wander 0.2.0 or later, then stop the development agent. Install the <code>bao</code> CLI by following <a href="https://openbao.org/docs/install/">OpenBao's install guide</a>. This tutorial was tested with OpenBao 2.7.3 on macOS. It needs no container runtime.</p>
+		<p>Use one empty working directory and three terminals.</p>
+		<h2 id="openbao">1. Start OpenBao</h2>
+		<p>In the first terminal, start an OpenBao development server. The root token is set to <code>root</code> so the commands below can use it; never do this outside a lab.</p>
+		@CodeBlock("bao server -dev -dev-root-token-id=root")
+		<p>In the third terminal, which you use for every command from here on, point the CLI at it:</p>
+		@CodeBlock("export BAO_ADDR=http://127.0.0.1:8200\nexport BAO_TOKEN=root\nbao status")
+		<h2 id="wander">2. Start Wander</h2>
+		<p>Save this as <code>openbao.hcl</code> in the working directory:</p>
+		@CodeBlock(OpenBaoAgentConfig)
+		<p>The <code>vault</code> block works for OpenBao as well as Vault. It sets no token, so the servers do not derive tokens for tasks. <code>default_identity</code> gives every task with a <code>vault</code> block an identity named <code>vault_default</code> with the audience <code>openbao.io</code>.</p>
+		<p>In the second terminal, start the development agent with this file:</p>
+		@CodeBlock("wander agent -dev -config=openbao.hcl")
+		<p>The agent log should say that no Vault token is set and that tasks log in with workload identities. Check the published keys from the third terminal:</p>
+		@CodeBlock("curl http://127.0.0.1:4646/.well-known/jwks.json")
+		<p>The response lists one or more keys with <code>"alg":"EdDSA"</code>.</p>
+		<h2 id="jwt">3. Set up JWT auth in OpenBao</h2>
+		<p>Enable the JWT auth method at <code>jwt-nomad</code>, the path Wander clients use by default, and point it at Wander's keys:</p>
+		@CodeBlock("bao auth enable -path=jwt-nomad jwt\n\nbao write auth/jwt-nomad/config \\\n  jwks_url=\"http://127.0.0.1:4646/.well-known/jwks.json\" \\\n  jwt_supported_algs=\"EdDSA\"")
+		<p><code>jwt_supported_algs</code> must include <code>EdDSA</code>, because Wander signs with Ed25519 keys.</p>
+		<h2 id="secret">4. Store a secret and write a role</h2>
+		<p>Store a secret in the development server's key/value engine:</p>
+		@CodeBlock("bao kv put -mount=secret hello greeting=\"Hello from OpenBao\"")
+		<p>Save this policy as <code>hello-read.hcl</code> and upload it:</p>
+		@CodeBlock(OpenBaoPolicy)
+		@CodeBlock("bao policy write hello-read hello-read.hcl")
+		<p>Save this role as <code>hello-role.json</code> and write it:</p>
+		@CodeBlock(OpenBaoRole)
+		@CodeBlock("bao write auth/jwt-nomad/role/hello @hello-role.json")
+		<p>The role admits only tokens for the <code>hello</code> job in the <code>default</code> namespace whose audience is <code>openbao.io</code>. With <code>token_period</code>, the client renews the OpenBao token for as long as the task runs.</p>
+		<h2 id="job">5. Run the job</h2>
+		<p>Save this as <code>hello.nomad.hcl</code>:</p>
+		@CodeBlock(OpenBaoJob)
+		<p>The <code>vault</code> block names the role. The job needs no <code>identity</code> block, because <code>default_identity</code> adds one. The template reads the secret with the OpenBao token and writes it into the task's secrets directory.</p>
+		@CodeBlock("wander job run hello.nomad.hcl\nwander alloc logs -job hello")
+		<p>The log shows <code>Hello from OpenBao</code>.</p>
+		<h2 id="refused">6. See a refused login</h2>
+		<p>Make a copy of the job under another name and run it:</p>
+		@CodeBlock("sed 's/job \"hello\"/job \"other\"/' hello.nomad.hcl > other.nomad.hcl\nwander job run -detach other.nomad.hcl")
+		<p>After a few seconds, read the allocation's events:</p>
+		@CodeBlock("wander alloc status $(wander job allocs -t '{{ (index . 0).ID }}' other)")
+		<p>The events show that the login failed because the <code>nomad_job_id</code> claim does not match the role. The job asked for the <code>hello</code> role, but its identity says it is <code>other</code>, so OpenBao refused it.</p>
+		<h2 id="cleanup">7. Clean up</h2>
+		@CodeBlock("wander job stop -purge other\nwander job stop -purge hello")
+		<p>Press <code>Ctrl-C</code> in the Wander and OpenBao terminals. Both development servers keep their data in memory, so nothing is left behind.</p>
+		<h2 id="production">Before production</h2>
+		<ul>
+			<li>Run OpenBao and Wander with TLS. If Wander's HTTP API uses a private certificate authority, give OpenBao the CA with <code>jwks_ca_pem</code>.</li>
+			<li>Write one role per job or group of jobs, bound to the namespace and job ID, with only the policies that job needs.</li>
+			<li>Set the same <code>oidc_issuer</code> on every Wander server, or none, if OpenBao checks the issuer.</li>
+			<li>Upgrade every server, then every client, to 0.2.0 before moving jobs to the login.</li>
+		</ul>
+		<p>The <a href="https://github.com/open-wander/wander/blob/main/docs/operations/workload-identity.md">workload identity operator guide</a> covers these settings, key rotation, moving jobs off the token workflow, and troubleshooting.</p>
+		<div class="not-prose mt-10 flex flex-col gap-3 border-t border-neutral-200 pt-8 sm:flex-row dark:border-neutral-800"><a class="button-primary" href="/wander/tutorials/">All tutorials</a><a class="button-secondary" href="/wander/docs/">Read the operator docs</a></div>
+	}
+}

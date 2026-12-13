@@ -15,6 +15,7 @@ func Pages() []Page {
 		{Output: "wander/tutorials/run-first-job/index.html", Component: RunFirstJobPage()},
 		{Output: "wander/tutorials/explore-ui/index.html", Component: ExploreUIPage()},
 		{Output: "wander/tutorials/multi-node-development/index.html", Component: MultiNodeDevelopmentPage()},
+		{Output: "wander/tutorials/openbao-workload-identity/index.html", Component: OpenBaoWorkloadIdentityPage()},
 	}
 }
 
@@ -144,6 +145,7 @@ templ TutorialsPage() {
 					<a href="/wander/tutorials/run-first-job/" class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline"><span class="eyebrow">02 · 15 minutes</span><h2 class="mt-4 text-2xl font-bold text-neutral-950 group-hover:text-primary-700 dark:text-white">Run your first job</h2><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">Write, validate, submit, inspect, follow, and safely remove a service job.</p><span class="mt-6 inline-flex font-semibold text-primary-600 dark:text-primary-400">Start tutorial →</span></a>
 					<a href="/wander/tutorials/explore-ui/" class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline"><span class="eyebrow">03 · 10 minutes</span><h2 class="mt-4 text-2xl font-bold text-neutral-950 group-hover:text-primary-700 dark:text-white">Explore the Wander UI</h2><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">Follow a workload through its job, allocation, logs, exec session, and files.</p><span class="mt-6 inline-flex font-semibold text-primary-600 dark:text-primary-400">Start tutorial →</span></a>
 					<a href="/wander/tutorials/multi-node-development/" class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline"><span class="eyebrow">04 · 20 minutes</span><h2 class="mt-4 text-2xl font-bold text-neutral-950 group-hover:text-primary-700 dark:text-white">Build a multi-node lab</h2><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">Run one server and two clients on one machine, then verify scheduling across both nodes.</p><span class="mt-6 inline-flex font-semibold text-primary-600 dark:text-primary-400">Start tutorial →</span></a>
+					<a href="/wander/tutorials/openbao-workload-identity/" class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline"><span class="eyebrow">05 · 20 minutes</span><h2 class="mt-4 text-2xl font-bold text-neutral-950 group-hover:text-primary-700 dark:text-white">Read OpenBao secrets with workload identity</h2><p class="mt-3 leading-7 text-neutral-600 dark:text-neutral-300">Give a task an OpenBao secret with no OpenBao token on the Wander servers.</p><span class="mt-6 inline-flex font-semibold text-primary-600 dark:text-primary-400">Start tutorial →</span></a>
 				</div>
 			</div>
 		</section>
