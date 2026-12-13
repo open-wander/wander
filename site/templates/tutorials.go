@@ -33,4 +33,9 @@ const (
 	MultiNodeServerConfig    = examples.MultiNodeServerConfig
 	MultiNodeClientOneConfig = examples.MultiNodeClientOneConfig
 	MultiNodeClientTwoConfig = examples.MultiNodeClientTwoConfig
+
+	OpenBaoAgentConfig = examples.OpenBaoAgentConfig
+	OpenBaoPolicy      = examples.OpenBaoPolicy
+	OpenBaoRole        = examples.OpenBaoRole
+	OpenBaoJob         = examples.OpenBaoJob
 )
