@@ -158,7 +158,7 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 
 		// Check if override is set and we do not have permissions
 		if args.PolicyOverride {
-			if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySentinelOverride) {
+			if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityPolicyOverride) {
 				j.logger.Warn("policy override attempted without permissions for job", "job", args.Job.ID)
 				return structs.ErrPermissionDenied
 			}
@@ -268,8 +268,8 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		}
 	}
 
-	// Enforce Sentinel policies. Pass a copy of the job to prevent
-	// sentinel from altering it.
+	// Run the policy enforcement hook, which has no policy engine behind it.
+	// Pass a copy of the job so the hook cannot alter it.
 	ns, err := snap.NamespaceByName(nil, args.RequestNamespace())
 	if err != nil {
 		return err
@@ -1483,7 +1483,7 @@ func (j *Job) List(args *structs.JobListRequest, reply *structs.JobListResponse)
 			} else {
 				if prefix := args.QueryOptions.Prefix; prefix != "" {
 					iter, err = state.JobsByIDPrefix(ws, namespace, prefix)
-				} else if namespace != structs.AllNamespacesSentinel {
+				} else if namespace != structs.AllNamespacesWildcard {
 					iter, err = state.JobsByNamespace(ws, namespace)
 				} else {
 					iter, err = state.Jobs(ws)
@@ -1796,7 +1796,7 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		}
 		// Check if override is set and we do not have permissions
 		if args.PolicyOverride {
-			if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySentinelOverride) {
+			if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityPolicyOverride) {
 				return structs.ErrPermissionDenied
 			}
 		}
@@ -1808,7 +1808,7 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		return err
 	}
 
-	// Enforce Sentinel policies
+	// Run the policy enforcement hook
 	nomadACLToken, err := snap.ACLTokenBySecretID(nil, args.AuthToken)
 	if err != nil && !strings.Contains(err.Error(), "missing secret id") {
 		return err

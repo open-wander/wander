@@ -135,7 +135,7 @@ func (v *CSIVolume) List(args *structs.CSIVolumeListRequest, reply *structs.CSIV
 				iter, err = snap.CSIVolumesByPluginID(ws, ns, prefix, args.PluginID)
 			} else if prefix != "" {
 				iter, err = snap.CSIVolumesByIDPrefix(ws, ns, prefix)
-			} else if ns != structs.AllNamespacesSentinel {
+			} else if ns != structs.AllNamespacesWildcard {
 				iter, err = snap.CSIVolumesByNamespace(ws, ns, prefix)
 			} else {
 				iter, err = snap.CSIVolumes(ws)
@@ -163,7 +163,7 @@ func (v *CSIVolume) List(args *structs.CSIVolumeListRequest, reply *structs.CSIV
 
 					// Remove by Namespace, since CSIVolumesByNodeID hasn't used
 					// the Namespace yet
-					if ns != structs.AllNamespacesSentinel && vol.Namespace != ns {
+					if ns != structs.AllNamespacesWildcard && vol.Namespace != ns {
 						return false, nil
 					}
 

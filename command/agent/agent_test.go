@@ -531,6 +531,29 @@ func TestWarnIgnoredConfig(t *testing.T) {
 	}
 }
 
+// TestWarnIgnoredConfig_RetiredPolicyBlock checks that a configuration with
+// the policy engine block Nomad 1.6.5 accepted logs a warning naming the block,
+// and that one without it logs nothing about it.
+func TestWarnIgnoredConfig_RetiredPolicyBlock(t *testing.T) {
+	ci.Parallel(t)
+
+	for _, tc := range []struct {
+		name  string
+		block any
+		warn  bool
+	}{
+		{name: "set", block: []map[string]any{{}}, warn: true},
+		{name: "unset"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logger := hclog.New(&hclog.LoggerOptions{Output: &buf, Level: hclog.Warn})
+			warnIgnoredConfig(logger, &Config{RetiredPolicyBlock: tc.block})
+			must.Eq(t, tc.warn, strings.Contains(buf.String(), "sentinel block"))
+		})
+	}
+}
+
 // TestAgent_ServerConfig_VaultDefaultIdentity converts agent configs with
 // different vault.default_identity blocks. A valid block reaches the server
 // config, and one that breaks identity rules is refused at startup.
@@ -1240,7 +1263,6 @@ func Test_GetConfig(t *testing.T) {
 		AdvertiseAddrs: &AdvertiseAddrs{},
 		Vault:          &config.VaultConfig{},
 		Consul:         &config.ConsulConfig{},
-		Sentinel:       &config.SentinelConfig{},
 	}
 
 	agent := &Agent{

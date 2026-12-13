@@ -151,7 +151,7 @@ func TestHostVolumeEndpoint_List_Wildcard(t *testing.T) {
 		mock.NamespacePolicy("ns-a", "", []string{acl.NamespaceCapabilityHostVolumeRead}))
 	list := func(req *structs.HostVolumeListRequest) (*structs.HostVolumeListResponse, error) {
 		req.Region = "global"
-		req.Namespace = structs.AllNamespacesSentinel
+		req.Namespace = structs.AllNamespacesWildcard
 		req.AuthToken = tok.SecretID
 		var resp structs.HostVolumeListResponse
 		err := msgpackrpc.CallWithCodec(codec, "HostVolume.List", req, &resp)
@@ -204,7 +204,7 @@ func TestHostVolumeEndpoint_List_Wildcard(t *testing.T) {
 		other := mock.CreatePolicyAndToken(t, s.State(), 201, "none",
 			mock.NamespacePolicy("ns-a", "", []string{acl.NamespaceCapabilityReadJob}))
 		req := &structs.HostVolumeListRequest{}
-		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesSentinel, other.SecretID
+		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesWildcard, other.SecretID
 		var resp structs.HostVolumeListResponse
 		err := msgpackrpc.CallWithCodec(codec, "HostVolume.List", req, &resp)
 		must.EqError(t, err, structs.ErrPermissionDenied.Error())
@@ -215,7 +215,7 @@ func TestHostVolumeEndpoint_List_Wildcard(t *testing.T) {
 		empty := mock.CreatePolicyAndToken(t, s.State(), 202, "empty",
 			mock.NamespacePolicy("ns-empty", "", []string{acl.NamespaceCapabilityHostVolumeRead}))
 		req := &structs.HostVolumeListRequest{}
-		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesSentinel, empty.SecretID
+		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesWildcard, empty.SecretID
 		var resp structs.HostVolumeListResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "HostVolume.List", req, &resp))
 		must.NotNil(t, resp.Volumes)
@@ -225,7 +225,7 @@ func TestHostVolumeEndpoint_List_Wildcard(t *testing.T) {
 
 	t.Run("management sees every namespace", func(t *testing.T) {
 		req := &structs.HostVolumeListRequest{}
-		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesSentinel, root.SecretID
+		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesWildcard, root.SecretID
 		var resp structs.HostVolumeListResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "HostVolume.List", req, &resp))
 		must.Len(t, 5, resp.Volumes)
@@ -469,7 +469,7 @@ func TestHostVolumeEndpoint_List_NoExistingReadableNamespace(t *testing.T) {
 
 	list := func(token string) (*structs.HostVolumeListResponse, error) {
 		req := &structs.HostVolumeListRequest{}
-		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesSentinel, token
+		req.Region, req.Namespace, req.AuthToken = "global", structs.AllNamespacesWildcard, token
 		var resp structs.HostVolumeListResponse
 		err := msgpackrpc.CallWithCodec(codec, "HostVolume.List", req, &resp)
 		return &resp, err

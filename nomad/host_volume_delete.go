@@ -121,7 +121,7 @@ func (v *HostVolume) Deregister(args *structs.HostVolumeDeregisterRequest, reply
 // A repeat of a volume that is already deleting is accepted and drives the
 // removal again; the mark is a no-op for it.
 func (v *HostVolume) remove(deregister bool, ns, id string, force bool) (uint64, error) {
-	if ns == structs.AllNamespacesSentinel {
+	if ns == structs.AllNamespacesWildcard {
 		return 0, hostVolumeCoded(http.StatusBadRequest, hostVolumeErrSingleNamespace)
 	}
 	if id == "" {

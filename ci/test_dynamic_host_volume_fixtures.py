@@ -13,7 +13,7 @@ import check_dynamic_host_volume_fixtures as fixture_guard
 from dynamic_host_volume_test_support import DELETE, mutate_json
 
 ROOT = Path(__file__).resolve().parents[1]
-SENTINEL = "synthetic-rejected-sentinel"
+CANARY = "synthetic-rejected-canary"
 
 
 class FixtureTests(unittest.TestCase):
@@ -35,27 +35,27 @@ class FixtureTests(unittest.TestCase):
         volume = ("resources", "volumes", 0)
         mutations = [
             (("schema_version",), True), (("synthetic_only",), False),
-            (("extra",), SENTINEL), (("resources",), DELETE),
-            (("cases", 0, "extra"), SENTINEL), (("cases", 0, "facet"), DELETE),
-            (("cases", 0, "id"), SENTINEL), (("cases", 1), self.data["cases"][0]),
-            (("cases", 0, "expected", "extra"), SENTINEL),
+            (("extra",), CANARY), (("resources",), DELETE),
+            (("cases", 0, "extra"), CANARY), (("cases", 0, "facet"), DELETE),
+            (("cases", 0, "id"), CANARY), (("cases", 1), self.data["cases"][0]),
+            (("cases", 0, "expected", "extra"), CANARY),
             (("cases", 0, "expected", "status"), DELETE),
             (("cases", 2, "expected", "value"), "invented concrete outcome"),
-            (("resources", "namespaces", 0), SENTINEL),
-            (("resources", "nodes", 0, "pool"), SENTINEL),
-            (("resources", "job", "task_group"), SENTINEL),
+            (("resources", "namespaces", 0), CANARY),
+            (("resources", "nodes", 0, "pool"), CANARY),
+            (("resources", "job", "task_group"), CANARY),
             (volume + ("node",), "node-b"),
             (volume + ("namespace",), "dhv-synthetic-b"),
             (volume + ("capacity_min_bytes",), 1048576.0),
-            (inputs + ("marker",), DELETE), (inputs + ("extra",), SENTINEL),
+            (inputs + ("marker",), DELETE), (inputs + ("extra",), CANARY),
         ]
-        mutations.extend((volume + (field,), SENTINEL) for field in self.data["resources"]["volumes"][0])
-        mutations.extend((("resources", "nodes", 0, field), SENTINEL)
+        mutations.extend((volume + (field,), CANARY) for field in self.data["resources"]["volumes"][0])
+        mutations.extend((("resources", "nodes", 0, field), CANARY)
                          for field in self.data["resources"]["nodes"][0])
-        mutations.extend((inputs + (field,), SENTINEL) for field in self.data["cases"][0]["inputs"])
+        mutations.extend((inputs + (field,), CANARY) for field in self.data["cases"][0]["inputs"])
         mutations.extend((("cases", 0, field), value)
                          for field in ("behavior_id", "test_id", "facet", "scenario")
-                         for value in (SENTINEL, "../cases.json", "/tmp/synthetic.json"))
+                         for value in (CANARY, "../cases.json", "/tmp/synthetic.json"))
         for path, value in mutations:
             with self.subTest(path=path):
                 changed = mutate_json(self.data, path, value)
@@ -86,13 +86,13 @@ class FixtureTests(unittest.TestCase):
                 root = Path(temporary).resolve()
                 directory = self.prepare_tree(root)
                 target = root / "synthetic-target"
-                target.write_text(SENTINEL)
+                target.write_text(CANARY)
                 if kind == "unknown-file":
-                    (directory / SENTINEL).write_text(SENTINEL)
+                    (directory / CANARY).write_text(CANARY)
                 elif kind == "unknown-directory":
-                    (directory / SENTINEL).mkdir()
+                    (directory / CANARY).mkdir()
                 elif kind in {"catalog-link", "extra-link"}:
-                    link = directory / ("cases.json" if kind == "catalog-link" else SENTINEL)
+                    link = directory / ("cases.json" if kind == "catalog-link" else CANARY)
                     link.unlink(missing_ok=True)
                     link.symlink_to(target)
                 elif kind == "matrix-link":
@@ -113,7 +113,7 @@ class FixtureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             directory = self.prepare_tree(root)
-            (root / SENTINEL).write_text(SENTINEL)
+            (root / CANARY).write_text(CANARY)
             with patch.object(self.guard, "load_json", wraps=self.guard.load_json) as read:
                 self.guard.check(root)
             self.assertEqual([call.args[0] for call in read.call_args_list],
@@ -129,26 +129,26 @@ class FixtureTests(unittest.TestCase):
 
     def test_cli_redacts_rejected_content_and_parser_errors(self):
         invalid = copy.deepcopy(self.data)
-        invalid["cases"][0]["id"] = SENTINEL
+        invalid["cases"][0]["id"] = CANARY
         invalid_marker = copy.deepcopy(self.data)
-        invalid_marker["cases"][0]["inputs"]["marker"] = SENTINEL
-        raw_cases = (("{" + SENTINEL, False), (json.dumps(invalid), False),
+        invalid_marker["cases"][0]["inputs"]["marker"] = CANARY
+        raw_cases = (("{" + CANARY, False), (json.dumps(invalid), False),
                      (json.dumps(invalid_marker), False), (json.dumps(self.data), True),
-                     ('{"schema_version":1,"schema_version":1,"' + SENTINEL + '":0}', False))
+                     ('{"schema_version":1,"schema_version":1,"' + CANARY + '":0}', False))
         for raw, unknown_file in raw_cases:
             with self.subTest(raw_kind=raw[:1]), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary).resolve()
                 directory = self.prepare_tree(root)
                 (directory / "cases.json").write_text(raw)
                 if unknown_file:
-                    (directory / SENTINEL).write_text(SENTINEL)
+                    (directory / CANARY).write_text(CANARY)
                 script = root / "ci/check_dynamic_host_volume_fixtures.py"
                 script.parent.mkdir()
                 script.write_bytes((ROOT / "ci/check_dynamic_host_volume_fixtures.py").read_bytes())
                 result = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stdout, "")
-                self.assertNotIn(SENTINEL, result.stderr)
+                self.assertNotIn(CANARY, result.stderr)
                 self.assertNotIn(str(root), result.stderr)
                 tokens = result.stderr.split()
                 self.assertEqual(len(tokens), 3)
@@ -205,11 +205,11 @@ class FixtureTests(unittest.TestCase):
         # Each file is valid apart from one repeated key. A JSON parser keeps the
         # last value, so the first one would otherwise never be inspected.
         catalog, matrix = json.dumps(self.data), json.dumps(self.matrix)
-        nested = catalog.replace('"expected": {', '"expected": {"value": "' + SENTINEL + '", ', 1)
+        nested = catalog.replace('"expected": {', '"expected": {"value": "' + CANARY + '", ', 1)
         self.assertNotEqual(nested, catalog)
         raw_files = (
             ("cases.json", '{"synthetic_only": false, ' + catalog[1:]),
-            ("cases.json", '{"resources": {"note": "' + SENTINEL + '"}, ' + catalog[1:]),
+            ("cases.json", '{"resources": {"note": "' + CANARY + '"}, ' + catalog[1:]),
             ("cases.json", nested),
             ("matrix", '{"synthetic_only": false, ' + matrix[1:]),
         )
@@ -225,7 +225,7 @@ class FixtureTests(unittest.TestCase):
 
     def test_cli_prints_fixed_text_for_unexpected_errors(self):
         # A structurally wrong ledger entry raises outside the guard's own rules.
-        for number, entry in enumerate((SENTINEL, {SENTINEL: SENTINEL}, 0)):
+        for number, entry in enumerate((CANARY, {CANARY: CANARY}, 0)):
             with self.subTest(entry=number), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary).resolve()
                 self.prepare_tree(root)

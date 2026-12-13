@@ -622,6 +622,27 @@ func TestParse(t *testing.T) {
 		{
 			`
 			namespace "default" {
+				capabilities = ["policy-override"]
+			}
+			`,
+			"",
+			&Policy{
+				Namespaces: []*NamespacePolicy{
+					{
+						Name:   "default",
+						Policy: "",
+						Capabilities: []string{
+							NamespaceCapabilityPolicyOverride,
+						},
+					},
+				},
+				UsesPolicyOverride: true,
+			},
+		},
+		{
+			// The legacy name from Nomad 1.6.5 parses as the current one
+			`
+			namespace "default" {
 				capabilities = ["sentinel-override"]
 			}
 			`,
@@ -632,10 +653,11 @@ func TestParse(t *testing.T) {
 						Name:   "default",
 						Policy: "",
 						Capabilities: []string{
-							NamespaceCapabilitySentinelOverride,
+							NamespaceCapabilityPolicyOverride,
 						},
 					},
 				},
+				UsesLegacyPolicyOverride: true,
 			},
 		},
 		{

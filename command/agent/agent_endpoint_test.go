@@ -1411,7 +1411,7 @@ func TestHTTP_XSS_Monitor(t *testing.T) {
 			req, err := http.NewRequest(http.MethodGet, path, nil)
 			require.NoError(t, err)
 			resp := NewFakeRW()
-			closedErr := errors.New("sentinel error")
+			closedErr := errors.New("test write error")
 			resp.ClosedErr = closedErr
 			defer resp.Close()
 

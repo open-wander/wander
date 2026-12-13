@@ -229,7 +229,7 @@ func (s *ServiceRegistration) List(
 
 	// If the caller has requested to list services across all namespaces, use
 	// the custom function to perform this.
-	if args.RequestNamespace() == structs.AllNamespacesSentinel {
+	if args.RequestNamespace() == structs.AllNamespacesWildcard {
 		return s.listAllServiceRegistrations(args, reply)
 	}
 

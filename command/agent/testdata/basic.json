@@ -229,36 +229,6 @@
     }
   ],
   "region": "foobar",
-  "sentinel": [
-    {
-      "import": [
-        {
-          "foo": [
-            {
-              "args": [
-                "a",
-                "b",
-                "c"
-              ],
-              "path": "foo"
-            }
-          ]
-        },
-        {
-          "bar": [
-            {
-              "args": [
-                "x",
-                "y",
-                "z"
-              ],
-              "path": "bar"
-            }
-          ]
-        }
-      ]
-    }
-  ],
   "server": [
     {
       "acl_token_gc_threshold": "12h",

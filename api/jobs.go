@@ -39,7 +39,7 @@ const (
 	// DefaultNamespace is the default namespace.
 	DefaultNamespace = "default"
 
-	// For Job configuration, GlobalRegion is a sentinel region value
+	// For Job configuration, GlobalRegion is a special region value
 	// that users may specify to indicate the job should be run on
 	// the region of the node that the job was submitted to.
 	// For Client configuration, if no region information is given,

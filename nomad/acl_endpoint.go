@@ -111,6 +111,9 @@ func (a *ACL) UpsertPolicies(args *structs.ACLPolicyUpsertRequest, reply *struct
 		if err := policy.Validate(); err != nil {
 			return structs.NewErrRPCCodedf(http.StatusBadRequest, "policy %d invalid: %v", idx, err)
 		}
+		if err := checkPolicyOverrideName(a.logger, a.srv.Members(), idx, policy); err != nil {
+			return err
+		}
 		policy.SetHash()
 	}
 

@@ -201,7 +201,7 @@ func TestRunner_Fingerprint_DiagnosticBounded(t *testing.T) {
 }
 
 func TestRunner_Fingerprint_ArgvAndEnv(t *testing.T) {
-	t.Setenv("DHV_TEST_SENTINEL", "leak")
+	t.Setenv("DHV_TEST_CANARY", "leak")
 	dir := t.TempDir()
 	out := filepath.Join(t.TempDir(), "out")
 	p := writePlugin(t, dir, "plug",
@@ -230,9 +230,9 @@ func TestRunner_Fingerprint_ArgvAndEnv(t *testing.T) {
 }
 
 func TestRunPlugin_NilEnvIsNotInherited(t *testing.T) {
-	t.Setenv("DHV_TEST_SENTINEL", "leak")
+	t.Setenv("DHV_TEST_CANARY", "leak")
 	dir := t.TempDir()
-	p := writePlugin(t, dir, "plug", `echo "${DHV_TEST_SENTINEL:-none}"`, 0o755)
+	p := writePlugin(t, dir, "plug", `echo "${DHV_TEST_CANARY:-none}"`, 0o755)
 	res, err := runPlugin(context.Background(), p, nil, nil, Limits{Stdout: 64, Stderr: 64})
 	must.NoError(t, err)
 	must.Eq(t, "none\n", string(res.Stdout))

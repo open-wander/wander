@@ -586,7 +586,7 @@ func TestHostVolumeRemove_Errors(t *testing.T) {
 	t.Run("wildcard namespace", func(t *testing.T) {
 		e := e.with(t)
 		for _, m := range []string{dhvMethodDelete, dhvMethodDeregister} {
-			_, err := e.remove(m, "", structs.AllNamespacesSentinel, "x", false)
+			_, err := e.remove(m, "", structs.AllNamespacesWildcard, "x", false)
 			mustCoded(t, err, 400, "a volume write needs a single namespace")
 		}
 	})
@@ -806,19 +806,19 @@ func TestHostVolumeRemove_ACL(t *testing.T) {
 
 	t.Run("wildcard namespace with a management token", func(t *testing.T) {
 		e := e.with(t)
-		_, err := e.remove(dhvMethodDelete, e.root, structs.AllNamespacesSentinel, "x", false)
+		_, err := e.remove(dhvMethodDelete, e.root, structs.AllNamespacesWildcard, "x", false)
 		mustCoded(t, err, 400, "a volume write needs a single namespace")
 	})
 	t.Run("wildcard namespace without the capability anywhere is denied", func(t *testing.T) {
 		e := e.with(t)
 		tok := mock.CreatePolicyAndToken(t, e.s.State(), 3000, "wild", pol("default", "", acl.NamespaceCapabilityHostVolumeRead))
-		_, err := e.remove(dhvMethodDeregister, tok.SecretID, structs.AllNamespacesSentinel, "x", false)
+		_, err := e.remove(dhvMethodDeregister, tok.SecretID, structs.AllNamespacesWildcard, "x", false)
 		must.EqError(t, err, structs.ErrPermissionDenied.Error())
 	})
 	t.Run("wildcard namespace with the capability somewhere is a bad request", func(t *testing.T) {
 		e := e.with(t)
 		tok := mock.CreatePolicyAndToken(t, e.s.State(), 3002, "wild2", pol("default", "", del))
-		_, err := e.remove(dhvMethodDeregister, tok.SecretID, structs.AllNamespacesSentinel, "x", false)
+		_, err := e.remove(dhvMethodDeregister, tok.SecretID, structs.AllNamespacesWildcard, "x", false)
 		mustCoded(t, err, 400, "a volume write needs a single namespace")
 	})
 }

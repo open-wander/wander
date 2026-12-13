@@ -228,7 +228,7 @@ func TestSearch_PrefixSearch_ACL(t *testing.T) {
 			mock.NodePolicy(acl.PolicyRead),
 		}, "\n"))
 		req.AuthToken = validToken.SecretID
-		req.Namespace = structs.AllNamespacesSentinel
+		req.Namespace = structs.AllNamespacesWildcard
 		var resp structs.SearchResponse
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.PrefixSearch", req, &resp))
 
@@ -2215,7 +2215,7 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 		mock.CreatePolicy(t, fsmState, inc(), "policyC", policyC)
 
 		token := mock.CreateToken(t, fsmState, inc(), []string{"policyB", "policyC"})
-		req := request("team", structs.AllNamespacesSentinel, token.SecretID, structs.Jobs)
+		req := request("team", structs.AllNamespacesWildcard, token.SecretID, structs.Jobs)
 
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
@@ -2227,7 +2227,7 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 	// Using a management token, we should get job results from all three namespaces
 	// (using wildcard namespace in the query).
 	t.Run("with a management token search all expect 3 jobs", func(t *testing.T) {
-		req := request("team", structs.AllNamespacesSentinel, root.SecretID, structs.Jobs)
+		req := request("team", structs.AllNamespacesWildcard, root.SecretID, structs.Jobs)
 
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
@@ -2244,7 +2244,7 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 		mock.CreatePolicy(t, fsmState, inc(), "node-read-policy", policy)
 
 		token := mock.CreateToken(t, fsmState, inc(), []string{"node-read-policy"})
-		req := request("team", structs.AllNamespacesSentinel, token.SecretID, structs.Nodes)
+		req := request("team", structs.AllNamespacesWildcard, token.SecretID, structs.Nodes)
 
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
@@ -2259,7 +2259,7 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 		mock.CreatePolicy(t, fsmState, inc(), "agent-read-policy", policy)
 
 		token := mock.CreateToken(t, fsmState, inc(), []string{"agent-read-policy"})
-		req := request("team", structs.AllNamespacesSentinel, token.SecretID, structs.Nodes)
+		req := request("team", structs.AllNamespacesWildcard, token.SecretID, structs.Nodes)
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
 		require.Empty(t, resp.Matches[structs.Nodes])
@@ -2297,7 +2297,7 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 		require.NoError(t, fsmState.UpsertAllocs(structs.MsgTypeTestSetup, inc(), []*structs.Allocation{alloc1, alloc2, alloc3}))
 
 		token := mock.CreateToken(t, fsmState, inc(), []string{"policyD"})
-		req := request("team", structs.AllNamespacesSentinel, token.SecretID, structs.Allocs)
+		req := request("team", structs.AllNamespacesWildcard, token.SecretID, structs.Allocs)
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
 		require.Len(t, resp.Matches[structs.Allocs], 1)
@@ -2334,7 +2334,7 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 		// Upsert the allocs
 		require.NoError(t, fsmState.UpsertAllocs(structs.MsgTypeTestSetup, inc(), []*structs.Allocation{alloc1, alloc2, alloc3}))
 
-		req := request("alloc", structs.AllNamespacesSentinel, root.SecretID, structs.Allocs)
+		req := request("alloc", structs.AllNamespacesWildcard, root.SecretID, structs.Allocs)
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
 		require.Len(t, resp.Matches[structs.Allocs], 3)
@@ -2357,7 +2357,7 @@ func TestSearch_FuzzySearch_MultiNamespace_ACL(t *testing.T) {
 		state.CreateTestCSIPlugin(s.fsm.State(), "plugin-for-teams")
 		state.CreateTestCSIPlugin(s.fsm.State(), "plugin-for-ops")
 
-		req := request("teams", structs.AllNamespacesSentinel, token.SecretID, structs.Plugins)
+		req := request("teams", structs.AllNamespacesWildcard, token.SecretID, structs.Plugins)
 		var resp structs.FuzzySearchResponse
 		require.NoError(t, msgpackrpc.CallWithCodec(codec, "Search.FuzzySearch", req, &resp))
 

@@ -34,7 +34,7 @@ import (
 // have to take a lock and can consume at their own pace. Slow readers will eventually
 // be forced to reconnect to the lastest head by being notified via a bufferItem's droppedCh.
 //
-// A new buffer is constructed with a sentinel "empty" bufferItem that has a nil
+// A new buffer is constructed with a placeholder "empty" bufferItem that has a nil
 // Events array. This enables subscribers to start watching for the next update
 // immediately.
 //
@@ -99,7 +99,7 @@ func (b *eventBuffer) appendItem(item *bufferItem) {
 	close(oldTail.link.nextCh)
 }
 
-func newSentinelItem() *bufferItem {
+func newPlaceholderItem() *bufferItem {
 	return newBufferItem(&structs.Events{})
 }
 
@@ -111,9 +111,9 @@ func (b *eventBuffer) advanceHead() {
 	old := b.Head()
 
 	next := old.link.next.Load()
-	// if the next item is nil replace it with a sentinel value
+	// if the next item is nil replace it with a placeholder value
 	if next == nil {
-		next = newSentinelItem()
+		next = newPlaceholderItem()
 	}
 
 	// notify readers that old is being dropped
@@ -128,8 +128,8 @@ func (b *eventBuffer) advanceHead() {
 		b.tail.Store(next)
 	}
 
-	// In the case of there being a sentinel item or advanceHead being called
-	// on a sentinel item, only decrement if there are more than sentinel
+	// In the case of there being a placeholder item or advanceHead being called
+	// on a placeholder item, only decrement if there are more than placeholder
 	// values
 	if atomic.LoadInt64(b.size) > 0 {
 		// update the amount of events we have in the buffer
@@ -138,7 +138,7 @@ func (b *eventBuffer) advanceHead() {
 }
 
 // Head returns the current head of the buffer. It will always exist but it may
-// be a "sentinel" empty item with a nil Events slice to allow consumers to
+// be a "placeholder" empty item with a nil Events slice to allow consumers to
 // watch for the next update. Consumers should always check for empty Events and
 // treat them as no-ops. Will panic if eventBuffer was not initialized correctly
 // with NewEventBuffer
@@ -147,7 +147,7 @@ func (b *eventBuffer) Head() *bufferItem {
 }
 
 // Tail returns the current tail of the buffer. It will always exist but it may
-// be a "sentinel" empty item with a Nil Events slice to allow consumers to
+// be a "placeholder" empty item with a Nil Events slice to allow consumers to
 // watch for the next update. Consumers should always check for empty Events and
 // treat them as no-ops. Will panic if eventBuffer was not initialized correctly
 // with NewEventBuffer
@@ -188,7 +188,7 @@ func (b *eventBuffer) Len() int {
 
 // bufferItem represents a set of events published by a single raft operation.
 // The first item returned by a newly constructed buffer will have nil Events.
-// It is a sentinel value which is used to wait on the next events via Next.
+// It is a placeholder value which is used to wait on the next events via Next.
 //
 // To iterate to the next event, a Next method may be called which may block if
 // there is no next element yet.
@@ -202,7 +202,7 @@ func (b *eventBuffer) Len() int {
 // inside as these are shared between all readers.
 type bufferItem struct {
 	// Events is the set of events published at one raft index. This may be nil as
-	// a sentinel value to allow watching for the first event in a buffer. Callers
+	// a placeholder value to allow watching for the first event in a buffer. Callers
 	// should check and skip nil Events at any point in the buffer. It will also
 	// be nil if the producer appends an Error event because they can't complete
 	// the request to populate the buffer. Err will be non-nil in this case.

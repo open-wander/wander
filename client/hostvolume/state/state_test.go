@@ -53,11 +53,11 @@ func TestRecord_Validate(t *testing.T) {
 
 func TestRecord_ValidateErrorsHoldNoParameterValue(t *testing.T) {
 	r := validRecord()
-	r.Parameters = map[string]string{"k": "SENTINEL-value"}
+	r.Parameters = map[string]string{"k": "CANARY-value"}
 	r.Path = "relative"
 	err := r.Validate()
 	must.Error(t, err)
-	must.StrNotContains(t, err.Error(), "SENTINEL")
+	must.StrNotContains(t, err.Error(), "CANARY")
 }
 
 func TestRecord_CopyIsDeep(t *testing.T) {

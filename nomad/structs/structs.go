@@ -191,12 +191,12 @@ const (
 	DefaultNamespace            = "default"
 	DefaultNamespaceDescription = "Default shared namespace"
 
-	// AllNamespacesSentinel is the value used as a namespace RPC value
+	// AllNamespacesWildcard is the value used as a namespace RPC value
 	// to indicate that endpoints must search in all namespaces
 	//
 	// Also defined in acl/acl.go to avoid circular dependencies. If modified
 	// it should be updated there as well.
-	AllNamespacesSentinel = "*"
+	AllNamespacesWildcard = "*"
 
 	// maxNamespaceDescriptionLength limits a namespace description length
 	maxNamespaceDescriptionLength = 256
@@ -2894,7 +2894,7 @@ type Port struct {
 	Value int
 
 	// To is the port inside a network namespace where this port is
-	// forwarded. -1 is an internal sentinel value used by Consul Connect
+	// forwarded. -1 is an internal special value used by Consul Connect
 	// to mean "same as the host port."
 	To int
 

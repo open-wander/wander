@@ -541,9 +541,9 @@ func TestHostVolumeCreate_Namespace(t *testing.T) {
 	t.Run("wildcard namespace", func(t *testing.T) {
 		e := e.with(t)
 		index, recs := e.snapshotTable()
-		_, _, err := e.call("HostVolume.Create", "", structs.AllNamespacesSentinel, dhvReqVolume("data"))
+		_, _, err := e.call("HostVolume.Create", "", structs.AllNamespacesWildcard, dhvReqVolume("data"))
 		mustCoded(t, err, 400, "a volume write needs a single namespace")
-		_, _, err = e.call("HostVolume.Register", "", structs.AllNamespacesSentinel, dhvRegVolume("data", e.nodeID, "/synthetic/x"))
+		_, _, err = e.call("HostVolume.Register", "", structs.AllNamespacesWildcard, dhvRegVolume("data", e.nodeID, "/synthetic/x"))
 		mustCoded(t, err, 400, "a volume write needs a single namespace")
 		e.mustUnchanged(index, recs)
 	})
@@ -1462,21 +1462,21 @@ func TestHostVolumeCreate_ACL(t *testing.T) {
 
 	t.Run("wildcard namespace with a management token", func(t *testing.T) {
 		e := e.with(t)
-		_, _, err := e.call("HostVolume.Create", e.root, structs.AllNamespacesSentinel, dhvReqVolume("w"))
+		_, _, err := e.call("HostVolume.Create", e.root, structs.AllNamespacesWildcard, dhvReqVolume("w"))
 		mustCoded(t, err, 400, "a volume write needs a single namespace")
 	})
 
 	t.Run("wildcard namespace without the capability anywhere is denied", func(t *testing.T) {
 		e := e.with(t)
 		tok := mock.CreatePolicyAndToken(t, e.s.State(), 3000, "wild", pol("default", "", acl.NamespaceCapabilityHostVolumeRead))
-		_, _, err := e.call("HostVolume.Create", tok.SecretID, structs.AllNamespacesSentinel, dhvReqVolume("w"))
+		_, _, err := e.call("HostVolume.Create", tok.SecretID, structs.AllNamespacesWildcard, dhvReqVolume("w"))
 		must.EqError(t, err, structs.ErrPermissionDenied.Error())
 	})
 
 	t.Run("wildcard namespace with the capability somewhere is refused as a bad request", func(t *testing.T) {
 		e := e.with(t)
 		tok := mock.CreatePolicyAndToken(t, e.s.State(), 3002, "wild2", pol("default", "", w))
-		_, _, err := e.call("HostVolume.Create", tok.SecretID, structs.AllNamespacesSentinel, dhvReqVolume("w"))
+		_, _, err := e.call("HostVolume.Create", tok.SecretID, structs.AllNamespacesWildcard, dhvReqVolume("w"))
 		mustCoded(t, err, 400, "a volume write needs a single namespace")
 	})
 }

@@ -70,7 +70,7 @@ func hostVolumeNodeByID(snap *state.StateSnapshot, id string) (*structs.Node, er
 
 // selectDynamicHostVolumeNode picks the node on which a volume is created. It
 // reads the snapshot only. A request that cannot be honoured returns a
-// sentinel error; when no node passes the rules the diagnostic is returned.
+// predeclared error; when no node passes the rules the diagnostic is returned.
 //
 // Each node is counted once, under the first rule it fails: node pool (when no
 // node ID is given), readiness, scheduling eligibility, drain, plugin health,

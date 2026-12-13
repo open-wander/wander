@@ -42,8 +42,8 @@ General Options:
 Register Options:
 
   -policy-override
-    Override soft mandatory Sentinel policies. Used for dynamic host volumes
-    only.
+    Sets the policy override flag. Wander has no policy engine, so it has no
+    effect. Used for dynamic host volumes only.
 `
 
 	return strings.TrimSpace(helpText)

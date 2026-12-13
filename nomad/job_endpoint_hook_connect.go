@@ -227,7 +227,7 @@ func injectPort(group *structs.TaskGroup, label string) {
 	// inject a port of label that maps inside the bridge namespace
 	group.Networks[0].DynamicPorts = append(group.Networks[0].DynamicPorts, structs.Port{
 		Label: label,
-		// -1 is a sentinel value to instruct the
+		// -1 is a special value to instruct the
 		// scheduler to map the host's dynamic port to
 		// the same port in the netns.
 		To: -1,

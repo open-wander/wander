@@ -53,7 +53,7 @@ distinguish integers from floating-point values.
 Diagnostics contain only a rule ID, a registered fixture ID (or `catalog`), and
 a fixed field name. They never include rejected values, unknown filenames,
 paths, raw JSON parser errors, or exception text. CLI tests use an invented
-sentinel to verify redaction. Symlink tests use disposable synthetic targets
+canary value to verify redaction. Symlink tests use disposable synthetic targets
 and verify that no content loader is invoked.
 
 This is a bounded fixture admission guard, not a repository-wide privacy audit.

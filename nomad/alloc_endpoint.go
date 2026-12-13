@@ -79,7 +79,7 @@ func (a *Alloc) List(args *structs.AllocListRequest, reply *structs.AllocListRes
 					opts = paginator.StructsTokenizerOptions{
 						WithID: true,
 					}
-				} else if namespace != structs.AllNamespacesSentinel {
+				} else if namespace != structs.AllNamespacesWildcard {
 					iter, err = state.AllocsByNamespaceOrdered(ws, namespace, sort)
 					opts = paginator.StructsTokenizerOptions{
 						WithCreateIndex: true,

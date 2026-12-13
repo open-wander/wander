@@ -287,17 +287,6 @@ tls {
   tls_min_version                 = "tls12"
 }
 
-sentinel {
-  import "foo" {
-    path = "foo"
-    args = ["a", "b", "c"]
-  }
-
-  import "bar" {
-    path = "bar"
-    args = ["x", "y", "z"]
-  }
-}
 
 autopilot {
   cleanup_dead_servers      = true

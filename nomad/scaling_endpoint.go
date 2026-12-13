@@ -39,7 +39,7 @@ func (p *Scaling) ListPolicies(args *structs.ScalingPolicyListRequest, reply *st
 	}
 	defer metrics.MeasureSince([]string{"nomad", "scaling", "list_policies"}, time.Now())
 
-	if args.RequestNamespace() == structs.AllNamespacesSentinel {
+	if args.RequestNamespace() == structs.AllNamespacesWildcard {
 		return p.listAllNamespaces(args, reply)
 	}
 

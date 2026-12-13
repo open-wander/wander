@@ -675,7 +675,7 @@ Wander follows the public interface of dynamic host volumes. These points
 differ, and the provenance record lists each with its test:
 
 - There is no policy engine. `PolicyOverride` and `-policy-override` are
-  accepted and ignored, with a warning in the reply, and the Sentinel override
+  accepted and ignored, with a warning in the reply, and the `policy-override`
   capability is not required.
 - A create replies `ready` or `failed`, not `pending`, because the call returns
   after the client has answered.

@@ -96,7 +96,7 @@ func (v *HostVolume) List(args *structs.HostVolumeListRequest, reply *structs.Ho
 			// namespace and ID page token. The state helpers treat a namespace
 			// as a literal key, so a wildcard cannot be passed to them.
 			prefix := args.Prefix
-			wildcard := ns == structs.AllNamespacesSentinel
+			wildcard := ns == structs.AllNamespacesWildcard
 			var iter memdb.ResultIterator
 			switch {
 			case wildcard:
@@ -184,7 +184,7 @@ func (v *HostVolume) Get(args *structs.HostVolumeGetRequest, reply *structs.Host
 	if args.ID == "" {
 		return structs.NewErrRPCCoded(http.StatusBadRequest, "missing volume ID")
 	}
-	if ns == structs.AllNamespacesSentinel {
+	if ns == structs.AllNamespacesWildcard {
 		return structs.NewErrRPCCoded(http.StatusBadRequest, "a volume read needs a single namespace")
 	}
 

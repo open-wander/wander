@@ -81,7 +81,7 @@ func getEnvWithFallback(wanderVar, nomadVar string) string {
 }
 
 const (
-	// AllNamespacesNamespace is a sentinel Namespace value to indicate that api should search for
+	// AllNamespacesNamespace is a special Namespace value to indicate that api should search for
 	// jobs and allocations in all the namespaces the requester can access.
 	AllNamespacesNamespace = "*"
 

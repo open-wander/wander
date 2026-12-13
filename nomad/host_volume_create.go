@@ -213,7 +213,7 @@ func hostVolumeCoded(code int, msg string) error {
 // the request namespace. The ACL check ran on the request namespace, so a body
 // that names another one is refused rather than written under it.
 func hostVolumeBindNamespace(vol *structs.DynamicHostVolume, ns string) (*structs.DynamicHostVolume, error) {
-	if ns == structs.AllNamespacesSentinel {
+	if ns == structs.AllNamespacesWildcard {
 		return nil, hostVolumeCoded(http.StatusBadRequest, hostVolumeErrSingleNamespace)
 	}
 	if vol == nil {

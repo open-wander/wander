@@ -730,7 +730,7 @@ func (e *Eval) List(args *structs.EvalListRequest, reply *structs.EvalListRespon
 					opts = paginator.StructsTokenizerOptions{
 						WithID: true,
 					}
-				} else if namespace != structs.AllNamespacesSentinel {
+				} else if namespace != structs.AllNamespacesWildcard {
 					iter, err = store.EvalsByNamespaceOrdered(ws, namespace, sort)
 					opts = paginator.StructsTokenizerOptions{
 						WithCreateIndex: true,
@@ -848,7 +848,7 @@ func (e *Eval) Count(args *structs.EvalCountRequest, reply *structs.EvalCountRes
 
 			if prefix := args.QueryOptions.Prefix; prefix != "" {
 				iter, err = store.EvalsByIDPrefix(ws, namespace, prefix, state.SortDefault)
-			} else if namespace != structs.AllNamespacesSentinel {
+			} else if namespace != structs.AllNamespacesWildcard {
 				iter, err = store.EvalsByNamespace(ws, namespace)
 			} else {
 				iter, err = store.Evals(ws, state.SortDefault)

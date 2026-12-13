@@ -102,7 +102,7 @@ func readDump(t *testing.T, path string) (args []string, env map[string]string) 
 }
 
 func TestOps_Create_ArgvAndEnv(t *testing.T) {
-	t.Setenv("DHV_TEST_SENTINEL", "leak")
+	t.Setenv("DHV_TEST_CANARY", "leak")
 	e := newOpEnv(t)
 	dump := filepath.Join(e.scratch, "dump")
 	c := e.plugin(t, dumpBody(dump)+`; echo '{"path":"/srv/v","bytes":5}'`)
@@ -149,7 +149,7 @@ func TestOps_Create_ArgvAndEnv(t *testing.T) {
 }
 
 func TestOps_Delete_ArgvAndEnv(t *testing.T) {
-	t.Setenv("DHV_TEST_SENTINEL", "leak")
+	t.Setenv("DHV_TEST_CANARY", "leak")
 	e := newOpEnv(t)
 	dump := filepath.Join(e.scratch, "dump")
 	c := e.plugin(t, dumpBody(dump))

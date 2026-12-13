@@ -82,7 +82,7 @@ func (v *HostVolume) ListClaims(args *structs.HostVolumeClaimListRequest, reply 
 			// state helpers treat a namespace as a literal key, so a
 			// wildcard cannot be passed to them.
 			prefix := args.Prefix
-			wildcard := ns == structs.AllNamespacesSentinel
+			wildcard := ns == structs.AllNamespacesWildcard
 			var iter memdb.ResultIterator
 			switch {
 			case wildcard:
@@ -175,7 +175,7 @@ func (v *HostVolume) DeleteClaim(args *structs.HostVolumeClaimDeleteRequest, rep
 
 	defer metrics.MeasureSince([]string{"nomad", "host_volume", "delete_claim"}, time.Now())
 
-	if ns == structs.AllNamespacesSentinel {
+	if ns == structs.AllNamespacesWildcard {
 		return hostVolumeCoded(http.StatusBadRequest, hostVolumeErrClaimSingleNS)
 	}
 	if args.ID == "" {
