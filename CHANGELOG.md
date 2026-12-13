@@ -1,5 +1,61 @@
 ## UNRELEASED
 
+FEATURES:
+
+* vault: Tasks can log in to Vault or OpenBao with a `vault_default` workload identity through JWT auth, so servers need no Vault token for them. The job `vault` block gains `role`, `cluster` and `allow_token_expiration`, and the agent `vault` block gains `default_identity` and `jwt_auth_backend_path`. See `docs/operations/workload-identity.md`. [[GH-193](https://github.com/open-wander/wander/pull/193)]
+
+BREAKING CHANGES:
+
+* acl: Job plan and job validate check the host volume and CSI volume mount capabilities that job register checks, and refuse a token without them with `Permission denied`. A token that may submit or read jobs but not mount a volume the job requests can no longer plan or validate that job. [[GH-139](https://github.com/open-wander/wander/pull/139)]
+
+SECURITY:
+
+* build: Build with Go 1.27.5 and golang.org/x/net v0.64.0, which fix GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052. Wander no longer depends on github.com/moby/moby/v2, which GO-2026-7067 affects. [[GH-212](https://github.com/open-wander/wander/pull/212)]
+* client: Refuse files in a task's `secrets/` and `private/` directories when they are reached through a symlink, and refuse listing, statting and watching those directories through the file system endpoints. Earlier versions allowed a user with `read-fs` to read a secret file through a symlink the task created. [[GH-225](https://github.com/open-wander/wander/pull/225)]
+* server: Limit the scheduler worker pool to 1024 workers in the agent API, on reload and in the agent configuration. Earlier versions accepted any number, so a token with `agent:write` could exhaust a server's memory. [[GH-227](https://github.com/open-wander/wander/pull/227)]
+* ui: Escape the request path, namespace and other request data on the not found, forbidden and cluster unavailable pages. Earlier versions put them into the page unescaped, so a crafted link could add markup to an error page. [[GH-226](https://github.com/open-wander/wander/pull/226)]
+* ui: Refuse POST, PUT and DELETE requests to the web UI that a browser marks as cross-site, or that carry an Origin naming another host without the htmx request header. The host volume pages already applied this rule; it now applies to every UI write route, with or without ACLs. [[GH-140](https://github.com/open-wander/wander/pull/140)]
+
+IMPROVEMENTS:
+
+* agent: The HTTP API closes a connection that has not finished sending its request headers within 30 seconds, or within `https_handshake_timeout` when TLS is enabled and that timeout is shorter. With TLS enabled, a TLS handshake is also limited to 30 seconds, so an `https_handshake_timeout` above 30 seconds no longer extends it. [[GH-145](https://github.com/open-wander/wander/pull/145)]
+* api: The websocket client now reads at most 64 KiB of the response body when a handshake fails. [[GH-145](https://github.com/open-wander/wander/pull/145)]
+* cli: `wander volume status` takes `-node` and `-node-pool` to filter the dynamic host volume list. [[GH-176](https://github.com/open-wander/wander/pull/176)]
+* client: A Vault token from a workload identity login that cannot be renewed, such as a batch token, is replaced by a new login once 70 to 73 percent of its TTL has passed, instead of about half, so the task's `change_mode` fires less often. The point within that range is random, so tasks started together do not log in together. [[GH-203](https://github.com/open-wander/wander/pull/203)]
+* client: A Vault token renewal waiting on a slow Vault no longer delays the renewal of other tasks' tokens, and stopping the client ends renewals still in progress. Vault logins and token lookups no longer rebuild the Vault client and read the `VAULT_*` environment again for each request. [[GH-202](https://github.com/open-wander/wander/pull/202)]
+* client: When the workload identity token file cannot be given to the task user, write it with mode 0644 instead of 0666, so only its owner can change it. [[GH-146](https://github.com/open-wander/wander/pull/146)]
+* client: Write the client ID and secret ID files in the client state directory with mode 0600 instead of 0700. [[GH-144](https://github.com/open-wander/wander/pull/144)]
+* deps: Update `moby/moby/v2` to v2.0.0-beta.14 and `docker/cli` to v29.2.1, which fixes GO-2026-5746, GO-2026-5668, GO-2026-5617 and GO-2026-4610. The Docker driver no longer reads an email from a Docker config file. [[GH-152](https://github.com/open-wander/wander/pull/152)]
+* host volumes: The error for an unsupported attachment or access mode names the mode field and the requested value. [[GH-175](https://github.com/open-wander/wander/pull/175)]
+* ui: The sidebar shows the Wander icon, and every page, including the error pages, has it as its favicon. [[GH-206](https://github.com/open-wander/wander/pull/206)]
+
+DEPRECATIONS:
+
+* vault: The token workflow, in which servers derive task tokens from the job's `policies` with their own Vault token, is deprecated in favour of logging in with workload identities. It keeps working alongside the login. [[GH-193](https://github.com/open-wander/wander/pull/193)]
+
+BUG FIXES:
+
+* agent: The 400 response for an invalid stale query parameter is now sent as text/plain with X-Content-Type-Options set to nosniff. [[GH-145](https://github.com/open-wander/wander/pull/145)]
+* api: The client the `api` package makes for talking to a single node keeps every setting of the caller's HTTP transport, and no longer shares or changes the caller's TLS settings. [[GH-197](https://github.com/open-wander/wander/pull/197)]
+* cli: `wander volume delete -type host` and `volume deregister -type host` work with a token that has only `host-volume-delete`. The full volume ID is then required. [[GH-167](https://github.com/open-wander/wander/pull/167)]
+* client: A configuration reload (SIGHUP) rescans the host volume plugin directory at once instead of waiting for the next periodic pass. [[GH-173](https://github.com/open-wander/wander/pull/173)]
+* client: After a client restart, a running task in the token workflow whose recovered Vault token can no longer be renewed, such as after the client was down for longer than the token's TTL, gets a new token and its `change_mode`, which restarts it by default. Earlier versions wrote the new token without applying `change_mode`, so a task that read its token at start kept the expired one. [[GH-193](https://github.com/open-wander/wander/pull/193)]
+* client: Browsing an allocation's files blocks a task's `secrets` and `private` directories by exact directory name, so a sibling such as `secrets-old` can be read, and on macOS a differently cased path such as `SECRETS/vault_token` is refused. [[GH-197](https://github.com/open-wander/wander/pull/197)]
+* client: Fixed a bug where `alloc exec` into a task that kept running across a client agent restart failed with "plugin is shut down" and ended the task. The executor logged through a pipe to the agent that started it, and its first write after that agent exited ended the executor. The executor now logs to its own log file. Tasks started by an earlier build keep their old executor until they restart. [[GH-142](https://github.com/open-wander/wander/pull/142)]
+* client: Host volume plugin error text redacts parameter values also when the plugin echoes them JSON-escaped or Go-quoted. [[GH-170](https://github.com/open-wander/wander/pull/170)]
+* client: Wait before deriving a new Vault token when renewal of a freshly derived one cannot start, emit a task event each time, and fail the task after five tokens in a row. Earlier versions derived again at once, in a loop. [[GH-193](https://github.com/open-wander/wander/pull/193)]
+* client: Write `secrets/vault_token` with mode 0644. Earlier versions made it writable by every user. [[GH-193](https://github.com/open-wander/wander/pull/193)]
+* client: Treat a negative `reserved.disk` and a negative `cpu_total_compute` as zero instead of wrapping to a very large value. [[GH-144](https://github.com/open-wander/wander/pull/144)]
+* server: A host volume that the client reports as unavailable when it is created or registered is stored as `unavailable`, or `ready` when its node already advertises it, instead of always `ready`. This takes effect once every server runs this version. [[GH-172](https://github.com/open-wander/wander/pull/172)]
+* server: A job with a `sticky = true` host volume request is refused with 503 while any server of the region runs a Wander version older than 0.1.2. An older server dropped the field and its job state differed from the leader's. [[GH-169](https://github.com/open-wander/wander/pull/169)]
+* server: Job admission validators check the job the mutators returned. Earlier versions validated the job as submitted, so a mutator that returned a new job instead of changing it in place had its changes stored without validation. None of the built-in mutators do this. [[GH-199](https://github.com/open-wander/wander/pull/199)]
+* storage: Answer an orphan list or orphan removal that names a 36-character node ID that is not a UUID with an empty list or 404 instead of a server error. [[GH-137](https://github.com/open-wander/wander/pull/137)]
+* ui: Actions are shown according to the same namespace rule resolution as the server: an exact rule or a deny is no longer overridden by a broader glob rule. [[GH-174](https://github.com/open-wander/wander/pull/174)]
+
+NOTES:
+
+* config: `tls_prefer_server_cipher_suites` is accepted but has no effect, because Go has ignored the setting since 1.17. The agent logs a warning at start when a config sets it. [[GH-197](https://github.com/open-wander/wander/pull/197)]
+
 ## 0.1.5 (December 03, 2026)
 
 BUG FIXES:
