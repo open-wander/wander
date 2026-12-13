@@ -1,0 +1,3 @@
+```release-note:bug
+build: The `ghcr.io/open-wander/wander` version and `latest` tags point at an image index with both linux/amd64 and linux/arm64. Earlier releases pushed each architecture to the same tags, so a tag held only the architecture whose build finished last.
+```

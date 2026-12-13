@@ -395,17 +395,99 @@ jobs:
             type=raw,value=${{ env.version }}
             type=raw,value=latest,enable=${{ !contains(env.version, '-') }}
 
-      - name: Build and Push
+      # Each architecture pushes by digest only. Pushing the tags here let the
+      # last build to finish replace the other, so the tags carried one
+      # architecture; docker-manifest tags the combined index instead.
+      - name: Build and push by digest
+        id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ./Dockerfile
           platforms: linux/${{ matrix.arch }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
             WANDER_BINARY=dist/${{ env.PKG_NAME }}
+
+      - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          touch "${RUNNER_TEMP}/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-manifest:
+    name: Docker multi-platform tags
+    needs:
+      - get-product-version
+      - build-docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      version: ${{needs.get-product-version.outputs.product-version}}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: docker-digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=${{ env.version }}
+            type=raw,value=latest,enable=${{ !contains(env.version, '-') }}
+
+      - name: Create and push the multi-platform tags
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        run: |
+          mapfile -t tag_args < <(jq -r '.tags[] | "--tag=" + .' <<< "${DOCKER_METADATA_OUTPUT_JSON}")
+          sources=()
+          for digest in *; do
+            sources+=("${IMAGE}@sha256:${digest}")
+          done
+          if [[ ${#sources[@]} -ne 2 ]]; then
+            echo "::error::Expected 2 image digests, found ${#sources[@]}"
+            exit 1
+          fi
+          docker buildx imagetools create "${tag_args[@]}" "${sources[@]}"
+
+      - name: Verify both platforms are tagged
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        run: |
+          platforms=$(docker buildx imagetools inspect --raw "${IMAGE}:${version}" \
+            | jq -r '[.manifests[].platform | select(.os == "linux") | .architecture] | sort | join(",")')
+          echo "Platforms for ${IMAGE}:${version}: ${platforms}"
+          if [[ "${platforms}" != "amd64,arm64" ]]; then
+            echo "::error::Expected amd64 and arm64, found ${platforms}"
+            exit 1
+          fi
 
   release-ui-smoke:
     name: Packaged embedded UI smoke test
@@ -480,6 +562,7 @@ jobs:
       - build-linux
       - build-darwin
       - build-docker
+      - docker-manifest
       - release-ui-smoke
       - minimum-os
     runs-on: ubuntu-latest
