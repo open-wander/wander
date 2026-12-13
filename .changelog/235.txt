@@ -1,0 +1,11 @@
+```release-note:breaking-change
+cli: Removed the `wander sentinel` commands, the `/v1/sentinel/policies` and `/v1/sentinel/policy/` HTTP endpoints, which now answer 404, and `SentinelPolicies` from the `api` package. Wander has no policy engine, so they always failed with "Enterprise only".
+```
+
+```release-note:deprecation
+acl: The namespace capability `sentinel-override` is renamed `policy-override`. Policies that use the old name keep working, and the server logs a deprecation warning when one is written. A policy that uses `policy-override` is refused until every server in every region runs Wander 0.3.0 or later.
+```
+
+```release-note:improvement
+config: The agent accepts and ignores the `sentinel` block that Nomad 1.6.5 configurations may carry, and logs a warning at start when a configuration sets it. Earlier versions stored its settings without using them.
+```
