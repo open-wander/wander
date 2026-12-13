@@ -12,7 +12,7 @@ refuse to remove a volume that an allocation or a task group claim still uses.
 Static `host_volume` blocks in the client configuration are unchanged and keep
 working next to them.
 
-The guide extends the [0.1.x operator runbook](0.1.0-runbook.md). The evidence
+The guide extends the [operator runbook](runbook.md). The evidence
 for each rule below is in the
 [provenance record](../compatibility/dynamic-host-volumes-provenance.md).
 
@@ -63,7 +63,7 @@ client {
 
 ## Upgrade from 0.1.1
 
-The rolling procedure of the [0.1.x runbook](0.1.0-runbook.md#upgrade-within-wander-01x)
+The rolling procedure of the [runbook](runbook.md#upgrade-wander)
 applies. Two points are specific to dynamic host volumes.
 
 1. **Upgrade the binary before the configuration keys.** A 0.1.1 agent rejects
@@ -132,7 +132,7 @@ retained log entries on an older binary. Entries of types 100 to 105 stay in
 the Raft log until compaction removes them, so rehearse a downgrade on a copy
 of the data directories before doing it in production. Rolling back after the
 first write is a disaster-recovery action, not the first step. See also
-[Roll back](0.1.0-runbook.md#roll-back).
+[Roll back](runbook.md#roll-back).
 
 ## Raft state warning
 

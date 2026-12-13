@@ -5,7 +5,7 @@ This directory contains some documentation about the Wander codebase,
 aimed at readers who are interested in making code contributions.
 
 If you're looking for information on _using_ Wander, please instead refer
-to the [Wander 0.1.0 operator runbook](../docs/operations/0.1.0-runbook.md).
+to the [Wander operator runbook](../docs/operations/runbook.md).
 
 Source rule
 ---

@@ -1,0 +1,292 @@
+# Wander Operator Runbook
+
+This runbook covers installation, configuration, migration, upgrade, rollback,
+backup, restore, known limitations, and first-line troubleshooting for the
+Wander 0.2.x and 0.1.x release lines.
+
+## Supported starting points
+
+- A new Wander cluster may be installed from a Wander release archive.
+- An existing open-source HashiCorp Nomad 1.6.5 cluster may be migrated by
+  replacing binaries in a rolling operation.
+- An existing Wander 0.1.x cluster may be upgraded to 0.2.0 in a rolling
+  operation. See [Upgrade from 0.1.x to 0.2.0](#upgrade-from-01x-to-020).
+- Newer Nomad versions, Nomad Enterprise-only features, and downgrades from
+  later state formats are not supported migration sources.
+- Preview releases are for compatibility and UI testing. Use a stable release
+  for production.
+
+Always take a verified snapshot and retain the previous binary before changing
+a cluster.
+
+## Install a release archive
+
+Release assets are published at
+<https://github.com/open-wander/wander/releases>. Select the archive matching
+the target operating system and architecture:
+
+```text
+wander_VERSION_linux_amd64.zip
+wander_VERSION_linux_arm.zip
+wander_VERSION_linux_arm64.zip
+wander_VERSION_darwin_amd64.zip
+wander_VERSION_darwin_arm64.zip
+wander_VERSION_windows_amd64.zip
+```
+
+Download the archive and `wander_VERSION_SHA256SUMS` from the same release.
+Verify the archive before extracting it. On Linux:
+
+```shell
+grep "wander_VERSION_OS_ARCH.zip" wander_VERSION_SHA256SUMS | sha256sum -c -
+```
+
+On macOS:
+
+```shell
+grep "wander_VERSION_OS_ARCH.zip" wander_VERSION_SHA256SUMS | shasum -a 256 -c -
+```
+
+Extract the archive, place `wander` (or `wander.exe`) on the service account's
+`PATH`, and verify it:
+
+```shell
+wander version
+wander -help
+```
+
+Release archives contain one executable with the web UI embedded. No Node.js
+runtime or separate web server is required.
+
+## Configure and start Wander
+
+Wander retains the Nomad 1.6.5 HCL configuration, job-file, API, plugin, and
+state contracts. Existing `.nomad` job files and inherited `NOMAD_*`
+environment variables remain compatibility inputs. Prefer `WANDER_*` aliases
+where Wander provides them for new automation.
+
+For a local, non-production smoke test:
+
+```shell
+wander agent -dev
+```
+
+The API listens on the configured HTTP address. The embedded UI is available
+at `/ui/`, and `/` redirects there. It is enabled by default and can be disabled
+without disabling the API:
+
+```hcl
+ui {
+  enabled = false
+}
+```
+
+Production agents should continue to use explicit server/client configuration,
+persistent `data_dir` storage, TLS, ACLs, and the same service supervision used
+for the 1.6.5 deployment. Change the service executable from `nomad` to
+`wander`; do not rename or recreate the existing data directory during a
+rolling migration.
+
+## Migrate from Nomad 1.6.5
+
+The tested migration is a rolling binary replacement that preserves the
+existing state and configuration.
+
+1. Confirm every server and client reports open-source Nomad 1.6.5.
+2. Confirm the cluster has a healthy leader and quorum, and that expected
+   clients and workloads are healthy.
+3. Save a snapshot and copy it off the cluster:
+
+   ```shell
+   nomad operator snapshot save pre-wander.snap
+   ```
+
+4. Retain the exact Nomad 1.6.5 executable and service definition for rollback.
+5. Replace one server executable with Wander, restart that server, and wait for
+   it to rejoin before continuing. Never restart multiple voting servers at the
+   same time.
+6. After each server replacement, verify leader/quorum health, variables, jobs,
+   allocations, and ACL access.
+7. When all servers run Wander, replace clients in controlled batches. Drain a
+   client first when workload policy requires rescheduling rather than an
+   in-place client restart.
+8. Verify the UI, logs, exec, job mutations, namespaces, regions, services, and
+   a representative workload before declaring the migration complete.
+
+Do not run Nomad and Wander concurrently against the same local data directory.
+
+## Upgrade Wander
+
+Use the same rolling procedure for every Wander upgrade:
+
+1. Read the changelog and known limitations.
+2. Verify the archive checksum and retain the installed binary.
+3. Save and verify a fresh snapshot.
+4. Upgrade servers one at a time, waiting for membership and quorum health.
+5. Upgrade clients in controlled batches.
+6. Exercise representative API, UI, scheduling, log, and exec operations.
+
+Do not skip directly across a release whose notes require an intermediate step.
+
+Upgrading from 0.1.1 to 0.1.2 adds dynamic host volumes. Upgrade the binary
+before adding the new client configuration keys, and expect volume writes to
+be refused until every server runs 0.1.2. The
+[dynamic host volumes guide](dynamic-host-volumes.md#upgrade-from-011) gives
+the order.
+
+## Upgrade from 0.1.x to 0.2.0
+
+Wander 0.2.0 upgrades in place from any 0.1.x release with the rolling
+procedure above. It keeps the configuration and data directory. Read the
+[0.2.0 changelog](../../CHANGELOG.md#020-december-13-2026) first. Upgrading
+from 0.1.1 or earlier also adds dynamic host volumes, so the
+[0.1.1 to 0.1.2 order](dynamic-host-volumes.md#upgrade-from-011) applies as
+well.
+
+### Before you start
+
+1. Check `num_schedulers` in every server configuration. Wander 0.2.0 accepts
+   values from 0 to 1024 and refuses to start with a larger value. The same
+   limit applies to the scheduler worker API and to a configuration reload.
+2. Check the ACL tokens that plan or validate jobs, for example in CI. Job plan
+   and job validate now check the host volume and CSI volume mount capabilities
+   that job register checks. A token that may submit or read jobs but not mount
+   a volume the job requests now gets `Permission denied`.
+3. Check `https_handshake_timeout` in the agent configuration. The HTTP API
+   now closes a connection that has not sent its request headers within 30
+   seconds, and with TLS a handshake is limited to 30 seconds. A larger
+   `https_handshake_timeout` no longer extends it.
+4. Remove `tls_prefer_server_cipher_suites` if the configuration sets it. It
+   has no effect, and the agent logs a warning at start.
+5. Check tools that write to the web UI. The UI refuses POST, PUT and DELETE
+   requests that a browser marks as cross-site, or that carry an `Origin`
+   naming another host without the htmx request header. The HTTP API is not
+   affected.
+6. Check tools that read task files. The file system endpoints, which
+   `wander alloc fs` and the UI file browser use, now refuse files in a task's
+   `secrets/` and `private/` directories reached through a symlink, and refuse
+   listing, statting and watching those directories.
+
+### Upgrade order
+
+1. Save and verify a snapshot, and retain the 0.1.x binary.
+2. Upgrade the servers one at a time.
+3. Upgrade the clients in batches.
+
+Until every server in the region runs 0.2.0:
+
+- Jobs with a named workload identity, including jobs that get
+  `vault_default` from the agent's `default_identity`, are refused.
+- A host volume that the client reports as unavailable at create or register
+  is still stored as `ready`.
+
+A task that a client started before its upgrade keeps its old executor until
+the task restarts. `alloc exec` into such a task after the client upgrade can
+fail with "plugin is shut down" and end the task, as it could after any client
+restart on 0.1.x. Drain the client for the upgrade, or restart those tasks,
+before relying on `alloc exec`.
+
+### After the upgrade
+
+Wander 0.2.0 adds Vault and OpenBao login with workload identities. The token
+workflow, in which servers derive task tokens with their own Vault token, is
+deprecated and keeps working alongside the login. Move jobs one at a time with
+the [workload identity guide](workload-identity.md#move-from-the-token-workflow),
+after every server and client runs 0.2.0.
+
+### Roll back to 0.1.x
+
+The [rollback](#roll-back) steps apply until the first job with a named
+workload identity runs. When a server renews such an identity it writes a Raft
+entry that a 0.1.x server cannot apply, and a 0.1.x server stops when it reads
+one. After that point, recover with a snapshot taken before the upgrade.
+
+## Roll back
+
+If a binary replacement fails before incompatible state has been written:
+
+1. Stop the affected Wander agent.
+2. Restore the retained Nomad 1.6.5 or previous Wander executable.
+3. Start the agent with the unchanged configuration and data directory.
+4. Wait for it to rejoin and verify cluster health before rolling back another
+   node.
+
+The release gate rehearses rollback to Nomad 1.6.5 after a Wander rolling
+upgrade. A snapshot restore is a disaster-recovery action, not the first
+rollback step.
+
+Once a dynamic host volume or claim exists, an older binary cannot read the
+cluster's snapshots, so this rollback no longer applies. See
+[downgrade limits](dynamic-host-volumes.md#downgrade-limits) before creating
+the first volume. Rolling back from 0.2.0 to 0.1.x has its own limit, described
+in [Roll back to 0.1.x](#roll-back-to-01x).
+
+## Back up and restore
+
+Create an atomic Raft snapshot from the leader:
+
+```shell
+wander operator snapshot save backup.snap
+```
+
+Use `-stale` only during a leader outage when a potentially stale snapshot is
+better than no snapshot. Record the Wander version, configuration, TLS files,
+encryption key material, plugins, and external Consul/Vault data separately;
+they are not all contained in the Raft snapshot.
+
+Test snapshots by restoring them into an isolated recovery cluster. Restore is
+a low-level operation intended for disaster recovery and should target a fresh
+cluster with no concurrent workload changes:
+
+```shell
+wander operator snapshot restore backup.snap
+```
+
+After restore, verify leader/quorum health, ACL access, namespaces, variables,
+jobs, evaluations, deployments, and client re-registration before accepting
+traffic.
+
+## Known limitations
+
+- Only open-source Nomad 1.6.5 is a supported Nomad migration source. A
+  cluster on a later Nomad version cannot be migrated in place.
+- Preview builds are not the stable drop-in release.
+- Wander servers run on Linux. Clients run on Linux, macOS and Windows. The
+  test suites run on Linux only.
+- GitHub Releases is the authoritative source for archives and native
+  `.deb`/`.rpm` packages; there are no dedicated APT/YUM repositories yet.
+- macOS archives have GitHub/Sigstore provenance but are not yet signed with an
+  Apple Developer ID or notarized, so macOS may display its unsigned-download
+  warning.
+- Consul login with workload identities is not supported yet. Consul
+  integration uses tokens as in Nomad 1.6.5.
+- Existing compatibility identifiers such as `/v1/`, `X-Nomad-Token`,
+  `.nomad` job files, and inherited `NOMAD_*` variables remain intentional.
+
+## Troubleshooting
+
+Start with the agent logs and these checks:
+
+```shell
+wander version
+wander server members
+wander node status
+wander status
+curl --fail --silent http://127.0.0.1:4646/v1/agent/self
+```
+
+- If the UI is unavailable, confirm the API responds, the `ui` stanza is not
+  disabled, and browse to `/ui/`. The UI is served by the Wander binary.
+- If the UI says disconnected, check browser network requests, TLS trust,
+  reverse-proxy forwarding, ACL token validity, and API reachability.
+- If a server does not rejoin during a rolling operation, stop and restore
+  quorum before changing another server.
+- If jobs cannot be read or changed, verify the selected namespace/region and
+  the token's ACL capabilities.
+- If logs or exec fail while other pages work, verify client reachability and
+  reverse-proxy support for streaming responses and WebSocket upgrades.
+- If a migration result differs from Nomad 1.6.5, stop the rollout, retain
+  diagnostics with `wander operator debug`, and roll back the affected node.
+
+Do not include ACL tokens, private keys, secrets, or unredacted debug archives
+in public GitHub issues.

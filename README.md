@@ -7,7 +7,7 @@ Wander is a simple and flexible workload orchestrator to deploy and manage conta
 
 Wander servers run on Linux. Wander clients run on Linux, macOS and Windows. The test suites run on Linux.
 
-> **Note for Nomad users:** Wander 0.1.0 is intended to be a drop-in
+> **Note for Nomad users:** Wander is intended to be a drop-in
 > replacement for the open-source HashiCorp Nomad 1.6.5 server and client
 > binaries. The release process tests clean installation, rolling server
 > replacement, state preservation, rollback, and workload continuity from that
@@ -16,7 +16,7 @@ Wander servers run on Linux. Wander clients run on Linux, macOS and Windows. The
 > 1.6.5 compatibility boundary are not supported migration sources.
 
 * Website: https://openwander.org
-* Getting started and migration: [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md)
+* Getting started, migration and upgrades: [Wander operator runbook](docs/operations/runbook.md)
 * Forum: [GitHub Discussions](https://github.com/open-wander/wander/discussions)
 * Downloads and native packages: [GitHub Releases](https://github.com/open-wander/wander/releases)
 * Container images: [`ghcr.io/open-wander/wander`](https://github.com/open-wander/wander/pkgs/container/wander)
@@ -39,23 +39,24 @@ Wander servers run on Linux. Wander clients run on Linux, macOS and Windows. The
 
 ### Testing
 
-See the [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md) for installation, local validation, and Nomad 1.6.5 migration instructions.
+See the [Wander operator runbook](docs/operations/runbook.md) for installation, local validation, Nomad 1.6.5 migration, and upgrade instructions.
 
 Optionally, find Terraform manifests for bringing up a development Wander cluster on a public cloud in the [`terraform`](terraform/) directory.
 
 ### Production
 
-Start with the [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md). Test backup, migration, rollback, and workload continuity in a representative environment before a production deployment.
+Start with the [Wander operator runbook](docs/operations/runbook.md). Test backup, migration, rollback, and workload continuity in a representative environment before a production deployment.
 
 ## Documentation
 
-The 0.1.x operator documentation is maintained in this repository, starting
-with the [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md).
-The Wander website is built from [`site/`](site/README.md) and published at
-<https://openwander.org/wander/>.
-
-Operators preparing a 0.1.x installation or Nomad 1.6.5 migration should also
-read the [Wander 0.1.0 operator runbook](docs/operations/0.1.0-runbook.md).
+The operator documentation is maintained in this repository, starting with the
+[Wander operator runbook](docs/operations/runbook.md). Operators preparing an
+installation, a Nomad 1.6.5 migration, or an upgrade from 0.1.x to 0.2.0
+should read it first. The
+[dynamic host volumes](docs/operations/dynamic-host-volumes.md) and
+[workload identity](docs/operations/workload-identity.md) guides cover those
+features. The Wander website is built from [`site/`](site/README.md) and
+published at <https://openwander.org/wander/>.
 
 ## Companion Tools
 
