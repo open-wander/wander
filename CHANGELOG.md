@@ -1,5 +1,7 @@
 ## UNRELEASED
 
+## 0.2.0 (December 13, 2026)
+
 FEATURES:
 
 * vault: Tasks can log in to Vault or OpenBao with a `vault_default` workload identity through JWT auth, so servers need no Vault token for them. The job `vault` block gains `role`, `cluster` and `allow_token_expiration`, and the agent `vault` block gains `default_identity` and `jwt_auth_backend_path`. See `docs/operations/workload-identity.md`. [[GH-193](https://github.com/open-wander/wander/pull/193)]
