@@ -5,7 +5,7 @@
 
 Wander is a simple and flexible workload orchestrator to deploy and manage containers (Docker and Podman), non-containerized applications (executables and Java), and virtual machines (QEMU) across on-prem and clouds at scale.
 
-Wander is supported on Linux, Windows, and macOS.
+Wander servers run on Linux. Wander clients run on Linux, macOS and Windows. The test suites run on Linux.
 
 > **Note for Nomad users:** Wander 0.1.0 is intended to be a drop-in
 > replacement for the open-source HashiCorp Nomad 1.6.5 server and client
