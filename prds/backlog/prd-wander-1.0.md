@@ -46,7 +46,7 @@ releases. Each release below becomes its own PRD or norman phase when it starts.
 | --- | --- | --- |
 | 0.1.2 | Dynamic host volumes; the pending security advisory. Released. | (done in the dynamic host volume PRD) |
 | 0.2.0 | Security cleanup: gosec G.1 and G.2, a whole-repository gosec gate, UI write protection (U.1), the known flaky tests and races, and the dynamic host volume release-gate follow-ups (R.1 to R.3 in `prds/TASKS.md`). Vault and OpenBao integration through workload identity (owner decision 2026-12-01, `prds/done/prd-workload-identity-vault.md`, issue #126), planned for 0.3.0, shipped here. Released 2026-12-13; 0.2.1 (2026-12-14) publishes the Docker image for linux/arm64 as well as linux/amd64. | US-001 to US-004 |
-| 0.3.0 | Migration features: job `ui` block, unknown-field warnings, token import, API migration tool. The `policy-override` ACL capability name (#235) is accepted once every server runs 0.3.0. | US-005 to US-008 |
+| 0.3.0 | Migration features: job `ui` block, unknown-field warnings, export of a cluster to an encrypted file and push into Wander. The `policy-override` ACL capability name (#235) is accepted once every server runs 0.3.0. | US-005 to US-008 |
 | 0.4.0 | Update check v1 in the agent. The update service is built in `open-wander/updates`; the agent still calls HashiCorp's checkpoint service. | US-009, US-010 |
 | 0.5.0 | Terraform/OpenTofu provider for Wander, first release (separate repository, not yet created) | US-011 |
 | 0.9.0 | Release candidate: compatibility promise, deprecation policy, platform gates, packages, documentation site, governance, support policy | US-012 to US-019 |
@@ -156,41 +156,63 @@ surprise me in production.
 - [ ] An agent option turns the warnings into errors: with it set, the same job
   is refused with 400 listing the same paths.
 
-### US-007: Import ACL tokens
+### US-007: Export a cluster to an encrypted file
 
-**Description:** As an operator moving a cluster, I want to import existing ACL
-tokens so that clients and automation keep working with their current secrets.
-
-**Acceptance Criteria:**
-
-- [ ] `wander acl token import <file>` with a management token creates each
-  token in the file with its accessor ID, secret ID, policies, roles, type and
-  expiry unchanged.
-- [ ] Importing a token whose accessor or secret ID already exists fails for
-  that token with a message naming the accessor ID only, and imports the rest.
-- [ ] The import never prints a secret ID, also not in errors.
-- [ ] Without a management token the command fails with 403 and imports
-  nothing.
-
-### US-008: Migrate cluster objects through the API
-
-**Description:** As an operator, I want a tool that copies jobs, namespaces,
-node pools, ACL policies, roles, variables and host volume registrations from a
-running source cluster to a Wander cluster through their HTTP APIs.
+**Description:** As an operator moving from a cluster that cannot be upgraded in
+place, I want to save its configuration and jobs in one encrypted file so that
+I can set up the Wander cluster from it when the new cluster is ready.
 
 **Acceptance Criteria:**
 
-- [ ] `wander operator migrate -source-address <url> -dry-run` lists every
-  object it would create and every object it cannot migrate, with the reason,
-  and writes nothing.
-- [ ] Without `-dry-run` it creates the objects in dependency order:
-  namespaces and node pools, then ACL policies and roles, then variables, then
-  host volumes, then jobs.
-- [ ] Re-running the tool after a successful run creates nothing and reports
-  every object as already present.
-- [ ] Variables are copied without printing their values.
-- [ ] The tool reads the source only through its public HTTP API. Raft snapshot
-  import is out of scope (see Non-Goals).
+- [ ] `wander operator migrate export -source-address <url> -out <file>` reads
+  namespaces, node pools, ACL policies and roles, variables, host volume
+  registrations and jobs from the source through its public HTTP API, and
+  writes them to one file. It makes no change to the source.
+- [ ] Each job is saved with the job file it was submitted with, where the
+  source kept one, and otherwise as the JSON job the API returns.
+- [ ] **Decision (owner, 2026-12-14):** ACL tokens are never migrated, because
+  carrying secret IDs to another cluster would weaken trust in both. The export
+  lists each token's name, type, policies, roles, whether it is global and its
+  expiry, so the operator knows which tokens to create on Wander. It does not
+  contain accessor IDs or secret IDs.
+- [ ] **Decision (owner, 2026-12-14):** the whole file is encrypted with age
+  (`filippo.io/age`). By default the operator enters a passphrase. With
+  `-recipient <public key>` the file is encrypted to a key pair instead, and
+  `wander operator migrate keygen` creates the key pair. A file is never
+  written unencrypted, also not as a temporary file.
+- [ ] The file starts with a manifest: the source address and version, the
+  export time, and a count of each object type. The manifest is inside the
+  encryption.
+- [ ] An object the export cannot read, for example a namespace the token has no
+  access to, is listed with the reason and does not stop the export.
+- [ ] Variable values and the passphrase are never printed, also not in errors
+  or with `-dry-run`.
+
+### US-008: Push an export to a Wander cluster
+
+**Description:** As an operator, I want to load an export into a configured
+Wander cluster, and then move jobs across one at a time or all together, so
+that no workload runs on both clusters before I choose to switch it.
+
+**Acceptance Criteria:**
+
+- [ ] `wander operator migrate push <file>` asks for the passphrase, or takes
+  `-identity <private key file>`, and refuses a file that fails to decrypt or
+  has been changed, before it creates anything.
+- [ ] It creates namespaces and node pools, then ACL policies and roles, then
+  variables, then host volume registrations, in that order.
+- [ ] **Decision (owner, 2026-12-14):** jobs are deployed only when asked:
+  `-job <name>` for one job, `-jobs all` for every job. Without either, no job
+  is registered. The tool never stops a job on the source; the operator stops
+  it there when they switch it.
+- [ ] `-dry-run` lists every object it would create and every object it cannot
+  create, with the reason, and creates nothing.
+- [ ] Running it again creates nothing that exists and reports each object as
+  already present.
+- [ ] It ends with the list of ACL tokens to create, from the export: name,
+  type, policies, roles, global and expiry. It creates no tokens.
+- [ ] Clusters on Nomad 1.6.5 do not need export and push: the operations guide
+  sends them to the in-place upgrade.
 
 ### US-009: Check for updates from each agent
 
@@ -308,7 +330,7 @@ source tree.
 
 - [ ] The site in `site/` is deployed on each release to the project domain.
 - [ ] It has at least: install, a getting-started tutorial, migration from
-  Nomad 1.6.5, migration with the US-008 tool, the agent configuration
+  Nomad 1.6.5, migration with export and push (US-007, US-008), the agent configuration
   reference, the job specification reference, the CLI reference, dynamic host
   volumes, upgrade and rollback, and the security policy.
 - [ ] Every CLI command in `wander -h` has a reference page; a CI check fails
@@ -391,6 +413,8 @@ something goes wrong.
 
 - Raft snapshot import from Nomad 1.9 or later. Their keyring lives in Raft,
   and reading that format would mean using source under a non-MPL licence.
+- Migrating ACL tokens (owner decision 2026-12-14). Operators create new
+  tokens on Wander from the list that US-007 exports.
 - Features of later Nomad releases beyond US-005 to US-008. They are added
   after 1.0 on demand, each with its own PRD.
 - The leader-only usage reporting of `prd-usage-reporting-v2.md`. It follows
@@ -413,6 +437,9 @@ something goes wrong.
   `docs/compatibility/dynamic-host-volumes.json`.
 - The upgrade test of US-019 runs Nomad 1.6.5 binaries, which is permitted:
   1.6.5 is MPL-2.0.
+- Export and push (US-007, US-008) use `filippo.io/age` for encryption. Its
+  licence is BSD-3-Clause, which is compatible with MPL-2.0. Wander adds no
+  cryptography of its own.
 
 ## 8. Success metrics
 
@@ -432,8 +459,8 @@ something goes wrong.
 2. Where do the apt and yum repositories live, and who holds the signing key?
 3. Linux arm (32-bit): self-hosted runner on real hardware, or an emulated
    runner?
-4. Should the migration tool of US-008 live in the `wander` binary as
-   `operator migrate`, or as a separate binary?
+4. Should export and push (US-007, US-008) live in the `wander` binary as
+   `operator migrate`, or in a separate binary?
 5. Should the unknown-field warnings of US-006 become errors by default in a
    later major release?
 6. Does the Terraform/OpenTofu provider need to be published before 1.0, or is
