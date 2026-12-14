@@ -44,17 +44,21 @@ releases. Each release below becomes its own PRD or norman phase when it starts.
 
 | Release | Content | User stories |
 | --- | --- | --- |
-| 0.1.2 | Dynamic host volumes; the pending security advisory | (done in the dynamic host volume PRD) |
-| 0.2.0 | Security cleanup: gosec G.1 and G.2, a whole-repository gosec gate, UI write protection (U.1), the known flaky tests and races, and the dynamic host volume release-gate follow-ups (R.1 to R.3 in `prds/TASKS.md`) | US-001 to US-004 |
-| 0.3.0 | Migration features: job `ui` block, unknown-field warnings, token import, API migration tool; Vault and OpenBao integration through workload identity (owner decision 2026-12-01, `prds/done/prd-workload-identity-vault.md`, issue #126) | US-005 to US-008 |
-| 0.4.0 | Update check v1 in the agent and the update service | US-009, US-010 |
-| 0.5.0 | Terraform/OpenTofu provider, first release (separate repository) | US-011 |
+| 0.1.2 | Dynamic host volumes; the pending security advisory. Released. | (done in the dynamic host volume PRD) |
+| 0.2.0 | Security cleanup: gosec G.1 and G.2, a whole-repository gosec gate, UI write protection (U.1), the known flaky tests and races, and the dynamic host volume release-gate follow-ups (R.1 to R.3 in `prds/TASKS.md`). Vault and OpenBao integration through workload identity (owner decision 2026-12-01, `prds/done/prd-workload-identity-vault.md`, issue #126), planned for 0.3.0, shipped here. Released 2026-12-13; 0.2.1 (2026-12-14) publishes the Docker image for linux/arm64 as well as linux/amd64. | US-001 to US-004 |
+| 0.3.0 | Migration features: job `ui` block, unknown-field warnings, token import, API migration tool. The `policy-override` ACL capability name (#235) is accepted once every server runs 0.3.0. | US-005 to US-008 |
+| 0.4.0 | Update check v1 in the agent. The update service is built in `open-wander/updates`; the agent still calls HashiCorp's checkpoint service. | US-009, US-010 |
+| 0.5.0 | Terraform/OpenTofu provider for Wander, first release (separate repository, not yet created) | US-011 |
 | 0.9.0 | Release candidate: compatibility promise, deprecation policy, platform gates, packages, documentation site, governance, support policy | US-012 to US-019 |
 | 1.0.0 | 0.9.x with no open release-blocking issue for 30 days | US-020 |
 
 The order puts security first because a community release cannot ship
 known HIGH findings, and puts the compatibility promise last because the
 migration features change the surface it freezes.
+
+Not yet placed in a release: Consul login through workload identity (issue
+#204, PRD in pull request #208) and the external admission controller (issue
+#192, PRD in pull request #223). Each gets a release when its PRD is accepted.
 
 ## 4. User stories
 
