@@ -1,5 +1,11 @@
 ## UNRELEASED
 
+## 0.2.1 (December 14, 2026)
+
+BUG FIXES:
+
+* build: The `ghcr.io/open-wander/wander` version and `latest` tags point at an image index with both linux/amd64 and linux/arm64. Earlier releases pushed each architecture to the same tags, so a tag held only the architecture whose build finished last. [[GH-234](https://github.com/open-wander/wander/pull/234)]
+
 ## 0.2.0 (December 13, 2026)
 
 FEATURES:
