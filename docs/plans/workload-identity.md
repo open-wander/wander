@@ -19,7 +19,7 @@ its keys, a leader publishes keys made before public keys were stored, and jobs
 that use named identities wait until every server runs Wander 0.2.0 or later.
 Clients are upgraded before such jobs are submitted.
 
-The PRD, `prds/backlog/prd-workload-identity-vault.md`, records the owner
+The PRD, `prds/done/prd-workload-identity-vault.md`, records the owner
 decisions of 2026-12-04 that this work follows, and
 [the compatibility matrix](../compatibility/workload-identity.json) maps each
 behavior to its evidence and tests.
