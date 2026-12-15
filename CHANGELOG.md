@@ -1,5 +1,13 @@
 ## UNRELEASED
 
+FEATURES:
+
+* jobspec: Job files accept a `ui` block with a description and links, which the web UI shows on the job page. The description is rendered as GitHub Flavored Markdown with raw HTML removed. A job with a `ui` block is refused until every server runs 0.2.2 or later. [[GH-245](https://github.com/open-wander/wander/pull/245)]
+
+IMPROVEMENTS:
+
+* build: The macOS binaries are signed with a Developer ID and notarised by Apple. [[GH-243](https://github.com/open-wander/wander/pull/243)]
+
 ## 0.2.1 (December 14, 2026)
 
 BUG FIXES:
