@@ -659,6 +659,32 @@ func (h *JobsHandler) sortJobs(jobsList []jobspartials.JobSummary, sortColumn, s
 	})
 }
 
+// projectJobUI keeps only http and https links even though the server
+// validates them, so the page never depends on that check for href safety.
+func projectJobUI(block *api.JobUIConfig) *jobspartials.JobUI {
+	if block == nil {
+		return nil
+	}
+	projected := &jobspartials.JobUI{Description: block.Description}
+	for _, link := range block.Links {
+		if link == nil {
+			continue
+		}
+		parsed, err := url.Parse(link.URL)
+		if err != nil {
+			continue
+		}
+		if scheme := strings.ToLower(parsed.Scheme); scheme != "http" && scheme != "https" {
+			continue
+		}
+		projected.Links = append(projected.Links, jobspartials.JobUILink{Label: link.Label, URL: link.URL})
+	}
+	if projected.Description == "" && len(projected.Links) == 0 {
+		return nil
+	}
+	return projected
+}
+
 // getJobDetail fetches job detail data from the Nomad API.
 // Returns nil if the job is not found, or an error if the API call fails.
 func (h *JobsHandler) getJobDetail(r *http.Request, jobID, namespace, token string) (*jobspartials.JobDetail, error) {
@@ -716,6 +742,7 @@ func (h *JobsHandler) getJobDetail(r *http.Request, jobID, namespace, token stri
 		Namespace:      namespace,
 		Region:         GetRegionFromRequest(r),
 	}
+	jobDetail.UI = projectJobUI(job.UI)
 	if job.Periodic != nil {
 		specs := append([]string(nil), job.Periodic.Specs...)
 		if spec := safeString(job.Periodic.Spec); spec != "" {

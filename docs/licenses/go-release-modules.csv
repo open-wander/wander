@@ -45,6 +45,7 @@ github.com/Azure/go-autorest/autorest/to,v0.4.0,,,linux-amd64|linux-arm|linux-ar
 github.com/Azure/go-autorest/autorest/validation,v0.3.0,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/Azure/go-autorest/logger,v0.2.1,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/Azure/go-autorest/tracing,v0.6.0,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
+github.com/aymerick/douceur,v0.2.0,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/beorn7/perks,v1.0.1,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/bgentry/go-netrc,v0.0.0-20140422174119-9fd32a8b3d3d,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/bgentry/speakeasy,v0.1.0,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
@@ -107,6 +108,7 @@ github.com/GoogleCloudPlatform/opentelemetry-operations-go/exporter/metric,v0.55
 github.com/GoogleCloudPlatform/opentelemetry-operations-go/internal/resourcemapping,v0.55.0,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/gookit/color,v1.3.1,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/gophercloud/gophercloud,v0.1.0,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
+github.com/gorilla/css,v1.0.1,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/gorilla/handlers,v1.5.2,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/gorilla/websocket,v1.5.3,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/gosuri/uilive,v0.0.4,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
@@ -181,6 +183,7 @@ github.com/mattn/go-colorable,v0.1.14,,,linux-amd64|linux-arm|linux-arm64|darwin
 github.com/mattn/go-isatty,v0.0.20,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/mattn/go-runewidth,v0.0.12,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/Microsoft/go-winio,v0.6.2,github.com/endocrimes/go-winio,v0.4.13-0.20190628114223-fb47a8b41948,windows-amd64
+github.com/microcosm-cc/bluemonday,v1.0.27,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/miekg/dns,v1.1.72,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/mitchellh/cli,v1.1.5,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/mitchellh/colorstring,v0.0.0-20150917214807-8631ce90f286,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
@@ -254,6 +257,7 @@ github.com/vishvananda/netns,v0.0.5,,,linux-amd64|linux-arm|linux-arm64
 github.com/vmihailenco/msgpack/v4,v4.3.12,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/vmihailenco/tagparser,v0.1.1,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/vmware/govmomi,v0.18.0,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
+github.com/yuin/goldmark,v1.8.7,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/yusufpapurcu/wmi,v1.2.2,,,windows-amd64
 github.com/zclconf/go-cty-yaml,v1.0.3,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/zclconf/go-cty,v1.12.1,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64

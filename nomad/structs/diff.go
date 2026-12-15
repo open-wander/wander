@@ -150,6 +150,11 @@ func (j *Job) Diff(other *Job, contextual bool) (*JobDiff, error) {
 		diff.Objects = append(diff.Objects, mrDiff)
 	}
 
+	// UI diff
+	if uDiff := jobUIDiff(j.UI, other.UI, contextual); uDiff != nil {
+		diff.Objects = append(diff.Objects, uDiff)
+	}
+
 	// Check to see if there is a diff. We don't use reflect because we are
 	// filtering quite a few fields that will change on each diff.
 	if diff.Type == DiffTypeNone {
@@ -2877,4 +2882,42 @@ func interfaceSlice(slice any) []any {
 	}
 
 	return ret
+}
+
+// jobUIDiff returns a diff of the job ui blocks. Labels follow the Go field
+// names, so a link URL appears as "URL".
+func jobUIDiff(old, new *JobUIConfig, contextual bool) *ObjectDiff {
+	diff := &ObjectDiff{Type: DiffTypeNone, Name: "UI"}
+
+	if reflect.DeepEqual(old, new) {
+		return nil
+	} else if old == nil {
+		old = &JobUIConfig{}
+		diff.Type = DiffTypeAdded
+	} else if new == nil {
+		new = &JobUIConfig{}
+		diff.Type = DiffTypeDeleted
+	} else {
+		diff.Type = DiffTypeEdited
+	}
+
+	oldFlat := flatmap.Flatten(old, nil, true)
+	newFlat := flatmap.Flatten(new, nil, true)
+	diff.Fields = fieldDiffs(oldFlat, newFlat, contextual)
+
+	// A nil entry can come from a decoded request; it has nothing to show.
+	links := func(in []*JobUILink) []any {
+		out := make([]any, 0, len(in))
+		for _, l := range in {
+			if l != nil {
+				out = append(out, l)
+			}
+		}
+		return out
+	}
+	diff.Objects = append(diff.Objects,
+		primitiveObjectSetDiff(links(old.Links), links(new.Links), nil, "Link", contextual)...)
+
+	sort.Sort(FieldDiffs(diff.Fields))
+	return diff
 }

@@ -4535,6 +4535,10 @@ type Job struct {
 	// for dispatching.
 	ParameterizedJob *ParameterizedJobConfig
 
+	// UI holds presentation data for the web UI. Older servers drop the key,
+	// so registration is gated on the server version.
+	UI *JobUIConfig `codec:"Ui" json:"Ui"`
+
 	// Dispatched is used to identify if the Job has been dispatched from a
 	// parameterized job.
 	Dispatched bool
@@ -4697,12 +4701,16 @@ func (j *Job) Copy() *Job {
 	nj.Periodic = nj.Periodic.Copy()
 	nj.Meta = maps.Clone(nj.Meta)
 	nj.ParameterizedJob = nj.ParameterizedJob.Copy()
+	nj.UI = nj.UI.Copy()
 	return nj
 }
 
 // Validate is used to check a job for reasonable configuration
 func (j *Job) Validate() error {
 	var mErr multierror.Error
+	if err := j.UI.Validate(); err != nil {
+		mErr.Errors = append(mErr.Errors, err)
+	}
 
 	if j.Region == "" && j.Multiregion == nil {
 		mErr.Errors = append(mErr.Errors, errors.New("Missing job region"))
