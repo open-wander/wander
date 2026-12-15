@@ -46,7 +46,10 @@ Owner decisions, 2026-12-15:
 - `Job.Diff` reports the block as `UI` with a `Link` object per link. Diff
   labels follow the Go field names (`URL`), not the encoded keys. An edited
   link shows as one removed and one added `Link`.
-- The Go API client and the HTTP job conversion do not carry the block yet.
+- The block is carried end to end: HCL2 job files, the `api` package (`Ui`,
+  `Description`, `Links`, `Label`, `Url`), the HTTP job conversion, the state
+  store and the job GET response. The legacy HCL1 parser (`jobspec/`) does not
+  accept the block.
 
 ## Follow-up
 

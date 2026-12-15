@@ -1885,3 +1885,20 @@ node update on every server.
 - PATTERN: tests - nomad package tests need bin/wander on PATH (make dev).
 - PATTERN: rpc - Job.Validate errors reach HTTP as 500 through the
   validation hook; a field that must give 400 needs an explicit coded check.
+
+## 2026-12-15 - Task 7.2 complete: ui block in job files, api and HTTP
+
+- api/jobs.go: JobUIConfig, JobUILink and Job.UI with HCL tags; jobspec2
+  needed no code change (it decodes the job body by hcl tags). Canonicalize
+  left alone so a missing block stays nil and does not trip the 503 gate.
+- command/agent: apiJobUIToStructs; a nil link entry is kept so the server
+  returns 400 instead of the agent panicking. No struct-to-api job
+  conversion exists.
+- `wander job validate` on a file with a ui block now succeeds.
+- Advisor review MINOR, logged: the HTTP tests check the handler's return
+  value rather than the encoded response body and status; the reflection
+  test fills only JobUILink; the api JSON test is a single case. The dead
+  pointer-independence assertion was replaced by the orchestrator with a
+  mutate-the-input check before commit.
+- PATTERN: api - encoding/json decodes keys case-insensitively; test JSON
+  key names on the encoded output, never by decoding.

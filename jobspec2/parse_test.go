@@ -1208,3 +1208,85 @@ func TestRestartRenderTemplates(t *testing.T) {
 	require.Nil(t, tg.Tasks[0].RestartPolicy)
 	require.False(t, *tg.Tasks[1].RestartPolicy.RenderTemplates)
 }
+
+func TestParse_UIBlock(t *testing.T) {
+	ci.Parallel(t)
+
+	wrap := func(body string) string {
+		return `job "j" {
+  datacenters = ["dc1"]
+` + body + `
+  group "g" {
+    task "t" {
+      driver = "docker"
+    }
+  }
+}`
+	}
+
+	cases := []struct {
+		name    string
+		hcl     string
+		want    *api.JobUIConfig
+		wantErr string
+	}{
+		{
+			name: "two links in order",
+			hcl: wrap(`ui {
+  description = "x"
+  link {
+    label = "a"
+    url   = "https://a"
+  }
+  link {
+    label = "b"
+    url   = "https://b"
+  }
+}`),
+			want: &api.JobUIConfig{Description: "x", Links: []*api.JobUILink{
+				{Label: "a", URL: "https://a"}, {Label: "b", URL: "https://b"},
+			}},
+		},
+		{
+			name: "no links",
+			hcl:  wrap(`ui { description = "x" }`),
+			want: &api.JobUIConfig{Description: "x"},
+		},
+		{name: "no ui block", hcl: wrap(``), want: nil},
+		{name: "empty block", hcl: wrap(`ui {}`), want: &api.JobUIConfig{}},
+		{
+			name: "link without url",
+			hcl: wrap(`ui {
+  link {
+    label = "a"
+  }
+}`),
+			wantErr: "url",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := ParseWithConfig(&ParseConfig{Path: "input.hcl", Body: []byte(tc.hcl)})
+			if tc.wantErr != "" {
+				must.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			must.NoError(t, err)
+			must.Eq(t, tc.want, out.UI)
+		})
+	}
+
+	t.Run("fixture", func(t *testing.T) {
+		name := "./test-fixtures/ui-block.hcl"
+		f, err := os.Open(name)
+		must.NoError(t, err)
+		t.Cleanup(func() { _ = f.Close() })
+
+		out, err := Parse(name, f)
+		must.NoError(t, err)
+		must.Eq(t, "Billing service", out.UI.Description)
+		must.SliceLen(t, 2, out.UI.Links)
+		must.Eq(t, "Runbook", out.UI.Links[0].Label)
+		must.Eq(t, "https://example.com/dash", out.UI.Links[1].URL)
+	})
+}

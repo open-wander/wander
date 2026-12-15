@@ -2402,6 +2402,13 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 		Meta: map[string]string{
 			"foo": "bar",
 		},
+		UI: &api.JobUIConfig{
+			Description: "Billing",
+			Links: []*api.JobUILink{
+				{Label: "Runbook", URL: "https://example.com/r"},
+				{Label: "Dash", URL: "https://example.com/d"},
+			},
+		},
 		Multiregion: &api.Multiregion{
 			Strategy: &api.MultiregionStrategy{
 				MaxParallel: new(2),
@@ -2816,6 +2823,13 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 		Payload: []byte("payload"),
 		Meta: map[string]string{
 			"foo": "bar",
+		},
+		UI: &structs.JobUIConfig{
+			Description: "Billing",
+			Links: []*structs.JobUILink{
+				{Label: "Runbook", URL: "https://example.com/r"},
+				{Label: "Dash", URL: "https://example.com/d"},
+			},
 		},
 		Multiregion: &structs.Multiregion{
 			Strategy: &structs.MultiregionStrategy{
@@ -4078,5 +4092,160 @@ func TestConversion_ApiConsulConnectToStructs(t *testing.T) {
 		}, ApiConsulConnectToStructs(&api.ConsulConnect{
 			Native: true,
 		}))
+	})
+}
+
+func TestJobs_apiJobUIToStructs(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name string
+		in   *api.JobUIConfig
+		want *structs.JobUIConfig
+	}{
+		{"empty", &api.JobUIConfig{}, &structs.JobUIConfig{}},
+		{
+			"description only",
+			&api.JobUIConfig{Description: "d"},
+			&structs.JobUIConfig{Description: "d"},
+		},
+		{
+			"links in order",
+			&api.JobUIConfig{Links: []*api.JobUILink{{Label: "b", URL: "u2"}, {Label: "a", URL: "u1"}}},
+			&structs.JobUIConfig{Links: []*structs.JobUILink{{Label: "b", URL: "u2"}, {Label: "a", URL: "u1"}}},
+		},
+		{
+			"nil link kept",
+			&api.JobUIConfig{Links: []*api.JobUILink{nil, {Label: "a", URL: "u"}}},
+			&structs.JobUIConfig{Links: []*structs.JobUILink{nil, {Label: "a", URL: "u"}}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := apiJobUIToStructs(tc.in)
+			must.Eq(t, tc.want, got)
+
+			// The result must not share storage with the request: changing
+			// the input afterwards leaves the converted value as it was.
+			if tc.in != nil {
+				tc.in.Description = "changed"
+				for _, l := range tc.in.Links {
+					if l != nil {
+						l.Label, l.URL = "changed", "changed"
+					}
+				}
+				must.Eq(t, tc.want, got)
+			}
+		})
+	}
+
+	t.Run("job without ui stays nil", func(t *testing.T) {
+		j := ApiJobToStructJob(&api.Job{ID: new("x"), Name: new("x")})
+		must.Nil(t, j.UI)
+	})
+}
+
+// fillNonZero sets every exported field of the struct v points to.
+func fillNonZero(t *testing.T, v any) {
+	t.Helper()
+	rv := reflect.ValueOf(v).Elem()
+	for i := range rv.NumField() {
+		f := rv.Field(i)
+		if !f.CanSet() {
+			continue
+		}
+		switch f.Kind() {
+		case reflect.String:
+			f.SetString("x")
+		default:
+			t.Fatalf("unhandled kind %s for field %s", f.Kind(), rv.Type().Field(i).Name)
+		}
+	}
+}
+
+func TestJobs_apiJobUIToStructs_AllFields(t *testing.T) {
+	ci.Parallel(t)
+
+	must.Eq(t, reflect.TypeFor[structs.JobUILink]().NumField(), reflect.TypeFor[api.JobUILink]().NumField())
+	must.Eq(t, reflect.TypeFor[structs.JobUIConfig]().NumField(), reflect.TypeFor[api.JobUIConfig]().NumField())
+
+	link := &api.JobUILink{}
+	fillNonZero(t, link)
+	cfg := &api.JobUIConfig{Links: []*api.JobUILink{link}}
+	cfg.Description = "x"
+
+	out := apiJobUIToStructs(cfg)
+	must.NotEq(t, "", out.Description)
+	must.SliceLen(t, 1, out.Links)
+	ol := reflect.ValueOf(out.Links[0]).Elem()
+	for i := range ol.NumField() {
+		must.False(t, ol.Field(i).IsZero(), must.Sprintf("field %s not converted", ol.Type().Field(i).Name))
+	}
+}
+
+func uiJob() *api.Job {
+	job := MockJob()
+	job.UI = &api.JobUIConfig{
+		Description: "Billing",
+		Links: []*api.JobUILink{
+			{Label: "Runbook", URL: "https://example.com/r"},
+			{Label: "Dash", URL: "https://example.com/d"},
+		},
+	}
+	return job
+}
+
+func TestHTTP_JobsRegister_UIRoundTrip(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		job := uiJob()
+		buf := encodeReq(api.JobRegisterRequest{Job: job, Region: "global"})
+		req, err := http.NewRequest(http.MethodPut, "/v1/jobs", buf)
+		must.NoError(t, err)
+		_, err = s.Server.JobsRequest(httptest.NewRecorder(), req)
+		must.NoError(t, err)
+
+		getReq, err := http.NewRequest(http.MethodGet, "/v1/job/"+*job.ID, nil)
+		must.NoError(t, err)
+		obj, err := s.Server.JobSpecificRequest(httptest.NewRecorder(), getReq)
+		must.NoError(t, err)
+
+		got := obj.(*structs.Job)
+		must.NotNil(t, got.UI)
+		must.Eq(t, "Billing", got.UI.Description)
+		must.SliceLen(t, 2, got.UI.Links)
+		must.Eq(t, "Runbook", got.UI.Links[0].Label)
+		must.Eq(t, "https://example.com/d", got.UI.Links[1].URL)
+
+		raw, err := json.Marshal(got)
+		must.NoError(t, err)
+		var doc map[string]any
+		must.NoError(t, json.Unmarshal(raw, &doc))
+		ui, ok := doc["Ui"].(map[string]any)
+		must.True(t, ok)
+		must.Eq(t, "Billing", ui["Description"].(string))
+		links := ui["Links"].([]any)
+		must.SliceLen(t, 2, links)
+		first := links[0].(map[string]any)
+		must.Eq(t, "Runbook", first["Label"].(string))
+		must.Eq(t, "https://example.com/r", first["Url"].(string))
+	})
+}
+
+func TestHTTP_JobsRegister_UIRejectsBadScheme(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		job := uiJob()
+		job.UI.Links[0].URL = "javascript:alert(1)"
+		buf := encodeReq(api.JobRegisterRequest{Job: job, Region: "global"})
+		req, err := http.NewRequest(http.MethodPut, "/v1/jobs", buf)
+		must.NoError(t, err)
+		_, err = s.Server.JobsRequest(httptest.NewRecorder(), req)
+		must.Error(t, err)
+
+		code, msg, ok := structs.CodeFromRPCCodedErr(err)
+		must.True(t, ok, must.Sprintf("error %T: %v", err, err))
+		must.Eq(t, 400, code)
+		must.StrContains(t, msg, "ui.link[0].url")
 	})
 }
