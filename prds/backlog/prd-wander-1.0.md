@@ -46,7 +46,8 @@ releases. Each release below becomes its own PRD or norman phase when it starts.
 | --- | --- | --- |
 | 0.1.2 | Dynamic host volumes; the pending security advisory. Released. | (done in the dynamic host volume PRD) |
 | 0.2.0 | Security cleanup: gosec G.1 and G.2, a whole-repository gosec gate, UI write protection (U.1), the known flaky tests and races, and the dynamic host volume release-gate follow-ups (R.1 to R.3 in `prds/TASKS.md`). Vault and OpenBao integration through workload identity (owner decision 2026-12-01, `prds/done/prd-workload-identity-vault.md`, issue #126), planned for 0.3.0, shipped here. Released 2026-12-13; 0.2.1 (2026-12-14) publishes the Docker image for linux/arm64 as well as linux/amd64. | US-001 to US-004 |
-| 0.3.0 | Migration features: job `ui` block, unknown-field warnings, export of a cluster to an encrypted file and push into Wander. The `policy-override` ACL capability name (#235) is accepted once every server runs 0.3.0. | US-005 to US-008 |
+| 0.2.2 | Job `ui` block (issue #241; owner decision 2026-12-15, moved from 0.3.0 because job files with the block fail to parse today). Made on main and backported to release/0.2.x. | US-005 |
+| 0.3.0 | Migration features: unknown-field warnings, export of a cluster to an encrypted file and push into Wander. The `policy-override` ACL capability name (#235) is accepted once every server runs 0.3.0. | US-006 to US-008 |
 | 0.4.0 | Update check v1 in the agent. The update service is built in `open-wander/updates`; the agent still calls HashiCorp's checkpoint service. | US-009, US-010 |
 | 0.5.0 | Terraform/OpenTofu provider for Wander, first release (separate repository, not yet created) | US-011 |
 | 0.9.0 | Release candidate: compatibility promise, deprecation policy, platform gates, packages, documentation site, governance, support policy | US-012 to US-019 |
@@ -147,6 +148,9 @@ surprise me in production.
 
 **Acceptance Criteria:**
 
+- [ ] The CLI job file parser accepts an unknown block or attribute and passes
+  it to the server instead of failing with "Unsupported block type", so a job
+  file from a later Nomad release reaches the register checks below.
 - [ ] Registering a job with an unknown top-level or block field succeeds and
   the response `Warnings` lists each unknown field by its path, for example
   `group "web" -> task "app": unknown field "foo"`.
