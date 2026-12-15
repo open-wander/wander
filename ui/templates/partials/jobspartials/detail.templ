@@ -3,6 +3,7 @@ package jobspartials
 import (
 	"fmt"
 	"net/url"
+	"github.com/open-wander/wander/ui/markdown"
 	"github.com/open-wander/wander/ui/templates/components"
 )
 
@@ -36,6 +37,19 @@ type JobDetail struct {
 	ActiveTabContent           templ.Component
 	Namespace                  string
 	Region                     string
+	UI                         *JobUI
+}
+
+// JobUI is the job's ui block as shown on the job page.
+type JobUI struct {
+	Description string
+	Links       []JobUILink
+}
+
+// JobUILink is one labelled link from the job's ui block.
+type JobUILink struct {
+	Label string
+	URL   string
 }
 
 // JobMetadata is a deterministic key/value projection of live job metadata.
@@ -103,6 +117,12 @@ type TaskGroupSummary struct {
 	Name  string
 	Count int
 	Tasks []string
+}
+
+// jobUIDescription is the only place the description reaches templ.Raw, and
+// markdown.Render sanitises it first.
+templ jobUIDescription(src string) {
+	@templ.Raw(markdown.Render(src))
 }
 
 // DetailContent renders the job detail page content (without layout)
@@ -175,6 +195,22 @@ templ DetailContent(job JobDetail) {
 					</div>
 				</div>
 			</div>
+			if job.UI != nil {
+				<div class="mt-4 border-t border-neutral-200 dark:border-neutral-700 pt-4" data-job-ui>
+					if job.UI.Description != "" {
+						<div class="job-ui-description text-sm text-neutral-700 dark:text-neutral-300">
+							@jobUIDescription(job.UI.Description)
+						</div>
+					}
+					if len(job.UI.Links) > 0 {
+						<ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm" data-job-ui-links>
+							for _, link := range job.UI.Links {
+								<li><a class="text-primary-600 hover:underline dark:text-primary-400" href={ templ.URL(link.URL) } rel="noopener noreferrer" target="_blank">{ link.Label }</a></li>
+							}
+						</ul>
+					}
+				</div>
+			}
 		</div>
 		<!-- Tabs -->
 		<div class="bg-white dark:bg-neutral-800 shadow-sm rounded-lg p-6">

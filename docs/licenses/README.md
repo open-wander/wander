@@ -152,3 +152,12 @@ commit `171040d011081e9a76d274bca0356ccf748acbff` descends from the approved
 preview commit and differs only in the changelog heading and version marker.
 Release workflow run `42393367488` rebuilt all targets, shipped the notice
 bundle and SBOM, and published verifiable GitHub/Sigstore attestations.
+
+## Added after the 0.1.0 audit
+
+The job page renders the job `ui` block description as Markdown. This added
+four Go modules to the release binary, recorded in `go-release-modules.csv` and
+`go-release-packages.csv`: `github.com/yuin/goldmark` (MIT),
+`github.com/microcosm-cc/bluemonday` (BSD-3-Clause), `github.com/aymerick/douceur`
+(MIT) and `github.com/gorilla/css` (BSD-3-Clause). The totals above are the
+audited 0.1.0 figures and have not been edited.

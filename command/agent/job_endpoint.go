@@ -1037,6 +1037,10 @@ func ApiJobToStructJob(job *api.Job) *structs.Job {
 		}
 	}
 
+	if job.UI != nil {
+		j.UI = apiJobUIToStructs(job.UI)
+	}
+
 	if len(job.TaskGroups) > 0 {
 		j.TaskGroups = []*structs.TaskGroup{}
 		for _, taskGroup := range job.TaskGroups {
@@ -1928,4 +1932,21 @@ func validateEvalPriorityOpt(priority int) HTTPCodedError {
 		return CodedError(400, "Eval priority must be between 1 and 100 inclusively")
 	}
 	return nil
+}
+
+// apiJobUIToStructs copies the ui block into new structs values. A nil link
+// entry stays nil so that server validation rejects it rather than the agent
+// dereferencing it.
+func apiJobUIToStructs(in *api.JobUIConfig) *structs.JobUIConfig {
+	out := &structs.JobUIConfig{Description: in.Description}
+	if in.Links != nil {
+		out.Links = make([]*structs.JobUILink, len(in.Links))
+		for i, l := range in.Links {
+			if l == nil {
+				continue
+			}
+			out.Links[i] = &structs.JobUILink{Label: l.Label, URL: l.URL}
+		}
+	}
+	return out
 }

@@ -4,6 +4,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -2589,4 +2590,23 @@ func TestJobs_Parse(t *testing.T) {
 	job3Canonicalized, err := c.Jobs().ParseHCLOpts(req)
 	must.NoError(t, err)
 	must.Eq(t, job1Canonicalized, job3Canonicalized)
+}
+
+func TestJobs_UIJSONKeys(t *testing.T) {
+	job := &Job{UI: &JobUIConfig{
+		Description: "d",
+		Links:       []*JobUILink{{Label: "l", URL: "https://x"}},
+	}}
+	raw, err := json.Marshal(job)
+	must.NoError(t, err)
+	body := string(raw)
+	for _, k := range []string{`"Ui":`, `"Description":"d"`, `"Links":`, `"Label":"l"`, `"Url":"https://x"`} {
+		must.StrContains(t, body, k)
+	}
+	must.StrNotContains(t, body, `"UI"`)
+	must.StrNotContains(t, body, `"URL"`)
+
+	var back Job
+	must.NoError(t, json.Unmarshal([]byte(`{"Ui":{"Description":"d","Links":[{"Label":"l","Url":"https://x"}]}}`), &back))
+	must.Eq(t, job.UI, back.UI)
 }

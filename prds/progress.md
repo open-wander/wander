@@ -1854,3 +1854,71 @@ node update on every server.
 
 - The dynamic host volume PRD is done. Next: the backlog PRDs
   (block-device host volumes, workload identity with Vault, Wander 1.0).
+
+## 2026-12-15 - Phase 7 planned: job `ui` block for 0.2.2
+
+- Issue #241; US-005 moved to 0.2.2 in #242. Tasks 7.1 to 7.4 in TASKS.md.
+- Owner decisions: GitHub Flavored Markdown through a sanitiser on the job
+  page; caps of 64 KiB description, 20 links, 256-byte label, 2048-byte URL.
+- Interface evidence: developer.hashicorp.com/nomad/docs/job-specification/ui
+  (HCL names) and developer.hashicorp.com/nomad/api-docs/json-jobs (JSON keys
+  `Ui`, `Description`, `Links`, `Label`, `Url`).
+- Branch: feat/job-ui-block from main e060ed3524.
+
+## 2026-12-15 - Task 7.1 complete: job ui server model
+
+- Job.UI (*JobUIConfig, keys Ui/Description/Links/Label/Url) in
+  nomad/structs/job_ui.go: nil-safe Copy, Validate with field-path errors
+  (ui.description, ui.link, ui.link[i].label, ui.link[i].url; zero-based),
+  caps, http/https only with a host. Job.Diff gains jobUIDiff (an edited link
+  shows as one removed and one added Link). structs.generated.go regenerated.
+- Job.Register: ui errors are returned as 400 before the admission
+  controllers, because the generic validation hook reports errors as 500.
+  The message is one line (errors joined with "; "). 503 gate at 0.2.2 in
+  nomad/job_ui_gate.go beside the sticky-volume gate; fails closed.
+- Advisor review MINOR, logged: no gate case for an empty non-nil ui block;
+  TestJobDiff_UI asserts counts, not names or the job-level diff type;
+  Validate checks ui before region. The raw multierror 400 text was fixed by
+  the orchestrator before commit.
+- The api package and HTTP conversion do not carry the block yet (task 7.2),
+  so over HTTP the block is still dropped.
+- PATTERN: tests - nomad package tests need bin/wander on PATH (make dev).
+- PATTERN: rpc - Job.Validate errors reach HTTP as 500 through the
+  validation hook; a field that must give 400 needs an explicit coded check.
+
+## 2026-12-15 - Task 7.2 complete: ui block in job files, api and HTTP
+
+- api/jobs.go: JobUIConfig, JobUILink and Job.UI with HCL tags; jobspec2
+  needed no code change (it decodes the job body by hcl tags). Canonicalize
+  left alone so a missing block stays nil and does not trip the 503 gate.
+- command/agent: apiJobUIToStructs; a nil link entry is kept so the server
+  returns 400 instead of the agent panicking. No struct-to-api job
+  conversion exists.
+- `wander job validate` on a file with a ui block now succeeds.
+- Advisor review MINOR, logged: the HTTP tests check the handler's return
+  value rather than the encoded response body and status; the reflection
+  test fills only JobUILink; the api JSON test is a single case. The dead
+  pointer-independence assertion was replaced by the orchestrator with a
+  mutate-the-input check before commit.
+- PATTERN: api - encoding/json decodes keys case-insensitively; test JSON
+  key names on the encoded output, never by decoding.
+
+## 2026-12-15 - Task 7.3 complete: ui block on the job page
+
+- ui/markdown.Render: goldmark with GFM, no raw HTML, no heading ids or
+  attribute syntax; then a bluemonday UGC policy limited to http, https and
+  mailto, no relative URLs, rel nofollow noopener noreferrer. Returns a
+  string, so no template.HTML conversion (gosec G203).
+- ui/handlers projectJobUI drops links whose scheme is not http(s) as
+  defence in depth. jobUIDescription is the only templ.Raw sink.
+- The section renders on full page loads; tab partials do not repeat the
+  header.
+- New modules recorded in docs/licenses: goldmark (MIT), bluemonday
+  (BSD-3-Clause), aymerick/douceur (MIT), gorilla/css (BSD-3-Clause).
+- Advisor review MINOR. Fixed before commit by the orchestrator: the
+  DetailContent doc comment was displaced; the template test now includes a
+  javascript: Markdown link, and bypassing the sanitiser in the generated
+  file makes it fail. Logged, not fixed: no test pins that tab partials omit
+  the ui section.
+- PATTERN: tests - goldmark already drops raw HTML, so a script-tag case does
+  not prove the sanitiser runs; use a javascript: Markdown link.

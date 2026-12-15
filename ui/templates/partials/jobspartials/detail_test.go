@@ -174,3 +174,38 @@ func renderJobDetail(t *testing.T, job JobDetail) string {
 	}
 	return output.String()
 }
+
+func TestDetailContentJobUIBlock(t *testing.T) {
+	job := JobDetail{ID: "example", Name: "example", Status: "running", Type: "service", UI: &JobUI{
+		// goldmark alone would keep the javascript: href; only the sanitiser
+		// removes it, so this pins the sanitiser to the template path.
+		Description: "**bold** <script>alert(1)</script> [click](javascript:alert(2))",
+		Links: []JobUILink{
+			{Label: "<b>x</b>", URL: "https://example.com/docs"},
+			{Label: "Runbook", URL: "http://example.com/run"},
+		},
+	}}
+	body := renderJobDetail(t, job)
+	for _, want := range []string{
+		"data-job-ui", "<strong>bold</strong>",
+		"&lt;b&gt;x&lt;/b&gt;", `href="https://example.com/docs"`,
+		`href="http://example.com/run"`, ">Runbook</a>",
+		`rel="noopener noreferrer"`, `target="_blank"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+	for _, bad := range []string{"<b>x</b>", "<script>alert(1)", "javascript:"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("body contains live %q", bad)
+		}
+	}
+}
+
+func TestDetailContentWithoutJobUIBlock(t *testing.T) {
+	body := renderJobDetail(t, JobDetail{ID: "example", Name: "example", Status: "running", Type: "service"})
+	if strings.Contains(body, "data-job-ui") {
+		t.Fatal("job without a ui block rendered a ui section")
+	}
+}
