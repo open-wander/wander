@@ -70,7 +70,7 @@ only): the public `ui` job specification and JSON jobs pages.
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| 7.1 | Server model, validation, caps and version gate for the job `ui` block | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | `Ui` on the job with `Description` and `Links` (`Label`, `Url`); copy, diff, codec; 400 naming the field for a missing label or URL, a non-http(s) scheme or a cap exceeded; 503 while any server is older than 0.2.2; provenance file |
+| 7.1 | Server model, validation, caps and version gate for the job `ui` block | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-15) | Job.UI (`Ui`, `Description`, `Links`, `Label`, `Url`) with Copy, Validate, Diff and codec; 400 pre-check in Job.Register with a one-line message naming the field; 503 gate at 0.2.2 in nomad/job_ui_gate.go; docs/compatibility/job-ui-block-provenance.md. Review MINOR |
 | 7.2 | Job file parser, `api` package and conversion for the `ui` block | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | needs: 7.1. HCL2 `ui` block with repeated `link` blocks; JSON keys `Ui`, `Description`, `Links`, `Label`, `Url`; API to server and back; register then `GET /v1/job/:id` round trip. The HCL1 parser is out of scope |
 | 7.3 | Show the description as sanitised Markdown and the links on the job page | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | needs: 7.2. GitHub Flavored Markdown, raw HTML dropped, output sanitised, only http(s) and mailto links; links escaped with rel="noopener noreferrer" |
 | 7.4 | Changelog, pull request and backport to release/0.2.x | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | needs: 7.1 to 7.3 |

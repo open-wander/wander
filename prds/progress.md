@@ -1864,3 +1864,24 @@ node update on every server.
   (HCL names) and developer.hashicorp.com/nomad/api-docs/json-jobs (JSON keys
   `Ui`, `Description`, `Links`, `Label`, `Url`).
 - Branch: feat/job-ui-block from main e060ed3524.
+
+## 2026-12-15 - Task 7.1 complete: job ui server model
+
+- Job.UI (*JobUIConfig, keys Ui/Description/Links/Label/Url) in
+  nomad/structs/job_ui.go: nil-safe Copy, Validate with field-path errors
+  (ui.description, ui.link, ui.link[i].label, ui.link[i].url; zero-based),
+  caps, http/https only with a host. Job.Diff gains jobUIDiff (an edited link
+  shows as one removed and one added Link). structs.generated.go regenerated.
+- Job.Register: ui errors are returned as 400 before the admission
+  controllers, because the generic validation hook reports errors as 500.
+  The message is one line (errors joined with "; "). 503 gate at 0.2.2 in
+  nomad/job_ui_gate.go beside the sticky-volume gate; fails closed.
+- Advisor review MINOR, logged: no gate case for an empty non-nil ui block;
+  TestJobDiff_UI asserts counts, not names or the job-level diff type;
+  Validate checks ui before region. The raw multierror 400 text was fixed by
+  the orchestrator before commit.
+- The api package and HTTP conversion do not carry the block yet (task 7.2),
+  so over HTTP the block is still dropped.
+- PATTERN: tests - nomad package tests need bin/wander on PATH (make dev).
+- PATTERN: rpc - Job.Validate errors reach HTTP as 500 through the
+  validation hook; a field that must give 400 needs an explicit coded check.

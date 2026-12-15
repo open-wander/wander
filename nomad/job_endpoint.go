@@ -109,6 +109,12 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return fmt.Errorf("mismatched request namespace in request: %q, %q", args.RequestNamespace(), args.Job.Namespace)
 	}
 
+	// A malformed ui block is a client error; the generic validation hook
+	// would report it as a server error.
+	if err := args.Job.UI.Validate(); err != nil {
+		return structs.NewErrRPCCoded(http.StatusBadRequest, err.Error())
+	}
+
 	// Run admission controllers
 	job, warnings, err := j.admissionControllers(args.Job)
 	if err != nil {
@@ -178,6 +184,14 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	if jobUsesStickyVolumes(args.Job) &&
 		!ServersMeetMinimumWanderVersion(j.srv.serf.Members(), j.srv.Region(), minWanderVersionDynamicHostVolumes) {
 		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, jobErrStickyVersionGate)
+	}
+
+	// A server older than Wander 0.2.2 drops the Ui key when it applies the
+	// job or restores a snapshot, so its job state would differ from the
+	// leader's. Fail closed until every server knows the field.
+	if jobUsesUI(args.Job) &&
+		!ServersMeetMinimumWanderVersion(j.srv.serf.Members(), j.srv.Region(), minWanderVersionJobUI) {
+		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, jobErrUIVersionGate)
 	}
 
 	// Lookup the job
