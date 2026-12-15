@@ -1854,3 +1854,13 @@ node update on every server.
 
 - The dynamic host volume PRD is done. Next: the backlog PRDs
   (block-device host volumes, workload identity with Vault, Wander 1.0).
+
+## 2026-12-15 - Phase 7 planned: job `ui` block for 0.2.2
+
+- Issue #241; US-005 moved to 0.2.2 in #242. Tasks 7.1 to 7.4 in TASKS.md.
+- Owner decisions: GitHub Flavored Markdown through a sanitiser on the job
+  page; caps of 64 KiB description, 20 links, 256-byte label, 2048-byte URL.
+- Interface evidence: developer.hashicorp.com/nomad/docs/job-specification/ui
+  (HCL names) and developer.hashicorp.com/nomad/api-docs/json-jobs (JSON keys
+  `Ui`, `Description`, `Links`, `Label`, `Url`).
+- Branch: feat/job-ui-block from main e060ed3524.
