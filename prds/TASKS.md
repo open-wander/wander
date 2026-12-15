@@ -60,3 +60,17 @@ Owner decision 2026-12-02: private repository security advisories, published aft
 | D.1 | Update moby/moby/v2 and docker/cli past their reported vulnerabilities | — | DONE (2026-12-03) | #152, on main for 0.2.0. Not reachable from Wander code, so not in 0.1.3 |
 
 ## Follow-up: dynamic host volume verification — 20 tasks completed 2026-12-03 (see [TASKS-archive.md](TASKS-archive.md))
+
+## Phase 7: Job `ui` block (0.2.2)
+
+US-005 of the 1.0 PRD, issue #241. Owner decisions 2026-12-15: ship in 0.2.2;
+render the description as GitHub Flavored Markdown through a sanitiser; cap
+the block's size on register. Interface evidence (field names and JSON keys
+only): the public `ui` job specification and JSON jobs pages.
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 7.1 | Server model, validation, caps and version gate for the job `ui` block | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-15) | Job.UI (`Ui`, `Description`, `Links`, `Label`, `Url`) with Copy, Validate, Diff and codec; 400 pre-check in Job.Register with a one-line message naming the field; 503 gate at 0.2.2 in nomad/job_ui_gate.go; docs/compatibility/job-ui-block-provenance.md. Review MINOR |
+| 7.2 | Job file parser, `api` package and conversion for the `ui` block | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-15) | api.Job.UI (`hcl:"ui,block"`, JSON `Ui`; link URL JSON `Url`), parsed by jobspec2 through the hcl tags; ApiJobToStructJob converts it without sharing pointers; HTTP register then GET round trip; `javascript:` URL refused with 400 naming `ui.link[0].url`. Review MINOR |
+| 7.3 | Show the description as sanitised Markdown and the links on the job page | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-15) | ui/markdown: goldmark v1.8.7 (GFM, no raw HTML) then bluemonday v1.0.27 (http, https, mailto only; no relative URLs; rel nofollow noopener noreferrer). Header card shows the description and links on full page renders; licences recorded in docs/licenses. Review MINOR |
+| 7.4 | Changelog, pull request and backport to release/0.2.x | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | ACTIVE | PR #245; backport after merge |

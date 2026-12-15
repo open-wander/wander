@@ -133,12 +133,22 @@ files with a `ui` block to register so that I do not have to edit them.
 
 - [ ] A job file with a `ui` block containing a description and links
   registers, and `GET /v1/job/:id` returns the block with the same values.
-- [ ] The Wander UI job page shows the description and the links, with link
-  text and URLs escaped.
-- [ ] A link URL with a scheme other than `http` or `https` is refused on
-  register with a 400 that names the field.
-- [ ] The field names and limits come from public documentation only, recorded
-  in a provenance file as interface evidence.
+- [ ] The JSON form uses the keys `Ui`, `Description`, `Links`, `Label` and
+  `Url`.
+- [ ] The Wander UI job page renders the description as GitHub Flavored
+  Markdown through a sanitiser: raw HTML is dropped and only `http`, `https`
+  and `mailto` links survive. Link text and URLs are escaped. (Owner decision
+  2026-12-15.)
+- [ ] A link without a label or URL, or with a URL whose scheme is not `http` or
+  `https`, is refused on register with a 400 that names the field.
+- [ ] Register refuses, with a 400 that names the field, a description over
+  64 KiB, more than 20 links, a label over 256 bytes or a URL over 2048 bytes.
+  (Owner decision 2026-12-15: generous caps; the public documentation states
+  no limits.)
+- [ ] Registering a job with a `ui` block is refused with 503 while any server
+  runs a version older than 0.2.2.
+- [ ] The field names come from public documentation only, recorded in a
+  provenance file as interface evidence.
 
 ### US-006: Warn about unknown job fields on register
 

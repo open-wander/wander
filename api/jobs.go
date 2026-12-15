@@ -750,6 +750,19 @@ func (u *UpdateStrategy) Empty() bool {
 	return true
 }
 
+// JobUIConfig is the optional ui block of a job. The scheme allowlist for
+// link URLs is enforced by the server only.
+type JobUIConfig struct {
+	Description string       `hcl:"description,optional"`
+	Links       []*JobUILink `hcl:"link,block"`
+}
+
+// JobUILink is one link of the job ui block.
+type JobUILink struct {
+	Label string `hcl:"label"`
+	URL   string `hcl:"url" json:"Url"`
+}
+
 type Multiregion struct {
 	Strategy *MultiregionStrategy `hcl:"strategy,block"`
 	Regions  []*MultiregionRegion `hcl:"region,block"`
@@ -974,6 +987,7 @@ type Job struct {
 	TaskGroups       []*TaskGroup            `hcl:"group,block"`
 	Update           *UpdateStrategy         `hcl:"update,block"`
 	Multiregion      *Multiregion            `hcl:"multiregion,block"`
+	UI               *JobUIConfig            `hcl:"ui,block" json:"Ui"`
 	Spreads          []*Spread               `hcl:"spread,block"`
 	Periodic         *PeriodicConfig         `hcl:"periodic,block"`
 	ParameterizedJob *ParameterizedJobConfig `hcl:"parameterized,block"`
