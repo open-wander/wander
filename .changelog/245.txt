@@ -1,0 +1,3 @@
+```release-note:feature
+jobspec: Job files accept a `ui` block with a description and links, which the web UI shows on the job page. The description is rendered as GitHub Flavored Markdown with raw HTML removed. A job with a `ui` block is refused until every server runs 0.2.2 or later.
+```
