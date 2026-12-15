@@ -2,17 +2,23 @@
 
 ## Release Contract
 
-The publish job binds every downloadable Wander release artifact to the exact
-workflow and build commit:
+The release is built and published in two stages.
+
+The Release workflow builds every platform and creates a draft release:
 
 1. All platform archives and native packages are downloaded into `dist`.
 2. Anchore Syft 1.56.0 generates an SPDX JSON SBOM by scanning the canonical
    Linux amd64 release archive, including its Go binary and embedded assets.
-3. The SBOM is included in the SHA-256 manifest and published as a release
-   asset.
-4. GitHub's `actions/attest` creates signed SLSA build provenance for every
+   The SBOM is a release asset.
+3. A signed attestation binds the Linux amd64 archive to its SPDX SBOM.
+
+After the macOS archives in the draft are signed (see below), the Release
+publish workflow binds every downloadable artifact to the release:
+
+4. Every asset of the draft, the SBOM included, is listed in the SHA-256
+   manifest, which is published as a release asset.
+5. GitHub's `actions/attest` creates signed SLSA build provenance for every
    subject in the checksum manifest.
-5. A second signed attestation binds the Linux amd64 archive to its SPDX SBOM.
 
 The action implementations are commit-pinned. GitHub uses a short-lived OIDC
 identity and Sigstore certificate for the signatures; no long-lived Wander
@@ -33,12 +39,17 @@ The GitHub attestation record is the approved signing equivalent for preview
 releases. A detached-key signing scheme can be added later without replacing
 the checksum, SBOM, or provenance contract.
 
-The same GitHub/Sigstore identity is approved for 0.1.0. macOS archives are
-not yet signed with an Apple Developer ID or submitted for notarization, so
-operators may encounter the platform's unsigned-download warning. Developer
-ID signing and notarization can be added after the project can enroll its
-registered company in the Apple Developer Program; this will complement, not
-replace, the cross-platform attestations.
+The same GitHub/Sigstore identity is approved for 0.1.0.
+
+From 0.2.2 the macOS binaries are signed with the Developer ID of team
+`VC27MNBWFP`, with the hardened runtime and a secure timestamp, and notarised
+by Apple. Signing runs on the Mac that holds the identity (`make
+release-darwin`), so the Developer ID key is not stored in GitHub. The signed
+archives replace the unsigned ones in the draft release. The Release publish
+workflow then checks the signature, the team and the notarisation on macOS
+before it writes the checksums and attestations, so the provenance covers the
+signed archives that are downloaded. Releases up to 0.2.1 have unsigned macOS
+binaries.
 
 ## Release Gate
 

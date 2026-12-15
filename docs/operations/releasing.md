@@ -36,13 +36,60 @@ It does the following on the branch it runs from:
    `0.1.3-dev`, sets `LAST_RELEASE` in `GNUmakefile` to the new tag, and adds a
    new `## UNRELEASED` heading. It commits this as "Prepare for next release"
    and pushes both commits to the branch.
-5. Builds every platform from the first commit and publishes the GitHub release
-   with the tag `wander-v<version>`. A version with a pre-release suffix is
-   published as a pre-release.
+5. Builds every platform from the first commit and creates a draft GitHub
+   release for the tag `wander-v<version>`. A version with a pre-release
+   suffix is marked as a pre-release. The macOS archives are in the draft as
+   `wander_<version>_darwin_<arch>.unsigned.zip`. The draft has no checksums
+   and no tag yet.
+
+The release is published by the second stage, described in
+[Sign the macOS archives and publish](#sign-the-macos-archives-and-publish).
 
 The workflow does not write the release notes. They come from the
 `.changelog/` entries and must be in `CHANGELOG.md` under `## UNRELEASED`
 before the workflow runs.
+
+## Sign the macOS archives and publish
+
+The macOS binaries are signed with a Developer ID and notarised by Apple. The
+signing key stays on the Mac that holds it and is never stored in GitHub. That
+Mac needs:
+
+- `Developer ID Application: Lance Norman Haig (VC27MNBWFP)` in the login
+  Keychain;
+- a `notarytool` Keychain profile named `VC27MNBWFP-notary`;
+- an authenticated `gh` with write access to `open-wander/wander` and
+  `open-wander/homebrew-tap`.
+
+After the Release workflow has finished, run from a checkout of the release
+branch:
+
+```bash
+make release-darwin VERSION=0.2.2
+```
+
+It does the following:
+
+1. Checks that `wander-v<version>` is a draft release.
+2. Downloads the two unsigned macOS archives, signs each binary with the
+   hardened runtime and a timestamp, and submits it to Apple's notary service.
+   It stops unless Apple accepts the binary.
+3. Zips each signed binary with the same contents as before and checks the
+   archive with `ci/verify-release-archive.sh`.
+4. Uploads the signed archives under their final names and deletes the
+   unsigned ones from the draft.
+5. Starts the Release publish workflow (`.github/workflows/release-publish.yml`)
+   from the release branch and waits for it. That workflow checks on macOS that
+   each binary is signed by team `VC27MNBWFP` with the hardened runtime and is
+   notarised, writes `wander_<version>_SHA256SUMS` over every asset, attests the
+   build provenance of every asset and publishes the release, which creates the
+   tag.
+6. For a stable version, writes `Casks/wander.rb` in `open-wander/homebrew-tap`
+   with the new version and checksums and pushes it.
+
+If the Mac is not available and a release cannot wait, run the Release publish
+workflow by hand with `unsigned-darwin` set. It publishes the macOS archives
+unsigned under their final names. Update the cask by hand afterwards.
 
 ## Release notes
 
@@ -72,7 +119,8 @@ For example, 0.2.0.
    `CHANGELOG.md` through a pull request.
 2. Create `release/0.2.x` from that commit of `main`.
 3. Run the Release workflow from `release/0.2.x` with version `0.2.0`.
-4. Check that the GitHub release `wander-v0.2.0` exists, has every platform's
+4. Run `make release-darwin VERSION=0.2.0` on the signing Mac.
+5. Check that the GitHub release `wander-v0.2.0` exists, has every platform's
    archive, packages and checksums, and shows the expected notes.
 5. Open a pull request from `release/0.2.x` to `main` that brings
    `CHANGELOG.md` and `LAST_RELEASE` up to date. In the same pull request, set
@@ -91,15 +139,18 @@ For example, 0.2.1.
 3. On `release/0.2.x`, run `make changelog` and add its output under
    `## UNRELEASED` in `CHANGELOG.md` through a pull request.
 4. Run the Release workflow from `release/0.2.x` with version `0.2.1`.
-5. Check the GitHub release as above.
-6. Bring the `0.2.1` section of `CHANGELOG.md` to `main` through a pull request.
+5. Run `make release-darwin VERSION=0.2.1` on the signing Mac.
+6. Check the GitHub release as above.
+7. Bring the `0.2.1` section of `CHANGELOG.md` to `main` through a pull request.
    `main` keeps its own version.
 
 ## Pre-releases
 
 A release candidate, such as `0.9.0-rc.1`, is cut from the release branch of
-its minor version in the same way. The workflow publishes it as a pre-release,
+its minor version in the same way. The workflow marks it as a pre-release,
 keeps the `## UNRELEASED` heading open and does not change `LAST_RELEASE`.
+`make release-darwin` signs and publishes it and leaves the Homebrew cask
+unchanged.
 
 ## Security advisories
 

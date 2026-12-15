@@ -1,0 +1,202 @@
+name: Release publish
+
+# Second stage of a release. The Release workflow leaves a draft release whose
+# macOS archives are named *.unsigned.zip. `make release-darwin` on the Mac
+# that holds the Developer ID identity replaces them with signed and notarised
+# archives and then starts this workflow, which checks the signatures, writes
+# the checksums and provenance over the final files and publishes the release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to publish, for example 0.2.2"
+        type: string
+        required: true
+      unsigned-darwin:
+        description: "Emergency only: publish the macOS archives unsigned"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-publish-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  # Apple team of the Developer ID that signs the macOS binaries.
+  APPLE_TEAM_ID: "VC27MNBWFP"
+
+jobs:
+  check-input:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Check the version
+        id: check
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Version must look like 0.2.2 or 0.3.0-rc.1"
+            exit 1
+          fi
+          echo "tag=wander-v${VERSION}" >> "$GITHUB_OUTPUT"
+
+  verify-darwin:
+    needs: check-input
+    if: ${{ !inputs.unsigned-darwin }}
+    runs-on: macos-latest
+    permissions:
+      # Draft releases are only visible with write access.
+      contents: write
+    outputs:
+      digest-amd64: ${{ steps.verify.outputs.digest-amd64 }}
+      digest-arm64: ${{ steps.verify.outputs.digest-arm64 }}
+    steps:
+      - name: Verify the signed macOS archives
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check-input.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          is_draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          if [[ "$is_draft" != true ]]; then
+            echo "::error::$TAG is not a draft release"
+            exit 1
+          fi
+
+          mkdir dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern "wander_${VERSION}_darwin_*"
+
+          for arch in amd64 arm64; do
+            if [[ -e "dist/wander_${VERSION}_darwin_${arch}.unsigned.zip" ]]; then
+              echo "::error::The unsigned $arch archive is still in the draft; run make release-darwin first"
+              exit 1
+            fi
+            archive="dist/wander_${VERSION}_darwin_${arch}.zip"
+            if [[ ! -f "$archive" ]]; then
+              echo "::error::$archive is missing from the draft"
+              exit 1
+            fi
+
+            dir="unpacked/${arch}"
+            mkdir -p "$dir"
+            unzip -q "$archive" -d "$dir"
+            binary="$dir/wander"
+
+            want_arch=$arch
+            [[ "$arch" == amd64 ]] && want_arch=x86_64
+            if [[ "$(lipo -archs "$binary")" != "$want_arch" ]]; then
+              echo "::error::$archive does not hold a $want_arch binary"
+              exit 1
+            fi
+
+            codesign --verify --strict --verbose=2 "$binary"
+            details=$(codesign --display --verbose=4 "$binary" 2>&1)
+            if ! grep -Fq "TeamIdentifier=${APPLE_TEAM_ID}" <<<"$details" ||
+              ! grep -Fq "Authority=Developer ID Application:" <<<"$details" ||
+              ! grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]*\(runtime\)' <<<"$details"; then
+              echo "::error::$archive is not signed with the expected Developer ID and the hardened runtime"
+              echo "$details"
+              exit 1
+            fi
+            codesign --verify --verbose=2 --check-notarization -R=notarized "$binary"
+
+            echo "digest-${arch}=$(shasum -a 256 "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          done
+
+          reported=$(unpacked/arm64/wander version | head -n 1)
+          if [[ "$reported" != "Wander v${VERSION}" ]]; then
+            echo "::error::The arm64 binary reports '$reported', expected 'Wander v${VERSION}'"
+            exit 1
+          fi
+
+  publish:
+    needs: [check-input, verify-darwin]
+    if: >-
+      ${{ always() && needs.check-input.result == 'success' &&
+      (needs.verify-darwin.result == 'success' ||
+      (inputs.unsigned-darwin && needs.verify-darwin.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      artifact-metadata: write
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - name: Collect the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check-input.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+          UNSIGNED_DARWIN: ${{ inputs.unsigned-darwin }}
+          DIGEST_AMD64: ${{ needs.verify-darwin.outputs.digest-amd64 }}
+          DIGEST_ARM64: ${{ needs.verify-darwin.outputs.digest-arm64 }}
+        run: |
+          set -euo pipefail
+          is_draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          if [[ "$is_draft" != true ]]; then
+            echo "::error::$TAG is not a draft release"
+            exit 1
+          fi
+
+          checksum_file="wander_${VERSION}_SHA256SUMS"
+          mkdir dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist
+          rm -f "dist/$checksum_file"
+
+          for arch in amd64 arm64; do
+            unsigned="wander_${VERSION}_darwin_${arch}.unsigned.zip"
+            final="wander_${VERSION}_darwin_${arch}.zip"
+            if [[ "$UNSIGNED_DARWIN" == true ]]; then
+              if [[ ! -f "dist/$unsigned" ]]; then
+                echo "::error::$unsigned is missing from the draft"
+                exit 1
+              fi
+              mv "dist/$unsigned" "dist/$final"
+              gh release upload "$TAG" "dist/$final" --repo "$GITHUB_REPOSITORY" --clobber
+              gh release delete-asset "$TAG" "$unsigned" --repo "$GITHUB_REPOSITORY" --yes
+            else
+              # The archive must be the one verify-darwin checked.
+              want=$DIGEST_AMD64
+              [[ "$arch" == arm64 ]] && want=$DIGEST_ARM64
+              got=$(sha256sum "dist/$final" | cut -d' ' -f1)
+              if [[ -z "$want" || "$got" != "$want" ]]; then
+                echo "::error::$final changed after it was verified"
+                exit 1
+              fi
+            fi
+          done
+
+          if [[ -n "$(find dist -name '*.unsigned.zip' -print -quit)" ]]; then
+            echo "::error::The draft still holds unsigned archives"
+            exit 1
+          fi
+
+          (
+            cd dist
+            find . -type f ! -name "$checksum_file" -print0 |
+              sort -z |
+              xargs -0 sha256sum
+          ) >"dist/$checksum_file"
+      - name: Attest release provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/wander_${{ inputs.version }}_SHA256SUMS
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check-input.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" "dist/wander_${VERSION}_SHA256SUMS" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

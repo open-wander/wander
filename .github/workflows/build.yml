@@ -13,7 +13,7 @@ on:
         default: ''
         required: false
       publish-release:
-        description: "Publish build artifacts as a GitHub release"
+        description: "Create a draft GitHub release from the build artifacts"
         type: boolean
         required: false
         default: false
@@ -25,7 +25,7 @@ on:
         default: ''
         required: false
       publish-release:
-        description: "Publish build artifacts as a GitHub release"
+        description: "Create a draft GitHub release from the build artifacts"
         type: "boolean"
         required: false
         default: false
@@ -553,7 +553,7 @@ jobs:
           docker run --rm -v "$PWD:/src" "${MINIMUM_OS_IMAGE}" /src/wander version
 
   publish-release:
-    name: Publish GitHub release
+    name: Create draft GitHub release
     if: inputs.publish-release == true
     needs:
       - get-product-version
@@ -612,7 +612,7 @@ jobs:
           syft-version: v1.56.0
           upload-artifact: false
           upload-release-assets: false
-      - name: Prepare release assets and checksums
+      - name: Prepare release assets
         id: release
         env:
           VERSION: ${{ needs.get-product-version.outputs.product-version }}
@@ -626,13 +626,15 @@ jobs:
             exit 1
           fi
 
-          checksum_file="wander_${VERSION}_SHA256SUMS"
-          (
-            cd dist
-            find . -type f ! -name "$checksum_file" -print0 |
-              sort -z |
-              xargs -0 sha256sum
-          ) >"dist/$checksum_file"
+          # The macOS archives are signed and notarised outside CI, on the
+          # Mac that holds the Developer ID identity. They go into the draft
+          # under an .unsigned.zip name so that an unsigned archive can never
+          # be published under its final name. The release-publish workflow
+          # writes the checksums and provenance once the signed ones are in.
+          for arch in amd64 arm64; do
+            mv "dist/wander_${VERSION}_darwin_${arch}.zip" \
+              "dist/wander_${VERSION}_darwin_${arch}.unsigned.zip"
+          done
 
           (
             cd dist
@@ -666,16 +668,12 @@ jobs:
           fi
           echo "tag=wander-v${VERSION}" >> "$GITHUB_OUTPUT"
           echo "target=$BUILD_REF" >> "$GITHUB_OUTPUT"
-      - name: Attest release provenance
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-checksums: dist/wander_${{ needs.get-product-version.outputs.product-version }}_SHA256SUMS
       - name: Attest release SBOM
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: release-sbom-subjects.sha256
           sbom-path: dist/wander_${{ needs.get-product-version.outputs.product-version }}.spdx.json
-      - name: Publish release
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
@@ -693,7 +691,7 @@ jobs:
           fi
 
           mapfile -d '' assets < <(find dist -type f -print0 | sort -z)
-          flags=(--target "$RELEASE_TARGET" --title "Wander v${RELEASE_VERSION}" --notes-file release-notes.md)
+          flags=(--draft --target "$RELEASE_TARGET" --title "Wander v${RELEASE_VERSION}" --notes-file release-notes.md)
           if [[ "$PRERELEASE" == true ]]; then
             flags+=(--prerelease)
           fi
