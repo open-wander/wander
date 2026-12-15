@@ -1922,3 +1922,7 @@ node update on every server.
   the ui section.
 - PATTERN: tests - goldmark already drops raw HTML, so a script-tag case does
   not prove the sanitiser runs; use a javascript: Markdown link.
+
+## 2026-12-15 - Task 7.4: job ui block merged
+- #245 merged to main as ec149c7601; backport #246 merged to release/0.2.x as 56e2c68127.
+- Ships in 0.2.2, the first release through the signed macOS flow.
