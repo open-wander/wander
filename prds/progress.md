@@ -1902,3 +1902,23 @@ node update on every server.
   mutate-the-input check before commit.
 - PATTERN: api - encoding/json decodes keys case-insensitively; test JSON
   key names on the encoded output, never by decoding.
+
+## 2026-12-15 - Task 7.3 complete: ui block on the job page
+
+- ui/markdown.Render: goldmark with GFM, no raw HTML, no heading ids or
+  attribute syntax; then a bluemonday UGC policy limited to http, https and
+  mailto, no relative URLs, rel nofollow noopener noreferrer. Returns a
+  string, so no template.HTML conversion (gosec G203).
+- ui/handlers projectJobUI drops links whose scheme is not http(s) as
+  defence in depth. jobUIDescription is the only templ.Raw sink.
+- The section renders on full page loads; tab partials do not repeat the
+  header.
+- New modules recorded in docs/licenses: goldmark (MIT), bluemonday
+  (BSD-3-Clause), aymerick/douceur (MIT), gorilla/css (BSD-3-Clause).
+- Advisor review MINOR. Fixed before commit by the orchestrator: the
+  DetailContent doc comment was displaced; the template test now includes a
+  javascript: Markdown link, and bypassing the sanitiser in the generated
+  file makes it fail. Logged, not fixed: no test pins that tab partials omit
+  the ui section.
+- PATTERN: tests - goldmark already drops raw HTML, so a script-tag case does
+  not prove the sanitiser runs; use a javascript: Markdown link.

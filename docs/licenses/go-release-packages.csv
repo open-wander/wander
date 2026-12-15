@@ -58,6 +58,8 @@ github.com/aws/aws-sdk-go-v2/service/sts,https://github.com/aws/aws-sdk-go-v2/bl
 github.com/aws/aws-sdk-go/internal/sync/singleflight,https://github.com/aws/aws-sdk-go/blob/v1.55.5/internal/sync/singleflight/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/aws/smithy-go,https://github.com/aws/smithy-go/blob/v1.24.2/LICENSE,Apache-2.0,linux|windows|darwin
 github.com/aws/smithy-go/internal/sync/singleflight,https://github.com/aws/smithy-go/blob/v1.24.2/internal/sync/singleflight/LICENSE,BSD-3-Clause,linux|windows|darwin
+github.com/aymerick/douceur/css,https://github.com/aymerick/douceur/blob/v0.2.0/LICENSE,MIT,linux|windows|darwin
+github.com/aymerick/douceur/parser,https://github.com/aymerick/douceur/blob/v0.2.0/LICENSE,MIT,linux|windows|darwin
 github.com/beorn7/perks/quantile,https://github.com/beorn7/perks/blob/v1.0.1/LICENSE,MIT,linux|windows|darwin
 github.com/bgentry/go-netrc/netrc,https://github.com/bgentry/go-netrc/blob/9fd32a8b3d3d/LICENSE,MIT,linux|windows|darwin
 github.com/bgentry/speakeasy,https://github.com/bgentry/speakeasy/blob/v0.1.0/LICENSE,MIT,linux|windows|darwin
@@ -118,6 +120,7 @@ github.com/googleapis/enterprise-certificate-proxy/client,https://github.com/goo
 github.com/googleapis/gax-go/v2,https://github.com/googleapis/gax-go/blob/v2.17.0/v2/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/gookit/color,https://github.com/gookit/color/blob/v1.3.1/LICENSE,MIT,linux|windows|darwin
 github.com/gophercloud/gophercloud,https://github.com/gophercloud/gophercloud/blob/v0.1.0/LICENSE,Apache-2.0,linux|windows|darwin
+github.com/gorilla/css/scanner,https://github.com/gorilla/css/blob/v1.0.1/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/gorilla/handlers,https://github.com/gorilla/handlers/blob/v1.5.2/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/gorilla/websocket,https://github.com/gorilla/websocket/blob/v1.5.3/LICENSE,BSD-2-Clause,linux|windows|darwin
 github.com/gosuri/uilive,https://github.com/gosuri/uilive/blob/v0.0.4/LICENSE,MIT,linux|windows|darwin
@@ -190,6 +193,8 @@ github.com/linode/linodego,https://github.com/linode/linodego/blob/v0.7.1/LICENS
 github.com/mattn/go-colorable,https://github.com/mattn/go-colorable/blob/v0.1.14/LICENSE,MIT,linux|windows|darwin
 github.com/mattn/go-isatty,https://github.com/mattn/go-isatty/blob/v0.0.20/LICENSE,MIT,linux|windows|darwin
 github.com/mattn/go-runewidth,https://github.com/mattn/go-runewidth/blob/v0.0.12/LICENSE,MIT,linux|windows|darwin
+github.com/microcosm-cc/bluemonday,https://github.com/microcosm-cc/bluemonday/blob/v1.0.27/LICENSE.md,BSD-3-Clause,linux|windows|darwin
+github.com/microcosm-cc/bluemonday/css,https://github.com/microcosm-cc/bluemonday/blob/v1.0.27/LICENSE.md,BSD-3-Clause,linux|windows|darwin
 github.com/miekg/dns,https://github.com/miekg/dns/blob/v1.1.72/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/mitchellh/cli,https://github.com/mitchellh/cli/blob/v1.1.5/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/mitchellh/colorstring,https://github.com/mitchellh/colorstring/blob/8631ce90f286/LICENSE,MIT,linux|windows|darwin
@@ -265,6 +270,15 @@ github.com/vmihailenco/msgpack/v4,https://github.com/vmihailenco/msgpack/blob/v4
 github.com/vmihailenco/tagparser,https://github.com/vmihailenco/tagparser/blob/v0.1.1/LICENSE,BSD-2-Clause,linux|windows|darwin
 github.com/vmware/govmomi,https://github.com/vmware/govmomi/blob/v0.18.0/LICENSE.txt,Apache-2.0,linux|windows|darwin
 github.com/vmware/govmomi/vim25/xml,https://github.com/vmware/govmomi/blob/v0.18.0/vim25/xml/LICENSE,BSD-3-Clause,linux|windows|darwin
+github.com/yuin/goldmark,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/ast,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/extension,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/extension/ast,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/parser,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/renderer,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/renderer/html,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/text,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
+github.com/yuin/goldmark/util,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
 github.com/yusufpapurcu/wmi,https://github.com/yusufpapurcu/wmi/blob/v1.2.2/LICENSE,MIT,windows
 github.com/zclconf/go-cty-yaml,https://github.com/zclconf/go-cty-yaml/blob/v1.0.3/LICENSE,Apache-2.0,linux|windows|darwin
 github.com/zclconf/go-cty/cty,https://github.com/zclconf/go-cty/blob/v1.12.1/LICENSE,MIT,linux|windows|darwin

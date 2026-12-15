@@ -569,3 +569,79 @@ func newJobsTestHandler(t *testing.T, address string) *Handler {
 	handler.nomadClient = client
 	return handler
 }
+
+func TestProjectJobUI(t *testing.T) {
+	tests := []struct {
+		name      string
+		in        *api.JobUIConfig
+		wantNil   bool
+		wantLinks []string
+	}{
+		{name: "nil", in: nil, wantNil: true},
+		{name: "empty block", in: &api.JobUIConfig{}, wantNil: true},
+		{name: "only unsafe link", in: &api.JobUIConfig{Links: []*api.JobUILink{{Label: "x", URL: "javascript:alert(1)"}}}, wantNil: true},
+		{name: "nil link skipped", in: &api.JobUIConfig{Description: "d", Links: []*api.JobUILink{nil}}},
+		{name: "unsafe dropped", in: &api.JobUIConfig{Description: "d", Links: []*api.JobUILink{
+			{Label: "bad", URL: "javascript:alert(1)"}, {Label: "mail", URL: "mailto:a@example.com"},
+			{Label: "good", URL: "http://example.com"},
+		}}, wantLinks: []string{"http://example.com"}},
+		{name: "upper case scheme kept", in: &api.JobUIConfig{Links: []*api.JobUILink{{Label: "u", URL: "HTTPS://Example.com"}}}, wantLinks: []string{"HTTPS://Example.com"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := projectJobUI(tt.in)
+			if tt.wantNil {
+				if got != nil {
+					t.Fatalf("got %+v, want nil", got)
+				}
+				return
+			}
+			if got == nil {
+				t.Fatal("got nil")
+			}
+			var urls []string
+			for _, l := range got.Links {
+				urls = append(urls, l.URL)
+			}
+			if strings.Join(urls, ",") != strings.Join(tt.wantLinks, ",") {
+				t.Fatalf("links = %v, want %v", urls, tt.wantLinks)
+			}
+		})
+	}
+}
+
+func TestJobPageRendersUIBlockThroughRouter(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/acl/token/self":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte("ACL support disabled"))
+		case "/v1/job/example":
+			writeJSON(t, w, json.RawMessage(`{"ID":"example","Name":"Example","Status":"running","Type":"service",
+				"Ui":{"Description":"# Title\n<script>x</script>","Links":[{"Label":"<b>Docs</b>","Url":"https://example.com/docs"}]}}`))
+		case "/v1/job/example/summary", "/v1/job/example/allocations", "/v1/job/example/evaluations":
+			writeJSON(t, w, json.RawMessage(`[]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer backend.Close()
+
+	t.Setenv("WANDER_ADDR", backend.URL)
+	getTokenCache().Clear()
+	router := NewRouter(newJobsTestHandler(t, backend.URL))
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, requestWithToken(http.MethodGet, "/ui/jobs/example"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"<h1>Title</h1>", "&lt;b&gt;Docs&lt;/b&gt;", `href="https://example.com/docs"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+	if strings.Contains(body, "<script>x</script>") {
+		t.Error("body contains live script from description")
+	}
+}

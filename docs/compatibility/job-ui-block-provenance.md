@@ -51,7 +51,17 @@ Owner decisions, 2026-12-15:
   store and the job GET response. The legacy HCL1 parser (`jobspec/`) does not
   accept the block.
 
-## Follow-up
+## Rendering decision
 
-The rendering code must escape the description and labels and set
-`rel="noopener noreferrer"` on links. Nothing is rendered by this change.
+Owner decision, 2026-12-15: the job page renders the description as GitHub
+Flavored Markdown with goldmark (MIT), raw HTML disabled, and sanitises the
+result with bluemonday (BSD-3-Clause). Only the `http`, `https` and `mailto`
+schemes are allowed, relative URLs are refused, and links carry
+`rel="nofollow noopener noreferrer"`.
+
+Links are shown as an escaped label and an escaped href with
+`rel="noopener noreferrer"` and `target="_blank"`. The UI also drops any link
+whose scheme is not `http` or `https`, so it does not rely on server
+validation alone.
+
+This is Wander's own design. No Nomad web UI source was consulted.

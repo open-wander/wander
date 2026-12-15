@@ -1731,3 +1731,19 @@
     color: #9cdcfe;
   }
 }
+
+/* Job ui block description: Markdown output needs its own typography because
+   preflight strips heading, list and table styles. */
+.job-ui-description > * + * { margin-top: 0.5rem; }
+.job-ui-description h1, .job-ui-description h2, .job-ui-description h3,
+.job-ui-description h4, .job-ui-description h5, .job-ui-description h6 { font-weight: 600; }
+.job-ui-description h1 { font-size: 1.25rem; }
+.job-ui-description h2 { font-size: 1.125rem; }
+.job-ui-description ul { list-style: disc; padding-left: 1.25rem; }
+.job-ui-description ol { list-style: decimal; padding-left: 1.25rem; }
+.job-ui-description table { border-collapse: collapse; }
+.job-ui-description th, .job-ui-description td { border: 1px solid currentColor; padding: 0.25rem 0.5rem; }
+.job-ui-description code { font-family: ui-monospace, monospace; font-size: 0.875em; }
+.job-ui-description pre { overflow-x: auto; padding: 0.5rem; }
+.job-ui-description a { text-decoration: underline; }
+.job-ui-description del { text-decoration: line-through; }
