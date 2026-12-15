@@ -1,0 +1,3 @@
+```release-note:improvement
+build: The macOS binaries are signed with a Developer ID and notarised by Apple.
+```

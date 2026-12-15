@@ -297,6 +297,19 @@ release: clean $(foreach t,$(ALL_TARGETS),pkg/$(t).zip) ## Build all release pac
 	@echo "==> Results:"
 	@$(TOOL) tree --dirsfirst $(PROJECT_ROOT)/pkg
 
+MACOS_SIGN_IDENTITY ?= Developer ID Application: Lance Norman Haig (VC27MNBWFP)
+MACOS_NOTARY_PROFILE ?= VC27MNBWFP-notary
+
+# Signs and notarises the macOS archives of the draft release VERSION and then
+# publishes it. Runs on the Mac that holds the Developer ID identity and the
+# notarytool Keychain profile; see docs/operations/releasing.md.
+.PHONY: release-darwin
+release-darwin: ## Sign the macOS archives of a draft release and publish it (VERSION=x.y.z)
+	@test -n "$(VERSION)" || { echo "usage: make release-darwin VERSION=x.y.z" >&2; exit 1; }
+	@MACOS_SIGN_IDENTITY="$(MACOS_SIGN_IDENTITY)" \
+		MACOS_NOTARY_PROFILE="$(MACOS_NOTARY_PROFILE)" \
+		bash ci/release-darwin.sh "$(VERSION)"
+
 .PHONY: test-wander
 test-wander: GOTEST_PKGS=$(foreach g,$(GOTEST_GROUP),$(shell go run -modfile=tools/go.mod tools/missing/main.go ci/test-core.json $(g)))
 test-wander: # dev ## Run Wander unit tests
