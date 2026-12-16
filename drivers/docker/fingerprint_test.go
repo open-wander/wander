@@ -29,7 +29,7 @@ func TestDockerDriver_FingerprintHealth(t *testing.T) {
 	must.Eq(t, drivers.HealthStateHealthy, fp.Health)
 }
 
-// TestDockerDriver_NonRoot_CGV2 tests that the docker drivers is not enabled
+// TestDockerDriver_NonRoot_CGV2 tests that the docker driver stays enabled
 // when running as a non-root user on a machine with a v2 cgroups controller.
 func TestDockerDriver_NonRoot_CGV2(t *testing.T) {
 	ci.Parallel(t)
@@ -42,6 +42,7 @@ func TestDockerDriver_NonRoot_CGV2(t *testing.T) {
 	d := NewDockerDriver(ctx, testlog.HCLogger(t)).(*Driver)
 
 	fp := d.buildFingerprint()
-	must.Eq(t, drivers.HealthStateUndetected, fp.Health)
-	must.Eq(t, drivers.DriverRequiresRootMessage, fp.HealthDescription)
+	must.Eq(t, drivers.HealthStateHealthy, fp.Health)
+	must.NotEq(t, drivers.DriverRequiresRootMessage, fp.HealthDescription)
+	must.True(t, cgroupsUnmanaged())
 }

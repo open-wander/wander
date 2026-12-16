@@ -40,6 +40,9 @@ type cpusetFixer struct {
 	interval time.Duration
 	once     sync.Once
 	tasks    func() map[coordinate]struct{}
+
+	// started records whether Start launched the reconcile loop.
+	started bool
 }
 
 func newCpusetFixer(d *Driver) CpusetFixer {
@@ -54,10 +57,11 @@ func newCpusetFixer(d *Driver) CpusetFixer {
 // Start will start the background cpuset reconciliation until the cf context is
 // cancelled for shutdown.
 //
-// Only runs if cgroups.v2 is in use.
+// Only runs if cgroups.v2 is in use and the client manages container cgroups.
 func (cf *cpusetFixer) Start() {
 	cf.once.Do(func() {
-		if cgutil.UseV2 {
+		if cpusetsManaged() {
+			cf.started = true
 			go cf.loop()
 		}
 	})
