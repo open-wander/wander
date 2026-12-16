@@ -40,6 +40,9 @@ type cpusetFixer struct {
 	interval time.Duration
 	once     sync.Once
 	tasks    func() map[coordinate]struct{}
+
+	// started records whether Start launched the reconcile loop.
+	started bool
 }
 
 func newCpusetFixer(d *Driver) CpusetFixer {
@@ -58,6 +61,7 @@ func newCpusetFixer(d *Driver) CpusetFixer {
 func (cf *cpusetFixer) Start() {
 	cf.once.Do(func() {
 		if cpusetsManaged() {
+			cf.started = true
 			go cf.loop()
 		}
 	})
