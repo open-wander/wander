@@ -473,10 +473,15 @@ something goes wrong.
 2. Where do the apt and yum repositories live, and who holds the signing key?
 3. Linux arm (32-bit): self-hosted runner on real hardware, or an emulated
    runner?
-4. Should export and push (US-007, US-008) live in the `wander` binary as
-   `operator migrate`, or in a separate binary?
-5. Should the unknown-field warnings of US-006 become errors by default in a
-   later major release?
+4. Resolved 2026-12-16: export and push (US-007, US-008) live in the
+   `wander` binary as `wander operator migrate`. A separate binary would need
+   its own signing, notarisation, packages and cask. The command reuses the
+   `api` package and has the same version as the cluster it pushes to. The only
+   new dependency is `filippo.io/age` (BSD-3-Clause).
+5. Resolved 2026-12-16: the unknown-field warnings of US-006 stay warnings by
+   default, also in later major releases. They exist so that job files from
+   later Nomad releases still register. Errors are opt-in per agent with the
+   agent option in US-006.
 6. Does the Terraform/OpenTofu provider need to be published before 1.0, or is
    a tagged pre-release with acceptance tests enough?
 7. What is the governance model: lead maintainer, or a maintainer council with
