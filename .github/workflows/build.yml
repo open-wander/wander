@@ -36,6 +36,7 @@ env:
   REGISTRY: "ghcr.io"
   IMAGE_NAME: "open-wander/wander"
   MINIMUM_OS_IMAGE: "registry.access.redhat.com/ubi7/ubi-minimal:7.9-1057@sha256:69b6c994b9a1e69ac31c84a6a6e07345d3af814f3dbf92f646c656283f79c13c"
+  ARM32_SMOKE_IMAGE: "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
 
 jobs:
   get-go-version:
@@ -552,6 +553,31 @@ jobs:
           echo "::group::Smoke test binary"
           docker run --rm -v "$PWD:/src" "${MINIMUM_OS_IMAGE}" /src/wander version
 
+  linux-arm-start:
+    name: Linux arm (32-bit) start under emulation
+    # No hosted runner is 32-bit ARM and the test suites are too slow under
+    # emulation, so this only checks that the shipped binary starts.
+    needs:
+      - get-product-version
+      - build-linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_linux_arm.zip
+      - name: Register the ARM emulator
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static
+      - name: Run wander version
+        env:
+          artifact_name: ${{ env.PKG_NAME }}_${{ needs.get-product-version.outputs.product-version }}_linux_arm.zip
+        run: |
+          unzip "$artifact_name"
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/src:ro" "${ARM32_SMOKE_IMAGE}" /src/wander version
+
   publish-release:
     name: Create draft GitHub release
     if: inputs.publish-release == true
@@ -565,6 +591,7 @@ jobs:
       - docker-manifest
       - release-ui-smoke
       - minimum-os
+      - linux-arm-start
     runs-on: ubuntu-latest
     permissions:
       actions: read

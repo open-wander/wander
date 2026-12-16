@@ -29,8 +29,10 @@ releases. Each release below becomes its own PRD or norman phase when it starts.
 - G-2: An operator can move a cluster from Nomad 1.6.5, or from a later Nomad
   release that uses only the features listed in US-005 to US-008, to Wander
   without changing job files.
-- G-3: Every platform built today passes a release gate: Linux amd64, arm and
-  arm64, Darwin amd64 and arm64, and Windows amd64.
+- G-3: Every platform built today passes a release gate: Linux amd64 and
+  arm64, Darwin amd64 and arm64, and Windows amd64. Linux arm (32-bit) is built
+  and must start under emulation, but is not tested on that platform (owner
+  decision 2026-12-16).
 - G-4: Security fixes are provided for the latest two 1.x minor releases.
 - G-5: Upgrade from Nomad 1.6.5 and from every Wander 0.1.x and 0.x release is
   supported in place, with a documented rollback.
@@ -311,12 +313,15 @@ tested on that platform before it ships.
 
 **Acceptance Criteria:**
 
-- [ ] The release workflow runs, for each of Linux amd64, arm and arm64, Darwin
+- [ ] The release workflow runs, for each of Linux amd64 and arm64, Darwin
   amd64 and arm64, and Windows amd64: unit tests of the `client`, `drivers`
   and `command` groups, and a smoke test that starts a dev agent, runs one job
   with the `raw_exec` driver, reads its logs and stops it.
 - [ ] A release cannot be published when any platform job failed.
 - [ ] Linux amd64 and arm64 also run the dynamic host volume end-to-end suite.
+- [ ] Linux arm (32-bit) runs `wander version` under emulation; the release
+  cannot be published when it fails. The operations runbook states that the
+  32-bit build is not tested on that platform.
 
 ### US-015: Ship install packages and images
 
@@ -438,9 +443,9 @@ something goes wrong.
 
 ## 7. Technical considerations
 
-- Linux arm (32-bit) has no hosted GitHub runner. The gate needs a self-hosted
-  runner on real hardware or an emulated runner; emulation makes the driver
-  tests slow.
+- Linux arm (32-bit) has no hosted GitHub runner, and emulation makes the
+  driver tests slow. The release workflow therefore only starts the 32-bit
+  binary under emulation (question 3).
 - The dynamic host volume built-in plugin is disabled on Windows. The Windows
   gate covers the agent, CLI and `raw_exec` only.
 - The apt, yum and Homebrew repositories need hosting and a signing key. The
@@ -470,9 +475,13 @@ something goes wrong.
 1. Resolved 2026-12-04: `openwander.org` hosts the documentation site and
    the update service. `open-wander.org` is not registered and must not be
    used.
-2. Where do the apt and yum repositories live, and who holds the signing key?
-3. Linux arm (32-bit): self-hosted runner on real hardware, or an emulated
-   runner?
+2. Partly resolved 2026-12-16: the apt and yum repositories are hosted on the
+   openwander.org infrastructure. How they are hosted, and where the signing
+   key is held, is to be agreed with infra.
+3. Resolved 2026-12-16: Linux arm (32-bit) is built and shipped but not tested
+   on that platform. The release workflow runs `wander version` from the
+   32-bit archive under emulation, and the operations runbook says the build
+   is not tested on that platform.
 4. Resolved 2026-12-16: export and push (US-007, US-008) live in the
    `wander` binary as `wander operator migrate`. A separate binary would need
    its own signing, notarisation, packages and cask. The command reuses the
@@ -483,11 +492,18 @@ something goes wrong.
    later Nomad releases still register. Errors are opt-in per agent with the
    agent option in US-006.
 6. Does the Terraform/OpenTofu provider need to be published before 1.0, or is
-   a tagged pre-release with acceptance tests enough?
+   a tagged pre-release with acceptance tests enough? No provider exists yet
+   (2026-12-16). The plan is to ask the Ramble project how they built and
+   published theirs and follow the same approach. HashiCorp provider source
+   stays out of bounds.
 7. What is the governance model: lead maintainer, or a maintainer council with
-   votes?
+   votes? To be decided.
 8. Should block-device dynamic host volumes (plugins that create and attach a
    block device, raw device mounts in the drivers, and scheduler support for the
    `block-device` attachment mode) be part of 1.0, or a release after it? Today
    Wander rejects `block-device` at job validation. It needs its own PRD either
-   way.
+   way. Size estimate (2026-12-16): about five to seven tasks. Wander has no
+   client code that hands a raw device to a task, not even for CSI, so the
+   `docker` and `exec` drivers need device passthrough; it also needs a version
+   gate, plugin protocol and scheduler changes, and an access control check.
+   Open for an owner decision.
