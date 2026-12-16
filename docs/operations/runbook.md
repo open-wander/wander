@@ -34,6 +34,10 @@ wander_VERSION_darwin_arm64.zip
 wander_VERSION_windows_amd64.zip
 ```
 
+The Linux arm (32-bit) archive is built for each release, and the release
+workflow checks that it starts under emulation. It is not tested on 32-bit
+hardware. Report problems on that platform as GitHub issues.
+
 Download the archive and `wander_VERSION_SHA256SUMS` from the same release.
 Verify the archive before extracting it. On Linux:
 
