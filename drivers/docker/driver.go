@@ -311,6 +311,10 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	driverConfig.Image = strings.TrimPrefix(driverConfig.Image, "https://")
 
+	if err := checkCgroupSupport(cfg); err != nil {
+		return nil, nil, err
+	}
+
 	handle := drivers.NewTaskHandle(taskHandleVersion)
 	handle.Config = cfg
 
@@ -923,7 +927,7 @@ func memoryLimits(driverHardLimitMB int64, taskMemory drivers.MemoryResources) (
 // Extract the cgroup parent from the nomad cgroup (only for linux/v2)
 func cgroupParent(resources *drivers.Resources) string {
 	var parent string
-	if cgutil.UseV2 && resources != nil && resources.LinuxResources != nil {
+	if cpusetsManaged() && resources != nil && resources.LinuxResources != nil {
 		parent, _ = cgutil.SplitPath(resources.LinuxResources.CpusetCgroupPath)
 	}
 	return parent

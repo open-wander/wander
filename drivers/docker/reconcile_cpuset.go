@@ -54,10 +54,10 @@ func newCpusetFixer(d *Driver) CpusetFixer {
 // Start will start the background cpuset reconciliation until the cf context is
 // cancelled for shutdown.
 //
-// Only runs if cgroups.v2 is in use.
+// Only runs if cgroups.v2 is in use and the client manages container cgroups.
 func (cf *cpusetFixer) Start() {
 	cf.once.Do(func() {
-		if cgutil.UseV2 {
+		if cpusetsManaged() {
 			go cf.loop()
 		}
 	})

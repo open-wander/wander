@@ -10,9 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/open-wander/wander/client/lib/cgutil"
 	"github.com/open-wander/wander/plugins/drivers"
-	"github.com/open-wander/wander/plugins/drivers/utils"
 	pstructs "github.com/open-wander/wander/plugins/shared/structs"
 )
 
@@ -21,6 +19,9 @@ func (d *Driver) Fingerprint(ctx context.Context) (<-chan *drivers.Fingerprint, 
 	// task drivers not having a kind of post-setup hook.
 	d.danglingReconciler.Start()
 	d.cpusetFixer.Start()
+	if cgroupsUnmanaged() {
+		d.logger.Warn("client is not root on a cgroups v2 host: docker containers are not placed in client cpusets, and tasks that reserve CPU cores are refused")
+	}
 
 	ch := make(chan *drivers.Fingerprint)
 	go d.handleFingerprint(ctx, ch)
@@ -87,14 +88,6 @@ func (d *Driver) buildFingerprint() *drivers.Fingerprint {
 		Attributes:        make(map[string]*pstructs.Attribute, 8),
 		Health:            drivers.HealthStateHealthy,
 		HealthDescription: drivers.DriverHealthy,
-	}
-
-	// disable if cgv2 && non-root
-	if cgutil.UseV2 && !utils.IsUnixRoot() {
-		fp.Health = drivers.HealthStateUndetected
-		fp.HealthDescription = drivers.DriverRequiresRootMessage
-		d.setFingerprintFailure()
-		return fp
 	}
 
 	dockerClient, err := d.getDockerClient()
