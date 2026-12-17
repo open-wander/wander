@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: The allocation page shows CPU and memory usage charts for the time the page has been open, for up to the last hour.
+```
