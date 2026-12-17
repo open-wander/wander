@@ -19,7 +19,7 @@ type OperatorRaftLogsCommand struct {
 
 func (c *OperatorRaftLogsCommand) Help() string {
 	helpText := `
-Usage: nomad operator raft logs <path to nomad data dir>
+Usage: wander operator raft logs <path to nomad data dir>
 
   Display the log entries persisted in the Wander data directory in JSON
   format.

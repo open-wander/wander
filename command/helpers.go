@@ -578,7 +578,7 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 		}
 		if err != nil {
 			if _, merr := jobspec.Parse(&source); merr == nil {
-				return nil, nil, fmt.Errorf("Failed to parse using HCL 2. Use the HCL 1 parser with `nomad run -hcl1`, or address the following issues:\n%v", err)
+				return nil, nil, fmt.Errorf("Failed to parse using HCL 2. Use the HCL 1 parser with `wander run -hcl1`, or address the following issues:\n%v", err)
 			}
 		}
 	}
@@ -672,7 +672,7 @@ func sanitizeUUIDPrefix(prefix string) string {
 // commandErrorText is used to easily render the same messaging across commands
 // when an error is printed.
 func commandErrorText(cmd NamedCommand) string {
-	return fmt.Sprintf("For additional help try 'nomad %s -help'", cmd.Name())
+	return fmt.Sprintf("For additional help try 'wander %s -help'", cmd.Name())
 }
 
 // uiErrorWriter is a io.Writer that wraps underlying ui.ErrorWriter().

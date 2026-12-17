@@ -18,7 +18,7 @@ type ConfigValidateCommand struct {
 
 func (c *ConfigValidateCommand) Help() string {
 	helpText := `
-Usage: nomad config validate <config_path> [<config_path...>]
+Usage: wander config validate <config_path> [<config_path...>]
 
   Perform validation on a set of Wander configuration files. This is useful
   to test the Wander configuration without starting the agent.

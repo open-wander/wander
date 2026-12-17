@@ -18,7 +18,7 @@ type ACLTokenListCommand struct {
 
 func (c *ACLTokenListCommand) Help() string {
 	helpText := `
-Usage: nomad acl token list
+Usage: wander acl token list
 
   List is used to list existing ACL tokens.
 

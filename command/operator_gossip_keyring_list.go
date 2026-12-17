@@ -20,7 +20,7 @@ type OperatorGossipKeyringListCommand struct {
 
 func (c *OperatorGossipKeyringListCommand) Help() string {
 	helpText := `
-Usage: nomad operator gossip keyring list [options]
+Usage: wander operator gossip keyring list [options]
 
   List all gossip keys currently in use within the cluster.
 

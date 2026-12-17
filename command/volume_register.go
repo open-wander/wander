@@ -20,7 +20,7 @@ type VolumeRegisterCommand struct {
 
 func (c *VolumeRegisterCommand) Help() string {
 	helpText := `
-Usage: nomad volume register [options] <input>
+Usage: wander volume register [options] <input>
 
   Creates or updates a volume in Wander. The volume must exist on the remote
   storage provider before it can be used by a task.

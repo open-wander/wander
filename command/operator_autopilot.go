@@ -25,7 +25,7 @@ func (c *OperatorAutopilotCommand) Synopsis() string {
 
 func (c *OperatorAutopilotCommand) Help() string {
 	helpText := `
-Usage: nomad operator autopilot <subcommand> [options]
+Usage: wander operator autopilot <subcommand> [options]
 
   This command groups subcommands for interacting with Wander's Autopilot
   subsystem. Autopilot provides automatic, operator-friendly management of Wander
@@ -34,11 +34,11 @@ Usage: nomad operator autopilot <subcommand> [options]
 
   Get the current Autopilot configuration:
 
-      $ nomad operator autopilot get-config
+      $ wander operator autopilot get-config
 
   Set a new Autopilot configuration, enabling automatic dead server cleanup:
 
-      $ nomad operator autopilot set-config -cleanup-dead-servers=true
+      $ wander operator autopilot set-config -cleanup-dead-servers=true
 
   Please see the individual subcommand help for detailed usage information.
   `

@@ -15,43 +15,43 @@ type VolumeCommand struct {
 
 func (c *VolumeCommand) Help() string {
 	helpText := `
-Usage: nomad volume <subcommand> [options]
+Usage: wander volume <subcommand> [options]
 
   volume groups commands that interact with volumes.
 
   Register a new volume or update an existing volume:
 
-      $ nomad volume register <input>
+      $ wander volume register <input>
 
   Examine the status of a volume:
 
-      $ nomad volume status <id>
+      $ wander volume status <id>
 
   Deregister an unused volume:
 
-      $ nomad volume deregister <id>
+      $ wander volume deregister <id>
 
   Detach an unused volume:
 
-      $ nomad volume detach <vol id> <node id>
+      $ wander volume detach <vol id> <node id>
 
   Create an external volume and register it:
 
-      $ nomad volume create <input>
+      $ wander volume create <input>
 
   Delete an external volume and deregister it:
 
-      $ nomad volume delete <external id>
+      $ wander volume delete <external id>
 
   List the claims that bind task groups to dynamic host volumes, or delete one:
 
-      $ nomad volume claim list
-      $ nomad volume claim delete <claim id>
+      $ wander volume claim list
+      $ wander volume claim delete <claim id>
 
   List orphaned dynamic host volumes, or remove one from its node:
 
-      $ nomad volume orphan list
-      $ nomad volume orphan delete -mode=<delete|forget> <node id> <volume id>
+      $ wander volume orphan list
+      $ wander volume orphan delete -mode=<delete|forget> <node id> <volume id>
 
   Please see the individual subcommand help for detailed usage information.
 `

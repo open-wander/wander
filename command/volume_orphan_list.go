@@ -17,7 +17,7 @@ type VolumeOrphanListCommand struct {
 
 func (c *VolumeOrphanListCommand) Help() string {
 	helpText := `
-Usage: nomad volume orphan list [options]
+Usage: wander volume orphan list [options]
 
   List the dynamic host volumes that nodes advertise and the servers hold no
   record of. The namespace is that of the client; use -namespace='*' for every

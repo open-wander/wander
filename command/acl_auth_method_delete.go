@@ -22,7 +22,7 @@ type ACLAuthMethodDeleteCommand struct {
 // Help satisfies the cli.Command Help function.
 func (a *ACLAuthMethodDeleteCommand) Help() string {
 	helpText := `
-Usage: nomad acl auth-method delete <acl_method_name>
+Usage: wander acl auth-method delete <acl_method_name>
 
   Delete is used to delete an existing ACL auth method. Use requires a
   management token.

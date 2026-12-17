@@ -17,7 +17,7 @@ type ACLPolicyListCommand struct {
 
 func (c *ACLPolicyListCommand) Help() string {
 	helpText := `
-Usage: nomad acl policy list
+Usage: wander acl policy list
 
   List is used to list available ACL policies.
 

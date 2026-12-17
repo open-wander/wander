@@ -16,18 +16,18 @@ type TLSCACommand struct {
 
 func (c *TLSCACommand) Help() string {
 	helpText := `
-Usage: nomad tls ca <subcommand> [options]
+Usage: wander tls ca <subcommand> [options]
 
   This command groups subcommands for interacting with certificate authorities.
   For examples, see the documentation.
 
   Create a certificate authority.
 
-      $ nomad tls ca create
+      $ wander tls ca create
 
   Show information about a certificate authority.
 
-      $ nomad tls ca info
+      $ wander tls ca info
 `
 	return strings.TrimSpace(helpText)
 }

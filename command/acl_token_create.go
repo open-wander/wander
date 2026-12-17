@@ -23,7 +23,7 @@ type ACLTokenCreateCommand struct {
 
 func (c *ACLTokenCreateCommand) Help() string {
 	helpText := `
-Usage: nomad acl token create [options]
+Usage: wander acl token create [options]
 
   Create is used to issue new ACL tokens. Requires a management token.
 

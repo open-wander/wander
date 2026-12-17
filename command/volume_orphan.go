@@ -25,18 +25,18 @@ func (c *VolumeOrphanCommand) Synopsis() string {
 
 func (c *VolumeOrphanCommand) Help() string {
 	helpText := `
-Usage: nomad volume orphan <subcommand> [options] [args]
+Usage: wander volume orphan <subcommand> [options] [args]
 
   This command groups subcommands for interacting with orphaned dynamic host
   volumes: volumes that a node advertises and the servers hold no record of.
 
   Display a list of orphaned volumes:
 
-      $ nomad volume orphan list
+      $ wander volume orphan list
 
   Remove an orphaned volume from its node:
 
-      $ nomad volume orphan delete -mode=<delete|forget> <node id> <volume id>
+      $ wander volume orphan delete -mode=<delete|forget> <node id> <volume id>
 
   Please see the individual subcommand help for detailed usage information.
 `

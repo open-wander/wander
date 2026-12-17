@@ -137,7 +137,7 @@ func (c *JobInitCommand) Run(args []string) int {
 			c.Ui.Error("No variables in nomad/job-templates")
 			return 1
 		} else {
-			c.Ui.Output("Use nomad job init -template=<template> with any of the following:")
+			c.Ui.Output("Use wander job init -template=<template> with any of the following:")
 			for _, v := range vars {
 				c.Ui.Output(fmt.Sprintf("  %s", strings.TrimPrefix(v.Path, "nomad/job-templates/")))
 			}

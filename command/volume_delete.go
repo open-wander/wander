@@ -24,7 +24,7 @@ type VolumeDeleteCommand struct {
 
 func (c *VolumeDeleteCommand) Help() string {
 	helpText := `
-Usage: nomad volume delete [options] <vol id>
+Usage: wander volume delete [options] <vol id>
 
   Delete a volume from an external storage provider. The volume must still be
   registered with Wander in order to be deleted. Deleting will fail if the

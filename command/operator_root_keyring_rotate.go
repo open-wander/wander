@@ -19,7 +19,7 @@ type OperatorRootKeyringRotateCommand struct {
 
 func (c *OperatorRootKeyringRotateCommand) Help() string {
 	helpText := `
-Usage: nomad operator root keyring rotate [options]
+Usage: wander operator root keyring rotate [options]
 
   Generate a new encryption key for all future variables.
 

@@ -17,7 +17,7 @@ type OperatorRaftInfoCommand struct {
 
 func (c *OperatorRaftInfoCommand) Help() string {
 	helpText := `
-Usage: nomad operator raft info <path to nomad data dir>
+Usage: wander operator raft info <path to nomad data dir>
 
   Displays summary information about the raft logs in the data directory.
 

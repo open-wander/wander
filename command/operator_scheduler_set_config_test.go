@@ -77,7 +77,7 @@ func TestOperatorSchedulerSetConfig_Run(t *testing.T) {
 	// Make a Freudian slip with one of the flags to ensure the usage is
 	// returned.
 	require.EqualValues(t, 1, c.Run([]string{"-address=" + addr, "-pause-evil-broker=true"}))
-	require.Contains(t, ui.OutputWriter.String(), "Usage: nomad operator scheduler set-config")
+	require.Contains(t, ui.OutputWriter.String(), "Usage: wander operator scheduler set-config")
 	ui.ErrorWriter.Reset()
 	ui.OutputWriter.Reset()
 

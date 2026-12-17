@@ -20,7 +20,7 @@ type QuotaStatusCommand struct {
 
 func (c *QuotaStatusCommand) Help() string {
 	helpText := `
-Usage: nomad quota status [options] <quota>
+Usage: wander quota status [options] <quota>
 
   Status is used to view the status of a particular quota specification.
 

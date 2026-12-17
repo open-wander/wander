@@ -1499,7 +1499,7 @@ func (s *Server) setupRaft() error {
 // Provide best-effort check if the file cannot be read.
 func (s *Server) checkRaftVersionFile(path string) error {
 	raftVersion := s.config.RaftConfig.ProtocolVersion
-	baseWarning := "use the 'nomad operator raft list-peers' command to make sure the Raft protocol versions are consistent"
+	baseWarning := "use the 'wander operator raft list-peers' command to make sure the Raft protocol versions are consistent"
 
 	_, err := os.Stat(path)
 	if err != nil {

@@ -80,7 +80,7 @@ const (
 
 func (c *OperatorDebugCommand) Help() string {
 	helpText := `
-Usage: nomad operator debug [options]
+Usage: wander operator debug [options]
 
   Build an archive containing Wander cluster configuration and state, and Consul
   and Vault status. Include logs and pprof profiles for selected servers and
