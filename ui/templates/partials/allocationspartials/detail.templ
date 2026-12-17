@@ -31,6 +31,9 @@ type AllocationDetail struct {
 	JobURL           string
 	NodeURL          string
 	StatsURL         string
+	// UsageHistory holds the samples this agent has seen while the allocation
+	// was being viewed, oldest first.
+	UsageHistory []UsagePoint
 }
 
 // TaskStatus represents the status of a task within an allocation

@@ -46,12 +46,15 @@ type AllocationSummary struct {
 // AllocationsHandler handles requests for the allocations list page.
 type AllocationsHandler struct {
 	handler *Handler
+	// usage remembers live samples so the allocation page can chart them.
+	usage *usageHistory
 }
 
 // NewAllocationsHandler creates a new allocations handler.
 func NewAllocationsHandler(h *Handler) *AllocationsHandler {
 	return &AllocationsHandler{
 		handler: h,
+		usage:   newUsageHistory(),
 	}
 }
 
@@ -784,6 +787,11 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 	// Fetch allocation from the API
 	alloc, _, err := client.Allocations().Info(allocID, queryOpts)
 	if err != nil {
+		if apiResponseHasStatus(err, http.StatusNotFound) {
+			// The allocation has been garbage-collected (or never existed),
+			// so any remembered usage for it is no longer reachable.
+			h.usage.Drop(usageHistoryKey(queryOpts.Region, allocID))
+		}
 		return allocationspartials.AllocationDetail{}, err
 	}
 	if alloc.Namespace != "" {
@@ -965,6 +973,10 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 	}
 	if loadStats {
 		h.enrichAllocationStats(client, alloc, queryOpts, &detail)
+		// Read only after the token-scoped Info call above has succeeded: the
+		// buffer is shared by every user of this agent, so the requester's
+		// own access to the allocation is the gate.
+		detail.UsageHistory = h.usage.Samples(usageHistoryKey(queryOpts.Region, alloc.ID))
 	}
 	return detail, nil
 }
@@ -990,6 +1002,14 @@ func (h *AllocationsHandler) enrichAllocationStats(client *api.Client, alloc *ap
 		return
 	}
 	detail.Stats = projectLiveAllocationStats(stats.ResourceUsage, stats.Timestamp)
+	if detail.Stats != nil {
+		memory := detail.Stats.MemoryUsage
+		if memory == 0 {
+			// Some drivers report only RSS.
+			memory = detail.Stats.MemoryRSS
+		}
+		h.usage.Record(usageHistoryKey(queryOpts.Region, alloc.ID), detail.Stats.CPUPercent, memory)
+	}
 	taskIndexes := make(map[string]int, len(detail.Tasks))
 	for index := range detail.Tasks {
 		taskIndexes[detail.Tasks[index].Name] = index
