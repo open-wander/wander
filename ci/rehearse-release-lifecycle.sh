@@ -119,11 +119,26 @@ command_exit_code() {
   echo "${status}"
 }
 
+# Commands Nomad 1.6.5 has and Wander removed on purpose. They only answered
+# "Enterprise only", so leaving them out breaks no working script. The name is
+# kept here because the check compares against the Nomad 1.6.5 command list.
+removed_commands=(sentinel)
+
 compare_cli_surface() {
   local baseline_prefix="${rehearsal_dir}/baseline-cli"
   local wander_prefix="${rehearsal_dir}/wander-cli"
   capture_cli_surface "${nomad_binary}" "${baseline_prefix}"
   capture_cli_surface "${wander_binary}" "${wander_prefix}"
+
+  local removed
+  for removed in "${removed_commands[@]}"; do
+    grep -qx "${removed}" "${baseline_prefix}-commands" || {
+      echo "Removed command ${removed} is not in the Nomad 1.6.5 command list" >&2
+      return 1
+    }
+    grep -vx "${removed}" "${baseline_prefix}-commands" >"${baseline_prefix}-commands.tmp"
+    mv "${baseline_prefix}-commands.tmp" "${baseline_prefix}-commands"
+  done
 
   diff -u "${baseline_prefix}-commands" "${wander_prefix}-commands"
   local subcommand
