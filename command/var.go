@@ -29,7 +29,7 @@ type VarCommand struct {
 
 func (f *VarCommand) Help() string {
 	helpText := `
-Usage: nomad var <subcommand> [options] [args]
+Usage: wander var <subcommand> [options] [args]
 
   This command groups subcommands for interacting with variables. Variables
   allow operators to provide credentials and otherwise sensitive material to
@@ -42,23 +42,23 @@ Usage: nomad var <subcommand> [options] [args]
 
   Create a variable specification file:
 
-      $ nomad var init
+      $ wander var init
 
   Upsert a variable:
 
-      $ nomad var put <path>
+      $ wander var put <path>
 
   Examine a variable:
 
-      $ nomad var get <path>
+      $ wander var get <path>
 
   List existing variables:
 
-      $ nomad var list <prefix>
+      $ wander var list <prefix>
 
   Purge a variable:
 
-      $ nomad var purge <path>
+      $ wander var purge <path>
 
   Please see the individual subcommand help for detailed usage information.
 `

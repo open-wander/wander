@@ -15,13 +15,13 @@ type SystemReconcileCommand struct {
 
 func (s *SystemReconcileCommand) Help() string {
 	helpText := `
-Usage: nomad system reconcile <subcommand> [options]
+Usage: wander system reconcile <subcommand> [options]
 
   This command groups subcommands for interacting with the system reconcile API.
 
   Reconcile the summaries of all registered jobs:
 
-      $ nomad system reconcile summaries
+      $ wander system reconcile summaries
 
   Please see the individual subcommand help for detailed usage information.
 `

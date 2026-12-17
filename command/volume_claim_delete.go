@@ -21,7 +21,7 @@ type VolumeClaimDeleteCommand struct {
 
 func (c *VolumeClaimDeleteCommand) Help() string {
 	helpText := `
-Usage: nomad volume claim delete [options] <claim id>
+Usage: wander volume claim delete [options] <claim id>
 
   Delete a claim that binds a task group to a dynamic host volume. The
   argument is a claim ID or ID prefix. A prefix that matches several claims

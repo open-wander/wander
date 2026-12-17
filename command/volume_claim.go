@@ -25,18 +25,18 @@ func (c *VolumeClaimCommand) Synopsis() string {
 
 func (c *VolumeClaimCommand) Help() string {
 	helpText := `
-Usage: nomad volume claim <subcommand> [options] [args]
+Usage: wander volume claim <subcommand> [options] [args]
 
   This command groups subcommands for interacting with the claims that bind a
   task group to a dynamic host volume.
 
   Display a list of claims:
 
-      $ nomad volume claim list
+      $ wander volume claim list
 
   Delete a claim:
 
-      $ nomad volume claim delete <claim id>
+      $ wander volume claim delete <claim id>
 
   Please see the individual subcommand help for detailed usage information.
 `

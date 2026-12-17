@@ -19,8 +19,8 @@ type AllocChecksCommand struct {
 
 func (c *AllocChecksCommand) Help() string {
 	helpText := `
-Usage: nomad alloc checks [options] <allocation>
-Alias: nomad checks
+Usage: wander alloc checks [options] <allocation>
+Alias: wander checks
 
   Outputs the latest health check status information for services in the allocation
   using the Wander service discovery provider.

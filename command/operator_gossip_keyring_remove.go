@@ -19,7 +19,7 @@ type OperatorGossipKeyringRemoveCommand struct {
 
 func (c *OperatorGossipKeyringRemoveCommand) Help() string {
 	helpText := `
-Usage: nomad operator gossip keyring remove [options] <key>
+Usage: wander operator gossip keyring remove [options] <key>
 
   Remove the given key from the cluster. This operation may only be performed
   on keys which are not currently the primary key.

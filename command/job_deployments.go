@@ -18,7 +18,7 @@ type JobDeploymentsCommand struct {
 
 func (c *JobDeploymentsCommand) Help() string {
 	helpText := `
-Usage: nomad job deployments [options] <job>
+Usage: wander job deployments [options] <job>
 
   Deployments is used to display the deployments for a particular job.
 

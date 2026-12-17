@@ -63,7 +63,7 @@ func (c *OperatorAutopilotGetCommand) Synopsis() string {
 
 func (c *OperatorAutopilotGetCommand) Help() string {
 	helpText := `
-Usage: nomad operator autopilot get-config [options]
+Usage: wander operator autopilot get-config [options]
 
   Displays the current Autopilot configuration.
 

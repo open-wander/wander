@@ -26,7 +26,7 @@ func (c *NodePoolDeleteCommand) Synopsis() string {
 
 func (c *NodePoolDeleteCommand) Help() string {
 	helpText := `
-Usage: nomad node pool delete [options] <node-pool>
+Usage: wander node pool delete [options] <node-pool>
 
   Delete is used to remove a node pool.
 

@@ -227,7 +227,7 @@ func TestVolumeHostCommands_AreRegisteredWithHelp(t *testing.T) {
 		cmd, err := factory()
 		must.NoError(t, err)
 		must.NotEq(t, "", cmd.Synopsis())
-		must.StrContains(t, cmd.Help(), "Usage: nomad volume "+name[len("volume "):])
+		must.StrContains(t, cmd.Help(), "Usage: wander volume "+name[len("volume "):])
 	}
 
 	for name, parent := range map[string]cli.Command{

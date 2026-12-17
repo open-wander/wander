@@ -15,25 +15,25 @@ type JobCommand struct {
 
 func (f *JobCommand) Help() string {
 	helpText := `
-Usage: nomad job <subcommand> [options] [args]
+Usage: wander job <subcommand> [options] [args]
 
   This command groups subcommands for interacting with jobs.
 
   Run a new job or update an existing job:
 
-      $ nomad job run <path>
+      $ wander job run <path>
 
   Plan the run of a job to determine what changes would occur:
 
-      $ nomad job plan <path>
+      $ wander job plan <path>
 
   Stop a running job:
 
-      $ nomad job stop <name>
+      $ wander job stop <name>
 
   Examine the status of a running job:
 
-      $ nomad job status <name>
+      $ wander job status <name>
 
   Please see the individual subcommand help for detailed usage information.
 `

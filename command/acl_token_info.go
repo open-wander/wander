@@ -16,7 +16,7 @@ type ACLTokenInfoCommand struct {
 
 func (c *ACLTokenInfoCommand) Help() string {
 	helpText := `
-Usage: nomad acl token info <token_accessor_id>
+Usage: wander acl token info <token_accessor_id>
 
   Info is used to fetch information on an existing ACL tokens. Requires a management token.
 

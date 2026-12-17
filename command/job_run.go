@@ -28,8 +28,8 @@ type JobRunCommand struct {
 
 func (c *JobRunCommand) Help() string {
 	helpText := `
-Usage: nomad job run [options] <path>
-Alias: nomad run
+Usage: wander job run [options] <path>
+Alias: wander run
 
   Starts running a new job or updates an existing job using
   the specification located at <path>. This is the main command
@@ -93,7 +93,7 @@ Run Options:
 
   -json
     Parses the job file as JSON. If the outer object has a Job field, such as
-    from "nomad job inspect" or "nomad run -output", the value of the field is
+    from "wander job inspect" or "wander run -output", the value of the field is
     used as the job.
 
   -hcl1

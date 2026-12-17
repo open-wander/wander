@@ -28,7 +28,7 @@ func (c *NodePoolCommand) Synopsis() string {
 
 func (c *NodePoolCommand) Help() string {
 	helpText := `
-Usage: nomad node pool <subcommand> [options] [args]
+Usage: wander node pool <subcommand> [options] [args]
 
   This command groups subcommands for interacting with node pools. Node pools
   are used to partition and control access to a group of nodes. This command
@@ -36,19 +36,19 @@ Usage: nomad node pool <subcommand> [options] [args]
 
   Create or update a node pool:
 
-    $ nomad node pool apply <path>
+    $ wander node pool apply <path>
 
   List all node pools:
 
-    $ nomad node pool list
+    $ wander node pool list
 
   Fetch information on an existing node pool:
 
-    $ nomad node info <name>
+    $ wander node info <name>
 
   Delete a node pool:
 
-    $ nomad node pool delete <name>
+    $ wander node pool delete <name>
 
   Please refer to individual subcommand help for detailed usage information.
 `

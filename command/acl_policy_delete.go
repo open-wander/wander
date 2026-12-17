@@ -16,7 +16,7 @@ type ACLPolicyDeleteCommand struct {
 
 func (c *ACLPolicyDeleteCommand) Help() string {
 	helpText := `
-Usage: nomad acl policy delete <name>
+Usage: wander acl policy delete <name>
 
   Delete is used to delete an existing ACL policy.
 

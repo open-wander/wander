@@ -20,7 +20,7 @@ type OperatorClientStateCommand struct {
 
 func (c *OperatorClientStateCommand) Help() string {
 	helpText := `
-Usage: nomad operator client-state <path_to_nomad_dir>
+Usage: wander operator client-state <path_to_nomad_dir>
 
   Emits a representation of the stored client state in JSON format.
 `

@@ -18,7 +18,7 @@ type VolumeClaimListCommand struct {
 
 func (c *VolumeClaimListCommand) Help() string {
 	helpText := `
-Usage: nomad volume claim list [options] [claim id]
+Usage: wander volume claim list [options] [claim id]
 
   List the claims that bind task groups to dynamic host volumes. The optional
   argument is a claim ID or ID prefix. When it matches one claim, the claim is

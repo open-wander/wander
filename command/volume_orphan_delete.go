@@ -26,7 +26,7 @@ type VolumeOrphanDeleteCommand struct {
 
 func (c *VolumeOrphanDeleteCommand) Help() string {
 	helpText := `
-Usage: nomad volume orphan delete [options] -mode=<delete|forget> <node id> <volume id>
+Usage: wander volume orphan delete [options] -mode=<delete|forget> <node id> <volume id>
 
   Remove an orphaned dynamic host volume from its node. Both IDs are full IDs:
   orphans have no prefix lookup. The mode is required and has no default.

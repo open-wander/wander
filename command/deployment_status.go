@@ -47,7 +47,7 @@ func deploymentSpinnerFrame(elapsed time.Duration) string {
 
 func (c *DeploymentStatusCommand) Help() string {
 	helpText := `
-Usage: nomad deployment status [options] <deployment id>
+Usage: wander deployment status [options] <deployment id>
 
   Status is used to display the status of a deployment. The status will display
   the number of desired changes as well as the currently applied changes.

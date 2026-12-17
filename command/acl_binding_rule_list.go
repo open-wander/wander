@@ -26,7 +26,7 @@ type ACLBindingRuleListCommand struct {
 // Help satisfies the cli.Command Help function.
 func (a *ACLBindingRuleListCommand) Help() string {
 	helpText := `
-Usage: nomad acl binding-rule list [options]
+Usage: wander acl binding-rule list [options]
 
   List is used to list existing ACL binding rules. Requires a management token.
 

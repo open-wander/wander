@@ -15,7 +15,7 @@ type EvalCommand struct {
 
 func (f *EvalCommand) Help() string {
 	helpText := `
-Usage: nomad eval <subcommand> [options] [args]
+Usage: wander eval <subcommand> [options] [args]
 
   This command groups subcommands for interacting with evaluations. Evaluations
   are used to trigger a scheduling event. As such, evaluations are an internal
@@ -24,15 +24,15 @@ Usage: nomad eval <subcommand> [options] [args]
 
   List evaluations:
 
-      $ nomad eval list
+      $ wander eval list
 
   Examine an evaluations status:
 
-      $ nomad eval status <eval-id>
+      $ wander eval status <eval-id>
 
   Delete evaluations:
 
-      $ nomad eval delete <eval-id>
+      $ wander eval delete <eval-id>
 
   Please see the individual subcommand help for detailed usage information.
 `

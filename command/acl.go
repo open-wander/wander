@@ -15,7 +15,7 @@ type ACLCommand struct {
 
 func (f *ACLCommand) Help() string {
 	helpText := `
-Usage: nomad acl <subcommand> [options] [args]
+Usage: wander acl <subcommand> [options] [args]
 
   This command groups subcommands for interacting with ACL policies and tokens.
   Users can bootstrap Wander's ACL system, create policies that restrict access,
@@ -23,7 +23,7 @@ Usage: nomad acl <subcommand> [options] [args]
 
   Bootstrap ACLs:
 
-      $ nomad acl bootstrap
+      $ wander acl bootstrap
 
   Please see the individual subcommand help for detailed usage information.
 `
