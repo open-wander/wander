@@ -10,7 +10,7 @@ must follow the clean-room and private-data rules in the linked PRD and
 
 ## Phase 3: Scheduling and claims — 7 tasks completed 2026-11-22 (see [TASKS-archive.md](TASKS-archive.md))
 
-## Phase 3 follow-up: Owner decisions of 2026-11-22 — 3 tasks completed 2026-11-22 (see [TASKS-archive.md](TASKS-archive.md))
+## Phase 8: Phase 3 follow-up: Owner decisions of 2026-11-22 — 3 tasks completed 2026-11-22 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 4: Server lifecycle and public APIs — 18 tasks completed 2026-11-28 (see [TASKS-archive.md](TASKS-archive.md))
 
@@ -18,13 +18,13 @@ must follow the clean-room and private-data rules in the linked PRD and
 
 ## Phase 6: Hardening and release — 4 tasks completed 2026-12-01 (see [TASKS-archive.md](TASKS-archive.md))
 
-## Follow-up: block-device host volumes
+## Phase 10: Follow-up: block-device host volumes
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
 | B.1 | Write a PRD for block-device dynamic host volumes | [prd-block-device-host-volumes.md](backlog/prd-block-device-host-volumes.md) | DONE (2026-12-03) | PRD merged in #138. Owner decision 2026-11-29: Wander keeps rejecting `block-device` at job validation for now (DHV-B-174); block-device support is a roadmap item. Scope: plugins that create and attach block devices, raw device mounts in the drivers, scheduler support for the attachment mode. Whether it lands before or after 1.0 is open question 8 of the 1.0 PRD |
 
-## Follow-up: found during the release gate
+## Phase 11: Follow-up: found during the release gate
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
@@ -32,13 +32,13 @@ must follow the clean-room and private-data rules in the linked PRD and
 | R.2 | Refuse malformed node IDs in orphan lookups | — | DONE (2026-12-02) | Fixed in #137: a non-UUID node ID is treated as an unknown node. `orphanNode` checks only the length of a node ID, so a 36-character non-hex ID still reaches the UUID index (same class as the #130 fix) |
 | R.3 | Decide whether Job.Plan and Job.Validate should check volume mount ACLs | — | DONE (2026-12-02) | Owner decision: check in both. #139 applies the Register check to Plan and Validate (breaking change in the changelog). Inherited from 1.6.5: only Job.Register checks mount-readonly and mount-readwrite (recorded in the contract, #129) |
 
-## Follow-up: UI write protection
+## Phase 12: Follow-up: UI write protection
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
 | U.1 | Protect the existing UI write forms against cross-site requests | — | DONE (2026-12-02) | Fixed in #140: every UI write route refuses cross-site requests through `CrossSiteWriteMiddleware`. Found in the 5.4 review (2026-11-28). The UI has no CSRF token. The variables, jobs and ACL forms rely on the SameSite=Strict token cookie, which protects nothing when ACLs are disabled and no token is needed. Apply the host volume rule (refuse Sec-Fetch-Site cross-site; accept htmx, same-origin or an Origin naming this host) to every POST, PUT and DELETE route, with tests through the router |
 
-## Follow-up: gosec cleanup (after dynamic host volumes)
+## Phase 13: Follow-up: gosec cleanup (after dynamic host volumes)
 
 Owner decision 2026-11-28: CI fails on gosec findings on changed lines (`ci/check_gosec_changed.py` in the security job); the existing findings are cleaned up as a separate job once dynamic host volumes are done. Counts are from main at 2768122d01 over tracked Go files, attributed with `git blame` against the `v1.6.5` tag.
 
@@ -47,7 +47,7 @@ Owner decision 2026-11-28: CI fails on gosec findings on changed lines (`ci/chec
 | G.1 | Resolve gosec findings on Wander-written lines | — | DONE (2026-12-02) | Fixed in #141. 42 findings (2 HIGH, 10 MEDIUM, 30 LOW). Dynamic host volume lines first (client/hostvolume/builtin.go G301 and G104, client/hostvolume/plugin.go G204, nomad/fsm.go G104 x4), before the release that ships dynamic host volumes. Fix real issues; mark a confirmed false positive with `#nosec <rule> -- <reason>` |
 | G.2 | Triage gosec findings in inherited Nomad 1.6.5 code | — | DONE (2026-12-03) | Owner decision: everything, then gate the whole repository. Findings resolved or suppressed with a reason in #143 to #146; the whole-repository gate `ci/gosec.sh` replaced the changed-lines gate in #154. 838 findings (171 HIGH, 189 MEDIUM, 478 LOW). HIGH and MEDIUM first; most G115, G304 and G101 hits are expected false positives. Then gate the whole repository instead of changed lines only |
 
-## Follow-up: security fixes
+## Phase 14: Follow-up: security fixes
 
 Owner decision 2026-12-02: private repository security advisories, published after the patched release is out.
 
@@ -59,7 +59,7 @@ Owner decision 2026-12-02: private repository security advisories, published aft
 | S.4 | Refuse a token with a non-string key ID header instead of stopping the server | — | DONE (2026-12-03) | Found in the #153 review, inherited from 1.6.5. Fixed in #156, backported in #157, released in 0.1.4, GHSA-4gq7-wp5h-hv75 |
 | D.1 | Update moby/moby/v2 and docker/cli past their reported vulnerabilities | — | DONE (2026-12-03) | #152, on main for 0.2.0. Not reachable from Wander code, so not in 0.1.3 |
 
-## Follow-up: dynamic host volume verification — 20 tasks completed 2026-12-03 (see [TASKS-archive.md](TASKS-archive.md))
+## Phase 9: Follow-up: dynamic host volume verification — 20 tasks completed 2026-12-03 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 7: Job `ui` block (0.2.2)
 
