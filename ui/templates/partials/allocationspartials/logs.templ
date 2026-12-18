@@ -337,5 +337,8 @@ func logViewerData(props LogsTabProps) string {
 		logType = "stdout"
 	}
 
-	return fmt.Sprintf(`logViewer('%s', '%s', '%s')`, props.AllocID, selectedTask, logType)
+	// The arguments come from the request path and query, so they are encoded
+	// as JavaScript string literals: HTML escaping of the attribute alone
+	// would let a quote end the string once the browser decodes it.
+	return fmt.Sprintf(`logViewer(%s, %s, %s)`, jsString(props.AllocID), jsString(selectedTask), jsString(logType))
 }

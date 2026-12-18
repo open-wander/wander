@@ -160,12 +160,7 @@ func serveCSIRequest(t *testing.T, handler *CSIHandler, path string, htmx bool, 
 	if htmx {
 		request.Header.Set(HXRequest, "true")
 	}
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
-	if response.Code != wantStatus {
-		t.Fatalf("status = %d, want %d; body: %s", response.Code, wantStatus, response.Body.String())
-	}
-	return response.Body.String()
+	return serveRequest(t, handler, request, wantStatus)
 }
 
 func assertContainsAll(t *testing.T, body string, values ...string) {

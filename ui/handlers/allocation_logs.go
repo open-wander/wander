@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,6 +52,7 @@ type allocationLogPosition struct {
 // ServeHTTP handles log-related requests.
 // Routes:
 // - GET /ui/allocations/{id}/logs - Returns logs tab partial
+// - GET /ui/allocations/{id}/{task}/logs - Returns logs tab with that task selected
 // - GET /ui/allocations/{id}/logs/stream - SSE stream for real-time logs
 func (h *AllocationLogsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -58,37 +60,24 @@ func (h *AllocationLogsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	path := r.URL.Path
-
-	// Extract allocation ID from path
-	// Path format: /ui/allocations/{id}/logs or /ui/allocations/{id}/logs/stream
-	if !strings.HasPrefix(path, "/ui/allocations/") {
+	logsPath, ok := parseAllocationLogsPath(r.URL.Path)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-
-	pathParts := strings.Split(strings.TrimPrefix(path, "/ui/allocations/"), "/")
-	if len(pathParts) < 2 {
-		http.NotFound(w, r)
+	if logsPath.stream {
+		h.StreamLogs(w, r, logsPath.allocID)
 		return
 	}
-
-	allocID := pathParts[0]
-
-	// Check if this is a stream request
-	if len(pathParts) >= 3 && pathParts[2] == "stream" {
-		h.StreamLogs(w, r, allocID)
-		return
-	}
-
-	// Return the logs tab partial
-	h.LogsTab(w, r, allocID)
+	h.LogsTab(w, r, logsPath.allocID, logsPath.task)
 }
 
 // LogsTab renders the logs tab.
 // For HTMX requests: returns just the partial (for tab switching)
 // For full page loads: returns the allocation detail page with logs tab active
-func (h *AllocationLogsHandler) LogsTab(w http.ResponseWriter, r *http.Request, allocID string) {
+// A task named in the path wins over the task query parameter and must be
+// one of the allocation's tasks when the task list could be read.
+func (h *AllocationLogsHandler) LogsTab(w http.ResponseWriter, r *http.Request, allocID, pathTask string) {
 	h.handler.logger.Debug("logs tab request", "allocID", allocID, "htmx", IsHTMXFromRequest(r))
 
 	// Get task from query params or use first task
@@ -103,6 +92,16 @@ func (h *AllocationLogsHandler) LogsTab(w http.ResponseWriter, r *http.Request, 
 	// Get allocation details to get task list from Nomad API
 	tasks := h.getTasksForAllocation(r, allocID, token)
 
+	if pathTask != "" {
+		if len(tasks) > 0 && !slices.Contains(tasks, pathTask) {
+			h.handler.RenderNotFound(w, r, NotFoundError{
+				Message:     fmt.Sprintf("Allocation %q has no task %q.", allocID, pathTask),
+				RequestPath: r.URL.Path,
+			})
+			return
+		}
+		task = pathTask
+	}
 	task = selectAllocationTask(task, tasks)
 
 	props := allocationspartials.LogsTabProps{

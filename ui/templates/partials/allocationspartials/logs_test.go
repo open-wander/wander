@@ -24,3 +24,34 @@ func TestLogsTabExposesInheritedNavigationAndWrappingControls(t *testing.T) {
 		t.Fatalf("rendered log lines do not switch wrapping classes: %s", html)
 	}
 }
+
+func TestLogViewerDataQuotesArgumentsAsJavaScriptStrings(t *testing.T) {
+	cases := []struct {
+		name  string
+		props LogsTabProps
+		want  string
+	}{
+		{
+			name:  "plain names",
+			props: LogsTabProps{AllocID: "alloc-1", Tasks: []string{"web"}, LogType: "stderr"},
+			want:  `logViewer("alloc-1", "web", "stderr")`,
+		},
+		{
+			name:  "a quote in a task name stays inside the string",
+			props: LogsTabProps{AllocID: "alloc-1", SelectedTask: `x');alert(1);('`},
+			want:  `logViewer("alloc-1", "x');alert(1);('", "stdout")`,
+		},
+		{
+			name:  "double quotes and markup are escaped",
+			props: LogsTabProps{AllocID: `a"b`, SelectedTask: `<script>`},
+			want:  `logViewer("a\"b", "\u003cscript\u003e", "stdout")`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := logViewerData(tc.props); got != tc.want {
+				t.Fatalf("logViewerData() = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
