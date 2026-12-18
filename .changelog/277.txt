@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: Periodic and parameterized jobs list their child jobs in a Job Launches section, and a child job links to its parent
+```
