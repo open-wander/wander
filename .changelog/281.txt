@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: Task URLs under an allocation are served, the logs URL selects the task named in the path, and each task shows its volume mounts
+```
