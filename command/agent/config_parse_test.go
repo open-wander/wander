@@ -216,6 +216,7 @@ var basicConfig = &Config{
 	SyslogFacility:            "LOCAL1",
 	DisableUpdateCheck:        new(true),
 	DisableAnonymousSignature: true,
+	RejectUnknownJobFields:    true,
 	Consul: &config.ConsulConfig{
 		ServerServiceName:    "nomad",
 		ServerHTTPCheckName:  "nomad-server-http-health-check",

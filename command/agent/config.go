@@ -136,6 +136,12 @@ type Config struct {
 	// for security bulletins
 	DisableAnonymousSignature bool `hcl:"disable_anonymous_signature"`
 
+	// RejectUnknownJobFields makes this agent refuse, with 400, a job register
+	// or plan request whose job carries fields the job schema does not know.
+	// By default such fields are dropped and returned as warnings, so that job
+	// files written for later Nomad releases still register.
+	RejectUnknownJobFields bool `hcl:"reject_unknown_job_fields"`
+
 	// Consul contains the configuration for the Consul Agent and
 	// parameters necessary to register services, their checks, and
 	// discover the current Nomad servers.
@@ -1466,6 +1472,9 @@ func (c *Config) Merge(b *Config) *Config {
 	}
 	if b.DisableAnonymousSignature {
 		result.DisableAnonymousSignature = true
+	}
+	if b.RejectUnknownJobFields {
+		result.RejectUnknownJobFields = true
 	}
 
 	// Apply the telemetry config

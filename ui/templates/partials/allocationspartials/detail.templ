@@ -7,19 +7,19 @@ import (
 
 // AllocationDetail represents detailed information about an allocation
 type AllocationDetail struct {
-	ID               string
-	JobID            string
-	TaskGroup        string
-	NodeID           string
-	NodeName         string
-	Status           string
-	Created          time.Time
-	Modified         time.Time
-	Tasks            []TaskStatus
-	Ports            []AllocationPort
-	Services         []AllocationService
-	ServicesReady    bool
-	ServicesError    string
+	ID            string
+	JobID         string
+	TaskGroup     string
+	NodeID        string
+	NodeName      string
+	Status        string
+	Created       time.Time
+	Modified      time.Time
+	Tasks         []TaskStatus
+	Ports         []AllocationPort
+	Services      []AllocationService
+	ServicesReady bool
+	ServicesError string
 	// ChecksState is one of the CheckState constants; the zero value renders
 	// as CheckStateNone.
 	ChecksState   string
@@ -29,19 +29,22 @@ type AllocationDetail struct {
 	// status rather than guessing one.
 	ConsulCheckedServices []string
 	Stats                 *AllocationStats
-	StatsReady       bool
-	StatsError       string
-	History          AllocationHistory
-	Resources        ResourceUsage
-	Events           []AllocationEvent
-	ActiveTab        string // Which tab to show as active (default: "tasks")
-	ActiveTabContent templ.Component
-	JobURL           string
-	NodeURL          string
-	StatsURL         string
+	StatsReady            bool
+	StatsError            string
+	History               AllocationHistory
+	Resources             ResourceUsage
+	Events                []AllocationEvent
+	ActiveTab             string // Which tab to show as active (default: "tasks")
+	ActiveTabContent      templ.Component
+	JobURL                string
+	NodeURL               string
+	StatsURL              string
 	// UsageHistory holds the samples this agent has seen while the allocation
 	// was being viewed, oldest first.
 	UsageHistory []components.UsagePoint
+	// TaskView names the task a task URL scoped the page to; Tasks then holds
+	// only that task.
+	TaskView string
 }
 
 // TaskStatus represents the status of a task within an allocation
@@ -56,6 +59,15 @@ type TaskStatus struct {
 	Events           []TaskEvent
 	LifecycleHook    string
 	LifecycleSidecar bool
+	// VolumeMounts come from the task in the allocation's job, in job order.
+	VolumeMounts []TaskVolumeMount
+}
+
+// TaskVolumeMount describes where a task mounts one of its group's volumes.
+type TaskVolumeMount struct {
+	Volume      string
+	Destination string
+	ReadOnly    bool
 }
 
 // AllocationPort describes a host port assigned to an allocation.

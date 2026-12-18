@@ -610,6 +610,7 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	actualAllocID := parts[0]
 	tabName := ""
 	subAction := ""
+	taskView := ""
 	legacyFSRoute := false
 	if len(parts) > 1 && parts[1] == "fs" {
 		legacyFSRoute = true
@@ -619,6 +620,10 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		legacyFSRoute = true
 		tabName = "files"
 		setAllocationFSRouteQuery(r, parts[1], parts[3:])
+	} else if len(parts) == 2 && !slices.Contains(allocationDetailTabs, parts[1]) {
+		// Any other single segment is a task URL: the allocation page scoped
+		// to that task.
+		taskView = parts[1]
 	} else if len(parts) > 1 {
 		tabName = parts[1]
 	}
@@ -632,7 +637,7 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if tabName != "" && tabName != "tasks" && tabName != "exec" && tabName != "files" && tabName != "raw" && tabName != "stats" {
+	if tabName != "" && !slices.Contains(allocationDetailTabs, tabName) {
 		h.handler.RenderNotFound(w, r, NotFoundError{
 			Message:     "The allocation tab you requested could not be found.",
 			RequestPath: r.URL.Path,
@@ -710,6 +715,14 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		h.renderAllocationFetchError(w, r, actualAllocID, fetchErr)
 		return
 	}
+	if taskView != "" && !scopeAllocationDetailToTask(&allocDetail, taskView) {
+		h.handler.RenderNotFound(w, r, NotFoundError{
+			Message:     fmt.Sprintf("Allocation %q has no task %q.", actualAllocID, taskView),
+			RequestPath: r.URL.Path,
+			Suggestions: []template.HTML{`Go to <a href="/ui/allocations" class="underline">Allocations</a>`},
+		})
+		return
+	}
 	if tabName != "" && tabName != "tasks" {
 		content, contentErr := h.allocationTabContent(r, actualAllocID, tabName, token, allocDetail)
 		if contentErr != nil {
@@ -741,6 +754,10 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 			components.Breadcrumb{Label: "Allocations", URL: "/ui/allocations"},
 			components.Breadcrumb{Label: shortID, URL: ""},
 		)
+	}
+	if taskView != "" {
+		breadcrumbs[len(breadcrumbs)-1].URL = scopedUIURL("/ui/allocations/"+url.PathEscape(actualAllocID), namespace, GetRegionFromRequest(r))
+		breadcrumbs = append(breadcrumbs, components.Breadcrumb{Label: taskView, URL: ""})
 	}
 
 	layoutProps := h.handler.BaseLayoutProps(r,
@@ -821,7 +838,8 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 		})
 	}
 
-	lifecycles := allocationTaskLifecycles(alloc)
+	taskSpecs := allocationTaskSpecs(alloc)
+	lifecycles := allocationTaskLifecycles(taskSpecs)
 
 	// Convert timestamps
 	created := time.Time{}
@@ -898,6 +916,7 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 			Events:           events,
 			LifecycleHook:    lifecycle.Hook,
 			LifecycleSidecar: lifecycle.Sidecar,
+			VolumeMounts:     allocationTaskVolumeMounts(taskSpecs[taskName]),
 		})
 	}
 
@@ -1148,21 +1167,12 @@ func allocationHistoryLink(resource, id, namespace, region string) allocationspa
 	}
 }
 
-func allocationTaskLifecycles(alloc *api.Allocation) map[string]api.TaskLifecycle {
+func allocationTaskLifecycles(specs map[string]*api.Task) map[string]api.TaskLifecycle {
 	lifecycles := make(map[string]api.TaskLifecycle)
-	if alloc == nil || alloc.Job == nil {
-		return lifecycles
-	}
-	for _, group := range alloc.Job.TaskGroups {
-		if group == nil || group.Name == nil || *group.Name != alloc.TaskGroup {
-			continue
+	for name, task := range specs {
+		if task.Lifecycle != nil && !task.Lifecycle.Empty() {
+			lifecycles[name] = *task.Lifecycle
 		}
-		for _, task := range group.Tasks {
-			if task != nil && task.Lifecycle != nil && !task.Lifecycle.Empty() {
-				lifecycles[task.Name] = *task.Lifecycle
-			}
-		}
-		break
 	}
 	return lifecycles
 }

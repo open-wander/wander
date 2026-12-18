@@ -1,0 +1,3 @@
+```release-note:improvement
+cli: Job files with fields Wander does not know now register with a warning naming each field, instead of failing to parse. JSON jobs submitted to the HTTP API get the same warnings. The agent option `reject_unknown_job_fields` refuses such jobs with 400 instead
+```

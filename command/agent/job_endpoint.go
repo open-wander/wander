@@ -156,7 +156,8 @@ func (s *HTTPServer) jobPlan(resp http.ResponseWriter, req *http.Request,
 	}
 
 	var args api.JobPlanRequest
-	if err := decodeBody(req, &args); err != nil {
+	bodyUnknown, err := decodeJobRequestBody(req, &args)
+	if err != nil {
 		return nil, CodedError(400, err.Error())
 	}
 	if args.Job == nil {
@@ -167,6 +168,10 @@ func (s *HTTPServer) jobPlan(resp http.ResponseWriter, req *http.Request,
 	}
 	if jobName != "" && *args.Job.ID != jobName {
 		return nil, CodedError(400, "Job ID does not match")
+	}
+	unknown, err := s.unknownJobFields(bodyUnknown, args.UnknownFields)
+	if err != nil {
+		return nil, err
 	}
 
 	sJob, writeReq := s.apiJobAndRequestToStructs(args.Job, req, args.WriteRequest)
@@ -181,6 +186,7 @@ func (s *HTTPServer) jobPlan(resp http.ResponseWriter, req *http.Request,
 	if err := s.agent.RPC("Job.Plan", &planReq, &out); err != nil {
 		return nil, err
 	}
+	out.Warnings = mergeUnknownFieldWarnings(unknown, out.Warnings)
 	setIndex(resp, out.Index)
 	return out, nil
 }
@@ -414,7 +420,8 @@ func (s *HTTPServer) jobQuery(resp http.ResponseWriter, req *http.Request, jobID
 
 func (s *HTTPServer) jobUpdate(resp http.ResponseWriter, req *http.Request, jobID string) (any, error) {
 	var args api.JobRegisterRequest
-	if err := decodeBody(req, &args); err != nil {
+	bodyUnknown, err := decodeJobRequestBody(req, &args)
+	if err != nil {
 		return nil, CodedError(400, err.Error())
 	}
 	if args.Job == nil {
@@ -426,6 +433,10 @@ func (s *HTTPServer) jobUpdate(resp http.ResponseWriter, req *http.Request, jobI
 	}
 	if jobID != "" && *args.Job.ID != jobID {
 		return nil, CodedError(400, "Job ID does not match name")
+	}
+	unknown, err := s.unknownJobFields(bodyUnknown, args.UnknownFields)
+	if err != nil {
+		return nil, err
 	}
 
 	// GH-8481. Jobs of type system can only have a count of 1 and therefore do
@@ -468,6 +479,7 @@ func (s *HTTPServer) jobUpdate(resp http.ResponseWriter, req *http.Request, jobI
 	if err := s.agent.RPC("Job.Register", &regReq, &out); err != nil {
 		return nil, err
 	}
+	out.Warnings = mergeUnknownFieldWarnings(unknown, out.Warnings)
 	setIndex(resp, out.Index)
 	return out, nil
 }

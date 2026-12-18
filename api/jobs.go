@@ -128,6 +128,13 @@ type RegisterOptions struct {
 	PreserveCounts bool
 	EvalPriority   int
 	Submission     *JobSubmission
+
+	// UnknownFields lists the fields of the job file that the job schema
+	// does not know, one warning each, as the job file parser reports them.
+	// The job no longer carries them once parsed, so the agent learns of them
+	// only from here; it returns them as warnings, or refuses the job when it
+	// is configured to.
+	UnknownFields []string
 }
 
 // Register is used to register a new job. It returns the ID
@@ -156,6 +163,7 @@ func (j *Jobs) RegisterOpts(job *Job, opts *RegisterOptions, q *WriteOptions) (*
 		req.PreserveCounts = opts.PreserveCounts
 		req.EvalPriority = opts.EvalPriority
 		req.Submission = opts.Submission
+		req.UnknownFields = opts.UnknownFields
 	}
 
 	var resp JobRegisterResponse
@@ -440,6 +448,13 @@ func (j *Jobs) PeriodicForce(jobID string, q *WriteOptions) (string, *WriteMeta,
 type PlanOptions struct {
 	Diff           bool
 	PolicyOverride bool
+
+	// UnknownFields lists the fields of the job file that the job schema
+	// does not know, one warning each, as the job file parser reports them.
+	// The job no longer carries them once parsed, so the agent learns of them
+	// only from here; it returns them as warnings, or refuses the job when it
+	// is configured to.
+	UnknownFields []string
 }
 
 func (j *Jobs) Plan(job *Job, diff bool, q *WriteOptions) (*JobPlanResponse, *WriteMeta, error) {
@@ -462,6 +477,7 @@ func (j *Jobs) PlanOpts(job *Job, opts *PlanOptions, q *WriteOptions) (*JobPlanR
 	if opts != nil {
 		req.Diff = opts.Diff
 		req.PolicyOverride = opts.PolicyOverride
+		req.UnknownFields = opts.UnknownFields
 	}
 
 	var resp JobPlanResponse
@@ -1376,6 +1392,13 @@ type JobRegisterRequest struct {
 	// change the job priority which also impacts preemption.
 	EvalPriority int `json:",omitempty"`
 
+	// UnknownFields lists the fields of the job file that the job schema
+	// does not know, one warning each, as the job file parser reports them.
+	// The job no longer carries them once parsed, so the agent learns of them
+	// only from here; it returns them as warnings, or refuses the job when it
+	// is configured to.
+	UnknownFields []string `json:",omitempty"`
+
 	WriteRequest
 }
 
@@ -1404,6 +1427,14 @@ type JobPlanRequest struct {
 	Job            *Job
 	Diff           bool
 	PolicyOverride bool
+
+	// UnknownFields lists the fields of the job file that the job schema
+	// does not know, one warning each, as the job file parser reports them.
+	// The job no longer carries them once parsed, so the agent learns of them
+	// only from here; it returns them as warnings, or refuses the job when it
+	// is configured to.
+	UnknownFields []string `json:",omitempty"`
+
 	WriteRequest
 }
 

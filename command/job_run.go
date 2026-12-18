@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/api"
+	"github.com/open-wander/wander/helper"
 	"github.com/posener/complete"
 )
 
@@ -245,7 +246,7 @@ func (c *JobRunCommand) Run(args []string) int {
 	}
 
 	// Get Job struct from Jobfile
-	sub, job, err := c.JobGetter.Get(args[0])
+	sub, job, unknown, err := c.JobGetter.GetWithUnknownFields(args[0])
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error getting job struct: %s", err))
 		return 1
@@ -314,6 +315,10 @@ func (c *JobRunCommand) Run(args []string) int {
 		}
 
 		c.Ui.Output(string(buf))
+		// The JSON no longer has the unknown fields, so say what was left out.
+		if len(unknown) > 0 {
+			c.Ui.Warn(c.FormatWarnings("Job", helper.MergeWarnings(unknown...)))
+		}
 		return 0
 	}
 
@@ -330,6 +335,7 @@ func (c *JobRunCommand) Run(args []string) int {
 		PreserveCounts: preserveCounts,
 		EvalPriority:   evalPriority,
 		Submission:     sub,
+		UnknownFields:  unknown,
 	}
 	if enforce {
 		opts.EnforceIndex = true
@@ -354,10 +360,9 @@ func (c *JobRunCommand) Run(args []string) int {
 		return 1
 	}
 
-	// Print any warnings if there are any
+	// Warnings go to stderr so that they do not mix with output scripts read.
 	if resp.Warnings != "" {
-		c.Ui.Output(
-			c.Colorize().Color(fmt.Sprintf("[bold][yellow]Job Warnings:\n%s[reset]\n", resp.Warnings)))
+		c.Ui.Warn(c.FormatWarnings("Job", resp.Warnings))
 	}
 
 	evalID := resp.EvalID
