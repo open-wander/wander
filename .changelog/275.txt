@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: Nomad 1.6.5 UI links to `/ui/csi`, `/ui/jobs/{id}@{namespace}/{group}`, `/ui/jobs/{id}@{namespace}/dispatch`, `/ui/variables/var/*` and `/ui/variables/path/*` redirect to the matching Wander pages.
+```

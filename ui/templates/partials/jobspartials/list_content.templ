@@ -214,17 +214,21 @@ templ jobRow(job JobSummary) {
 		@textCell(valueOrDash(job.Type))
 		@textCell(valueOrDash(job.NodePool))
 		@components.TableCell("center", "") { { taskGroupCount(job.Allocations) } }
-		@components.TableCell("left", "") {
-			if job.Allocations.Available {
-				<div class="font-medium text-neutral-800 dark:text-neutral-200">{ fmt.Sprintf("%d running / %d total", job.Allocations.Running, job.Allocations.Total()) }</div>
-				<div class="text-xs text-neutral-500 dark:text-neutral-400">{ allocationDetails(job.Allocations) }</div>
-			} else {
-				<span class="text-neutral-500 dark:text-neutral-400">Unavailable</span>
-			}
-		}
+		@components.TableCell("left", "") { @jobAllocationCounts(job.Allocations) }
 		@components.TableCell("center", "") { { fmt.Sprintf("%d", job.Priority) } }
 		@components.TableCell("right", "") { <span class="text-neutral-600 dark:text-neutral-400">{ formatTimeAgo(job.Submitted) }</span> }
 	</tr>
+}
+
+// jobAllocationCounts is shared by the jobs list and the child-job list on a
+// parent job, which read the same summary from the jobs list API.
+templ jobAllocationCounts(summary AllocationSummary) {
+	if summary.Available {
+		<div class="font-medium text-neutral-800 dark:text-neutral-200">{ fmt.Sprintf("%d running / %d total", summary.Running, summary.Total()) }</div>
+		<div class="text-xs text-neutral-500 dark:text-neutral-400">{ allocationDetails(summary) }</div>
+	} else {
+		<span class="text-neutral-500 dark:text-neutral-400">Unavailable</span>
+	}
 }
 
 templ textCell(value string) {
