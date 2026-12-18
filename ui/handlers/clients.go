@@ -19,12 +19,15 @@ import (
 // ClientsHandler handles requests for the clients list page.
 type ClientsHandler struct {
 	handler *Handler
+	// usage remembers host samples so the client page can chart them.
+	usage *usageHistory
 }
 
 // NewClientsHandler creates a new clients handler.
 func NewClientsHandler(h *Handler) *ClientsHandler {
 	return &ClientsHandler{
 		handler: h,
+		usage:   newUsageHistory(),
 	}
 }
 
@@ -74,6 +77,16 @@ func (h *ClientsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Handle the polled host statistics panel: /ui/clients/{id}/stats
+	if strings.HasSuffix(path, "/stats") && strings.HasPrefix(path, "/ui/clients/") {
+		if r.Method != http.MethodGet {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		h.LiveStats(w, r)
+		return
+	}
+
 	// Handle client agent monitor routes before the general detail route.
 	if isClientMonitorRoute(path) {
 		if r.Method != http.MethodGet {
@@ -109,17 +122,7 @@ func (h *ClientsHandler) List(w http.ResponseWriter, r *http.Request) {
 	// Log the request
 	h.handler.logger.Debug("clients list request", "path", r.URL.Path, "htmx", IsHTMXFromRequest(r))
 
-	// Check permissions - need read-nodes capability
-	perms := GetPermissionsFromRequest(r)
-	if perms != nil && !perms.CanReadNode() {
-		h.handler.RenderForbidden(w, r, ForbiddenError{
-			Message:    "You do not have permission to view client nodes",
-			Capability: "node:read",
-			Suggestions: []template.HTML{
-				"Contact your administrator to request the 'node:read' capability",
-				"This capability allows viewing Wander client node information",
-			},
-		})
+	if !h.authorizeNodeRead(w, r, "You do not have permission to view client nodes") {
 		return
 	}
 
@@ -393,17 +396,7 @@ func (h *ClientsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	// Log the request
 	h.handler.logger.Debug("client detail request", "clientID", clientID, "htmx", IsHTMXFromRequest(r))
 
-	// Check permissions - need read-nodes capability
-	perms := GetPermissionsFromRequest(r)
-	if perms != nil && !perms.CanReadNode() {
-		h.handler.RenderForbidden(w, r, ForbiddenError{
-			Message:    "You do not have permission to view client node details",
-			Capability: "node:read",
-			Suggestions: []template.HTML{
-				"Contact your administrator to request the 'node:read' capability",
-				"This capability allows viewing Wander client node information",
-			},
-		})
+	if !h.authorizeNodeRead(w, r, "You do not have permission to view client node details") {
 		return
 	}
 
@@ -412,17 +405,7 @@ func (h *ClientsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 
 	// Get client detail data from Nomad API
 	clientDetail, found, err := h.getClientDetail(r, clientID, token)
-	if err != nil {
-		if apiResponseHasStatus(err, http.StatusForbidden) {
-			h.handler.RenderForbidden(w, r, ForbiddenError{Message: "You do not have permission to view client node details", Capability: "node:read"})
-			return
-		}
-		h.handler.logger.Error("failed to read client node detail", "clientID", clientID, "error", err)
-		h.handler.RenderClusterUnavailable(w, r, ClusterUnavailableError{Message: "Wander could not read the client node from the cluster."})
-		return
-	}
-	if !found {
-		h.handler.RenderNotFound(w, r, NotFoundError{Message: "The requested client node was not found.", RequestPath: r.URL.Path})
+	if !h.renderNodeLookupFailure(w, r, clientID, found, err) {
 		return
 	}
 	clientDetail.ActiveTab = r.URL.Query().Get("tab")
@@ -437,7 +420,7 @@ func (h *ClientsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 	clientDetail.AllocationFilterOptions = extractClientAllocationFilterOptions(clientDetail.Allocations)
 	clientDetail.Allocations = filterClientAllocations(clientDetail.Allocations, clientDetail.AllocationFilters)
-	perms = GetPermissionsFromRequest(r)
+	perms := GetPermissionsFromRequest(r)
 	clientDetail.CanWriteNode = perms == nil || perms.HasCapability("", "node:write")
 
 	// Build layout props
@@ -463,6 +446,103 @@ func (h *ClientsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
+}
+
+// LiveStats renders the host statistics panel that the client page polls.
+func (h *ClientsHandler) LiveStats(w http.ResponseWriter, r *http.Request) {
+	clientID := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/ui/clients/"), "/stats")
+	// The panel is only ever fetched by htmx; a browser navigating here
+	// directly would get a bare fragment.
+	if clientID == "" || strings.Contains(clientID, "/") || !IsHTMXFromRequest(r) {
+		h.handler.RenderNotFound(w, r, NotFoundError{Message: "The client page you requested could not be found.", RequestPath: r.URL.Path})
+		return
+	}
+	if !h.authorizeNodeRead(w, r, "You do not have permission to view client node details") {
+		return
+	}
+
+	client := h.handler.NomadClientForRequest(r)
+	if client == nil {
+		h.renderNodeLookupFailure(w, r, clientID, false, fmt.Errorf("Wander API client is unavailable"))
+		return
+	}
+	token := GetTokenFromRequest(r)
+	queryOpts := &api.QueryOptions{Region: GetRegionFromRequest(r), AuthToken: token}
+	node, _, err := client.Nodes().Info(clientID, queryOpts)
+	found := err == nil
+	if apiResponseHasStatus(err, http.StatusNotFound) {
+		h.usage.Drop(usageHistoryKey(queryOpts.Region, clientID))
+		err = nil
+	}
+	if !h.renderNodeLookupFailure(w, r, clientID, found, err) {
+		return
+	}
+
+	detail := clientspartials.ClientDetail{ID: node.ID, Status: node.Status}
+	h.loadHostStats(r, node.ID, token, &detail)
+	if err := RenderPartial(w, r, clientspartials.LiveHostStatsPanel(detail)); err != nil {
+		h.handler.logger.Error("failed to render client live statistics", "clientID", clientID, "error", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+	}
+}
+
+// authorizeNodeRead refuses the request when the token cannot read nodes.
+func (h *ClientsHandler) authorizeNodeRead(w http.ResponseWriter, r *http.Request, message string) bool {
+	perms := GetPermissionsFromRequest(r)
+	if perms == nil || perms.CanReadNode() {
+		return true
+	}
+	h.handler.RenderForbidden(w, r, ForbiddenError{
+		Message:    message,
+		Capability: "node:read",
+		Suggestions: []template.HTML{
+			"Contact your administrator to request the 'node:read' capability",
+			"This capability allows viewing Wander client node information",
+		},
+	})
+	return false
+}
+
+// renderNodeLookupFailure renders the error page for a failed node lookup and
+// reports whether the caller may carry on.
+func (h *ClientsHandler) renderNodeLookupFailure(w http.ResponseWriter, r *http.Request, clientID string, found bool, err error) bool {
+	switch {
+	case err != nil && apiResponseHasStatus(err, http.StatusForbidden):
+		h.handler.RenderForbidden(w, r, ForbiddenError{Message: "You do not have permission to view client node details", Capability: "node:read"})
+	case err != nil:
+		h.handler.logger.Error("failed to read client node detail", "clientID", clientID, "error", err)
+		h.handler.RenderClusterUnavailable(w, r, ClusterUnavailableError{Message: "Wander could not read the client node from the cluster."})
+	case !found:
+		h.handler.RenderNotFound(w, r, NotFoundError{Message: "The requested client node was not found.", RequestPath: r.URL.Path})
+	default:
+		return true
+	}
+	return false
+}
+
+// loadHostStats reads the current host sample, adds it to the usage history
+// and fills the statistics fields of detail. Callers must have looked the
+// node up with the requester's token first: the history is shared by every
+// user of this agent, so that lookup is what entitles the requester to it.
+func (h *ClientsHandler) loadHostStats(r *http.Request, nodeID, token string, detail *clientspartials.ClientDetail) {
+	region := GetRegionFromRequest(r)
+	key := usageHistoryKey(region, nodeID)
+	stats, err := h.getNodeStats(r, nodeID, token)
+	detail.Stats = stats
+	detail.StatsAvailable = err == nil
+	detail.StatsError = ""
+	if err != nil {
+		detail.StatsError = "Current host statistics are unavailable because Wander could not contact this client."
+		if apiResponseHasStatus(err, http.StatusForbidden) {
+			detail.StatsError = "Current host statistics are unavailable because you do not have permission to read them."
+		}
+	} else if stats != nil && stats.HasCPU && stats.HasMemory {
+		// A sample missing either value would draw a false zero on one of
+		// the two charts, so only complete samples are kept.
+		h.usage.Record(key, stats.CPUUtilization, stats.MemoryUsed)
+	}
+	detail.StatsURL = scopedUIURL("/ui/clients/"+url.PathEscape(nodeID)+"/stats", "", region)
+	detail.UsageHistory = h.usage.Samples(key)
 }
 
 // UpdateMetadata creates, updates, or unsets one dynamic metadata key.
@@ -830,6 +910,9 @@ func (h *ClientsHandler) getClientDetail(r *http.Request, clientID string, token
 	node, _, err := client.Nodes().Info(clientID, queryOpts)
 	if err != nil {
 		if apiResponseHasStatus(err, http.StatusNotFound) {
+			// The node has been garbage-collected (or never existed), so any
+			// remembered usage for it is no longer reachable.
+			h.usage.Drop(usageHistoryKey(queryOpts.Region, clientID))
 			return clientspartials.ClientDetail{ID: clientID}, false, nil
 		}
 		return clientspartials.ClientDetail{ID: clientID}, false, err
@@ -957,17 +1040,7 @@ func (h *ClientsHandler) getClientDetail(r *http.Request, clientID string, token
 		diskUsed += allocation.DiskUsed
 	}
 
-	// Fetch the current host statistics sample independently from node detail.
-	stats, statsErr := h.getNodeStats(r, clientID, token)
-	statsError := ""
-	if statsErr != nil {
-		statsError = "Current host statistics are unavailable because Wander could not contact this client."
-		if apiResponseHasStatus(statsErr, http.StatusForbidden) {
-			statsError = "Current host statistics are unavailable because you do not have permission to read them."
-		}
-	}
-
-	return clientspartials.ClientDetail{
+	detail := clientspartials.ClientDetail{
 		ID:         node.ID,
 		Name:       node.Name,
 		Status:     status,
@@ -987,9 +1060,6 @@ func (h *ClientsHandler) getClientDetail(r *http.Request, clientID string, token
 			DiskUsed:  diskUsed,
 			DiskTotal: diskTotal,
 		},
-		Stats:                stats,
-		StatsAvailable:       statsErr == nil,
-		StatsError:           statsError,
 		Allocations:          allocations,
 		Attributes:           node.Attributes,
 		Meta:                 node.Meta,
@@ -1004,7 +1074,11 @@ func (h *ClientsHandler) getClientDetail(r *http.Request, clientID string, token
 		AllocationError:      allocationError,
 		Namespace:            GetNamespaceFromRequest(r),
 		Region:               GetRegionFromRequest(r),
-	}, true, nil
+	}
+	// Fetch the current host statistics sample independently from node
+	// detail, now that the token-scoped node lookup above has succeeded.
+	h.loadHostStats(r, node.ID, token, &detail)
+	return detail, true, nil
 }
 
 // getNodeAllocations fetches all allocations running on a specific node.

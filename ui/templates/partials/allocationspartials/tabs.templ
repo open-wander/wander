@@ -47,8 +47,8 @@ templ LiveResourcePanel(alloc AllocationDetail) {
 				</div>
 				<div class="rounded-lg bg-neutral-50 dark:bg-neutral-900 p-4">
 					<div class="mb-1 text-sm text-neutral-600 dark:text-neutral-400">Memory usage</div>
-					<div class="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{ formatAllocationBytes(alloc.Stats.MemoryUsage) }</div>
-					<div class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">RSS { formatAllocationBytes(alloc.Stats.MemoryRSS) }</div>
+					<div class="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{ components.FormatBinaryBytes(alloc.Stats.MemoryUsage) }</div>
+					<div class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">RSS { components.FormatBinaryBytes(alloc.Stats.MemoryRSS) }</div>
 				</div>
 				<div
 					class="rounded-lg bg-neutral-50 dark:bg-neutral-900 p-4"
@@ -83,7 +83,7 @@ templ LiveResourcePanel(alloc AllocationDetail) {
 									<div>
 										<div class="mb-1 flex items-center justify-between text-xs">
 											<span class="text-neutral-600 dark:text-neutral-400">Memory</span>
-											<span class="font-medium text-neutral-900 dark:text-neutral-100">{ formatAllocationBytes(task.Resources.LiveStats.MemoryUsage) } <span class="text-neutral-500 dark:text-neutral-400">of { fmt.Sprintf("%d MB", task.Resources.Memory) }</span></span>
+											<span class="font-medium text-neutral-900 dark:text-neutral-100">{ components.FormatBinaryBytes(task.Resources.LiveStats.MemoryUsage) } <span class="text-neutral-500 dark:text-neutral-400">of { fmt.Sprintf("%d MB", task.Resources.Memory) }</span></span>
 										</div>
 										<div class="h-2 w-full rounded-full bg-neutral-200"><div class={ resourceBarClasses(memoryUsagePercent(task.Resources.LiveStats.MemoryUsage, task.Resources.Memory)) } style={ fmt.Sprintf("width: %.1f%%", resourceBarWidth(memoryUsagePercent(task.Resources.LiveStats.MemoryUsage, task.Resources.Memory))) }></div></div>
 									</div>
@@ -97,53 +97,12 @@ templ LiveResourcePanel(alloc AllocationDetail) {
 				</div>
 			}
 		}
-		@UsageHistoryCharts(alloc.UsageHistory)
+		@components.UsageHistoryCharts(components.UsageHistoryProps{
+			TestID:  "allocation-usage-history",
+			Subject: "the allocation",
+			Points:  alloc.UsageHistory,
+		})
 	</section>
-}
-
-// UsageHistoryCharts draws the samples the UI agent has collected while this
-// allocation was being viewed. It sits inside the live panel so that it is
-// redrawn by the panel's existing poll rather than a second one.
-templ UsageHistoryCharts(points []UsagePoint) {
-	<div data-testid="allocation-usage-history" class="mt-6">
-		<h4 class="text-sm font-semibold text-neutral-900 dark:text-neutral-100">Usage over time</h4>
-		<p class="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-			Covers only the time since this Wander agent started watching the allocation, while this page was open, for up to the last hour. Gaps mark times when nobody was viewing it.
-		</p>
-		if len(points) < 2 {
-			<p class="mt-3 rounded-lg border border-neutral-200 dark:border-neutral-700 p-4 text-sm text-neutral-500 dark:text-neutral-400">The chart appears once a few samples have been collected.</p>
-		} else {
-			<div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
-				@usageHistoryChart("cpu", "CPU", "text-primary-600", cpuUsageChart(points))
-				@usageHistoryChart("memory", "Memory", "text-success-600", memoryUsageChart(points))
-			</div>
-		}
-	</div>
-}
-
-templ usageHistoryChart(id, label, colour string, chart usageChart) {
-	<figure data-usage-chart={ id } class="rounded-lg border border-neutral-200 dark:border-neutral-700 p-4">
-		<figcaption class="mb-2 flex items-baseline justify-between text-xs">
-			<span class="font-medium text-neutral-900 dark:text-neutral-100">{ label }</span>
-			<span class="text-neutral-500 dark:text-neutral-400">latest { chart.Latest }, peak { chart.Peak }</span>
-		</figcaption>
-		<svg
-			class={ "h-32 w-full", colour }
-			viewBox={ fmt.Sprintf("0 0 %.0f %.0f", usageChartWidth, usageChartHeight) }
-			preserveAspectRatio="none"
-			role="img"
-			aria-label={ fmt.Sprintf("%s usage from %s to %s, peak %s", label, chart.Start.Format("15:04:05"), chart.End.Format("15:04:05"), chart.Peak) }
-		>
-			<line x1="0" y1={ fmt.Sprintf("%.0f", usageChartHeight) } x2={ fmt.Sprintf("%.0f", usageChartWidth) } y2={ fmt.Sprintf("%.0f", usageChartHeight) } stroke="currentColor" stroke-opacity="0.2" vector-effect="non-scaling-stroke"></line>
-			for _, segment := range chart.Segments {
-				<polyline points={ segment } fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
-			}
-		</svg>
-		<div class="mt-1 flex justify-between text-xs text-neutral-500 dark:text-neutral-400">
-			<span>{ chart.Start.Format("15:04:05") }</span>
-			<span>{ chart.End.Format("15:04:05") }</span>
-		</div>
-	</figure>
 }
 
 func hasTaskLiveStats(tasks []TaskStatus) bool {
@@ -613,19 +572,6 @@ func memoryUsagePercent(usage uint64, reservedMB int) float64 {
 		return 0
 	}
 	return float64(usage) * 100 / (float64(reservedMB) * 1024 * 1024)
-}
-
-func formatAllocationBytes(bytes uint64) string {
-	const unit = 1024
-	if bytes < unit {
-		return fmt.Sprintf("%d B", bytes)
-	}
-	div, exp := uint64(unit), 0
-	for value := bytes / unit; value >= unit; value /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %ciB", float64(bytes)/float64(div), "KMGTPE"[exp])
 }
 
 func allocationHistoryEmpty(history AllocationHistory) bool {

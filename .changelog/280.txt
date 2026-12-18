@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: The client page charts host CPU and memory usage over the last hour, sampled while the page is open
+```

@@ -1,4 +1,4 @@
-package allocationspartials
+package components
 
 import (
 	"context"
@@ -94,18 +94,73 @@ func TestDownsampleUsageBoundsPointsAndKeepsSpikes(t *testing.T) {
 
 func TestUsageHistoryChartsRender(t *testing.T) {
 	start := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	var output strings.Builder
-	points := usagePoints(start, []time.Duration{0, 3 * time.Second}, []float64{10, 20})
-	if err := UsageHistoryCharts(points).Render(context.Background(), &output); err != nil {
-		t.Fatalf("render: %v", err)
+	cases := []struct {
+		name    string
+		props   UsageHistoryProps
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "allocation with two samples draws both charts",
+			props: UsageHistoryProps{
+				TestID: "allocation-usage-history", Subject: "the allocation",
+				Points: usagePoints(start, []time.Duration{0, 3 * time.Second}, []float64{10, 20}),
+			},
+			want: []string{
+				`data-testid="allocation-usage-history"`, "started watching the allocation",
+				`data-usage-chart="cpu"`, `data-usage-chart="memory"`, "latest 20.0%, peak 20.0%",
+				"latest 20.0 MiB, peak 20.0 MiB", `aria-label="CPU usage from 03:04:05 to 03:04:08, peak 20.0%"`,
+			},
+			notWant: []string{"The chart appears once"},
+		},
+		{
+			name: "client with one sample says how far back the history reaches",
+			props: UsageHistoryProps{
+				TestID: "client-usage-history", Subject: "the client",
+				Points: usagePoints(start, []time.Duration{0}, []float64{10}),
+			},
+			want: []string{
+				`data-testid="client-usage-history"`, "started watching the client",
+				"for up to the last hour", "The chart appears once a few samples have been collected.",
+			},
+			notWant: []string{"<polyline", "allocation"},
+		},
 	}
-	html := output.String()
-	for _, want := range []string{
-		`data-usage-chart="cpu"`, `data-usage-chart="memory"`, "latest 20.0%, peak 20.0%",
-		"latest 20.0 MiB, peak 20.0 MiB", `aria-label="CPU usage from 03:04:05 to 03:04:08, peak 20.0%"`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("rendered charts missing %q:\n%s", want, html)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var output strings.Builder
+			if err := UsageHistoryCharts(tc.props).Render(context.Background(), &output); err != nil {
+				t.Fatalf("render: %v", err)
+			}
+			html := output.String()
+			for _, want := range tc.want {
+				if !strings.Contains(html, want) {
+					t.Errorf("rendered charts missing %q:\n%s", want, html)
+				}
+			}
+			for _, notWant := range tc.notWant {
+				if strings.Contains(html, notWant) {
+					t.Errorf("rendered charts contain %q:\n%s", notWant, html)
+				}
+			}
+		})
+	}
+}
+
+func TestFormatBinaryBytes(t *testing.T) {
+	cases := []struct {
+		bytes uint64
+		want  string
+	}{
+		{0, "0 B"},
+		{1023, "1023 B"},
+		{1024, "1.0 KiB"},
+		{3 * 1024 * 1024 * 1024, "3.0 GiB"},
+		{1536 * 1024 * 1024, "1.5 GiB"},
+	}
+	for _, tc := range cases {
+		if got := FormatBinaryBytes(tc.bytes); got != tc.want {
+			t.Errorf("FormatBinaryBytes(%d) = %q, want %q", tc.bytes, got, tc.want)
 		}
 	}
 }

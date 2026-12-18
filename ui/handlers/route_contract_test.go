@@ -203,6 +203,7 @@ func TestDynamicUIRoutesRejectUnsupportedMethods(t *testing.T) {
 		"/ui/clients/example/drain",
 		"/ui/clients/example/drain/cancel",
 		"/ui/clients/example/metadata",
+		"/ui/clients/example/stats",
 		"/ui/servers/example",
 		"/ui/servers/example/monitor",
 		"/ui/servers/example/monitor/stream",
