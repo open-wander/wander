@@ -35,3 +35,39 @@ func TestExecTabReliesOnAlpineInitLifecycle(t *testing.T) {
 		}
 	}
 }
+
+func TestExecTerminalDataQuotesArgumentsAsJavaScriptStrings(t *testing.T) {
+	cases := []struct {
+		name  string
+		props ExecTabProps
+		want  string
+	}{
+		{
+			name:  "defaults to the first task and /bin/sh",
+			props: ExecTabProps{AllocID: "alloc-1", Tasks: []string{"web", "db"}},
+			want:  `execTerminal("alloc-1", "web", "/bin/sh")`,
+		},
+		{
+			name:  "a quote in the task stays inside the string",
+			props: ExecTabProps{AllocID: "alloc-1", SelectedTask: `x', $dispatch('pwn'), '`},
+			want:  `execTerminal("alloc-1", "x', $dispatch('pwn'), '", "/bin/sh")`,
+		},
+		{
+			name:  "a quote in the command stays inside the string",
+			props: ExecTabProps{AllocID: "alloc-1", SelectedTask: "web", Command: `sh -c 'echo "hi"'`},
+			want:  `execTerminal("alloc-1", "web", "sh -c 'echo \"hi\"'")`,
+		},
+		{
+			name:  "markup is escaped",
+			props: ExecTabProps{AllocID: "alloc-1", SelectedTask: "web", Command: `</div><script>`},
+			want:  `execTerminal("alloc-1", "web", "\u003c/div\u003e\u003cscript\u003e")`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := execTerminalData(tc.props); got != tc.want {
+				t.Fatalf("execTerminalData() = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
