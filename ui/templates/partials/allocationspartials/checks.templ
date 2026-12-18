@@ -1,0 +1,141 @@
+package allocationspartials
+
+import (
+	"fmt"
+
+	"github.com/open-wander/wander/ui/templates/components"
+)
+
+// ServiceChecksSection renders the latest Nomad-provider service check
+// results, grouped by service. It loads with the tasks view rather than the
+// statistics poll: checks run on their own interval, and each result shows
+// when it was taken so a stale page is visible as such.
+templ ServiceChecksSection(alloc AllocationDetail) {
+	<section data-testid="allocation-service-checks" class="mb-8">
+		<h3 class="text-lg font-medium text-neutral-900 dark:text-neutral-100 mb-3">Service Health Checks</h3>
+		<div class="border border-neutral-200 dark:border-neutral-700 rounded-lg overflow-hidden">
+			switch alloc.ChecksState {
+				case CheckStateDenied:
+					@checksNotice("Health checks unavailable", "Your token does not allow reading health check results for this allocation.")
+				case CheckStateUnavailable:
+					@checksNotice("Health checks unavailable", "Health check results are unavailable. The client running this allocation may be unreachable.")
+				case CheckStateNotRunning:
+					@checksNotice("Health unknown", "Health checks run only while the allocation is running.")
+				case CheckStateReady:
+					if len(alloc.ServiceChecks) == 0 {
+						<p class="p-4 text-sm text-neutral-500 dark:text-neutral-400">No check results have been reported yet.</p>
+					} else {
+						<div class="divide-y divide-neutral-200 dark:divide-neutral-700 bg-white dark:bg-neutral-800">
+							for _, service := range alloc.ServiceChecks {
+								@serviceCheckGroup(service)
+							}
+						</div>
+					}
+				default:
+					if len(alloc.ConsulCheckedServices) == 0 {
+						<p class="p-4 text-sm text-neutral-500 dark:text-neutral-400">No service health checks are defined for this allocation.</p>
+					}
+			}
+			if len(alloc.ConsulCheckedServices) > 0 {
+				<div data-testid="allocation-consul-checks" class="p-4 border-t border-neutral-200 dark:border-neutral-700 text-sm text-neutral-700 dark:text-neutral-300">
+					<p>Health for these services is reported by Consul. Wander does not read Consul check results; see Consul for their status.</p>
+					<ul class="mt-2 flex flex-wrap gap-2">
+						for _, name := range alloc.ConsulCheckedServices {
+							<li class="font-mono text-xs rounded-sm bg-neutral-100 dark:bg-neutral-900 px-2 py-0.5">{ name }</li>
+						}
+					</ul>
+				</div>
+			}
+		</div>
+	</section>
+}
+
+templ checksNotice(title, message string) {
+	<div class="p-4 bg-warning-50 text-sm text-warning-800">
+		<p class="font-medium">{ title }</p>
+		<p class="mt-1">{ message }</p>
+	</div>
+}
+
+templ serviceCheckGroup(service AllocationServiceChecks) {
+	<div data-service-checks={ service.Service } class="p-4">
+		<h4 class="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+			{ service.Service }
+			if service.Task != "" {
+				<span class="ml-1 font-normal text-neutral-500 dark:text-neutral-400">task { service.Task }</span>
+			}
+		</h4>
+		<div class="mt-2 overflow-x-auto">
+			<table class="min-w-full divide-y divide-neutral-200 dark:divide-neutral-700 text-sm">
+				<thead class="text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+					<tr>
+						<th class="py-2 pr-4 font-medium">Check</th>
+						<th class="py-2 pr-4 font-medium">Status</th>
+						<th class="py-2 pr-4 font-medium">Output</th>
+						<th class="py-2 font-medium">Last checked</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-neutral-200 dark:divide-neutral-700">
+					for _, check := range service.Checks {
+						<tr data-check-status={ check.Status }>
+							<td class="py-2 pr-4 align-top font-medium text-neutral-900 dark:text-neutral-100">
+								{ check.Name }
+								if check.Mode == "readiness" {
+									<span class="block text-xs font-normal text-neutral-500 dark:text-neutral-400">readiness</span>
+								}
+							</td>
+							<td class="py-2 pr-4 align-top whitespace-nowrap">
+								@components.Badge(components.BadgeProps{Variant: checkStatusVariant(check.Status), Dot: true, Size: "sm"}) {
+									{ checkStatusLabel(check.Status) }
+								}
+							</td>
+							<td class="py-2 pr-4 align-top">
+								if check.StatusCode != 0 {
+									<span class="block text-xs text-neutral-500 dark:text-neutral-400">{ fmt.Sprintf("HTTP %d", check.StatusCode) }</span>
+								}
+								if check.Output != "" {
+									<pre class="max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-neutral-700 dark:text-neutral-300">{ check.Output }</pre>
+								}
+							</td>
+							<td class="py-2 align-top whitespace-nowrap text-neutral-700 dark:text-neutral-300">
+								if check.Timestamp.IsZero() {
+									Not yet run
+								} else {
+									<time datetime={ check.Timestamp.UTC().Format("2006-01-02T15:04:05Z") }>{ check.Timestamp.Format("Jan 2, 15:04:05") }</time>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</div>
+}
+
+// checkStatusLabel words the status so it is readable without the badge
+// colour. Unknown statuses are shown as reported rather than mapped.
+func checkStatusLabel(status string) string {
+	switch status {
+	case "success":
+		return "Healthy"
+	case "failure":
+		return "Unhealthy"
+	case "pending":
+		return "Pending"
+	default:
+		return status
+	}
+}
+
+func checkStatusVariant(status string) string {
+	switch status {
+	case "success":
+		return "success"
+	case "failure":
+		return "error"
+	case "pending":
+		return "warning"
+	default:
+		return "neutral"
+	}
+}

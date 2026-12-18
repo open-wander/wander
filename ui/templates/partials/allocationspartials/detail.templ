@@ -20,7 +20,15 @@ type AllocationDetail struct {
 	Services         []AllocationService
 	ServicesReady    bool
 	ServicesError    string
-	Stats            *AllocationStats
+	// ChecksState is one of the CheckState constants; the zero value renders
+	// as CheckStateNone.
+	ChecksState   string
+	ServiceChecks []AllocationServiceChecks
+	// ConsulCheckedServices names the Consul-provider services that declare
+	// checks. Their health lives in Consul, so Wander lists them without a
+	// status rather than guessing one.
+	ConsulCheckedServices []string
+	Stats                 *AllocationStats
 	StatsReady       bool
 	StatsError       string
 	History          AllocationHistory
@@ -65,6 +73,36 @@ type AllocationService struct {
 	Port      int
 	Tags      string
 	DetailURL string
+}
+
+// States of the service health check read on the allocation page. Each one
+// renders differently so that a denied or failed read is never shown as an
+// allocation without checks.
+const (
+	CheckStateNone        = "none"
+	CheckStateReady       = "ready"
+	CheckStateNotRunning  = "not-running"
+	CheckStateDenied      = "denied"
+	CheckStateUnavailable = "unavailable"
+)
+
+// AllocationServiceChecks holds the latest check results for one service.
+// Task is empty for a group-level service.
+type AllocationServiceChecks struct {
+	Service string
+	Task    string
+	Checks  []AllocationCheck
+}
+
+// AllocationCheck is the latest result of one Nomad-provider service check.
+// Output is untrusted text from the checked workload.
+type AllocationCheck struct {
+	Name       string
+	Mode       string
+	Status     string
+	StatusCode int
+	Output     string
+	Timestamp  time.Time
 }
 
 // TaskResources represents resource allocation for a task
