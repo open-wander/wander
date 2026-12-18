@@ -38,6 +38,9 @@ scope and parity work list is the
   forwards terminal resize, distinguishes task completion, intentional
   disconnect, and connection loss, retains zero and non-zero exit codes, and
   reconnects without duplicating terminal input or exposing upstream errors.
+  Since #262 the UI agent keeps a capped in-memory buffer of the samples it
+  fetches for a watched allocation, and the page charts CPU and memory usage
+  over time from it.
 - Task groups: live scaling controls and task resources plus deterministically
   ordered volume requests and explicit normal/prestart/poststart/poststop and
   sidecar lifecycle states. Exact-group allocation history, validated status
@@ -93,10 +96,35 @@ scope and parity work list is the
   job, task-group, status, and reservation detail. CPU and memory capacity
   tracks map visible allocation reservations proportionally against each
   client's full schedulable capacity without presenting reservations as load.
+- Host volumes (Wander extension, not in the Nomad 1.6.5 baseline): list and
+  detail pages at `/ui/host-volumes` and `/ui/host-volumes/{id}` (#113), plus
+  create, register, edit, delete or deregister, and claim deletion (#115).
 - CSI volumes: live controller/node health, complete capability constraints,
   separate read and read/write allocation claim tables, and truthful denied,
   missing, and unavailable responses. CSI mutations remain inherited API/CLI
   operations and are not part of the Nomad 1.6.5 browser contract.
+
+### Known gaps in implemented areas (2026-12-18)
+
+An audit found baseline behaviour missing from areas listed above as
+implemented. The [UI route parity matrix](ui-route-parity-matrix.md) records
+each one against its row:
+
+- Allocation task routes: `/ui/allocations/{id}/{task}` returns 404, and
+  `/ui/allocations/{id}/{task}/logs` ignores the task in the path (issue #268).
+- Exec is reachable only from the allocation page, not from service or system
+  job pages or the task-group page (issue #267).
+- Service and allocation pages do not show service health-check status
+  (issue #266).
+- Job overview shows child-job totals but not the Job Launches list of child
+  jobs, and a child job's parent is not linked (issue #269).
+- No page shows a deployment's history log or the job's update-strategy
+  settings; promote and fail exist on `/ui/deployments/{id}` (issue #270).
+- Client detail shows only the current usage sample; usage history is a
+  follow-up (issue #271).
+- Baseline URLs `/ui/jobs/{id}@{namespace}/{group}`,
+  `/ui/jobs/{id}@{namespace}/dispatch`, `/ui/csi`, `/ui/variables/var/*` and
+  `/ui/variables/path/*` are not served; redirects are planned.
 
 ## Required before the 0.1.0 release
 
@@ -175,6 +203,8 @@ be used to defer baseline behavior without explicit approval:
 - Additional authentication methods beyond the Nomad 1.6.5 behavior contract.
   Configured OIDC browser sign-in is required before 0.1.0; no separate
   interactive JWT action was observed in the approved baseline capture.
+  2026-12-18: configured OIDC browser sign-in has since been restored on
+  `/ui/settings/tokens`; the matrix records it as Ready.
 - Complete dark-mode coverage and add a persisted system/light/dark theme
   selector. Some components already contain dark-mode utility classes, but the
   0.1.0 shell does not currently expose or claim a complete dark theme. The

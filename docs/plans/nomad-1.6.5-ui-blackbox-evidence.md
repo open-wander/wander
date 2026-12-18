@@ -131,6 +131,16 @@ An ACL-enabled fresh agent established these additional behaviors:
   `/ui/services` and `/ui/deployments` paths are Not Found; their baseline
   equivalents are job-scoped.
 
+2026-12-18: the two Wander gaps named above are closed. Wander serves the
+`/ui/access-control` overview with Tokens, Roles and Policies sub-routes,
+`/new` and detail paths (7bd6d3a98f), and configured OIDC methods add a
+`Sign in with SSO` action on `/ui/settings/tokens` (43afbc3460). The
+[UI route parity matrix](ui-route-parity-matrix.md) records both as Ready.
+Several paths in the corrected pass above are still not served by Wander,
+including `/ui/allocations/{id}/{task}`, `/ui/jobs/{id}@{namespace}/{group}`
+and `/ui/jobs/{id}@{namespace}/dispatch`, and `/ui/csi` does not redirect;
+the matrix records these as gaps.
+
 After the capture, the Nomad agent was stopped and the temporary archive,
 checksum manifest, extracted binary, cluster state, fixtures, and raw JSON
 captures were deleted. The repository retains only this

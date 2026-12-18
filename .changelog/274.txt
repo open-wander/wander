@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: The allocation page shows the latest status, output and time of each Nomad service health check, grouped by service.
+```
