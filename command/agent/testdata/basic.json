@@ -229,6 +229,7 @@
     }
   ],
   "region": "foobar",
+  "reject_unknown_job_fields": true,
   "server": [
     {
       "acl_token_gc_threshold": "12h",

@@ -436,6 +436,15 @@ func (j *JobGetter) ApiJob(jpath string) (*api.JobSubmission, *api.Job, error) {
 }
 
 func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
+	sub, job, _, err := j.GetWithUnknownFields(jpath)
+	return sub, job, err
+}
+
+// GetWithUnknownFields is Get that also returns a warning for each field of
+// the job file the job schema does not know. Such fields are not an error, so
+// that job files written for later releases still run; the caller passes the
+// warnings on to the agent, which reports or refuses them.
+func (j *JobGetter) GetWithUnknownFields(jpath string) (*api.JobSubmission, *api.Job, []string, error) {
 	var jobfile io.Reader
 	pathName := filepath.Base(jpath)
 	switch jpath {
@@ -448,23 +457,23 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 		pathName = "stdin"
 	default:
 		if len(jpath) == 0 {
-			return nil, nil, fmt.Errorf("Error jobfile path has to be specified.")
+			return nil, nil, nil, fmt.Errorf("Error jobfile path has to be specified.")
 		}
 
 		jobFile, err := os.CreateTemp("", "jobfile")
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		defer os.Remove(jobFile.Name())
 
 		if err := jobFile.Close(); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 
 		// Get the pwd
 		pwd, err := os.Getwd()
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 
 		client := &gg.Client{
@@ -477,11 +486,11 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 		}
 
 		if err := client.Get(); err != nil {
-			return nil, nil, fmt.Errorf("Error getting jobfile from %q: %v", jpath, err)
+			return nil, nil, nil, fmt.Errorf("Error getting jobfile from %q: %v", jpath, err)
 		} else {
 			file, err := os.Open(jobFile.Name())
 			if err != nil {
-				return nil, nil, fmt.Errorf("Error opening file %q: %v", jpath, err)
+				return nil, nil, nil, fmt.Errorf("Error opening file %q: %v", jpath, err)
 			}
 			defer file.Close()
 			jobfile = file
@@ -492,6 +501,7 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 	var jobStruct *api.Job               // deserialized destination
 	var source bytes.Buffer              // tee the original
 	var jobSubmission *api.JobSubmission // store the original and format
+	var unknown []string                 // fields the job schema does not know
 	jobfile = io.TeeReader(jobfile, &source)
 	var err error
 	switch {
@@ -513,13 +523,17 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 		}{}
 
 		if err := json.NewDecoder(jobfile).Decode(&eitherJob); err != nil {
-			return nil, nil, fmt.Errorf("Failed to parse JSON job: %w", err)
+			return nil, nil, nil, fmt.Errorf("Failed to parse JSON job: %w", err)
 		}
 
+		// The decoder drops keys api.Job does not have, so look for them
+		// in the source it read.
 		if eitherJob.NestedJob != nil {
 			jobStruct = eitherJob.NestedJob
+			unknown, err = jobspec2.UnknownJSONRequestJobFields(source.Bytes())
 		} else {
 			jobStruct = &eitherJob.Job
+			unknown, err = jobspec2.UnknownJSONJobFields(source.Bytes())
 		}
 
 		// include the json source as the submission
@@ -532,7 +546,7 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 
 		// make a copy of the job file (or stdio)
 		if _, err = io.Copy(&source, jobfile); err != nil {
-			return nil, nil, fmt.Errorf("Failed to parse HCL job: %w", err)
+			return nil, nil, nil, fmt.Errorf("Failed to parse HCL job: %w", err)
 		}
 
 		// Perform the environment listing here as it is used twice beyond this
@@ -540,7 +554,7 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 		osEnv := os.Environ()
 
 		// we are parsing HCL2, whether from a file or stdio
-		jobStruct, err = jobspec2.ParseWithConfig(&jobspec2.ParseConfig{
+		jobStruct, unknown, err = jobspec2.ParseWithUnknownFields(&jobspec2.ParseConfig{
 			Path:     pathName,
 			Body:     source.Bytes(),
 			ArgVars:  j.Vars,
@@ -556,7 +570,7 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 			// combine any -var-file data into one big blob
 			varFileCat, readVarFileErr = extractVarFiles(j.VarFiles)
 			if readVarFileErr != nil {
-				return nil, nil, fmt.Errorf("Failed to read var file(s): %w", readVarFileErr)
+				return nil, nil, nil, fmt.Errorf("Failed to read var file(s): %w", readVarFileErr)
 			}
 		}
 
@@ -578,16 +592,16 @@ func (j *JobGetter) Get(jpath string) (*api.JobSubmission, *api.Job, error) {
 		}
 		if err != nil {
 			if _, merr := jobspec.Parse(&source); merr == nil {
-				return nil, nil, fmt.Errorf("Failed to parse using HCL 2. Use the HCL 1 parser with `wander run -hcl1`, or address the following issues:\n%v", err)
+				return nil, nil, nil, fmt.Errorf("Failed to parse using HCL 2. Use the HCL 1 parser with `wander run -hcl1`, or address the following issues:\n%v", err)
 			}
 		}
 	}
 
 	if err != nil {
-		return nil, nil, fmt.Errorf("Error parsing job file from %s:\n%v", jpath, err)
+		return nil, nil, nil, fmt.Errorf("Error parsing job file from %s:\n%v", jpath, err)
 	}
 
-	return jobSubmission, jobStruct, nil
+	return jobSubmission, jobStruct, unknown, nil
 }
 
 // extractVarFiles concatenates the content of each file in filenames and

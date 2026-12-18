@@ -64,6 +64,7 @@ func TestConfig_Merge(t *testing.T) {
 		SyslogFacility:            "local0.info",
 		DisableUpdateCheck:        new(false),
 		DisableAnonymousSignature: false,
+		RejectUnknownJobFields:    false,
 		BindAddr:                  "127.0.0.1",
 		Telemetry: &Telemetry{
 			StatsiteAddr:                       "127.0.0.1:8125",
@@ -255,6 +256,7 @@ func TestConfig_Merge(t *testing.T) {
 		SyslogFacility:            "local0.debug",
 		DisableUpdateCheck:        new(true),
 		DisableAnonymousSignature: true,
+		RejectUnknownJobFields:    true,
 		BindAddr:                  "127.0.0.2",
 		Audit: &config.AuditConfig{
 			Enabled: new(true),

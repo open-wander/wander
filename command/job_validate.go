@@ -143,7 +143,7 @@ func (c *JobValidateCommand) Run(args []string) int {
 	}
 
 	// Get Job struct from Jobfile
-	_, job, err := c.JobGetter.Get(args[0])
+	_, job, unknown, err := c.JobGetter.GetWithUnknownFields(args[0])
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error getting job struct: %s", err))
 		return 1
@@ -195,6 +195,12 @@ func (c *JobValidateCommand) Run(args []string) int {
 			c.Colorize().Color("[bold][red]Job validation errors:[reset]"))
 		c.Ui.Error(jr.Error)
 		return 1
+	}
+
+	// The validate endpoint never sees the unknown fields, so report them
+	// here, on stderr like the warnings of job run and job plan.
+	if len(unknown) > 0 {
+		c.Ui.Warn(c.FormatWarnings("Job file", helper.MergeWarnings(unknown...)))
 	}
 
 	// Print any warnings if there are any

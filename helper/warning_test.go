@@ -55,3 +55,36 @@ func TestMergeMultierrorWarnings(t *testing.T) {
 		})
 	}
 }
+
+func TestMergeWarnings(t *testing.T) {
+	ci.Parallel(t)
+
+	must.Eq(t, "", MergeWarnings())
+	must.Eq(t, "2 warnings:\n\n* a\n* b", MergeWarnings("a", "b"))
+}
+
+func TestSplitWarnings(t *testing.T) {
+	ci.Parallel(t)
+
+	testCases := []struct {
+		name     string
+		warnings string
+		expected []string
+	}{
+		{name: "empty"},
+		{name: "blank", warnings: " \n"},
+		{name: "one", warnings: "1 warning:\n\n* a", expected: []string{"a"}},
+		{name: "several", warnings: "2 warnings:\n\n* a\n* b", expected: []string{"a", "b"}},
+		{name: "multi-line item", warnings: "2 warnings:\n\n* a\n  more\n* b", expected: []string{"a\n  more", "b"}},
+		{name: "not formatted", warnings: "plain text", expected: []string{"plain text"}},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := SplitWarnings(tc.warnings)
+			must.Eq(t, tc.expected, got)
+			if len(got) > 0 && tc.name != "not formatted" {
+				must.Eq(t, tc.warnings, MergeWarnings(got...))
+			}
+		})
+	}
+}

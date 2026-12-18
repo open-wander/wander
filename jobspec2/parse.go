@@ -40,16 +40,22 @@ func Parse(path string, r io.Reader) (*api.Job, error) {
 }
 
 func ParseWithConfig(args *ParseConfig) (*api.Job, error) {
+	job, _, err := parse(args, nil)
+	return job, err
+}
+
+// parse decodes the job file. With a nil unknown the parse is strict.
+func parse(args *ParseConfig, unknown *unknownFields) (*api.Job, *unknownFields, error) {
 	args.normalize()
 
 	c := newJobConfig(args)
-	err := decode(c)
-	if err != nil {
-		return nil, err
+	c.unknown = unknown
+	if err := decode(c); err != nil {
+		return nil, nil, err
 	}
 
 	normalizeJob(c)
-	return c.Job, nil
+	return c.Job, c.unknown, nil
 }
 
 type ParseConfig struct {

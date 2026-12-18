@@ -38,6 +38,10 @@ type jobConfig struct {
 	LocalVariables Variables
 
 	LocalBlocks []*LocalBlock
+
+	// unknown collects job fields outside the schema. When it is nil the
+	// parse is strict and such fields are errors.
+	unknown *unknownFields
 }
 
 func newJobConfig(parseConfig *ParseConfig) *jobConfig {
@@ -253,6 +257,10 @@ func (c *jobConfig) decodeJob(content *hcl.BodyContent, ctx *hcl.EvalContext) hc
 		}
 
 		body := hclutil.BlocksAsAttrs(b.Body)
+		if c.unknown != nil {
+			// Wrap before dynblock so that generated blocks are lenient too.
+			body = newLenientBody(body, nil, c.unknown)
+		}
 		body = dynblock.Expand(body, ctx)
 
 		if found != nil {

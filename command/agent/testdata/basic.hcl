@@ -223,6 +223,8 @@ disable_update_check = true
 
 disable_anonymous_signature = true
 
+reject_unknown_job_fields = true
+
 http_api_response_headers {
   Access-Control-Allow-Origin = "*"
 }
