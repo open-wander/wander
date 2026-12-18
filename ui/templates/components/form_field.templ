@@ -37,19 +37,6 @@ type FormFieldProps struct {
 //	        Placeholder: "Enter your email",
 //	    })
 //	}
-//
-//	@FormField(FormFieldProps{
-//	    Label: "Description",
-//	    ID: "description",
-//	    Hint: "Provide a brief description of your request",
-//	    Error: "Description is too short",
-//	}) {
-//	    @Textarea(TextareaProps{
-//	        ID: "description",
-//	        Name: "description",
-//	        Rows: 4,
-//	    })
-//	}
 templ FormField(props FormFieldProps) {
 	<div class={ buildFormFieldClasses(props) }>
 		if props.Label != "" {
