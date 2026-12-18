@@ -970,6 +970,7 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 	}
 	if loadServices {
 		h.enrichAllocationServices(client, alloc, queryOpts, &detail)
+		h.enrichAllocationChecks(client, alloc, queryOpts, &detail)
 	}
 	if loadStats {
 		h.enrichAllocationStats(client, alloc, queryOpts, &detail)
