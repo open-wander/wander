@@ -6,6 +6,13 @@ on:
   # Skipping push for now since it would run against the entire code base.
   # push:
 
+# A new push to a pull request supersedes the run for its previous commit.
+# Pushes to branches get a group of their own, because a shared group would
+# also drop a queued run for an earlier commit, leaving it untested.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   semgrep:
     name: Semgrep Scan
