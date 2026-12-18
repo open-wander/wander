@@ -74,3 +74,15 @@ only): the public `ui` job specification and JSON jobs pages.
 | 7.2 | Job file parser, `api` package and conversion for the `ui` block | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-15) | api.Job.UI (`hcl:"ui,block"`, JSON `Ui`; link URL JSON `Url`), parsed by jobspec2 through the hcl tags; ApiJobToStructJob converts it without sharing pointers; HTTP register then GET round trip; `javascript:` URL refused with 400 naming `ui.link[0].url`. Review MINOR |
 | 7.3 | Show the description as sanitised Markdown and the links on the job page | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-15) | ui/markdown: goldmark v1.8.7 (GFM, no raw HTML) then bluemonday v1.0.27 (http, https, mailto only; no relative URLs; rel nofollow noopener noreferrer). Header card shows the description and links on full page renders; licences recorded in docs/licenses. Review MINOR |
 | 7.4 | Changelog, pull request and backport to release/0.2.x | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE | 2026-12-15; #245 (ec149c7601), backport #246 (56e2c68127) |
+
+## Phase 15: UI parity gaps (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 15.1 | Serve or redirect the baseline URLs: /ui/csi, /ui/jobs/{id}@{ns}/{group}, /ui/jobs/{id}@{ns}/dispatch, /ui/variables/var/* and /ui/variables/path/* |  | TODO | Recorded as not served in docs/plans/ui-route-parity-matrix.md (#272). Capture the variables URL shapes before relying on them |
+| 15.2 | Show service health-check status on the allocation page |  | TODO | #266. Read checks with the requester's token |
+| 15.3 | Serve the task URLs and show task volume mounts |  | TODO | #268. /{task} returns 404; /{task}/logs ignores the path task; /{task}/fs works |
+| 15.4 | Add Exec to the job and task-group pages |  | TODO | #267. Opens the existing allocation exec tab on a running allocation; hidden without alloc-exec |
+| 15.5 | List child jobs on periodic and parameterized parent jobs, and link a child to its parent |  | TODO | #269 |
+| 15.6 | Chart host CPU and memory over time on the client page |  | TODO | #271. Reuse the allocation usage buffer and chart from #262 |
+| 15.7 | Show deployment history and update settings |  | TODO | #270. Low priority |
