@@ -240,166 +240,174 @@ templ TasksTab(alloc AllocationDetail) {
 		@ServiceChecksSection(alloc)
 		@LiveResourcePanel(alloc)
 		<div class="flex items-center justify-between mb-6">
-			<h3 class="text-lg font-medium text-neutral-900 dark:text-neutral-100">Tasks ({ fmt.Sprintf("%d", len(alloc.Tasks)) })</h3>
+			if alloc.TaskView != "" {
+				<h3 data-allocation-task-view={ alloc.TaskView } class="text-lg font-medium text-neutral-900 dark:text-neutral-100">Task { alloc.TaskView }</h3>
+				<a href={ templ.URL("/ui/allocations/" + url.PathEscape(alloc.ID)) } class="text-sm font-medium text-primary-600 hover:text-primary-700">Show all tasks</a>
+			} else {
+				<h3 class="text-lg font-medium text-neutral-900 dark:text-neutral-100">Tasks ({ fmt.Sprintf("%d", len(alloc.Tasks)) })</h3>
+			}
 		</div>
 		<!-- Task Cards -->
 		<div class="space-y-4">
 			for _, task := range alloc.Tasks {
-				@components.Card(components.CardProps{
-					Border: true,
-					Shadow: false,
-					Class:  "overflow-hidden",
-				}) {
-					@components.CardBody() {
-						<!-- Task Header -->
-						<div class="flex items-center justify-between mb-4">
-							<div class="flex items-center space-x-3">
-								<!-- Task Icon -->
-								<div class={ taskIconClasses(task.State) }>
-									@taskStateIcon(task.State)
-								</div>
-								<div>
-									<h4 class="text-base font-semibold text-neutral-900 dark:text-neutral-100">{ task.Name }</h4>
-									<div class="flex items-center space-x-2 mt-1">
-										@components.Badge(components.BadgeProps{
-											Variant: taskStateToBadgeVariant(task.State),
-											Dot:     true,
-											Size:    "sm",
-										}) {
-											{ task.State }
-										}
-										if task.Restarts > 0 {
+				<div data-task-card={ task.Name }>
+					@components.Card(components.CardProps{
+						Border: true,
+						Shadow: false,
+						Class:  "overflow-hidden",
+					}) {
+						@components.CardBody() {
+							<!-- Task Header -->
+							<div class="flex items-center justify-between mb-4">
+								<div class="flex items-center space-x-3">
+									<!-- Task Icon -->
+									<div class={ taskIconClasses(task.State) }>
+										@taskStateIcon(task.State)
+									</div>
+									<div>
+										<h4 class="text-base font-semibold text-neutral-900 dark:text-neutral-100">{ task.Name }</h4>
+										<div class="flex items-center space-x-2 mt-1">
 											@components.Badge(components.BadgeProps{
-												Variant: "warning",
+												Variant: taskStateToBadgeVariant(task.State),
+												Dot:     true,
 												Size:    "sm",
 											}) {
-												{ fmt.Sprintf("%d restart", task.Restarts) }
-												if task.Restarts > 1 {
-													s
-												}
+												{ task.State }
 											}
-										}
-										if task.LifecycleHook != "" {
-											<span data-task-lifecycle={ task.Name }>
+											if task.Restarts > 0 {
 												@components.Badge(components.BadgeProps{
-													Variant: "info",
+													Variant: "warning",
 													Size:    "sm",
 												}) {
-													{ task.LifecycleHook }
-													if task.LifecycleSidecar {
-														sidecar
+													{ fmt.Sprintf("%d restart", task.Restarts) }
+													if task.Restarts > 1 {
+														s
 													}
 												}
-											</span>
-										}
+											}
+											if task.LifecycleHook != "" {
+												<span data-task-lifecycle={ task.Name }>
+													@components.Badge(components.BadgeProps{
+														Variant: "info",
+														Size:    "sm",
+													}) {
+														{ task.LifecycleHook }
+														if task.LifecycleSidecar {
+															sidecar
+														}
+													}
+												</span>
+											}
+										</div>
 									</div>
 								</div>
-							</div>
-							<!-- Actions -->
-							<div class="flex items-center space-x-2">
-								if task.State == "running" {
-									<button
-										type="button"
-										hx-post={ templ.SafeURL("/ui/allocations/" + alloc.ID + "/restart?task=" + url.QueryEscape(task.Name)) }
-										hx-swap="none"
-										hx-confirm={ "Restart task " + task.Name + " in place?" }
-										data-task-restart={ task.Name }
-										class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-warning-700 bg-warning-50 rounded-md hover:bg-warning-100 focus:outline-hidden focus:ring-2 focus:ring-warning-500 focus:ring-offset-2 transition-colors"
-									>Restart</button>
-								}
-								<a
-									href={ templ.URL("/ui/allocations/" + alloc.ID + "/logs?task=" + task.Name) }
-									class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 rounded-md hover:bg-primary-100 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-colors"
-								>
-									<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-									</svg>
-									Logs
-								</a>
-							</div>
-						</div>
-						<!-- Task Timing Info -->
-						<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 p-3 bg-neutral-50 dark:bg-neutral-900 rounded-lg">
-							<div>
-								<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Started</div>
-								<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
-									if !task.StartedAt.IsZero() {
-										{ task.StartedAt.Format("Jan 2, 15:04:05") }
-									} else {
-										<span class="text-neutral-400">--</span>
+								<!-- Actions -->
+								<div class="flex items-center space-x-2">
+									if task.State == "running" {
+										<button
+											type="button"
+											hx-post={ templ.SafeURL("/ui/allocations/" + alloc.ID + "/restart?task=" + url.QueryEscape(task.Name)) }
+											hx-swap="none"
+											hx-confirm={ "Restart task " + task.Name + " in place?" }
+											data-task-restart={ task.Name }
+											class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-warning-700 bg-warning-50 rounded-md hover:bg-warning-100 focus:outline-hidden focus:ring-2 focus:ring-warning-500 focus:ring-offset-2 transition-colors"
+										>Restart</button>
 									}
+									<a
+										href={ templ.URL("/ui/allocations/" + url.PathEscape(alloc.ID) + "/" + url.PathEscape(task.Name) + "/logs") }
+										class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-primary-600 bg-primary-50 rounded-md hover:bg-primary-100 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-colors"
+									>
+										<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+										</svg>
+										Logs
+									</a>
 								</div>
 							</div>
-							<div>
-								<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Finished</div>
-								<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
-									if !task.FinishedAt.IsZero() {
-										{ task.FinishedAt.Format("Jan 2, 15:04:05") }
-									} else {
-										if task.State == "running" {
-											<span class="text-success-600">Running</span>
+							<!-- Task Timing Info -->
+							<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 p-3 bg-neutral-50 dark:bg-neutral-900 rounded-lg">
+								<div>
+									<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Started</div>
+									<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
+										if !task.StartedAt.IsZero() {
+											{ task.StartedAt.Format("Jan 2, 15:04:05") }
 										} else {
 											<span class="text-neutral-400">--</span>
 										}
-									}
+									</div>
 								</div>
-							</div>
-							<div>
-								<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Restarts</div>
-								<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
-									{ fmt.Sprintf("%d", task.Restarts) }
+								<div>
+									<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Finished</div>
+									<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
+										if !task.FinishedAt.IsZero() {
+											{ task.FinishedAt.Format("Jan 2, 15:04:05") }
+										} else {
+											if task.State == "running" {
+												<span class="text-success-600">Running</span>
+											} else {
+												<span class="text-neutral-400">--</span>
+											}
+										}
+									</div>
 								</div>
-							</div>
-							<div>
-								<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Duration</div>
-								<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
-									if !task.StartedAt.IsZero() {
-										{ formatDuration(task.StartedAt, task.FinishedAt) }
-									} else {
-										<span class="text-neutral-400">--</span>
-									}
+								<div>
+									<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Restarts</div>
+									<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
+										{ fmt.Sprintf("%d", task.Restarts) }
+									</div>
 								</div>
-							</div>
-						</div>
-						<!-- Task Resources -->
-						if task.Resources.CPU > 0 || task.Resources.Memory > 0 {
-							<div class="mb-4">
-								<h5 class="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Reserved Resources</h5>
-								<div class="grid grid-cols-2 gap-4 text-sm">
-									<div class="bg-neutral-50 dark:bg-neutral-900 rounded-sm p-3"><span class="text-neutral-600 dark:text-neutral-400">CPU</span><span class="float-right font-medium">{ fmt.Sprintf("%d MHz", task.Resources.CPU) }</span></div>
-									<div class="bg-neutral-50 dark:bg-neutral-900 rounded-sm p-3"><span class="text-neutral-600 dark:text-neutral-400">Memory</span><span class="float-right font-medium">{ fmt.Sprintf("%d MB", task.Resources.Memory) }</span></div>
-								</div>
-							</div>
-						}
-						<!-- Events Timeline -->
-						if len(task.Events) > 0 {
-							<div>
-								<h5 class="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Recent Events</h5>
-								<div class="relative">
-									<!-- Timeline line -->
-									<div class="absolute left-2 top-2 bottom-2 w-0.5 bg-neutral-200"></div>
-									<div class="space-y-3">
-										for i, event := range task.Events {
-											<div class="relative flex items-start pl-6">
-												<!-- Timeline dot -->
-												<div class={ timelineDotClasses(event.FailsTask, i == 0) }></div>
-												<div class="flex-1 min-w-0">
-													<div class="flex items-center justify-between">
-														<span class={ eventTypeClasses(event.FailsTask) }>{ event.Type }</span>
-														<span class="text-xs text-neutral-500 dark:text-neutral-400">{ event.Time.Format("Jan 2, 15:04:05") }</span>
-													</div>
-													if event.DisplayMsg != "" {
-														<p class="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{ event.DisplayMsg }</p>
-													}
-												</div>
-											</div>
+								<div>
+									<div class="text-xs text-neutral-500 dark:text-neutral-400 uppercase tracking-wide">Duration</div>
+									<div class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mt-1">
+										if !task.StartedAt.IsZero() {
+											{ formatDuration(task.StartedAt, task.FinishedAt) }
+										} else {
+											<span class="text-neutral-400">--</span>
 										}
 									</div>
 								</div>
 							</div>
+							<!-- Task Resources -->
+							if task.Resources.CPU > 0 || task.Resources.Memory > 0 {
+								<div class="mb-4">
+									<h5 class="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Reserved Resources</h5>
+									<div class="grid grid-cols-2 gap-4 text-sm">
+										<div class="bg-neutral-50 dark:bg-neutral-900 rounded-sm p-3"><span class="text-neutral-600 dark:text-neutral-400">CPU</span><span class="float-right font-medium">{ fmt.Sprintf("%d MHz", task.Resources.CPU) }</span></div>
+										<div class="bg-neutral-50 dark:bg-neutral-900 rounded-sm p-3"><span class="text-neutral-600 dark:text-neutral-400">Memory</span><span class="float-right font-medium">{ fmt.Sprintf("%d MB", task.Resources.Memory) }</span></div>
+									</div>
+								</div>
+							}
+							@taskVolumeMounts(task)
+							<!-- Events Timeline -->
+							if len(task.Events) > 0 {
+								<div>
+									<h5 class="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Recent Events</h5>
+									<div class="relative">
+										<!-- Timeline line -->
+										<div class="absolute left-2 top-2 bottom-2 w-0.5 bg-neutral-200"></div>
+										<div class="space-y-3">
+											for i, event := range task.Events {
+												<div class="relative flex items-start pl-6">
+													<!-- Timeline dot -->
+													<div class={ timelineDotClasses(event.FailsTask, i == 0) }></div>
+													<div class="flex-1 min-w-0">
+														<div class="flex items-center justify-between">
+															<span class={ eventTypeClasses(event.FailsTask) }>{ event.Type }</span>
+															<span class="text-xs text-neutral-500 dark:text-neutral-400">{ event.Time.Format("Jan 2, 15:04:05") }</span>
+														</div>
+														if event.DisplayMsg != "" {
+															<p class="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">{ event.DisplayMsg }</p>
+														}
+													</div>
+												</div>
+											}
+										</div>
+									</div>
+								</div>
+							}
 						}
 					}
-				}
+				</div>
 			}
 		</div>
 		if len(alloc.Tasks) == 0 {
@@ -560,6 +568,42 @@ func taskIconClasses(state string) string {
 }
 
 // taskStateIcon renders an icon based on task state
+// taskVolumeMounts lists where the task mounts its group's volumes, as the
+// job declares them.
+templ taskVolumeMounts(task TaskStatus) {
+	if len(task.VolumeMounts) > 0 {
+		<div data-task-volume-mounts={ task.Name } class="mb-4">
+			<h5 class="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Volume Mounts</h5>
+			<div class="overflow-x-auto">
+				<table class="min-w-full text-sm">
+					<thead>
+						<tr class="text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+							<th scope="col" class="py-2 pr-4 font-medium">Volume</th>
+							<th scope="col" class="py-2 pr-4 font-medium">Destination</th>
+							<th scope="col" class="py-2 font-medium">Permissions</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-neutral-200 dark:divide-neutral-700">
+						for _, mount := range task.VolumeMounts {
+							<tr>
+								<td class="py-2 pr-4 font-medium text-neutral-900 dark:text-neutral-100">{ mount.Volume }</td>
+								<td class="py-2 pr-4 font-mono text-neutral-700 dark:text-neutral-300">{ mount.Destination }</td>
+								<td class="py-2 text-neutral-700 dark:text-neutral-300">
+									if mount.ReadOnly {
+										Read only
+									} else {
+										Read and write
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	}
+}
+
 templ taskStateIcon(state string) {
 	switch state {
 		case "running":

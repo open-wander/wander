@@ -233,7 +233,12 @@ func stateTestHandler(t *testing.T, backend http.HandlerFunc) http.Handler {
 
 func serveStateRequest(t *testing.T, handler http.Handler, path string, wantStatus int) string {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodGet, path, nil)
+	return serveRequest(t, handler, httptest.NewRequest(http.MethodGet, path, nil), wantStatus)
+}
+
+// serveRequest serves request and returns the body once the status matches.
+func serveRequest(t *testing.T, handler http.Handler, request *http.Request, wantStatus int) string {
+	t.Helper()
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != wantStatus {

@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"net/http"
-	"strings"
 )
 
 // Router wraps http.ServeMux and provides route registration for the UI.
@@ -108,21 +107,16 @@ func (r *Router) registerAllocationsRoutes() {
 	// Log streaming and exec WebSocket routes must be registered before the general allocations route
 	// to ensure they take precedence for their respective paths
 	r.mux.HandleFunc("/ui/allocations/", func(w http.ResponseWriter, req *http.Request) {
-		path := req.URL.Path
-		// Route exec WebSocket requests to the exec handler
-		// WebSocket connections skip HTMX middleware, but still need ACL token
-		// extraction from the request cookie/header.
-		if strings.Contains(path, "/exec/ws") {
+		switch allocationRouteHandler(req.URL.Path) {
+		case allocationRouteExec:
+			// WebSocket connections skip HTMX middleware, but still need ACL
+			// token extraction from the request cookie/header.
 			ACLMiddleware(execHandler).ServeHTTP(w, req)
-			return
-		}
-		// Route log-related requests to the logs handler
-		if strings.Contains(path, "/logs") {
+		case allocationRouteLogs:
 			r.wrapMiddleware(logsHandler).ServeHTTP(w, req)
-			return
+		default:
+			r.wrapMiddleware(allocationsHandler).ServeHTTP(w, req)
 		}
-		// All other allocation requests go to the main handler
-		r.wrapMiddleware(allocationsHandler).ServeHTTP(w, req)
 	})
 }
 
