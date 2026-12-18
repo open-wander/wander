@@ -44,3 +44,16 @@ fabricate history.
   dedicated no-current-samples state rather than reusing an error message.
 - Historical charts require an external time-series source. Record that as a
   post-baseline enhancement instead of displaying empty chart furniture.
+
+## Revision: 2026-12-18
+
+The reasoning above treated history as unavailable because the API keeps
+none. That does not make charts inapplicable: according to the 2026-12-18
+audit, the Nomad 1.6.5 UI built client usage history in the browser by polling
+`/v1/client/stats`, so charted history is baseline behaviour. A black-box
+observation of that polling is not yet recorded. The allocation page now charts CPU and memory usage
+over time from a capped in-memory buffer of the samples the UI agent fetches
+while the page is watched (#262). The client page still shows only the
+current sample; client usage history is tracked as issue #271 and is a parity
+gap, not a post-baseline enhancement. The rule against fabricated or empty
+history still applies.
