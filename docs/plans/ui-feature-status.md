@@ -124,7 +124,7 @@ each one against its row:
   follow-up (issue #271).
 - Baseline URLs `/ui/jobs/{id}@{namespace}/{group}`,
   `/ui/jobs/{id}@{namespace}/dispatch`, `/ui/csi`, `/ui/variables/var/*` and
-  `/ui/variables/path/*` are not served; redirects are planned.
+  `/ui/variables/path/*` redirect to the matching Wander pages (#275).
 
 ## Required before the 0.1.0 release
 
