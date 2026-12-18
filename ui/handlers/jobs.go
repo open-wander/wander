@@ -479,29 +479,74 @@ func (h *JobsHandler) getJobsList(r *http.Request, namespace, token string) ([]j
 	// Convert API response to our summary type
 	result := make([]jobspartials.JobSummary, 0, len(jobs))
 	for _, job := range jobs {
-		submitted := time.Time{}
-		if job.SubmitTime > 0 {
-			submitted = time.Unix(0, job.SubmitTime)
-		}
-
-		result = append(result, jobspartials.JobSummary{
-			ID:          job.ID,
-			Name:        job.Name,
-			Namespace:   job.Namespace,
-			Datacenters: append([]string(nil), job.Datacenters...),
-			NodePool:    job.NodePool,
-			Status:      job.Status,
-			Type:        job.Type,
-			Priority:    job.Priority,
-			Submitted:   submitted,
-			PackName:    job.Meta["pack.name"],
-			PackVersion: job.Meta["pack.version"],
-			Allocations: summarizeJobAllocations(job.JobSummary),
-			DetailURL:   scopedUIURL("/ui/jobs/"+url.PathEscape(job.ID), job.Namespace, GetRegionFromRequest(r)),
-		})
+		result = append(result, projectJobListStub(r, job))
 	}
 
 	return result, nil
+}
+
+func projectJobListStub(r *http.Request, job *api.JobListStub) jobspartials.JobSummary {
+	submitted := time.Time{}
+	if job.SubmitTime > 0 {
+		submitted = time.Unix(0, job.SubmitTime)
+	}
+	return jobspartials.JobSummary{
+		ID:          job.ID,
+		Name:        job.Name,
+		Namespace:   job.Namespace,
+		Datacenters: append([]string(nil), job.Datacenters...),
+		NodePool:    job.NodePool,
+		Status:      job.Status,
+		Type:        job.Type,
+		Priority:    job.Priority,
+		Submitted:   submitted,
+		PackName:    job.Meta["pack.name"],
+		PackVersion: job.Meta["pack.version"],
+		Allocations: summarizeJobAllocations(job.JobSummary),
+		DetailURL:   scopedUIURL("/ui/jobs/"+url.PathEscape(job.ID), job.Namespace, GetRegionFromRequest(r)),
+	}
+}
+
+// jobLaunchesLimit bounds the child-job list on a parent job. A periodic job
+// can accumulate thousands of children before garbage collection, and the
+// overview only needs the recent ones.
+const jobLaunchesLimit = 50
+
+// getJobLaunches returns the parent's newest child jobs and how many children
+// were found in all. Child IDs are the parent ID followed by a slash, so the
+// prefix narrows the read; the ParentID check then drops any unrelated job
+// that merely shares the prefix. Filtering here rather than with a server-side
+// filter expression keeps the job ID out of an expression language.
+func (h *JobsHandler) getJobLaunches(r *http.Request, client *api.Client, parentID string, queryOpts api.QueryOptions) ([]jobspartials.JobSummary, int, error) {
+	queryOpts.Prefix = parentID + "/"
+	stubs, _, err := client.Jobs().List(&queryOpts)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to list child jobs: %w", err)
+	}
+	children := make([]*api.JobListStub, 0, len(stubs))
+	for _, stub := range stubs {
+		if stub != nil && stub.ParentID == parentID {
+			children = append(children, stub)
+		}
+	}
+	slices.SortStableFunc(children, func(a, b *api.JobListStub) int {
+		if c := cmp.Compare(b.SubmitTime, a.SubmitTime); c != 0 {
+			return c
+		}
+		return cmp.Compare(b.ID, a.ID)
+	})
+	total := len(children)
+	children = children[:min(total, jobLaunchesLimit)]
+	launches := make([]jobspartials.JobSummary, 0, len(children))
+	for _, child := range children {
+		if child.Namespace == "" {
+			// Children always share their parent's namespace; keep the link
+			// scoped even when a server leaves the field out of the stub.
+			child.Namespace = queryOpts.Namespace
+		}
+		launches = append(launches, projectJobListStub(r, child))
+	}
+	return launches, total, nil
 }
 
 func filterJobs(jobsList []jobspartials.JobSummary, filters jobspartials.JobListFilters) []jobspartials.JobSummary {
@@ -873,6 +918,17 @@ func (h *JobsHandler) getJobOverview(r *http.Request, jobID, namespace, token st
 				jobDetail.ChildJobs.Running = summary.Children.Running
 				jobDetail.ChildJobs.Dead = summary.Children.Dead
 			}
+		}
+	}
+
+	if jobDetail.ChildJobs.Applicable {
+		launches, total, launchesErr := h.getJobLaunches(r, client, jobID, *queryOpts)
+		if launchesErr != nil {
+			h.handler.logger.Warn("failed to fetch job launches", "jobID", jobID, "namespace", namespace, "error", launchesErr)
+		} else {
+			jobDetail.ChildJobs.LaunchesAvailable = true
+			jobDetail.ChildJobs.Launches = launches
+			jobDetail.ChildJobs.LaunchesTotal = total
 		}
 	}
 

@@ -92,13 +92,26 @@ type JobLifecycleTask struct {
 	Sidecar   bool
 }
 
-// ChildJobSummary contains the scheduler's current child-job totals.
+// ChildJobSummary contains the scheduler's current child-job totals and the
+// most recent child jobs. The totals and the list come from separate reads,
+// so each carries its own availability flag.
 type ChildJobSummary struct {
 	Applicable bool
 	Available  bool
 	Pending    int64
 	Running    int64
 	Dead       int64
+
+	LaunchesAvailable bool
+	// Launches is the newest child jobs first, bounded by the handler;
+	// LaunchesTotal is how many children the list read found in all.
+	Launches      []JobSummary
+	LaunchesTotal int
+}
+
+// LaunchesTruncated reports whether older child jobs were left off the list.
+func (summary ChildJobSummary) LaunchesTruncated() bool {
+	return summary.LaunchesTotal > len(summary.Launches)
 }
 
 func (summary ChildJobSummary) Total() int64 {
