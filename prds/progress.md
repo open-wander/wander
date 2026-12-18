@@ -1926,3 +1926,23 @@ node update on every server.
 ## 2026-12-15 - Task 7.4: job ui block merged
 - #245 merged to main as ec149c7601; backport #246 merged to release/0.2.x as 56e2c68127.
 - Ships in 0.2.2, the first release through the signed macOS flow.
+
+## 2026-12-18 — 15.1 Serve or redirect the baseline URLs: /ui/csi, /ui/jobs/{id}@{ns}/{group}, /ui/jobs/{id}@{ns}/dispatch, /ui/variables/var/* and /ui/variables/path/* — DONE
+
+- #275
+
+## 2026-12-18 — 15.2 Show service health-check status on the allocation page — DONE
+
+- #274
+
+## 2026-12-18 — 15.4 Add Exec to the job and task-group pages — DONE
+
+- #278
+
+## 2026-12-18 — 15.5 List child jobs on periodic and parameterized parent jobs, and link a child to its parent — DONE
+
+- #277
+
+## 2026-12-18 — 15.6 Chart host CPU and memory over time on the client page — DONE
+
+- #280
