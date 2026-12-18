@@ -4,6 +4,7 @@
 package migrate
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -223,4 +224,60 @@ var ErrDecrypt = errors.New("the file cannot be decrypted: wrong passphrase or k
 
 func decryptError(err error) error {
 	return fmt.Errorf("%w (%v)", ErrDecrypt, err)
+}
+
+// Encryption says how an export file is encrypted, so that push asks for the
+// right secret before it tries to decrypt.
+type Encryption int
+
+const (
+	// EncryptedToKey means the file was encrypted to one or more public keys
+	// and needs an identity file.
+	EncryptedToKey Encryption = iota + 1
+
+	// EncryptedToPassphrase means the file was encrypted to a passphrase.
+	EncryptedToPassphrase
+)
+
+// maxHeaderLines bounds the header scan. A hybrid post-quantum stanza is
+// about twenty lines; a file with this many header lines is not an export.
+const maxHeaderLines = 4096
+
+// DetectEncryption reads the age header and reports whether the file is
+// encrypted to a passphrase or to a key. The header is plain text and names
+// the kind of each recipient stanza; age allows a passphrase (scrypt) stanza
+// only on its own. Only the header is read; nothing is decrypted or verified
+// here, which Read still does in full.
+func DetectEncryption(r io.Reader) (Encryption, error) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 0, 4096), 64*1024)
+	if !sc.Scan() || sc.Text() != "age-encryption.org/v1" {
+		return 0, fmt.Errorf("%w (not an age-encrypted file)", ErrDecrypt)
+	}
+	enc := EncryptedToKey
+	for range maxHeaderLines {
+		if !sc.Scan() {
+			break
+		}
+		line := sc.Text()
+		if strings.HasPrefix(line, "---") {
+			return enc, nil
+		}
+		if args, ok := strings.CutPrefix(line, "-> "); ok {
+			if typ, _, _ := strings.Cut(args, " "); typ == "scrypt" {
+				enc = EncryptedToPassphrase
+			}
+		}
+	}
+	return 0, fmt.Errorf("%w (the age header is incomplete)", ErrDecrypt)
+}
+
+// DetectFileEncryption opens path and calls DetectEncryption.
+func DetectFileEncryption(path string) (Encryption, error) {
+	f, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	return DetectEncryption(f)
 }

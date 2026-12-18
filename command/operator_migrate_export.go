@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"filippo.io/age"
@@ -257,34 +256,9 @@ func (c *OperatorMigrateExportCommand) recipient(f *migrateExportFlags) (age.Rec
 		return migrate.ParseRecipient(f.recipient)
 	}
 
-	var passphrase string
-	switch {
-	case f.passphraseFile != "":
-		b, err := os.ReadFile(filepath.Clean(f.passphraseFile))
-		if err != nil {
-			return nil, fmt.Errorf("Error reading the passphrase file: %v", err)
-		}
-		// Only the line ending an editor adds is removed; other spaces are
-		// part of the passphrase.
-		passphrase = strings.TrimSuffix(strings.TrimSuffix(string(b), "\n"), "\r")
-	case os.Getenv(EnvMigratePassphrase) != "":
-		passphrase = os.Getenv(EnvMigratePassphrase)
-	default:
-		first, err := c.Ui.AskSecret("Export passphrase:")
-		if err != nil {
-			return nil, errors.New("Error reading the passphrase from the terminal; for scripted use, give -passphrase-file or " + EnvMigratePassphrase)
-		}
-		second, err := c.Ui.AskSecret("Enter the passphrase again:")
-		if err != nil {
-			return nil, errors.New("Error reading the passphrase from the terminal; for scripted use, give -passphrase-file or " + EnvMigratePassphrase)
-		}
-		if first != second {
-			return nil, errors.New("The passphrases do not match")
-		}
-		passphrase = first
-	}
-	if passphrase == "" {
-		return nil, errors.New("The passphrase is empty")
+	passphrase, err := migratePassphrase(c.Ui, f.passphraseFile, true)
+	if err != nil {
+		return nil, err
 	}
 	return migrate.PassphraseRecipient(passphrase)
 }
@@ -293,15 +267,8 @@ func (c *OperatorMigrateExportCommand) recipient(f *migrateExportFlags) (age.Rec
 // paths and IDs only, never an object's content.
 func (c *OperatorMigrateExportCommand) printSummary(e *migrate.Export) {
 	m := e.Manifest
-	sourceVersion := m.SourceVersion
-	if sourceVersion == "" {
-		sourceVersion = "unknown"
-	}
 	n := m.Counts
-	c.Ui.Output(formatKV([]string{
-		"Source|" + m.SourceAddress,
-		"Source version|" + sourceVersion,
-		"Exported at|" + m.ExportedAt.Format("2006-01-02T15:04:05Z"),
+	c.Ui.Output(formatKV(append(manifestRows(m),
 		fmt.Sprintf("Namespaces|%d", n.Namespaces),
 		fmt.Sprintf("Node pools|%d", n.NodePools),
 		fmt.Sprintf("ACL policies|%d", n.ACLPolicies),
@@ -313,7 +280,7 @@ func (c *OperatorMigrateExportCommand) printSummary(e *migrate.Export) {
 		fmt.Sprintf("Child jobs skipped|%d", n.SkippedChildJobs),
 		fmt.Sprintf("ACL tokens listed|%d", n.Tokens),
 		fmt.Sprintf("Unreadable|%d", n.Unreadable),
-	}))
+	)))
 
 	if len(e.Unreadable) > 0 {
 		rows := []string{"Kind|Namespace|Name|Reason"}
