@@ -741,6 +741,21 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
+		"operator migrate": func() (cli.Command, error) {
+			return &OperatorMigrateCommand{
+				Meta: meta,
+			}, nil
+		},
+		"operator migrate export": func() (cli.Command, error) {
+			return &OperatorMigrateExportCommand{
+				Meta: meta,
+			}, nil
+		},
+		"operator migrate keygen": func() (cli.Command, error) {
+			return &OperatorMigrateKeygenCommand{
+				Meta: meta,
+			}, nil
+		},
 		"operator raft": func() (cli.Command, error) {
 			return &OperatorRaftCommand{
 				Meta: meta,

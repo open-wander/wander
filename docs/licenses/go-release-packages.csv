@@ -7,6 +7,8 @@ cloud.google.com/go/iam,https://github.com/googleapis/google-cloud-go/blob/iam/v
 cloud.google.com/go/internal,https://github.com/googleapis/google-cloud-go/blob/v0.123.0/LICENSE,Apache-2.0,linux|windows|darwin
 cloud.google.com/go/monitoring,https://github.com/googleapis/google-cloud-go/blob/monitoring/v1.24.3/monitoring/LICENSE,Apache-2.0,linux|windows|darwin
 cloud.google.com/go/storage,https://github.com/googleapis/google-cloud-go/blob/storage/v1.61.3/storage/LICENSE,Apache-2.0,linux|windows|darwin
+filippo.io/age,https://github.com/FiloSottile/age/blob/v1.4.0/LICENSE,BSD-3-Clause,linux|windows|darwin
+filippo.io/hpke,https://github.com/FiloSottile/hpke/blob/v0.4.0/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/Azure/azure-sdk-for-go,https://github.com/Azure/azure-sdk-for-go/blob/v56.3.0/LICENSE.txt,MIT,linux|windows|darwin
 github.com/Azure/go-ansiterm,https://github.com/Azure/go-ansiterm/blob/faa5f7b0171c/LICENSE,MIT,windows
 github.com/Azure/go-autorest/autorest,https://github.com/Azure/go-autorest/blob/autorest/v0.11.20/autorest/LICENSE,Apache-2.0,linux|windows|darwin
