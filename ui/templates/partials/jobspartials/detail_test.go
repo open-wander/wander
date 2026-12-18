@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-wander/wander/ui/templates/partials/allocationspartials"
 )
 
 func TestJobOverviewRendersLiveSummaryRecentAllocationsAndMetadata(t *testing.T) {
@@ -207,5 +209,28 @@ func TestDetailContentWithoutJobUIBlock(t *testing.T) {
 	body := renderJobDetail(t, JobDetail{ID: "example", Name: "example", Status: "running", Type: "service"})
 	if strings.Contains(body, "data-job-ui") {
 		t.Fatal("job without a ui block rendered a ui section")
+	}
+}
+
+func TestJobDetailHeaderShowsExecOnlyWithTargets(t *testing.T) {
+	target := allocationspartials.ExecTarget{
+		TaskGroup: "web", Task: "app", AllocID: "alloc-a", AllocName: "example.web[0]",
+		URL: "/ui/allocations/alloc-a/exec?namespace=team-a&task=app",
+	}
+	tests := []struct {
+		name     string
+		targets  []allocationspartials.ExecTarget
+		wantExec bool
+	}{
+		{name: "no running task", targets: nil, wantExec: false},
+		{name: "running task", targets: []allocationspartials.ExecTarget{target}, wantExec: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			html := renderJobDetail(t, JobDetail{ID: "example", Name: "example", Type: "service", Status: "running", ExecTargets: test.targets})
+			if got := strings.Contains(html, "data-exec-launch"); got != test.wantExec {
+				t.Fatalf("exec action shown = %v, want %v", got, test.wantExec)
+			}
+		})
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"github.com/open-wander/wander/ui/markdown"
 	"github.com/open-wander/wander/ui/templates/components"
+	"github.com/open-wander/wander/ui/templates/partials/allocationspartials"
 )
 
 // JobDetail represents detailed information about a job
@@ -38,6 +39,7 @@ type JobDetail struct {
 	Namespace                  string
 	Region                     string
 	UI                         *JobUI
+	ExecTargets                []allocationspartials.ExecTarget
 }
 
 // JobUI is the job's ui block as shown on the job page.
@@ -146,6 +148,7 @@ templ DetailContent(job JobDetail) {
 					<span class="text-sm text-neutral-600 dark:text-neutral-400">Priority: <span class="font-medium">{ fmt.Sprintf("%d", job.Priority) }</span></span>
 					<!-- Action Buttons -->
 					<div class="flex items-center space-x-2">
+						@allocationspartials.ExecLauncher(job.ExecTargets)
 						if job.Status == "dead" || job.Status == "pending" {
 							@components.Button(components.ButtonProps{
 								Variant:     "success",

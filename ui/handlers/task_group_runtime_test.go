@@ -29,7 +29,7 @@ func TestTaskGroupRuntimeFiltersSortsAndProjectsScaleEvents(t *testing.T) {
 	}
 
 	html := renderTaskGroupDetail(t, detail)
-	assertContainsAll(t, html, "Runtime Status", "Desired", "Healthy", "Scaling Events", "scaled up", "Allocations", "alloc-alpha", "namespace=team-a", "region=west")
+	assertContainsAll(t, html, "Runtime Status", "Desired", "Healthy", "Scaling Events", "scaled up", "Allocations", "alloc-alpha", "namespace=team-a", "region=west", "data-exec-launcher", "/ui/allocations/alloc-zeta/exec?")
 	assertOrderedHTML(t, html, "alpha", "zeta")
 }
 
@@ -69,10 +69,10 @@ func newTaskGroupRuntimeBackend(t *testing.T, failRuntime bool) *httptest.Server
 			}
 			assertMonitorQueryValue(t, r, "all", "true")
 			writeJSON(t, w, json.RawMessage(`[
-				{"ID":"alloc-zeta","Name":"example.web[1]","TaskGroup":"web","NodeName":"zeta","ClientStatus":"running","JobVersion":3,"CreateTime":300},
+				{"ID":"alloc-zeta","Name":"example.web[1]","TaskGroup":"web","NodeName":"zeta","ClientStatus":"running","JobVersion":3,"CreateTime":300,"TaskStates":{"app":{"State":"running"}}},
 				{"ID":"alloc-complete","Name":"example.web[2]","TaskGroup":"web","NodeName":"middle","ClientStatus":"complete","JobVersion":2,"CreateTime":200},
-				{"ID":"alloc-alpha","Name":"example.web[0]","TaskGroup":"web","NodeName":"alpha","ClientStatus":"running","JobVersion":3,"CreateTime":100},
-				{"ID":"alloc-other","Name":"example.worker[0]","TaskGroup":"worker","NodeName":"other","ClientStatus":"running","CreateTime":400}
+				{"ID":"alloc-alpha","Name":"example.web[0]","TaskGroup":"web","NodeName":"alpha","ClientStatus":"running","JobVersion":3,"CreateTime":100,"TaskStates":{"app":{"State":"running"}}},
+				{"ID":"alloc-other","Name":"example.worker[0]","TaskGroup":"worker","NodeName":"other","ClientStatus":"running","CreateTime":400,"TaskStates":{"app":{"State":"running"}}}
 			]`))
 		case "/v1/job/example/scale":
 			if failRuntime {

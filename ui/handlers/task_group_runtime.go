@@ -23,6 +23,11 @@ func (h *JobsHandler) enrichTaskGroupRuntime(r *http.Request, client *api.Client
 		detail.AllocationsError = "the cluster request failed"
 	} else {
 		detail.AllocationsReady = true
+		// Exec choices come from the unfiltered list: the status filter only
+		// shapes the table, and must not hide a running allocation.
+		if canExecInNamespace(r, detail.Namespace) {
+			detail.ExecTargets = projectExecTargets(allocations, groupName, detail.Namespace, detail.Region)
+		}
 		detail.Allocations = projectTaskGroupAllocations(allocations, groupName, detail.AllocationStatus, detail.AllocationSort, detail.AllocationOrder, detail.Namespace, detail.Region)
 	}
 

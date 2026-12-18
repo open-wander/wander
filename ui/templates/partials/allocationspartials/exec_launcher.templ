@@ -1,0 +1,77 @@
+package allocationspartials
+
+import "github.com/open-wander/wander/ui/templates/components"
+
+// ExecTarget is one running task of a running allocation that an exec
+// session can be opened against. URL points at the allocation's exec tab
+// with the task already selected.
+type ExecTarget struct {
+	TaskGroup    string
+	Task         string
+	AllocID      string
+	AllocShortID string
+	AllocName    string
+	NodeName     string
+	URL          string
+}
+
+// ExecLauncher renders the Exec action for a job or task group. The caller
+// passes no targets when nothing is running or the token lacks alloc-exec,
+// so the action is hidden rather than offered and then refused. With one
+// target there is nothing to choose, so the action links straight to it.
+templ ExecLauncher(targets []ExecTarget) {
+	if len(targets) == 1 {
+		<a
+			href={ templ.SafeURL(targets[0].URL) }
+			class="btn btn-secondary btn-sm"
+			data-exec-launch
+			title={ "Exec into " + targets[0].Task + " on " + targets[0].AllocName }
+		>Exec</a>
+	} else if len(targets) > 1 {
+		<div x-data="modal()" class="inline-block" data-exec-launcher>
+			<button type="button" @click="open" class="btn btn-secondary btn-sm">Exec</button>
+			@components.Modal(components.ModalProps{
+				ID:       "exec-launcher",
+				Title:    "Open an exec session",
+				Size:     "xl",
+				Closable: true,
+			}) {
+				@components.ModalBody() {
+					<p class="text-sm text-neutral-600 dark:text-neutral-400 mb-4">Choose a task on a running allocation.</p>
+					<div class="max-h-96 overflow-y-auto">
+						<table class="min-w-full divide-y divide-neutral-200 dark:divide-neutral-700 text-sm">
+							<thead>
+								<tr class="text-left text-xs font-medium uppercase text-neutral-500 dark:text-neutral-400">
+									<th scope="col" class="px-3 py-2">Task group</th>
+									<th scope="col" class="px-3 py-2">Task</th>
+									<th scope="col" class="px-3 py-2">Allocation</th>
+									<th scope="col" class="px-3 py-2">Client</th>
+									<th scope="col" class="px-3 py-2"><span class="sr-only">Action</span></th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-neutral-200 dark:divide-neutral-700">
+								for _, target := range targets {
+									<tr data-exec-target>
+										<td class="px-3 py-2 text-neutral-900 dark:text-neutral-100">{ target.TaskGroup }</td>
+										<td class="px-3 py-2 font-medium text-neutral-900 dark:text-neutral-100">{ target.Task }</td>
+										<td class="px-3 py-2 text-neutral-700 dark:text-neutral-300">
+											{ target.AllocName }
+											<span class="font-mono text-xs text-neutral-500 dark:text-neutral-400">{ target.AllocShortID }</span>
+										</td>
+										<td class="px-3 py-2 text-neutral-700 dark:text-neutral-300">{ target.NodeName }</td>
+										<td class="px-3 py-2 text-right">
+											<a href={ templ.SafeURL(target.URL) } class="btn btn-primary btn-xs">Exec</a>
+										</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+				@components.ModalFooter() {
+					<button type="button" @click="close" class="btn btn-secondary btn-sm">Cancel</button>
+				}
+			}
+		</div>
+	}
+}
