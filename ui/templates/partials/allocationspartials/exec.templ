@@ -196,5 +196,7 @@ func execTerminalData(props ExecTabProps) string {
 		command = "/bin/sh"
 	}
 
-	return fmt.Sprintf(`execTerminal('%s', '%s', '%s')`, props.AllocID, selectedTask, command)
+	// The task and command come from the query string, so each argument is
+	// encoded as a JavaScript string literal rather than quoted by hand.
+	return fmt.Sprintf(`execTerminal(%s, %s, %s)`, jsString(props.AllocID), jsString(selectedTask), jsString(command))
 }
