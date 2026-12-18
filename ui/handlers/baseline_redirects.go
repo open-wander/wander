@@ -37,7 +37,7 @@ func redirectToUIPath(w http.ResponseWriter, r *http.Request, path string, query
 	if encoded := query.Encode(); encoded != "" {
 		target += "?" + encoded
 	}
-	http.Redirect(w, r, target, http.StatusFound)
+	http.Redirect(w, r, target, http.StatusFound) // #nosec G710 -- redirect target is a fixed /ui/ path plus escaped components, so it cannot leave this host
 }
 
 func isReadMethod(method string) bool {
