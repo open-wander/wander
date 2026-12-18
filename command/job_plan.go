@@ -197,7 +197,7 @@ func (c *JobPlanCommand) Run(args []string) int {
 
 	path := args[0]
 	// Get Job struct from Jobfile
-	_, job, err := c.JobGetter.Get(path)
+	_, job, unknown, err := c.JobGetter.GetWithUnknownFields(path)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error getting job struct: %s", err))
 		return 255
@@ -239,7 +239,8 @@ func (c *JobPlanCommand) Run(args []string) int {
 	// Setup the options
 	opts := &api.PlanOptions{
 		// Always request the diff so we can tell if there are changes.
-		Diff: true,
+		Diff:          true,
+		UnknownFields: unknown,
 	}
 	if policyOverride {
 		opts.PolicyOverride = true
@@ -320,10 +321,9 @@ func (c *JobPlanCommand) outputPlannedJob(job *api.Job, resp *api.JobPlanRespons
 	c.Ui.Output(c.Colorize().Color(formatDryRun(resp, job)))
 	c.Ui.Output("")
 
-	// Print any warnings if there are any
+	// Warnings go to stderr so that they do not mix with the plan output.
 	if resp.Warnings != "" {
-		c.Ui.Output(
-			c.Colorize().Color(fmt.Sprintf("[bold][yellow]Job Warnings:\n%s[reset]\n", resp.Warnings)))
+		c.Ui.Warn(c.FormatWarnings("Job", resp.Warnings))
 	}
 
 	// Print preemptions if there are any

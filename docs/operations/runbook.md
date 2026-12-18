@@ -91,6 +91,38 @@ for the 1.6.5 deployment. Change the service executable from `nomad` to
 `wander`; do not rename or recreate the existing data directory during a
 rolling migration.
 
+### Unknown job fields
+
+A job file can contain blocks or attributes that Wander does not know, for
+example a job file written for a later Nomad release. Wander registers and
+plans such a job without those fields and returns one warning for each, naming
+its path:
+
+```text
+Job Warnings:
+2 warnings:
+
+* group "web" -> task "app": unknown field "foo"
+* job: unknown field "bar"
+```
+
+This covers job files given to `wander job run` and `wander job plan`, which
+print the warnings to stderr and exit as they would without them, and JSON
+jobs sent to `/v1/jobs`, `/v1/job/<id>` and `/v1/job/<id>/plan`. JSON paths use
+the JSON key names, for example `group "web" -> task "app" -> Resources`.
+`wander job validate` prints the same warnings.
+
+To refuse such jobs instead, set `reject_unknown_job_fields` at the top level
+of the agent configuration:
+
+```hcl
+reject_unknown_job_fields = true
+```
+
+An agent with this option answers those requests with HTTP 400 and lists the
+same paths. The option applies to the agent that receives the HTTP request, so
+set it on every agent that serves the API. It defaults to `false`.
+
 ## Migrate from Nomad 1.6.5
 
 The tested migration is a rolling binary replacement that preserves the
