@@ -119,6 +119,13 @@ func (h *JobsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Nomad 1.6.5 task-group and dispatch URLs. This comes before the plan
+	// and run actions, which are POST-only, because the baseline reads a GET
+	// for a final plan or run segment as a task group of that name.
+	if redirectBaselineJobPath(w, r) {
+		return
+	}
+
 	// Handle /ui/jobs/{id}/plan (plan job)
 	if strings.HasSuffix(path, "/plan") {
 		if r.Method != http.MethodPost {
@@ -419,8 +426,15 @@ func (h *JobsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// jobDetailTabs are the job page tabs addressable as a final path segment.
+var jobDetailTabs = []string{"overview", "definition", "versions", "allocations", "clients", "services", "deployments", "evaluations", "variables"}
+
+func isJobDetailTab(segment string) bool {
+	return slices.Contains(jobDetailTabs, segment)
+}
+
 func splitJobDetailPath(path string) (string, string) {
-	for _, tab := range []string{"overview", "definition", "versions", "allocations", "clients", "services", "deployments", "evaluations", "variables"} {
+	for _, tab := range jobDetailTabs {
 		suffix := "/" + tab
 		if strings.HasSuffix(path, suffix) {
 			return strings.TrimSuffix(path, suffix), tab

@@ -208,6 +208,8 @@ func (r *Router) registerHostVolumeRoutes() {
 func (r *Router) registerCSIRoutes() {
 	csiHandler := NewCSIHandler(r.handler)
 
+	r.mux.Handle("/ui/csi", r.wrapMiddleware(http.HandlerFunc(serveCSIIndex)))
+
 	// CSI handler handles plugin and volume list/detail pages.
 	r.mux.Handle("/ui/csi/plugins", r.wrapMiddleware(csiHandler))
 	r.mux.Handle("/ui/csi/plugins/", r.wrapMiddleware(csiHandler))
