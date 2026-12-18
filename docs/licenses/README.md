@@ -161,3 +161,10 @@ four Go modules to the release binary, recorded in `go-release-modules.csv` and
 `github.com/microcosm-cc/bluemonday` (BSD-3-Clause), `github.com/aymerick/douceur`
 (MIT) and `github.com/gorilla/css` (BSD-3-Clause). The totals above are the
 audited 0.1.0 figures and have not been edited.
+
+`wander operator migrate` encrypts its export file with age. This added two Go
+modules to the release binary, recorded in the same files:
+`filippo.io/age` v1.4.0 (BSD-3-Clause) and its dependency `filippo.io/hpke`
+v0.4.0 (BSD-3-Clause). Both licences were read from the downloaded modules.
+BSD-3-Clause is compatible with MPL-2.0; the notices are retained with the
+other Go module notices.
