@@ -216,6 +216,7 @@ func TestDynamicUIRoutesRejectUnsupportedMethods(t *testing.T) {
 		"/ui/policies/example",
 		"/ui/tokens/example",
 		"/ui/roles/example",
+		"/ui/csi",
 		"/ui/csi/volumes/example",
 		"/ui/csi/plugins/example",
 		"/ui/csi/plugins/example/allocations",
@@ -348,9 +349,16 @@ func topLevelPageStatus(path string) int {
 func newRouteContractRouter(t *testing.T) (*Router, func()) {
 	t.Helper()
 	backend := newEmptyRouteContractBackend(t)
-	t.Setenv("WANDER_ADDR", backend.URL)
+	return newRouterForBackend(t, backend.URL), backend.Close
+}
+
+// newRouterForBackend builds the full UI router against a test backend, with
+// no cached token state from an earlier test.
+func newRouterForBackend(t *testing.T, backendURL string) *Router {
+	t.Helper()
+	t.Setenv("WANDER_ADDR", backendURL)
 	getTokenCache().Clear()
-	return NewRouter(newJobsTestHandler(t, backend.URL)), backend.Close
+	return NewRouter(newJobsTestHandler(t, backendURL))
 }
 
 func assertRouteStatus(t *testing.T, response *httptest.ResponseRecorder, method, path string, wantStatus int) {
@@ -377,21 +385,25 @@ func assertRoutesHaveStatus(t *testing.T, router *Router, method string, wantSta
 
 func newEmptyRouteContractBackend(t *testing.T) *httptest.Server {
 	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/v1/jobs", "/v1/allocations", "/v1/nodes", "/v1/services",
-			"/v1/namespaces", "/v1/regions", "/v1/vars", "/v1/acl/policies",
-			"/v1/plugins", "/v1/volumes", "/v1/volumes/claims", "/v1/evaluations", "/v1/deployments":
-			_, _ = w.Write([]byte(`[]`))
-		case "/v1/agent/members":
-			_, _ = w.Write([]byte(`{"ServerName":"","ServerRegion":"global","ServerDC":"dc1","Members":[]}`))
-		case "/v1/status/leader":
-			_, _ = w.Write([]byte(`""`))
-		case "/v1/acl/token/self":
-			http.Error(w, "ACL support disabled", http.StatusBadRequest)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
+	return httptest.NewServer(http.HandlerFunc(serveEmptyRouteContractBackend))
+}
+
+// serveEmptyRouteContractBackend answers every list read with an empty result
+// and every single-object read with 404, as a cluster with no workloads would.
+func serveEmptyRouteContractBackend(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	switch r.URL.Path {
+	case "/v1/jobs", "/v1/allocations", "/v1/nodes", "/v1/services",
+		"/v1/namespaces", "/v1/regions", "/v1/vars", "/v1/acl/policies",
+		"/v1/plugins", "/v1/volumes", "/v1/volumes/claims", "/v1/evaluations", "/v1/deployments":
+		_, _ = w.Write([]byte(`[]`))
+	case "/v1/agent/members":
+		_, _ = w.Write([]byte(`{"ServerName":"","ServerRegion":"global","ServerDC":"dc1","Members":[]}`))
+	case "/v1/status/leader":
+		_, _ = w.Write([]byte(`""`))
+	case "/v1/acl/token/self":
+		http.Error(w, "ACL support disabled", http.StatusBadRequest)
+	default:
+		http.NotFound(w, r)
+	}
 }
