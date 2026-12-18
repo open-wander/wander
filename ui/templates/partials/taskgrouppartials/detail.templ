@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"github.com/open-wander/wander/ui/templates/components"
+	"github.com/open-wander/wander/ui/templates/partials/allocationspartials"
 	"time"
 )
 
@@ -26,6 +27,7 @@ type TaskGroupDetail struct {
 	ScaleStatus       *RuntimeScaleStatus
 	ScaleStatusReady  bool
 	ScaleStatusError  string
+	ExecTargets       []allocationspartials.ExecTarget
 }
 
 type RuntimeAllocation struct {
@@ -125,6 +127,9 @@ templ DetailContent(jobID string, tg TaskGroupDetail) {
 					<span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-primary-100 text-primary-800">
 						{ fmt.Sprintf("%d instances", tg.Count) }
 					</span>
+				</div>
+				<div class="flex items-center space-x-2">
+					@allocationspartials.ExecLauncher(tg.ExecTargets)
 				</div>
 			</div>
 		</div>

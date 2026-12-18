@@ -962,6 +962,9 @@ func (h *JobsHandler) getJobOverview(r *http.Request, jobID, namespace, token st
 		return jobDetail, nil
 	}
 	jobDetail.RecentAllocationsAvailable = true
+	if jobOffersExec(jobDetail.Type) && canExecInNamespace(r, namespace) {
+		jobDetail.ExecTargets = projectExecTargets(allocations, "", namespace, jobDetail.Region)
+	}
 	projected := projectJobAllocations(allocations)
 	if len(projected) > 5 {
 		projected = projected[:5]

@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: Job and task-group pages offer Exec into a running task when the token has the alloc-exec capability
+```
