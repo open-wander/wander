@@ -51,8 +51,11 @@ scope and parity work list is the
   allocation filtering, host-volume detail, complete driver attributes, and
   dynamic metadata editing with truthful partial-failure states. Current host
   CPU, memory, disk, and uptime samples retain ACL and region scope; denied,
-  unavailable, and empty samples remain distinct, and the UI does not invent
-  unsupported historical data. Drain controls cover default, custom,
+  unavailable, and empty samples remain distinct, and refresh every three
+  seconds. The UI agent keeps a capped in-memory buffer of the host samples it
+  fetches for a watched client, and the page charts CPU and memory usage over
+  time from it, stating that the chart covers only the time the page was open;
+  no history is invented. Drain controls cover default, custom,
   unlimited, and immediate strategies plus system-job, message, and
   cancellation-eligibility choices.
 - Services: live namespace-scoped list and registration detail routes, with
@@ -120,8 +123,6 @@ each one against its row:
   jobs, and a child job's parent is not linked (issue #269).
 - No page shows a deployment's history log or the job's update-strategy
   settings; promote and fail exist on `/ui/deployments/{id}` (issue #270).
-- Client detail shows only the current usage sample; usage history is a
-  follow-up (issue #271).
 - Baseline URLs `/ui/jobs/{id}@{namespace}/{group}`,
   `/ui/jobs/{id}@{namespace}/dispatch`, `/ui/csi`, `/ui/variables/var/*` and
   `/ui/variables/path/*` are not served; redirects are planned.

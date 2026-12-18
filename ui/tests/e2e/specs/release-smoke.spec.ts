@@ -679,7 +679,8 @@ test.describe('Wander release smoke', () => {
     await expect(page.getByRole('heading', { name: 'Host Volumes' })).toBeVisible();
     await expect(page.getByText('No host volumes configured')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Current Host Statistics' })).toBeVisible();
-    await expect(page.getByText('Current client sample; historical samples are not provided by this API')).toBeVisible();
+    await expect(page.getByTestId('client-live-stats')).toContainText('Updates every 3 seconds');
+    await expect(page.getByTestId('client-usage-history')).toContainText('started watching the client');
     await expect(page.getByText('Last 24 hours', { exact: true })).toHaveCount(0);
     const drainDialog = await openDialog(page, 'Drain Node', 'Drain Node');
     await expect(drainDialog.getByLabel('Drain strategy')).toHaveValue('default');

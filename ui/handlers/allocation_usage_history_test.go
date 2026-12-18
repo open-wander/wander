@@ -36,13 +36,18 @@ func usageHistoryBackend(t *testing.T, infoStatus *int, statsReads *int) *httpte
 	return backend
 }
 
-func pollAllocationStats(t *testing.T, handler *AllocationsHandler, region string) *httptest.ResponseRecorder {
-	t.Helper()
-	request := requestWithToken(http.MethodGet, "/ui/allocations/alloc-1/stats?namespace=team-a&region="+region)
+// pollStatsPanel fetches a live statistics panel the way htmx polls it.
+func pollStatsPanel(handler http.Handler, target string) *httptest.ResponseRecorder {
+	request := requestWithToken(http.MethodGet, target)
 	request.Header.Set(HXRequest, "true")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	return response
+}
+
+func pollAllocationStats(t *testing.T, handler *AllocationsHandler, region string) *httptest.ResponseRecorder {
+	t.Helper()
+	return pollStatsPanel(handler, "/ui/allocations/alloc-1/stats?namespace=team-a&region="+region)
 }
 
 func TestAllocationStatsPollBuildsUsageHistory(t *testing.T) {

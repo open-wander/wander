@@ -33,7 +33,7 @@ func TestClientDetailProjectsAndFiltersScopedLiveData(t *testing.T) {
 		"Default — force remaining allocations after 1 hour", "No deadline — wait indefinitely",
 		"Force immediately", "Operator message", "Keep the node ineligible after cancelling",
 		"Current Host Statistics", "40.0%", "3.0 GiB", "8.0 GiB", "1d 1h",
-		"historical samples are not provided by this API",
+		"Updates every 3 seconds", "since this Wander agent started watching the client",
 		`name="allocation_status"`, `name="allocation_namespace"`,
 		`name="allocation_job"`, `name="allocation_task_group"`,
 		"namespace=team-a", "region=west",
