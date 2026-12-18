@@ -209,3 +209,64 @@ func TestDetailContentWithoutJobUIBlock(t *testing.T) {
 		t.Fatal("job without a ui block rendered a ui section")
 	}
 }
+
+func TestJobOverviewJobLaunchesAndParentLink(t *testing.T) {
+	launch := JobSummary{
+		ID: "parent/periodic-<1>", Status: "running", Submitted: time.Now(),
+		DetailURL:   "/ui/jobs/parent%2Fperiodic-%3C1%3E?namespace=team-a",
+		Allocations: AllocationSummary{Available: true, Running: 1},
+	}
+	tests := []struct {
+		name    string
+		job     JobDetail
+		present []string
+		absent  []string
+	}{
+		{
+			name: "launches listed with escaped links",
+			job: JobDetail{ID: "parent", Name: "parent", Namespace: "team-a", ChildJobs: ChildJobSummary{
+				Applicable: true, LaunchesAvailable: true, LaunchesTotal: 1, Launches: []JobSummary{launch},
+			}},
+			present: []string{"Job Launches", `href="/ui/jobs/parent%2Fperiodic-%3C1%3E?namespace=team-a"`, "parent/periodic-&lt;1&gt;", "running", "1 running / 1 total"},
+			absent:  []string{"parent/periodic-<1>", "most recent"},
+		},
+		{
+			name: "bounded list says so",
+			job: JobDetail{ID: "parent", Name: "parent", ChildJobs: ChildJobSummary{
+				Applicable: true, LaunchesAvailable: true, LaunchesTotal: 75, Launches: []JobSummary{launch},
+			}},
+			present: []string{"Showing the 1 most recent of 75 child jobs"},
+		},
+		{
+			name:    "no launches yet",
+			job:     JobDetail{ID: "parent", Name: "parent", ChildJobs: ChildJobSummary{Applicable: true, LaunchesAvailable: true}},
+			present: []string{"This job has not launched any child jobs."},
+		},
+		{
+			name:    "launches unavailable",
+			job:     JobDetail{ID: "parent", Name: "parent", ChildJobs: ChildJobSummary{Applicable: true}},
+			present: []string{"Job launches are temporarily unavailable."},
+		},
+		{
+			name:    "child links back to its parent",
+			job:     JobDetail{ID: "parent/dispatch-1", Name: "parent/dispatch-1", ParentID: "par ent", Dispatched: true, Namespace: "team-a", Region: "west"},
+			present: []string{"Parent Job", `href="/ui/jobs/par%20ent?namespace=team-a&amp;region=west"`},
+			absent:  []string{"Job Launches"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			html := renderJobDetail(t, tt.job)
+			for _, want := range tt.present {
+				if !strings.Contains(html, want) {
+					t.Errorf("rendered overview does not contain %q", want)
+				}
+			}
+			for _, unwanted := range tt.absent {
+				if strings.Contains(html, unwanted) {
+					t.Errorf("rendered overview contains %q", unwanted)
+				}
+			}
+		})
+	}
+}

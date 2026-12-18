@@ -57,3 +57,23 @@ while the page is watched (#262). The client page still shows only the
 current sample; client usage history is tracked as issue #271 and is a parity
 gap, not a post-baseline enhancement. The rule against fabricated or empty
 history still applies.
+
+## Revision: 2026-12-18, client usage history
+
+The client page now charts host CPU and memory usage over time (issue #271).
+The host statistics section polls `/ui/clients/{id}/stats` every three
+seconds. Each poll first looks the node up with the requester's own token,
+then reads `/v1/client/stats` and records the averaged CPU utilisation and the
+used memory in the same capped in-memory buffer the allocation page uses: up
+to one hour, at least two seconds between samples, at most 1800 samples per
+client and 32 clients, keyed by region and node ID, in a buffer separate from
+the allocations' one. Samples are read only after that lookup succeeds, and a
+client's samples are dropped when the lookup returns 404. A sample that lacks
+either CPU or memory is not recorded, so neither chart shows a false zero.
+
+The charts are drawn from real samples only. They say that they cover only the
+time since this Wander agent started watching the client, while the page was
+open, for up to the last hour, and gaps mark the time nobody was viewing it.
+History is lost when the UI agent restarts. The rule against fabricated or
+empty history still applies, and the black-box observation of the baseline's
+polling is still not recorded.

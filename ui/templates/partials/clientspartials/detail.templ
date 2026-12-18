@@ -46,6 +46,11 @@ type ClientDetail struct {
 	Stats          *ClientStats
 	StatsAvailable bool
 	StatsError     string
+	// StatsURL is polled for fresh host statistics while the page is open.
+	StatsURL string
+	// UsageHistory holds the host samples this agent has seen while the
+	// client was being viewed.
+	UsageHistory []components.UsagePoint
 }
 
 // ClientEvent represents an event in the client's lifecycle
@@ -332,92 +337,7 @@ templ OverviewTab(client ClientDetail) {
 				</div>
 			}
 		</div>
-		<!-- Current Host Statistics Section -->
-		<div class="border-t border-neutral-200 dark:border-neutral-700 pt-6">
-			<div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-				<h3 class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Current Host Statistics</h3>
-				<span class="text-xs text-neutral-500 dark:text-neutral-400">Current client sample; historical samples are not provided by this API</span>
-			</div>
-			if !client.StatsAvailable {
-				<div class="rounded-lg border border-warning-200 bg-warning-50 p-4 text-sm text-warning-800 dark:border-warning-800 dark:bg-warning-900/20 dark:text-warning-200">{ client.StatsError }</div>
-			} else if !hasCurrentStats(client.Stats) {
-				<div class="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 p-4 text-sm text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">The client returned no current CPU, memory, or disk samples.</div>
-			} else {
-				if client.Stats.Uptime > 0 {
-					<p class="mb-3 text-sm text-neutral-600 dark:text-neutral-400">Host uptime: <span class="font-medium text-neutral-900 dark:text-neutral-100">{ formatHostUptime(client.Stats.Uptime) }</span></p>
-				}
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-					<!-- CPU Utilization -->
-					<div class="bg-neutral-50 dark:bg-neutral-800 rounded-lg p-4">
-						<div class="flex items-center justify-between text-sm mb-2">
-							<span class="text-neutral-600 dark:text-neutral-400 font-medium">CPU Utilization</span>
-							if client.Stats.HasCPU {
-								<span class="text-neutral-900 dark:text-neutral-100 font-semibold">{ fmt.Sprintf("%.1f%%", client.Stats.CPUUtilization) }</span>
-							}
-						</div>
-						if client.Stats.HasCPU {
-							@utilizationBar(client.Stats.CPUUtilization)
-							<div class="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
-								<details class="cursor-pointer">
-									<summary class="hover:text-neutral-900 dark:hover:text-neutral-100">
-										{ fmt.Sprintf("%d cores", len(client.Stats.CPUCores)) }
-									</summary>
-									<div class="mt-2 space-y-1 pl-2">
-										for _, core := range client.Stats.CPUCores {
-											<div class="flex justify-between">
-												<span>{ core.Core }:</span>
-												<span>{ fmt.Sprintf("%.1f%% (U:%.1f%% S:%.1f%%)", 100-core.Idle, core.User, core.System) }</span>
-											</div>
-										}
-									</div>
-								</details>
-							</div>
-						} else {
-							<p class="text-sm text-neutral-500 dark:text-neutral-400">No CPU sample returned</p>
-						}
-					</div>
-					<!-- Memory Usage -->
-					<div class="bg-neutral-50 dark:bg-neutral-800 rounded-lg p-4">
-						<div class="flex items-center justify-between text-sm mb-2">
-							<span class="text-neutral-600 dark:text-neutral-400 font-medium">Memory Usage</span>
-							if client.Stats.HasMemory {
-								<span class="text-neutral-900 dark:text-neutral-100 font-semibold">{ formatBytes(client.Stats.MemoryUsed) } / { formatBytes(client.Stats.MemoryTotal) }</span>
-							}
-						</div>
-						if client.Stats.HasMemory {
-							@bytesBar(client.Stats.MemoryUsed, client.Stats.MemoryTotal)
-							<div class="mt-2 text-xs text-neutral-500 dark:text-neutral-400">{ fmt.Sprintf("%d%% used, %s available", calculateBytesPercentage(client.Stats.MemoryUsed, client.Stats.MemoryTotal), formatBytes(client.Stats.MemoryAvailable)) }</div>
-						} else {
-							<p class="text-sm text-neutral-500 dark:text-neutral-400">No memory sample returned</p>
-						}
-					</div>
-					<!-- Disk Usage -->
-					<div class="bg-neutral-50 dark:bg-neutral-800 rounded-lg p-4">
-						<div class="flex items-center justify-between text-sm mb-2">
-							<span class="text-neutral-600 dark:text-neutral-400 font-medium">Disk Usage</span>
-						</div>
-						if client.Stats.HasDisk {
-							<div class="space-y-2">
-								for _, disk := range client.Stats.DiskStats {
-									<div class="text-xs">
-										<div class="flex justify-between mb-1">
-											<span class="text-neutral-600 dark:text-neutral-400 truncate" title={ disk.Mountpoint }>{ disk.Mountpoint }</span>
-											<span class="text-neutral-900 dark:text-neutral-100 font-medium">{ fmt.Sprintf("%.1f%%", disk.UsedPercent) }</span>
-										</div>
-										@utilizationBar(disk.UsedPercent)
-										<div class="text-neutral-500 dark:text-neutral-500 mt-1">
-											{ formatBytes(disk.Used) } / { formatBytes(disk.Size) }
-										</div>
-									</div>
-								}
-							</div>
-						} else {
-							<div class="text-sm text-neutral-500 dark:text-neutral-400">No disk sample returned</div>
-						}
-					</div>
-				</div>
-			}
-		</div>
+		@LiveHostStatsPanel(client)
 		<!-- Drivers Section -->
 		if len(client.Drivers) > 0 {
 			<div class="border-t border-neutral-200 dark:border-neutral-700 pt-6">
@@ -939,18 +859,121 @@ func bytesPercentage(used uint64, total uint64) uint64 {
 	return percentage
 }
 
-// formatBytes formats a byte count into a human-readable string
-func formatBytes(bytes uint64) string {
-	const unit = 1024
-	if bytes < unit {
-		return fmt.Sprintf("%d B", bytes)
-	}
-	div, exp := uint64(unit), 0
-	for n := bytes / unit; n >= unit; n /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %ciB", float64(bytes)/float64(div), "KMGTPE"[exp])
+// LiveHostStatsPanel renders the host statistics and their history. It polls
+// on its own so that the active tab, open details and scroll position on the
+// rest of the client page are left alone.
+templ LiveHostStatsPanel(client ClientDetail) {
+	<section
+		id="client-live-stats"
+		data-testid="client-live-stats"
+		class="border-t border-neutral-200 dark:border-neutral-700 pt-6"
+		aria-live="polite"
+		if clientStatsPolled(client) {
+			hx-get={ templ.SafeURL(client.StatsURL) }
+			hx-trigger="every 3s"
+			hx-swap="outerHTML"
+		}
+	>
+		<div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+			<h3 class="text-lg font-semibold text-neutral-900 dark:text-neutral-100">Current Host Statistics</h3>
+			if clientStatsPolled(client) {
+				<span class="inline-flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+					<span class="h-2 w-2 rounded-full bg-success-500"></span>
+					Updates every 3 seconds
+				</span>
+			}
+		</div>
+		if !client.StatsAvailable {
+			<div class="rounded-lg border border-warning-200 bg-warning-50 p-4 text-sm text-warning-800 dark:border-warning-800 dark:bg-warning-900/20 dark:text-warning-200">{ client.StatsError }</div>
+		} else if !hasCurrentStats(client.Stats) {
+			<div class="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 p-4 text-sm text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">The client returned no current CPU, memory, or disk samples.</div>
+		} else {
+			if client.Stats.Uptime > 0 {
+				<p class="mb-3 text-sm text-neutral-600 dark:text-neutral-400">Host uptime: <span class="font-medium text-neutral-900 dark:text-neutral-100">{ formatHostUptime(client.Stats.Uptime) }</span></p>
+			}
+			<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+				<!-- CPU Utilization -->
+				<div class="bg-neutral-50 dark:bg-neutral-800 rounded-lg p-4">
+					<div class="flex items-center justify-between text-sm mb-2">
+						<span class="text-neutral-600 dark:text-neutral-400 font-medium">CPU Utilization</span>
+						if client.Stats.HasCPU {
+							<span class="text-neutral-900 dark:text-neutral-100 font-semibold">{ fmt.Sprintf("%.1f%%", client.Stats.CPUUtilization) }</span>
+						}
+					</div>
+					if client.Stats.HasCPU {
+						@utilizationBar(client.Stats.CPUUtilization)
+						<div class="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
+							<details class="cursor-pointer">
+								<summary class="hover:text-neutral-900 dark:hover:text-neutral-100">
+									{ fmt.Sprintf("%d cores", len(client.Stats.CPUCores)) }
+								</summary>
+								<div class="mt-2 space-y-1 pl-2">
+									for _, core := range client.Stats.CPUCores {
+										<div class="flex justify-between">
+											<span>{ core.Core }:</span>
+											<span>{ fmt.Sprintf("%.1f%% (U:%.1f%% S:%.1f%%)", 100-core.Idle, core.User, core.System) }</span>
+										</div>
+									}
+								</div>
+							</details>
+						</div>
+					} else {
+						<p class="text-sm text-neutral-500 dark:text-neutral-400">No CPU sample returned</p>
+					}
+				</div>
+				<!-- Memory Usage -->
+				<div class="bg-neutral-50 dark:bg-neutral-800 rounded-lg p-4">
+					<div class="flex items-center justify-between text-sm mb-2">
+						<span class="text-neutral-600 dark:text-neutral-400 font-medium">Memory Usage</span>
+						if client.Stats.HasMemory {
+							<span class="text-neutral-900 dark:text-neutral-100 font-semibold">{ components.FormatBinaryBytes(client.Stats.MemoryUsed) } / { components.FormatBinaryBytes(client.Stats.MemoryTotal) }</span>
+						}
+					</div>
+					if client.Stats.HasMemory {
+						@bytesBar(client.Stats.MemoryUsed, client.Stats.MemoryTotal)
+						<div class="mt-2 text-xs text-neutral-500 dark:text-neutral-400">{ fmt.Sprintf("%d%% used, %s available", calculateBytesPercentage(client.Stats.MemoryUsed, client.Stats.MemoryTotal), components.FormatBinaryBytes(client.Stats.MemoryAvailable)) }</div>
+					} else {
+						<p class="text-sm text-neutral-500 dark:text-neutral-400">No memory sample returned</p>
+					}
+				</div>
+				<!-- Disk Usage -->
+				<div class="bg-neutral-50 dark:bg-neutral-800 rounded-lg p-4">
+					<div class="flex items-center justify-between text-sm mb-2">
+						<span class="text-neutral-600 dark:text-neutral-400 font-medium">Disk Usage</span>
+					</div>
+					if client.Stats.HasDisk {
+						<div class="space-y-2">
+							for _, disk := range client.Stats.DiskStats {
+								<div class="text-xs">
+									<div class="flex justify-between mb-1">
+										<span class="text-neutral-600 dark:text-neutral-400 truncate" title={ disk.Mountpoint }>{ disk.Mountpoint }</span>
+										<span class="text-neutral-900 dark:text-neutral-100 font-medium">{ fmt.Sprintf("%.1f%%", disk.UsedPercent) }</span>
+									</div>
+									@utilizationBar(disk.UsedPercent)
+									<div class="text-neutral-500 dark:text-neutral-500 mt-1">
+										{ components.FormatBinaryBytes(disk.Used) } / { components.FormatBinaryBytes(disk.Size) }
+									</div>
+								</div>
+							}
+						</div>
+					} else {
+						<div class="text-sm text-neutral-500 dark:text-neutral-400">No disk sample returned</div>
+					}
+				</div>
+			</div>
+		}
+		@components.UsageHistoryCharts(components.UsageHistoryProps{
+			TestID:  "client-usage-history",
+			Subject: "the client",
+			Points:  client.UsageHistory,
+		})
+	</section>
+}
+
+// clientStatsPolled reports whether the panel should keep polling. A down
+// client cannot answer, so polling it would only repeat the same error.
+func clientStatsPolled(client ClientDetail) bool {
+	return client.StatsURL != "" && client.Status != "down"
 }
 
 // sortedKeys returns keys of a map in sorted order

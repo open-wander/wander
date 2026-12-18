@@ -102,8 +102,7 @@ else
     echo -e "${YELLOW}Recommendations:${NC}"
     echo "  1. Review large vendor files (htmx, alpine, xterm, codemirror)"
     echo "  2. Consider lazy-loading non-critical JavaScript"
-    echo "  3. Check if all chart components are necessary on every page"
-    echo "  4. Minify custom JavaScript files if not already minified"
-    echo "  5. Consider code splitting for terminal/editor features"
+    echo "  3. Minify custom JavaScript files if not already minified"
+    echo "  4. Consider code splitting for terminal/editor features"
     exit 1
 fi

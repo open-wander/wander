@@ -59,6 +59,36 @@ templ OverviewTab(job JobDetail) {
 					</div>
 				}
 			</section>
+			<!-- Job Launches -->
+			<section data-overview-job-launches>
+				<h3 class="text-lg font-semibold text-neutral-900 dark:text-neutral-100 mb-4">Job Launches</h3>
+				if !job.ChildJobs.LaunchesAvailable {
+					<div class="rounded-lg border border-warning-200 bg-warning-50 p-4 text-sm text-warning-800">Job launches are temporarily unavailable.</div>
+				} else if len(job.ChildJobs.Launches) == 0 {
+					<div class="rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900 p-4 text-sm text-neutral-600 dark:text-neutral-400">This job has not launched any child jobs.</div>
+				} else {
+					if job.ChildJobs.LaunchesTruncated() {
+						<p class="mb-3 text-sm text-neutral-600 dark:text-neutral-400">{ fmt.Sprintf("Showing the %d most recent of %d child jobs.", len(job.ChildJobs.Launches), job.ChildJobs.LaunchesTotal) }</p>
+					}
+					<div class="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-700">
+						<table class="min-w-full divide-y divide-neutral-200 dark:divide-neutral-700 text-sm">
+							<thead class="bg-neutral-50 dark:bg-neutral-900 text-left text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+								<tr><th class="px-4 py-3">Job</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Allocations</th><th class="px-4 py-3 text-right">Submitted</th></tr>
+							</thead>
+							<tbody class="divide-y divide-neutral-200 dark:divide-neutral-700 bg-white dark:bg-neutral-800">
+								for _, launch := range job.ChildJobs.Launches {
+									<tr data-job-launch={ launch.ID }>
+										<td class="px-4 py-3"><a href={ templ.SafeURL(launch.DetailURL) } hx-get={ launch.DetailURL } hx-target="#main-content" hx-push-url="true" class="font-mono text-primary-600 hover:text-primary-800 hover:underline">{ launch.ID }</a></td>
+										<td class="px-4 py-3">@components.Badge(components.BadgeProps{Variant: statusVariant(launch.Status), Dot: true, Size: "sm"}) { { launch.Status } }</td>
+										<td class="px-4 py-3">@jobAllocationCounts(launch.Allocations)</td>
+										<td class="px-4 py-3 text-right text-neutral-500 dark:text-neutral-400" title={ launch.Submitted.Format("2006-01-02 15:04:05") }>{ formatTimeAgo(launch.Submitted) }</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</section>
 		}
 		<!-- Recent Allocations -->
 		<section data-overview-recent-allocations>
@@ -103,7 +133,7 @@ templ OverviewTab(job JobDetail) {
 					<div><dt class="text-sm font-medium text-neutral-500 dark:text-neutral-400">All At Once</dt><dd class="mt-1 text-sm text-neutral-900 dark:text-neutral-100">{ yesNo(job.AllAtOnce) }</dd></div>
 				}
 				if job.ParentID != "" {
-					<div><dt class="text-sm font-medium text-neutral-500 dark:text-neutral-400">Parent Job</dt><dd class="mt-1 font-mono text-sm text-neutral-900 dark:text-neutral-100">{ job.ParentID }</dd></div>
+					<div><dt class="text-sm font-medium text-neutral-500 dark:text-neutral-400">Parent Job</dt><dd class="mt-1 font-mono text-sm"><a href={ templ.SafeURL(scopedJobURL("/ui/jobs/"+url.PathEscape(job.ParentID), job)) } hx-get={ scopedJobURL("/ui/jobs/"+url.PathEscape(job.ParentID), job) } hx-target="#main-content" hx-push-url="true" class="text-primary-600 hover:text-primary-800 hover:underline">{ job.ParentID }</a></dd></div>
 				}
 				if job.Dispatched {
 					<div><dt class="text-sm font-medium text-neutral-500 dark:text-neutral-400">Dispatched Job</dt><dd class="mt-1 text-sm text-neutral-900 dark:text-neutral-100">Yes</dd></div>

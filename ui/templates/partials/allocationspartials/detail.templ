@@ -41,7 +41,7 @@ type AllocationDetail struct {
 	StatsURL              string
 	// UsageHistory holds the samples this agent has seen while the allocation
 	// was being viewed, oldest first.
-	UsageHistory []UsagePoint
+	UsageHistory []components.UsagePoint
 	// TaskView names the task a task URL scoped the page to; Tasks then holds
 	// only that task.
 	TaskView string

@@ -32,11 +32,11 @@ func useFakeUsageClock(history *usageHistory) *fakeUsageClock {
 	return clock
 }
 
-func newTestUsageHistory(maxSamples, maxAllocs int) (*usageHistory, *fakeUsageClock) {
+func newTestUsageHistory(maxSamples, maxKeys int) (*usageHistory, *fakeUsageClock) {
 	history := newUsageHistory()
 	clock := useFakeUsageClock(history)
 	history.maxSamples = maxSamples
-	history.maxAllocs = maxAllocs
+	history.maxKeys = maxKeys
 	return history, clock
 }
 
@@ -49,62 +49,62 @@ func TestUsageHistoryRecord(t *testing.T) {
 	cases := []struct {
 		name       string
 		maxSamples int
-		maxAllocs  int
+		maxKeys    int
 		steps      []step
 		want       map[string][]float64
 	}{
 		{
 			name:       "keeps samples oldest first",
-			maxSamples: 10, maxAllocs: 4,
+			maxSamples: 10, maxKeys: 4,
 			steps: []step{{0, "a", 1}, {3 * time.Second, "a", 2}, {3 * time.Second, "a", 3}},
 			want:  map[string][]float64{"a": {1, 2, 3}},
 		},
 		{
 			name:       "skips samples closer than the minimum spacing",
-			maxSamples: 10, maxAllocs: 4,
+			maxSamples: 10, maxKeys: 4,
 			steps: []step{{0, "a", 1}, {time.Second, "a", 2}, {2 * time.Second, "a", 3}},
 			want:  map[string][]float64{"a": {1, 3}},
 		},
 		{
 			name:       "caps samples per allocation by dropping the oldest",
-			maxSamples: 3, maxAllocs: 4,
+			maxSamples: 3, maxKeys: 4,
 			steps: []step{{0, "a", 1}, {3 * time.Second, "a", 2}, {3 * time.Second, "a", 3}, {3 * time.Second, "a", 4}, {3 * time.Second, "a", 5}},
 			want:  map[string][]float64{"a": {3, 4, 5}},
 		},
 		{
 			name:       "drops samples older than the retention window",
-			maxSamples: 10, maxAllocs: 4,
+			maxSamples: 10, maxKeys: 4,
 			steps: []step{{0, "a", 1}, {30 * time.Minute, "a", 2}, {31 * time.Minute, "a", 3}},
 			want:  map[string][]float64{"a": {2, 3}},
 		},
 		{
 			name:       "evicts the allocation watched least recently",
-			maxSamples: 10, maxAllocs: 2,
+			maxSamples: 10, maxKeys: 2,
 			steps: []step{{0, "a", 1}, {3 * time.Second, "b", 2}, {3 * time.Second, "a", 3}, {3 * time.Second, "c", 4}},
 			want:  map[string][]float64{"a": {1, 3}, "b": nil, "c": {4}},
 		},
 		{
 			name:       "evicts expired allocations before live ones",
-			maxSamples: 10, maxAllocs: 2,
+			maxSamples: 10, maxKeys: 2,
 			steps: []step{{0, "old", 1}, {59 * time.Minute, "live", 2}, {2 * time.Minute, "new", 3}},
 			want:  map[string][]float64{"old": nil, "live": {2}, "new": {3}},
 		},
 		{
 			name:       "keeps allocations apart",
-			maxSamples: 10, maxAllocs: 4,
+			maxSamples: 10, maxKeys: 4,
 			steps: []step{{0, "a", 1}, {0, "b", 2}},
 			want:  map[string][]float64{"a": {1}, "b": {2}},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			history, clock := newTestUsageHistory(tc.maxSamples, tc.maxAllocs)
+			history, clock := newTestUsageHistory(tc.maxSamples, tc.maxKeys)
 			for _, s := range tc.steps {
 				clock.Advance(s.advance)
 				history.Record(s.key, s.cpu, uint64(s.cpu)*1024)
 			}
-			if history.Len() > tc.maxAllocs {
-				t.Fatalf("held %d allocations, cap is %d", history.Len(), tc.maxAllocs)
+			if history.Len() > tc.maxKeys {
+				t.Fatalf("held %d keys, cap is %d", history.Len(), tc.maxKeys)
 			}
 			for key, want := range tc.want {
 				samples := history.Samples(key)
@@ -168,7 +168,7 @@ func TestUsageHistoryConcurrentUse(t *testing.T) {
 	history := newUsageHistory()
 	history.minSpacing = 0
 	history.maxSamples = 50
-	history.maxAllocs = 8
+	history.maxKeys = 8
 
 	var wg sync.WaitGroup
 	for worker := range 16 {
@@ -185,8 +185,8 @@ func TestUsageHistoryConcurrentUse(t *testing.T) {
 	}
 	wg.Wait()
 
-	if got := history.Len(); got > history.maxAllocs {
-		t.Fatalf("held %d allocations, cap is %d", got, history.maxAllocs)
+	if got := history.Len(); got > history.maxKeys {
+		t.Fatalf("held %d keys, cap is %d", got, history.maxKeys)
 	}
 	for worker := range 12 {
 		samples := history.Samples(fmt.Sprintf("alloc-%d", worker))

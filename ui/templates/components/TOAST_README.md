@@ -158,20 +158,10 @@ Progress bar shows remaining time for auto-dismiss.
 - **bottom-right** - Bottom right corner
 - **bottom-left** - Bottom left corner
 
-## Examples
-
-See `toast_example.templ` for comprehensive examples including:
-- All variant types
-- Multiple toast stacking
-- HTMX integration
-- JavaScript API usage
-- Static server-rendered toasts
-
 ## Implementation Details
 
 ### Files
 - `toast.templ` - Main component with ToastContainer and Toast
-- `toast_example.templ` - Comprehensive usage examples
 - `alpine-patterns.js` - Alpine.js store implementation
 
 ### Alpine.js Store

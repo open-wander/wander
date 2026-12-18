@@ -1,4 +1,4 @@
-package allocationspartials
+package components
 
 import (
 	"fmt"
@@ -46,7 +46,7 @@ func cpuUsageChart(points []UsagePoint) usageChart {
 
 func memoryUsageChart(points []UsagePoint) usageChart {
 	return buildUsageChart(points, 1024*1024, func(p UsagePoint) float64 { return float64(p.MemoryBytes) }, func(v float64) string {
-		return formatAllocationBytes(uint64(v))
+		return FormatBinaryBytes(uint64(v))
 	})
 }
 
@@ -136,4 +136,19 @@ func downsampleUsage(points []UsagePoint, limit int, value func(UsagePoint) floa
 		}
 	}
 	return out
+}
+
+// FormatBinaryBytes formats a byte count with binary (IEC) units, for example
+// "1.5 GiB".
+func FormatBinaryBytes(bytes uint64) string {
+	const unit = 1024
+	if bytes < unit {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	div, exp := uint64(unit), 0
+	for value := bytes / unit; value >= unit; value /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %ciB", float64(bytes)/float64(div), "KMGTPE"[exp])
 }
