@@ -250,40 +250,10 @@ func (c *NodeStatusCommand) Run(args []string) int {
 			return 0
 		}
 
-		out[0] = "ID|Node Pool|DC|Name|Class|"
-
-		if c.os {
-			out[0] += "OS|"
-		}
-
-		if c.verbose {
-			out[0] += "Address|Version|"
-		}
-
-		out[0] += "Drain|Eligibility|Status"
-
-		if c.list_allocs {
-			out[0] += "|Running Allocs"
-		}
+		out[0] = formatNodeListHeader(c.os, c.verbose, c.list_allocs)
 
 		for i, node := range nodes {
-			out[i+1] = fmt.Sprintf("%s|%s|%s|%s|%s",
-				limit(node.ID, c.length),
-				node.NodePool,
-				node.Datacenter,
-				node.Name,
-				node.NodeClass)
-			if c.os {
-				out[i+1] += fmt.Sprintf("|%s", node.Attributes["os.name"])
-			}
-			if c.verbose {
-				out[i+1] += fmt.Sprintf("|%s|%s",
-					node.Address, node.Version)
-			}
-			out[i+1] += fmt.Sprintf("|%v|%s|%s",
-				node.Drain,
-				node.SchedulingEligibility,
-				node.Status)
+			out[i+1] = formatNodeListRow(node, c.length, c.os, c.verbose)
 
 			if c.list_allocs {
 				numAllocs, err := getRunningAllocs(client, node.ID)
@@ -1049,4 +1019,43 @@ func formatNodeStubList(nodes []*api.NodeListStub, verbose bool) string {
 	}
 
 	return formatList(out)
+}
+
+// formatNodeListHeader builds the header of the node list. The verbose
+// Version column shows the Wander release, not the frozen Nomad
+// compatibility version.
+func formatNodeListHeader(osCol, verbose, allocs bool) string {
+	h := "ID|Node Pool|DC|Name|Class|"
+	if osCol {
+		h += "OS|"
+	}
+	if verbose {
+		h += "Address|Wander Version|"
+	}
+	h += "Drain|Eligibility|Status"
+	if allocs {
+		h += "|Running Allocs"
+	}
+	return h
+}
+
+// formatNodeListRow builds one node list row, without the Running Allocs
+// cell, which needs an API call and so stays with the caller.
+func formatNodeListRow(node *api.NodeListStub, length int, osCol, verbose bool) string {
+	row := fmt.Sprintf("%s|%s|%s|%s|%s",
+		limit(node.ID, length),
+		node.NodePool,
+		node.Datacenter,
+		node.Name,
+		node.NodeClass)
+	if osCol {
+		row += fmt.Sprintf("|%s", node.Attributes["os.name"])
+	}
+	if verbose {
+		row += fmt.Sprintf("|%s|%s", node.Address, nodeStubWanderVersion(node))
+	}
+	return row + fmt.Sprintf("|%v|%s|%s",
+		node.Drain,
+		node.SchedulingEligibility,
+		node.Status)
 }

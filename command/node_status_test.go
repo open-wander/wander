@@ -297,3 +297,60 @@ func TestNodeStatusCommand_FormatDrain(t *testing.T) {
 	node.DrainStrategy.IgnoreSystemJobs = true
 	assert.Equal("true; 1970-01-01T00:00:01Z deadline; ignoring system jobs", formatDrain(node))
 }
+
+func TestNodeStatusCommand_ListHeader(t *testing.T) {
+	ci.Parallel(t)
+
+	tests := []struct {
+		name        string
+		os, verbose bool
+		allocs      bool
+		want        string
+	}{
+		{"plain", false, false, false, "ID|Node Pool|DC|Name|Class|Drain|Eligibility|Status"},
+		{"verbose", false, true, false, "ID|Node Pool|DC|Name|Class|Address|Wander Version|Drain|Eligibility|Status"},
+		{"os verbose allocs", true, true, true, "ID|Node Pool|DC|Name|Class|OS|Address|Wander Version|Drain|Eligibility|Status|Running Allocs"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, formatNodeListHeader(tc.os, tc.verbose, tc.allocs))
+		})
+	}
+}
+
+func TestNodeStatusCommand_ListRow(t *testing.T) {
+	ci.Parallel(t)
+
+	stub := func(wv string) *api.NodeListStub {
+		return &api.NodeListStub{
+			ID: "abcdef01", NodePool: "default", Datacenter: "dc1", Name: "n1",
+			NodeClass: "c", Address: "10.0.0.1", Version: "1.6.5", WanderVersion: wv,
+			SchedulingEligibility: "eligible", Status: "ready",
+			Attributes: map[string]string{"os.name": "ubuntu"},
+		}
+	}
+
+	tests := []struct {
+		name        string
+		stub        *api.NodeListStub
+		os, verbose bool
+		want        string
+		notContains string
+	}{
+		{"wander version", stub("0.3.0-dev"), false, true,
+			"abcdef01|default|dc1|n1|c|10.0.0.1|0.3.0-dev|false|eligible|ready", "1.6.5"},
+		{"unknown fallback", stub(""), false, true,
+			"abcdef01|default|dc1|n1|c|10.0.0.1|unknown|false|eligible|ready", "1.6.5"},
+		{"not verbose", stub("0.3.0-dev"), false, false,
+			"abcdef01|default|dc1|n1|c|false|eligible|ready", "0.3.0-dev"},
+		{"os and verbose", stub("0.3.0-dev"), true, true,
+			"abcdef01|default|dc1|n1|c|ubuntu|10.0.0.1|0.3.0-dev|false|eligible|ready", "1.6.5"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := formatNodeListRow(tc.stub, 8, tc.os, tc.verbose)
+			assert.Equal(t, tc.want, got)
+			assert.NotContains(t, got, tc.notContains)
+		})
+	}
+}
