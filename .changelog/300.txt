@@ -1,0 +1,3 @@
+```release-note:improvement
+agent: The agent sends systemd readiness, reload and stop notifications when NOTIFY_SOCKET is set, so units with `Type=notify` or `Type=notify-reload`, such as those from Nomad 2.x packages, work without changes
+```

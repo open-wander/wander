@@ -32,6 +32,7 @@ import (
 	flaghelper "github.com/open-wander/wander/helper/flags"
 	gatedwriter "github.com/open-wander/wander/helper/gated-writer"
 	"github.com/open-wander/wander/helper/logging"
+	"github.com/open-wander/wander/helper/sdnotify"
 	"github.com/open-wander/wander/helper/winsvc"
 	"github.com/open-wander/wander/nomad"
 	"github.com/open-wander/wander/nomad/structs"
@@ -60,6 +61,7 @@ type Command struct {
 	logFilter      *logutils.LevelFilter
 	logOutput      io.Writer
 	retryJoinErrCh chan struct{}
+	notifier       *sdnotify.Notifier
 }
 
 func (c *Command) readConfig() *Config {
@@ -720,6 +722,10 @@ func (c *Command) AutocompleteArgs() complete.Predictor {
 }
 
 func (c *Command) Run(args []string) int {
+	// Taken before any plugin or task is started, so none of them inherits
+	// the systemd notification socket.
+	c.notifier = sdnotify.FromEnv()
+
 	c.Ui = &cli.PrefixedUi{
 		OutputPrefix: "==> ",
 		InfoPrefix:   "    ",
@@ -939,10 +945,23 @@ func (c *Command) handleRetryJoin(config *Config) error {
 	return nil
 }
 
+// notify sends a state change to systemd. A failure is logged and otherwise
+// ignored: the agent works the same without systemd watching it.
+func (c *Command) notify(send func() error) {
+	if err := send(); err != nil {
+		c.agent.logger.Warn("failed to notify systemd", "error", err)
+	}
+}
+
 // handleSignals blocks until we get an exit-causing signal
 func (c *Command) handleSignals() int {
 	signalCh := make(chan os.Signal, 4)
 	signal.Notify(signalCh, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGPIPE)
+
+	// Ready only once the handlers are in place: systemd may send SIGHUP for
+	// a reload as soon as it has READY=1, and an unhandled SIGHUP ends the
+	// process.
+	c.notify(c.notifier.Ready)
 
 	// Wait for a signal
 WAIT:
@@ -967,9 +986,13 @@ WAIT:
 
 	// Check if this is a SIGHUP
 	if sig == syscall.SIGHUP {
+		c.notify(c.notifier.Reloading)
 		c.handleReload()
+		c.notify(c.notifier.Ready)
 		goto WAIT
 	}
+
+	c.notify(c.notifier.Stopping)
 
 	// Check if we should do a graceful leave
 	graceful := false
