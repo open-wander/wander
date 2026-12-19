@@ -404,7 +404,7 @@ test.describe('Wander release smoke', () => {
     await expect(page).toHaveURL(/region=region-a/);
     await expect(page.getByRole('heading', { name: 'wander-ui-region-smoke' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+    await page.getByLabel('Main navigation').getByRole('link', { name: 'Jobs', exact: true }).click();
     await expect(page).toHaveURL(/region=region-a/);
     await expect(page.locator('[data-job-id="wander-ui-region-smoke"]')).toBeVisible();
     expect(browserErrors).toEqual([]);
@@ -452,7 +452,7 @@ test.describe('Wander release smoke', () => {
       await teamPage.locator('[data-job-id="wander-ui-team-smoke"] a').click();
       await expectTeamJobDetail(teamPage);
 
-      await teamPage.getByRole('link', { name: 'Jobs', exact: true }).click();
+      await teamPage.getByLabel('Main navigation').getByRole('link', { name: 'Jobs', exact: true }).click();
       await expectTeamNamespaceJobs(teamPage);
 
       await defaultPage.reload();
@@ -499,7 +499,7 @@ test.describe('Wander release smoke', () => {
 
       await page.getByRole('tab', { name: 'Definition' }).click();
       await expect(page.locator('.wander-editor-wrapper')).toContainText('job "wander-ui-team-smoke"');
-      await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+      await page.getByLabel('Main navigation').getByRole('link', { name: 'Jobs', exact: true }).click();
       await expect(page).toHaveURL(/namespace=team-a/);
       await expectTeamNamespaceJobs(page);
     } finally {
