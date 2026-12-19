@@ -72,6 +72,7 @@ func TestRoundTrip(t *testing.T) {
 
 	passID, err := PassphraseIdentity("correct horse battery staple")
 	must.NoError(t, err)
+	verify, sign := signingKey(t)
 
 	cases := []struct {
 		name      string
@@ -86,9 +87,9 @@ func TestRoundTrip(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "export.age")
 			want := sampleExport()
-			must.NoError(t, WriteFile(out, want, tc.recipient))
+			must.NoError(t, WriteFile(out, want, sign, tc.recipient))
 
-			got, err := ReadFile(out, tc.ids...)
+			got, err := ReadFile(out, verify, tc.ids...)
 			must.NoError(t, err)
 			must.Eq(t, FormatName, got.Manifest.Format)
 			must.Eq(t, FormatVersion, got.Manifest.FormatVersion)
@@ -102,7 +103,7 @@ func TestRoundTrip(t *testing.T) {
 func TestRead_Fails(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "export.age")
-	must.NoError(t, WriteFile(out, sampleExport(), passphraseRecipient(t, "right passphrase")))
+	must.NoError(t, WriteFile(out, sampleExport(), nil, passphraseRecipient(t, "right passphrase")))
 	data, err := os.ReadFile(out)
 	must.NoError(t, err)
 	right, err := PassphraseIdentity("right passphrase")
@@ -131,7 +132,7 @@ func TestRead_Fails(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := Read(bytes.NewReader(tc.data), tc.id)
+			_, err := Read(bytes.NewReader(tc.data), nil, tc.id)
 			must.ErrorIs(t, err, ErrDecrypt)
 			must.StrNotContains(t, err.Error(), "passphrase\"")
 		})
@@ -139,7 +140,7 @@ func TestRead_Fails(t *testing.T) {
 
 	// The unchanged file still reads, so the failures above come from the
 	// changes and not from the setup.
-	_, err = Read(bytes.NewReader(data), right)
+	_, err = Read(bytes.NewReader(data), nil, right)
 	must.NoError(t, err)
 }
 
@@ -195,7 +196,7 @@ func TestWriteFile_NoPlaintextOnDisk(t *testing.T) {
 	}
 	t.Cleanup(func() { testHookBeforeRename = nil })
 
-	must.NoError(t, WriteFile(out, sampleExport(), passphraseRecipient(t, "pass phrase")))
+	must.NoError(t, WriteFile(out, sampleExport(), nil, passphraseRecipient(t, "pass phrase")))
 	must.True(t, hooked)
 	must.Eq(t, 1, scan("after"))
 	_, err := os.Stat(out)
@@ -207,7 +208,7 @@ func TestWriteFile_RefusesExistingAndCleansUp(t *testing.T) {
 	out := filepath.Join(dir, "export.age")
 	must.NoError(t, os.WriteFile(out, []byte("keep"), 0o600))
 
-	err := WriteFile(out, sampleExport(), passphraseRecipient(t, "pass phrase"))
+	err := WriteFile(out, sampleExport(), nil, passphraseRecipient(t, "pass phrase"))
 	must.ErrorIs(t, err, ErrExists)
 	b, err := os.ReadFile(out)
 	must.NoError(t, err)
@@ -215,7 +216,8 @@ func TestWriteFile_RefusesExistingAndCleansUp(t *testing.T) {
 
 	// A write that fails part way leaves no temporary file behind.
 	out2 := filepath.Join(dir, "second.age")
-	err = WriteFile(out2, sampleExport(), failingRecipient{})
+	_, sign := signingKey(t)
+	err = WriteFile(out2, sampleExport(), sign, failingRecipient{})
 	must.Error(t, err)
 	entries, err := os.ReadDir(dir)
 	must.NoError(t, err)

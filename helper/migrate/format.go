@@ -48,6 +48,10 @@ type Export struct {
 	Jobs        []Job             `json:"jobs"`
 	Tokens      []Token           `json:"tokens"`
 	Unreadable  []Unreadable      `json:"unreadable"`
+
+	// Signed is set by Read when the file carried a signature. It is not
+	// part of the document.
+	Signed bool `json:"-"`
 }
 
 // Manifest describes the export. It is inside the encryption like everything

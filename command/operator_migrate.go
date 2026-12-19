@@ -29,25 +29,32 @@ Usage: wander operator migrate <subcommand> [options]
   The export reads the source cluster through its public HTTP API only and
   makes no change to it. Push loads the export into a Wander cluster and never
   contacts the source. The export file is always encrypted with age, to a
-  passphrase or to a key pair.
+  passphrase or to a key pair. A file encrypted to a key pair must also be
+  signed, because anyone holding the public key can encrypt to it.
 
-  Create a key pair to encrypt the export to:
+  On the machine that runs push, create a key pair to encrypt the export to.
+  On the machine that runs export, create a signing key:
 
       $ wander operator migrate keygen -out migrate-key.txt
+      $ wander operator migrate keygen -signing -out migrate-sign.txt
 
-  Export a cluster:
+  Export a cluster, with the source token in a file only you can read:
 
       $ wander operator migrate export -source-address https://nomad.example:4646 \
-          -out cluster.age
+          -source-token-file source-token.txt \
+          -recipient age1pq1... -sign-key migrate-sign.txt -out cluster.age
 
   Load the export into this Wander cluster, without jobs:
 
-      $ wander operator migrate push cluster.age
+      $ wander operator migrate push -identity migrate-key.txt \
+          -verify-key wander-verify1... cluster.age
 
   Then move jobs across one at a time, or all together:
 
-      $ wander operator migrate push -job web cluster.age
-      $ wander operator migrate push -jobs all cluster.age
+      $ wander operator migrate push -job web -identity migrate-key.txt \
+          -verify-key wander-verify1... cluster.age
+      $ wander operator migrate push -jobs all -identity migrate-key.txt \
+          -verify-key wander-verify1... cluster.age
 
   Please see the individual subcommand help for detailed usage information.
 `
@@ -103,6 +110,35 @@ func migratePassphrase(ui cli.Ui, file string, confirm bool) (string, error) {
 	return passphrase, nil
 }
 
+// migrateSourceToken returns the source token from the file, or else from the
+// environment. The file must not be readable by group or others. No error
+// quotes the token.
+func migrateSourceToken(file string) (string, error) {
+	if file == "" {
+		return os.Getenv(EnvMigrateSourceToken), nil
+	}
+	b, err := migrate.ReadPrivateFile(file)
+	if err != nil {
+		return "", fmt.Errorf("Error reading the source token file: %v", err)
+	}
+	token := strings.TrimSpace(string(b))
+	if token == "" {
+		return "", errors.New("The source token file is empty")
+	}
+	return token, nil
+}
+
+// migrateRow joins the cells of a table row. Every cell is passed through
+// migrate.Printable, and a "|" in a cell is escaped, because the cells hold
+// names from the source or the export file and must not add lines or columns
+// to the table.
+func migrateRow(cells ...string) string {
+	for i, c := range cells {
+		cells[i] = strings.ReplaceAll(migrate.Printable(c), "|", `\x7c`)
+	}
+	return strings.Join(cells, "|")
+}
+
 // manifestRows describes where an export came from. A source that did not say
 // its version is shown as unknown; such an export is still accepted.
 func manifestRows(m migrate.Manifest) []string {
@@ -111,8 +147,8 @@ func manifestRows(m migrate.Manifest) []string {
 		sourceVersion = "unknown"
 	}
 	return []string{
-		"Source|" + m.SourceAddress,
-		"Source version|" + sourceVersion,
-		"Exported at|" + m.ExportedAt.Format("2006-01-02T15:04:05Z"),
+		migrateRow("Source", m.SourceAddress),
+		migrateRow("Source version", sourceVersion),
+		migrateRow("Exported at", m.ExportedAt.Format("2006-01-02T15:04:05Z")),
 	}
 }

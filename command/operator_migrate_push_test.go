@@ -4,6 +4,7 @@
 package command
 
 import (
+	"crypto/ed25519"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -26,8 +27,20 @@ func writeExport(t *testing.T, e *migrate.Export) string {
 	path := filepath.Join(t.TempDir(), "cluster.age")
 	r, err := migrate.PassphraseRecipient(pushPassphrase)
 	must.NoError(t, err)
-	must.NoError(t, migrate.WriteFile(path, e, r))
+	must.NoError(t, migrate.WriteFile(path, e, nil, r))
 	return path
+}
+
+// signingKey writes a signing key file and returns its path, the key and the
+// text form of its verify key.
+func signingKey(t *testing.T) (string, ed25519.PrivateKey, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "sign.txt")
+	pub, err := migrate.WriteSigningKeyFile(path)
+	must.NoError(t, err)
+	key, err := migrate.ReadSigningKeyFile(path)
+	must.NoError(t, err)
+	return path, key, migrate.FormatVerifyKey(pub)
 }
 
 func runPush(t *testing.T, input string, args ...string) (int, string, *cli.MockUi) {
@@ -55,7 +68,7 @@ func TestOperatorMigratePush_Help(t *testing.T) {
 	cmd := &OperatorMigratePushCommand{}
 	help := cmd.Help()
 	must.StrContains(t, help, "Usage: wander operator migrate push")
-	for _, flag := range []string{"-identity", "-passphrase-file", "-job", "-jobs", "-update-jobs", "-csi-secrets-file", "-dry-run"} {
+	for _, flag := range []string{"-identity", "-passphrase-file", "-verify-key", "-job", "-jobs", "-update-jobs", "-csi-secrets-file", "-dry-run"} {
 		_, ok := cmd.AutocompleteFlags()[flag]
 		must.True(t, ok, must.Sprintf("%s is completed", flag))
 		must.RegexMatch(t, regexp.MustCompile(`\n  `+flag+`(=|\n)`), help, must.Sprintf("help documents %s", flag))
@@ -102,11 +115,22 @@ func TestOperatorMigratePush_RefusesBeforeAnyRequest(t *testing.T) {
 	keyFile := filepath.Join(t.TempDir(), "key.txt")
 	pub, err := migrate.WriteIdentityFile(keyFile)
 	must.NoError(t, err)
+	_, signKey, verify := signingKey(t)
+	_, otherSignKey, otherVerify := signingKey(t)
 	toKey := filepath.Join(t.TempDir(), "key.age")
-	must.NoError(t, migrate.WriteFile(toKey, migratetest.Export(), pub))
+	must.NoError(t, migrate.WriteFile(toKey, migratetest.Export(), signKey, pub))
 	otherKey := filepath.Join(t.TempDir(), "other.txt")
 	_, err = migrate.WriteIdentityFile(otherKey)
 	must.NoError(t, err)
+
+	// A file anyone holding the public key could write: unsigned, or signed
+	// with a key the operator did not give.
+	forgedUnsigned := forgeToKey(t, pub, nil)
+	forgedSigned := forgeToKey(t, pub, otherSignKey)
+	signedPass := filepath.Join(t.TempDir(), "signed-pass.age")
+	passRecip, err := migrate.PassphraseRecipient(pushPassphrase)
+	must.NoError(t, err)
+	must.NoError(t, migrate.WriteFile(signedPass, migratetest.Export(), signKey, passRecip))
 
 	secrets := filepath.Join(t.TempDir(), "secrets.hcl")
 	must.NoError(t, os.WriteFile(secrets, []byte(`"nfs-a" = { k = "v" }`), 0o600))
@@ -119,8 +143,22 @@ func TestOperatorMigratePush_RefusesBeforeAnyRequest(t *testing.T) {
 	}{
 		{name: "changed file", env: pushPassphrase, args: []string{changed}, want: "has been changed"},
 		{name: "wrong passphrase", env: "wrong", args: []string{good}, want: "wrong passphrase or key"},
-		{name: "key file without identity", env: pushPassphrase, args: []string{toKey}, want: "give its private key with -identity"},
-		{name: "wrong identity", args: []string{"-identity=" + otherKey, toKey}, want: "wrong passphrase or key"},
+		{name: "key file without identity", env: pushPassphrase, args: []string{"-verify-key=" + verify, toKey},
+			want: "give its private key with -identity"},
+		{name: "key file without verify key", args: []string{"-identity=" + keyFile, toKey}, want: "-verify-key"},
+		{name: "key file with another verify key", args: []string{"-identity=" + keyFile, "-verify-key=" + otherVerify, toKey},
+			want: "does not verify"},
+		{name: "forged unsigned key file", args: []string{"-identity=" + keyFile, "-verify-key=" + verify, forgedUnsigned},
+			want: "not signed"},
+		{name: "forged key file signed by another key", args: []string{"-identity=" + keyFile, "-verify-key=" + verify, forgedSigned},
+			want: "does not verify"},
+		{name: "malformed verify key", args: []string{"-identity=" + keyFile, "-verify-key=wander-verify1abc", toKey},
+			want: "invalid verify key"},
+		{name: "unsigned passphrase file with verify key", env: pushPassphrase, args: []string{"-verify-key=" + verify, good},
+			want: "not signed"},
+		{name: "signed passphrase file with another verify key", env: pushPassphrase,
+			args: []string{"-verify-key=" + otherVerify, signedPass}, want: "does not verify"},
+		{name: "wrong identity", args: []string{"-identity=" + otherKey, "-verify-key=" + verify, toKey}, want: "wrong passphrase or key"},
 		{name: "identity for passphrase file", args: []string{"-identity=" + keyFile, good}, want: "leave out -identity"},
 		{name: "unknown job", env: pushPassphrase, args: []string{"-job=nope", good}, want: `no job "nope"`},
 		{name: "bad secrets file", env: pushPassphrase, args: []string{"-csi-secrets-file=" + secrets, good}, want: "not namespace/volume-id"},
@@ -191,18 +229,38 @@ func TestOperatorMigratePush_Pushes(t *testing.T) {
 	must.Eq(t, writes, len(tg.Writes()))
 }
 
+// forgeToKey writes what anyone holding the public key can write: an export
+// of their own, encrypted to the key, unsigned or signed with their own key.
+func forgeToKey(t *testing.T, pub age.Recipient, key ed25519.PrivateKey) string {
+	t.Helper()
+	e := migratetest.Export()
+	e.Jobs = []migrate.Job{{Namespace: "default", ID: "attacker", JSON: []byte(`{"ID":"attacker"}`)}}
+	path := filepath.Join(t.TempDir(), "forged.age")
+	f, err := os.Create(path)
+	must.NoError(t, err)
+	defer f.Close()
+	w, err := age.Encrypt(f, pub)
+	must.NoError(t, err)
+	must.NoError(t, migrate.EncodeSigned(w, e, key))
+	must.NoError(t, w.Close())
+	return path
+}
+
 func TestOperatorMigratePush_KeyPair(t *testing.T) {
 	t.Setenv(EnvMigratePassphrase, "")
 	keyFile := filepath.Join(t.TempDir(), "key.txt")
 	pub, err := migrate.WriteIdentityFile(keyFile)
 	must.NoError(t, err)
+	_, signKey, verify := signingKey(t)
 	file := filepath.Join(t.TempDir(), "cluster.age")
-	must.NoError(t, migrate.WriteFile(file, migratetest.Export(), age.Recipient(pub)))
+	must.NoError(t, migrate.WriteFile(file, migratetest.Export(), signKey, age.Recipient(pub)))
 
 	tg := migratetest.NewTarget(t)
 	tg.ACLDisabled = true
-	code, out, _ := runPush(t, "", "-address="+tg.URL, "-identity="+keyFile, "-job=web", file)
+	code, out, _ := runPush(t, "", "-address="+tg.URL, "-identity="+keyFile, "-verify-key="+verify, "-job=web", file)
 	must.Eq(t, 0, code, must.Sprint(out))
+	must.StrContains(t, out, "Signature      = verified")
+	must.StrNotContains(t, out, migrate.SigningKeyPrefix)
 	must.RegexMatch(t, regexp.MustCompile(`acl policy\s+<none>\s+readonly\s+not created\s+ACLs are disabled on the target`), out)
 	must.RegexMatch(t, regexp.MustCompile(`job\s+default\s+web\s+created\s+from the job file`), out)
 	must.StrNotContains(t, out, "AGE-SECRET-KEY")
@@ -218,4 +276,32 @@ func TestOperatorMigratePush_FailureExitCode(t *testing.T) {
 	must.Eq(t, 1, code)
 	must.RegexMatch(t, regexp.MustCompile(`job\s+default\s+noid\s+failed`), out)
 	must.StrContains(t, out, "The cluster refused some objects")
+}
+
+// TestOperatorMigratePush_EscapesFileNames pushes a signed passphrase export
+// without -verify-key, whose names hold terminal escape sequences and a
+// newline, and checks that the report escapes them.
+func TestOperatorMigratePush_EscapesFileNames(t *testing.T) {
+	t.Setenv(EnvMigratePassphrase, pushPassphrase)
+	e := migratetest.Export()
+	e.Manifest.SourceVersion = "2.0.6\x1b]0;title\x07"
+	e.Namespaces = append(e.Namespaces, []byte(`{"Name":"evil\u001b[2K\u001b[1Gns\nfake line"}`))
+	e.Tokens = append(e.Tokens, migrate.Token{Name: "tok\x1b[31m", Policies: []string{"p|q"}, Roles: []string{}})
+	_, signKey, _ := signingKey(t)
+	path := filepath.Join(t.TempDir(), "cluster.age")
+	r, err := migrate.PassphraseRecipient(pushPassphrase)
+	must.NoError(t, err)
+	must.NoError(t, migrate.WriteFile(path, e, signKey, r))
+
+	tg := migratetest.NewTarget(t)
+	code, out, _ := runPush(t, "", "-address="+tg.URL, "-dry-run", path)
+	must.Eq(t, 0, code, must.Sprint(out))
+	must.StrNotContains(t, out, "\x1b")
+	must.StrNotContains(t, out, "\x07")
+	must.StrNotContains(t, out, "\nfake line")
+	must.StrContains(t, out, `evil\x1b[2K\x1b[1Gns\x0afake line`)
+	must.StrContains(t, out, `2.0.6\x1b]0;title\x07`)
+	must.StrContains(t, out, `tok\x1b[31m`)
+	must.StrContains(t, out, `p\x7cq`)
+	must.StrContains(t, out, "signed, not checked; give -verify-key to check it")
 }

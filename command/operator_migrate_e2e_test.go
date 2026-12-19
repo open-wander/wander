@@ -74,6 +74,7 @@ func TestOperatorMigrate_EndToEnd(t *testing.T) {
 
 	dir := t.TempDir()
 	keyFile := filepath.Join(dir, "migrate-key.txt")
+	signFile := filepath.Join(dir, "migrate-sign.txt")
 	exportFile := filepath.Join(dir, "cluster.age")
 
 	code, out := runMigrateCommand(t, migrateKeygen, "-out="+keyFile)
@@ -81,9 +82,15 @@ func TestOperatorMigrate_EndToEnd(t *testing.T) {
 	pub := regexp.MustCompile(`Public key: (age1pq1\S+)`).FindStringSubmatch(out)
 	must.SliceLen(t, 2, pub, must.Sprint(out))
 
-	code, out = runMigrateCommand(t, migrateExport,
-		"-source-address="+srcURL, "-recipient="+pub[1], "-out="+exportFile)
+	code, out = runMigrateCommand(t, migrateKeygen, "-signing", "-out="+signFile)
 	must.Eq(t, 0, code, must.Sprint(out))
+	verify := regexp.MustCompile(`Verify key: (wander-verify1\S+)`).FindStringSubmatch(out)
+	must.SliceLen(t, 2, verify, must.Sprint(out))
+
+	code, out = runMigrateCommand(t, migrateExport,
+		"-source-address="+srcURL, "-recipient="+pub[1], "-sign-key="+signFile, "-out="+exportFile)
+	must.Eq(t, 0, code, must.Sprint(out))
+	must.StrContains(t, out, "Signed and encrypted export written to")
 	must.RegexMatch(t, regexp.MustCompile(`Variables\s+= 1`), out)
 	must.RegexMatch(t, regexp.MustCompile(`Jobs\s+= 1`), out)
 	data, err := os.ReadFile(filepath.Clean(exportFile))
@@ -92,11 +99,19 @@ func TestOperatorMigrate_EndToEnd(t *testing.T) {
 
 	push := func(t *testing.T, args ...string) string {
 		t.Helper()
-		args = append([]string{"-address=" + dstURL, "-identity=" + keyFile}, args...)
+		args = append([]string{"-address=" + dstURL, "-identity=" + keyFile, "-verify-key=" + verify[1]}, args...)
 		code, out := runMigrateCommand(t, migratePush, append(args, exportFile)...)
 		must.Eq(t, 0, code, must.Sprint(out))
+		must.RegexMatch(t, regexp.MustCompile(`Signature\s+= verified`), out)
 		return out
 	}
+
+	t.Run("push without the verify key sends nothing", func(t *testing.T) {
+		code, out := runMigrateCommand(t, migratePush, "-address="+dstURL, "-identity="+keyFile, exportFile)
+		must.Eq(t, 1, code)
+		must.StrContains(t, out, "-verify-key")
+		assertTargetState(t, dst, false, false)
+	})
 
 	t.Run("dry run creates nothing", func(t *testing.T) {
 		out := push(t, "-dry-run", "-job=team/web")
