@@ -1393,11 +1393,17 @@ function copyTextFallback(value) {
  * Dependencies:
  * - xterm.js (loaded as /static/js/xterm.min.js)
  * - xterm-addon-fit (loaded as /static/js/xterm-addon-fit.min.js)
- *
- * Note: The WebSocket connection logic is prepared here but will be
- * fully implemented in Task 72 (WebSocket Exec Handler).
  */
 function execTerminal(allocId, initialTask, initialCommand) {
+    // The xterm objects live outside the component's reactive state. Read
+    // through Alpine's proxy, xterm compares the proxies it is handed with the
+    // raw objects it stored, so dispose() throws "Could not dispose an addon
+    // that has not been loaded". A throw in destroy() aborts Alpine's mutation
+    // handling, which leaves the next tab's content without Alpine.
+    let terminal = null;
+    let fitAddon = null;
+    let inputDisposable = null;
+
     return {
         // Configuration
         allocId: allocId,
@@ -1405,15 +1411,12 @@ function execTerminal(allocId, initialTask, initialCommand) {
         command: initialCommand || '/bin/sh',
 
         // State
-        terminal: null,
-        fitAddon: null,
         websocket: null,
         connectionState: 'disconnected', // disconnected, connecting, connected, complete, error
         resizeObserver: null,
         resizeTimeout: null, // For debouncing resize events
         lastSentDims: { cols: 0, rows: 0 }, // Track last sent dimensions to avoid duplicates
         lastExitCode: null,
-        inputDisposable: null,
 
         // Initialize xterm.js terminal
         init() {
@@ -1432,7 +1435,7 @@ function execTerminal(allocId, initialTask, initialCommand) {
             window.addEventListener('connection:reconnect-requested', this._reconnectHandler);
 
             // Create terminal instance with dark theme
-            this.terminal = new Terminal({
+            terminal = new Terminal({
                 cursorBlink: true,
                 cursorStyle: 'block',
                 fontSize: 14,
@@ -1465,14 +1468,14 @@ function execTerminal(allocId, initialTask, initialCommand) {
 
             // Load fit addon if available
             if (typeof FitAddon !== 'undefined') {
-                this.fitAddon = new FitAddon.FitAddon();
-                this.terminal.loadAddon(this.fitAddon);
+                fitAddon = new FitAddon.FitAddon();
+                terminal.loadAddon(fitAddon);
             }
 
             // Open terminal in the container
             const container = this.$refs.terminal;
             if (container) {
-                this.terminal.open(container);
+                terminal.open(container);
 
                 // Initial fit
                 this.$nextTick(() => {
@@ -1489,24 +1492,24 @@ function execTerminal(allocId, initialTask, initialCommand) {
 
             // Register terminal input once for the component lifetime. Registering
             // inside connect() duplicates input after every reconnect.
-            this.inputDisposable = this.terminal.onData(data => {
+            inputDisposable = terminal.onData(data => {
                 if (this.websocket && this.websocket.readyState === WebSocket.OPEN) {
                     this.websocket.send(JSON.stringify({ type: 'input', data: data }));
                 }
             });
 
             // Write welcome message
-            this.terminal.writeln('\x1b[1;34m=== Wander Exec Terminal ===\x1b[0m');
-            this.terminal.writeln('');
-            this.terminal.writeln('Click \x1b[1;32mConnect\x1b[0m to start an exec session.');
-            this.terminal.writeln('');
+            terminal.writeln('\x1b[1;34m=== Wander Exec Terminal ===\x1b[0m');
+            terminal.writeln('');
+            terminal.writeln('Click \x1b[1;32mConnect\x1b[0m to start an exec session.');
+            terminal.writeln('');
         },
 
         // Fit terminal to container
         fit() {
-            if (this.fitAddon) {
+            if (fitAddon) {
                 try {
-                    this.fitAddon.fit();
+                    fitAddon.fit();
 
                     // Debounce resize events to server to avoid flooding
                     if (this.connectionState === 'connected' && this.websocket) {
@@ -1517,7 +1520,7 @@ function execTerminal(allocId, initialTask, initialCommand) {
 
                         // Debounce: wait 100ms before sending resize
                         this.resizeTimeout = setTimeout(() => {
-                            const dims = { cols: this.terminal.cols, rows: this.terminal.rows };
+                            const dims = { cols: terminal.cols, rows: terminal.rows };
                             // Only send if dimensions actually changed
                             if (dims.cols !== this.lastSentDims.cols || dims.rows !== this.lastSentDims.rows) {
                                 this.sendResize(dims);
@@ -1572,11 +1575,11 @@ function execTerminal(allocId, initialTask, initialCommand) {
 
             this.connectionState = 'connecting';
             this.lastExitCode = null;
-            this.terminal.clear();
-            this.terminal.writeln('\x1b[33mConnecting to exec session...\x1b[0m');
-            this.terminal.writeln(`\x1b[90mTask: ${this.selectedTask}\x1b[0m`);
-            this.terminal.writeln(`\x1b[90mCommand: ${this.command || '/bin/sh'}\x1b[0m`);
-            this.terminal.writeln('');
+            terminal.clear();
+            terminal.writeln('\x1b[33mConnecting to exec session...\x1b[0m');
+            terminal.writeln(`\x1b[90mTask: ${this.selectedTask}\x1b[0m`);
+            terminal.writeln(`\x1b[90mCommand: ${this.command || '/bin/sh'}\x1b[0m`);
+            terminal.writeln('');
 
             try {
                 const url = this.buildWebSocketUrl();
@@ -1587,8 +1590,8 @@ function execTerminal(allocId, initialTask, initialCommand) {
                 socket.onopen = () => {
                     if (this.websocket !== socket) return;
                     this.connectionState = 'connected';
-                    this.terminal.writeln('\x1b[32mConnected!\x1b[0m');
-                    this.terminal.writeln('');
+                    terminal.writeln('\x1b[32mConnected!\x1b[0m');
+                    terminal.writeln('');
 
                     // Dispatch global WebSocket connection event
                     window.dispatchEvent(new CustomEvent('ws:connect', {
@@ -1596,10 +1599,10 @@ function execTerminal(allocId, initialTask, initialCommand) {
                     }));
 
                     // Focus terminal
-                    this.terminal.focus();
+                    terminal.focus();
 
                     // Send initial resize with current dimensions
-                    const initialDims = { cols: this.terminal.cols, rows: this.terminal.rows };
+                    const initialDims = { cols: terminal.cols, rows: terminal.rows };
                     this.sendResize(initialDims);
                     this.lastSentDims = initialDims;
                 };
@@ -1610,20 +1613,20 @@ function execTerminal(allocId, initialTask, initialCommand) {
                     if (event.data instanceof Blob) {
                         // Binary data
                         event.data.text().then(text => {
-                            this.terminal.write(text);
+                            terminal.write(text);
                         });
                     } else {
                         // Text data - could be JSON for control messages or raw output
                         try {
                             const msg = JSON.parse(event.data);
                             if (msg.type === 'output' && msg.data) {
-                                this.terminal.write(msg.data);
+                                terminal.write(msg.data);
                             } else if (msg.type === 'error') {
-                                this.terminal.writeln(`\x1b[31mError: ${msg.message}\x1b[0m`);
+                                terminal.writeln(`\x1b[31mError: ${msg.message}\x1b[0m`);
                             } else if (msg.type === 'exit') {
                                 const exitCode = Number.isInteger(msg.code) ? msg.code : 0;
-                                this.terminal.writeln('');
-                                this.terminal.writeln(`\x1b[33mSession ended (exit code: ${exitCode})\x1b[0m`);
+                                terminal.writeln('');
+                                terminal.writeln(`\x1b[33mSession ended (exit code: ${exitCode})\x1b[0m`);
                                 this.lastExitCode = exitCode;
                                 this.connectionState = 'complete';
                                 socket.wanderExpectedClosure = true;
@@ -1633,7 +1636,7 @@ function execTerminal(allocId, initialTask, initialCommand) {
                             }
                         } catch (e) {
                             // Not JSON, treat as raw terminal output
-                            this.terminal.write(event.data);
+                            terminal.write(event.data);
                         }
                     }
                 };
@@ -1641,8 +1644,8 @@ function execTerminal(allocId, initialTask, initialCommand) {
                 socket.onerror = (error) => {
                     if (this.websocket !== socket || socket.wanderExpectedClosure) return;
                     console.error('WebSocket error:', error);
-                    this.terminal.writeln('');
-                    this.terminal.writeln('\x1b[31mConnection error occurred.\x1b[0m');
+                    terminal.writeln('');
+                    terminal.writeln('\x1b[31mConnection error occurred.\x1b[0m');
                     this.connectionState = 'error';
 
                     // Dispatch global WebSocket error event
@@ -1654,8 +1657,8 @@ function execTerminal(allocId, initialTask, initialCommand) {
                 socket.onclose = (event) => {
                     if (this.websocket !== socket) return;
                     if (!socket.wanderExpectedClosure && (this.connectionState === 'connected' || this.connectionState === 'connecting')) {
-                        this.terminal.writeln('');
-                        this.terminal.writeln('\x1b[31mConnection lost.\x1b[0m');
+                        terminal.writeln('');
+                        terminal.writeln('\x1b[31mConnection lost.\x1b[0m');
                         this.connectionState = 'error';
                     }
                     this.websocket = null;
@@ -1668,7 +1671,7 @@ function execTerminal(allocId, initialTask, initialCommand) {
 
             } catch (e) {
                 console.error('Failed to connect:', e);
-                this.terminal.writeln(`\x1b[31mFailed to connect: ${e.message}\x1b[0m`);
+                terminal.writeln(`\x1b[31mFailed to connect: ${e.message}\x1b[0m`);
                 this.connectionState = 'error';
             }
         },
@@ -1729,9 +1732,9 @@ function execTerminal(allocId, initialTask, initialCommand) {
                 this._resizeHandler = null;
             }
 
-            if (this.inputDisposable) {
-                this.inputDisposable.dispose();
-                this.inputDisposable = null;
+            if (inputDisposable) {
+                inputDisposable.dispose();
+                inputDisposable = null;
             }
 
             if (this.resizeObserver) {
@@ -1739,9 +1742,9 @@ function execTerminal(allocId, initialTask, initialCommand) {
                 this.resizeObserver = null;
             }
 
-            if (this.terminal) {
-                this.terminal.dispose();
-                this.terminal = null;
+            if (terminal) {
+                terminal.dispose();
+                terminal = null;
             }
         }
     };
@@ -2369,6 +2372,13 @@ function variableEditor() {
             this.resetItems();
         },
 
+        // Alpine's CSP build cannot run "clearDirty(); close" from an
+        // attribute, so the delete dialog's Cancel button calls this.
+        cancelDelete() {
+            this.clearDirty();
+            this.deleteModal = false;
+        },
+
         resetItems() {
             this.items = JSON.parse(JSON.stringify(this.originalItems));
             this.syncJSONFromItems();
@@ -2715,6 +2725,63 @@ function autoResizeTextArea() {
     };
 }
 
+/**
+ * JOB VERSION REVERT PATTERN
+ *
+ * Confirmation modal for reverting a job to an earlier version. The state
+ * changes live in methods because the CSP build of Alpine evaluates only
+ * single expressions: a statement list such as "a = 1; b = true" in an
+ * attribute fails to parse, and the modal never opens.
+ *
+ * Usage in Templ:
+ * ```html
+ * <div x-data="jobVersionRevert" data-revert-base="/ui/jobs/example/versions/">
+ *   <button @click="openRevert(3)">Revert</button>
+ *   <button @click="confirmRevert" @htmx:after-request="revertFinished">Revert to Version</button>
+ * </div>
+ * ```
+ */
+function jobVersionRevert() {
+    return {
+        revertModalOpen: false,
+        revertVersion: 0,
+
+        openRevert(version) {
+            this.revertVersion = version;
+            this.revertModalOpen = true;
+        },
+
+        closeRevert() {
+            this.revertModalOpen = false;
+        },
+
+        revertURL() {
+            const path = `${this.$root.dataset.revertBase}${encodeURIComponent(this.revertVersion)}/revert`;
+            return window.wanderScopeURL ? window.wanderScopeURL(path) : path;
+        },
+
+        // The request goes out through htmx so that it carries the same
+        // headers and lifecycle events as the other job actions; the version
+        // is only known once a row's Revert button was pressed.
+        confirmRevert(event) {
+            const source = event && event.currentTarget ? event.currentTarget : this.$root;
+            const url = this.revertURL();
+            this.revertModalOpen = false;
+            window.htmx.ajax('POST', url, { source: source, swap: 'none' });
+        },
+
+        revertFinished(event) {
+            const successful = event && event.detail && event.detail.successful;
+            window.dispatchEvent(new CustomEvent('show-toast', {
+                detail: successful
+                    ? { variant: 'success', message: `Job reverted to version ${this.revertVersion}` }
+                    : { variant: 'error', message: 'Failed to revert job' }
+            }));
+            if (successful) setTimeout(() => window.location.reload(), 500);
+        }
+    };
+}
+
 function versionDiffModal() {
     return {
         isOpen: true,
@@ -2767,6 +2834,7 @@ document.addEventListener('alpine:init', () => {
         scaleControls,
         autoResizeTextArea,
         versionDiffModal,
+        jobVersionRevert,
         jobSubmissionEditor: (...args) => window.jobSubmissionEditor(...args),
         jobDefinitionEditor: (...args) => window.jobDefinitionEditor(...args),
         policyEditor: (...args) => window.policyEditor(...args)
@@ -2803,6 +2871,7 @@ if (typeof window !== 'undefined') {
         scaleControls,
         autoResizeTextArea,
         versionDiffModal,
+        jobVersionRevert,
         normalizeToast
     };
 }

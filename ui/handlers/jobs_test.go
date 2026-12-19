@@ -10,6 +10,7 @@ import (
 
 	"github.com/hashicorp/go-hclog"
 	"github.com/open-wander/wander/api"
+	"github.com/open-wander/wander/ui/templates/partials/jobspartials"
 )
 
 func TestGetJobOverviewProjectsLiveSummaryAllocationsAndMetadata(t *testing.T) {
@@ -321,6 +322,78 @@ func TestJobsListRendersAndFiltersParityFieldsFromOneAPIRead(t *testing.T) {
 	}
 	if !containsURLValues(body, "per_page=25", "sort=name") {
 		t.Fatal("job sort URL does not preserve per_page=25")
+	}
+}
+
+func TestJobsListCountsChildJobsForPeriodicAndParameterizedParents(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/jobs":
+			_, _ = w.Write([]byte(`[
+			{"ID":"nightly","Name":"nightly","Status":"running","Type":"batch","Periodic":true,"JobSummary":{"Summary":{"run":{}},"Children":{"Pending":0,"Running":0,"Dead":1}}},
+			{"ID":"dispatcher","Name":"dispatcher","Status":"running","Type":"batch","ParameterizedJob":true,"JobSummary":{"Summary":{"run":{}},"Children":{"Pending":1,"Running":2,"Dead":0}}},
+			{"ID":"web","Name":"web","Status":"running","Type":"service","JobSummary":{"Summary":{"web":{"Running":2}},"Children":{"Pending":0,"Running":0,"Dead":0}}}
+		]`))
+		case "/v1/namespaces":
+			_, _ = w.Write([]byte(`[{"Name":"default"}]`))
+		case "/v1/regions":
+			_, _ = w.Write([]byte(`["global"]`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer backend.Close()
+
+	response := httptest.NewRecorder()
+	NewJobsHandler(newJobsTestHandler(t, backend.URL)).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/ui/jobs?sort=name&dir=asc", nil))
+	assertHTTPResponse(t, response, http.StatusOK, "nightly")
+
+	rows := map[string]string{}
+	for _, row := range strings.Split(response.Body.String(), "<tr ")[1:] {
+		id, _, _ := strings.Cut(strings.TrimPrefix(row, `data-job-id="`), `"`)
+		rows[id] = row
+	}
+	for id, want := range map[string][]string{
+		"nightly":    {"0 running / 1 child", "0 pending · 1 dead"},
+		"dispatcher": {"2 running / 3 children", "1 pending · 0 dead"},
+		"web":        {"2 running / 2 total", "0 pending · 0 complete · 0 unhealthy"},
+	} {
+		row, ok := rows[id]
+		if !ok {
+			t.Fatalf("no row for %s", id)
+		}
+		for _, expected := range want {
+			if !strings.Contains(row, expected) {
+				t.Errorf("%s row does not contain %q", id, expected)
+			}
+		}
+	}
+	if strings.Contains(rows["web"], "child") {
+		t.Error("an ordinary job is counted as a parent")
+	}
+}
+
+func TestSummarizeChildJobs(t *testing.T) {
+	summary := &api.JobSummary{Children: &api.JobChildrenSummary{Pending: 1, Running: 2, Dead: 3}}
+	for _, test := range []struct {
+		name    string
+		summary *api.JobSummary
+		parent  bool
+		want    jobspartials.ChildJobSummary
+	}{
+		{name: "parent", summary: summary, parent: true, want: jobspartials.ChildJobSummary{Applicable: true, Available: true, Pending: 1, Running: 2, Dead: 3}},
+		{name: "parent without children yet", summary: &api.JobSummary{}, parent: true, want: jobspartials.ChildJobSummary{Applicable: true, Available: true}},
+		{name: "parent without a summary", parent: true, want: jobspartials.ChildJobSummary{Applicable: true}},
+		{name: "ordinary job", summary: summary, want: jobspartials.ChildJobSummary{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got := summarizeChildJobs(test.summary, test.parent)
+			if got.Applicable != test.want.Applicable || got.Available != test.want.Available ||
+				got.Pending != test.want.Pending || got.Running != test.want.Running || got.Dead != test.want.Dead {
+				t.Fatalf("summarizeChildJobs = %+v, want %+v", got, test.want)
+			}
+		})
 	}
 }
 

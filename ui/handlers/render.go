@@ -4,6 +4,8 @@ import (
 	"net/http"
 
 	"github.com/a-h/templ"
+
+	"github.com/open-wander/wander/ui/templates/layouts"
 )
 
 // HTMX response headers
@@ -24,6 +26,10 @@ const (
 // Render renders either a full page or partial content based on whether
 // the request is an HTMX AJAX request. For HTMX requests, it renders the
 // partial content. For full page requests, it renders the complete page.
+//
+// An htmx navigation into #main-content also carries out-of-band updates for
+// the breadcrumbs, sidebar and document title, built from the layout props
+// the handler passed to BaseLayoutProps.
 //
 // If the request wants history push (HTMX request but not a history restore),
 // it automatically sets the HX-Push-Url header to the current request URL.
@@ -51,7 +57,13 @@ func Render(w http.ResponseWriter, r *http.Request, fullPage, partial templ.Comp
 
 	// Render the appropriate component
 	if isHTMX {
-		return partial.Render(r.Context(), w)
+		if err := partial.Render(r.Context(), w); err != nil {
+			return err
+		}
+		if props, ok := pageNavigationChrome(r); ok {
+			return layouts.PageChromeUpdate(props).Render(r.Context(), w)
+		}
+		return nil
 	}
 
 	return fullPage.Render(r.Context(), w)

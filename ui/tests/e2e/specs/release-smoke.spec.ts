@@ -404,7 +404,7 @@ test.describe('Wander release smoke', () => {
     await expect(page).toHaveURL(/region=region-a/);
     await expect(page.getByRole('heading', { name: 'wander-ui-region-smoke' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+    await page.getByLabel('Main navigation').getByRole('link', { name: 'Jobs', exact: true }).click();
     await expect(page).toHaveURL(/region=region-a/);
     await expect(page.locator('[data-job-id="wander-ui-region-smoke"]')).toBeVisible();
     expect(browserErrors).toEqual([]);
@@ -452,7 +452,7 @@ test.describe('Wander release smoke', () => {
       await teamPage.locator('[data-job-id="wander-ui-team-smoke"] a').click();
       await expectTeamJobDetail(teamPage);
 
-      await teamPage.getByRole('link', { name: 'Jobs', exact: true }).click();
+      await teamPage.getByLabel('Main navigation').getByRole('link', { name: 'Jobs', exact: true }).click();
       await expectTeamNamespaceJobs(teamPage);
 
       await defaultPage.reload();
@@ -499,7 +499,7 @@ test.describe('Wander release smoke', () => {
 
       await page.getByRole('tab', { name: 'Definition' }).click();
       await expect(page.locator('.wander-editor-wrapper')).toContainText('job "wander-ui-team-smoke"');
-      await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+      await page.getByLabel('Main navigation').getByRole('link', { name: 'Jobs', exact: true }).click();
       await expect(page).toHaveURL(/namespace=team-a/);
       await expectTeamNamespaceJobs(page);
     } finally {
@@ -1530,6 +1530,100 @@ test.describe('Wander release smoke', () => {
 
     await page.keyboard.press('Control+k');
     await expect(page.locator('#global-search')).toBeFocused();
+    expect(browserErrors).toEqual([]);
+  });
+
+  test('keeps breadcrumbs, title and sidebar in step with htmx navigation', async ({ page }) => {
+    const browserErrors = await openCheckedDesktopPage(page, '/ui/jobs?namespace=default&per_page=25');
+    const crumbs = page.locator('#page-breadcrumbs');
+    const current = page.locator('#sidebar [aria-current="page"]');
+    await expect(crumbs).toContainText('Jobs');
+    await expect(current).toHaveText('Jobs');
+
+    const jobRequests: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/ui/jobs/wander-ui-smoke') jobRequests.push(request.url());
+    });
+    await page.locator('[data-job-id="wander-ui-smoke"] a').first().click();
+    await expect(page).toHaveURL(/\/ui\/jobs\/wander-ui-smoke/);
+    await expect(crumbs).toContainText('wander-ui-smoke');
+    await expect(page).toHaveTitle(/wander-ui-smoke/);
+    // The link stops its click at the row, so only one request is sent.
+    expect(jobRequests).toHaveLength(1);
+
+    const allocationLink = page.locator('#main-content a[href^="/ui/allocations/"]:not([href*="/exec"]):visible').first();
+    const allocationID = new URL((await allocationLink.getAttribute('href'))!, 'http://wander.test').pathname.split('/')[3];
+    await allocationLink.click();
+    await expect(page).toHaveURL(new RegExp(`/ui/allocations/${allocationID}`));
+    await expect(crumbs).toContainText(allocationID.slice(0, 8));
+    await expect(current).toHaveText('Allocations');
+
+    // A tab switch swaps only part of the page and leaves the chrome alone.
+    await page.getByRole('tab', { name: 'Files' }).click();
+    await expect(page.getByRole('tab', { name: 'Files' })).toHaveAttribute('aria-selected', 'true');
+    await expect(crumbs).toContainText(allocationID.slice(0, 8));
+
+    await page.locator('#sidebar a[href^="/ui/topology"]').click();
+    await expect(page).toHaveURL(/\/ui\/topology/);
+    await expect(crumbs).toContainText('Topology');
+    await expect(crumbs).not.toContainText(allocationID.slice(0, 8));
+    await expect(page).toHaveTitle('Topology - Wander');
+    await expect(current).toHaveText('Topology');
+    // The swapped sidebar links keep the selected scope.
+    await expect(page.locator('#sidebar-section-main a[href^="/ui/jobs"]')).toHaveAttribute('href', /namespace=default/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/ui/allocations/${allocationID}`));
+    await expect(crumbs).toContainText(allocationID.slice(0, 8));
+    expect(browserErrors).toEqual([]);
+  });
+
+  test('loads the files tree after the exec tab was open', async ({ page }) => {
+    const browserErrors = await openCheckedDesktopPage(page, '/ui/allocations?namespace=default');
+    const smokeAllocation = page.locator('[data-alloc-id]').filter({ hasText: 'wander-ui-smoke' }).first();
+    const href = (await smokeAllocation.locator('a[href^="/ui/allocations/"]').first().getAttribute('href'))!;
+    await page.goto(href);
+
+    // Leaving the exec tab disposes its terminal. That used to throw, which
+    // stopped Alpine initialising the files tab that replaced it.
+    await page.getByRole('tab', { name: 'Exec' }).click();
+    await expect(page.locator('[data-exec-terminal]')).toBeVisible();
+    await page.getByRole('tab', { name: 'Files' }).click();
+    await page.locator('#task-select').selectOption('fixture');
+
+    const directoryContents = page.locator('.directory-contents');
+    await expect(directoryContents.first()).toBeAttached();
+    for (const contents of await directoryContents.all()) await expect(contents).toBeHidden();
+    await expect(page.getByText('Loading...', { exact: true }).first()).toBeHidden();
+
+    const localDirectory = page.getByRole('button', { name: /local/ });
+    await localDirectory.click();
+    await expect(localDirectory).toHaveAttribute('aria-expanded', 'true');
+    const nestedDirectory = page.getByRole('button', { name: /nested/ });
+    await nestedDirectory.click();
+    await page.getByText('file.txt', { exact: true }).click();
+    await expect(page.locator('#file-preview-content')).toContainText('nested');
+
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await expect(page.getByRole('button', { name: /local/ })).toHaveAttribute('aria-expanded', 'false');
+    for (const contents of await directoryContents.all()) await expect(contents).toBeHidden();
+    expect(browserErrors).toEqual([]);
+  });
+
+  test('counts child jobs for periodic and parameterized parents', async ({ page }) => {
+    const browserErrors = await openCheckedDesktopPage(page, '/ui/jobs?namespace=default&per_page=25');
+    const periodic = page.locator('[data-job-id="wander-ui-periodic"]');
+    await expect(periodic.locator('[data-child-job-counts]')).toHaveText(/^\d+ running \/ \d+ child(ren)?$/);
+    await expect(periodic).not.toContainText('total');
+    await expect(page.locator('[data-job-id="wander-ui-smoke"]')).toContainText(/\d+ running \/ \d+ total/);
+
+    await page.goto('/ui/jobs?namespace=dispatch-test&region=global');
+    const parameterized = page.locator('[data-job-id="wander-ui-parameterized"]');
+    await expect(parameterized.locator('[data-child-job-counts]')).toHaveText(/^\d+ running \/ \d+ child(ren)?$/);
+
+    await page.goto('/ui/jobs/wander-ui-periodic?namespace=default');
+    await expect(page.locator('[data-overview-child-jobs]')).toBeVisible();
+    await expect(page.locator('[data-overview-allocation-summary]')).toHaveCount(0);
     expect(browserErrors).toEqual([]);
   });
 });

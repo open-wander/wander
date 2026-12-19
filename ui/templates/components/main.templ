@@ -8,12 +8,18 @@ type MainProps struct {
 
 // Main provides the main content wrapper with proper padding and scroll container.
 // This component wraps the page-specific content and ensures consistent spacing.
+//
+// The bare x-data makes the page content an Alpine scope. Alpine ignores
+// directives outside one, so without it the @click.stop on links inside
+// clickable table rows did nothing: a click sent both the link's and the
+// row's htmx request, and the slower of the two decided which page loaded.
 templ Main(props MainProps, content templ.Component) {
 	<main
 		id="main-content"
 		class="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950"
 		role="main"
 		tabindex="-1"
+		x-data
 	>
 		<div class="container mx-auto px-4 py-6 lg:px-6 lg:py-8 max-w-7xl">
 			@content
@@ -28,6 +34,7 @@ templ MainFullWidth(props MainProps, content templ.Component) {
 		class="min-h-0 flex-1 overflow-y-auto bg-neutral-50 dark:bg-neutral-950"
 		role="main"
 		tabindex="-1"
+		x-data
 	>
 		@content
 	</main>

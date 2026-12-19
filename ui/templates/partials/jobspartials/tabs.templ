@@ -2,8 +2,10 @@ package jobspartials
 
 import (
 	"fmt"
-	"github.com/open-wander/wander/ui/templates/components"
+	"net/url"
 	"time"
+
+	"github.com/open-wander/wander/ui/templates/components"
 )
 
 // JobVersion represents a version of a job
@@ -377,7 +379,7 @@ templ DefinitionTab(def JobDefinition) {
 
 // VersionsTab renders the job versions tab with version history table
 templ VersionsTab(versions []JobVersion, jobID string) {
-	<div class="p-6" x-data="{ revertModalOpen: false, revertVersion: 0 }">
+	<div class="p-6" x-data="jobVersionRevert" data-revert-base={ "/ui/jobs/" + url.PathEscape(jobID) + "/versions/" }>
 		<div class="flex items-center justify-between mb-4">
 			<h3 class="text-lg font-medium text-neutral-900 dark:text-neutral-100">Version History</h3>
 			<span class="text-sm text-neutral-500 dark:text-neutral-400">{ fmt.Sprintf("%d versions", len(versions)) }</span>
@@ -476,7 +478,7 @@ templ versionRow(version JobVersion, jobID string) {
 						type="button"
 						class="text-sm text-warning-600 hover:text-warning-800 font-medium"
 						title={ fmt.Sprintf("Revert to version %d", version.Version) }
-						@click={ fmt.Sprintf("revertVersion = %d; revertModalOpen = true", version.Version) }
+						@click={ fmt.Sprintf("openRevert(%d)", version.Version) }
 					>
 						Revert
 					</button>
@@ -544,7 +546,7 @@ templ revertConfirmModal(jobID string) {
 	<div
 		x-show="revertModalOpen"
 		x-cloak
-		@keydown.escape.window="revertModalOpen = false"
+		@keydown.escape.window="closeRevert"
 		class="fixed inset-0 z-50 overflow-y-auto"
 		x-transition:enter="transition ease-out duration-300"
 		x-transition:enter-start="opacity-0"
@@ -558,7 +560,7 @@ templ revertConfirmModal(jobID string) {
 	>
 		<!-- Backdrop -->
 		<div
-			@click="revertModalOpen = false"
+			@click="closeRevert"
 			class="fixed inset-0 bg-black/50 transition-opacity"
 			aria-hidden="true"
 		></div>
@@ -586,7 +588,7 @@ templ revertConfirmModal(jobID string) {
 						</h3>
 						<button
 							type="button"
-							@click="revertModalOpen = false"
+							@click="closeRevert"
 							class="rounded-md bg-white dark:bg-neutral-800 text-neutral-400 hover:text-neutral-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
 							aria-label="Close"
 						>
@@ -631,7 +633,7 @@ templ revertConfirmModal(jobID string) {
 					<div class="flex justify-end space-x-3">
 						<button
 							type="button"
-							@click="revertModalOpen = false"
+							@click="closeRevert"
 							class="inline-flex items-center px-4 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-300 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 rounded-md hover:bg-neutral-50 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
 						>
 							Cancel
@@ -639,11 +641,8 @@ templ revertConfirmModal(jobID string) {
 						<button
 							type="button"
 							class="inline-flex items-center px-4 py-2 text-sm font-medium text-white bg-warning-600 border border-transparent rounded-md hover:bg-warning-700 focus:outline-hidden focus:ring-2 focus:ring-warning-500 focus:ring-offset-2"
-							:hx-post={ `'/ui/jobs/${jobID}/versions/' + revertVersion + '/revert'` }
-							hx-target="body"
-							hx-swap="none"
-							@click="revertModalOpen = false"
-							@htmx:after-request="if(event.detail.successful) { window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Job reverted to version ' + revertVersion, type: 'success' } })); setTimeout(() => window.location.reload(), 500); } else { window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'Failed to revert job', type: 'error' } })); }"
+							@click="confirmRevert"
+							@htmx:after-request="revertFinished"
 						>
 							<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path>

@@ -11,21 +11,24 @@ import (
 // OverviewTab renders the overview tab content for a job
 templ OverviewTab(job JobDetail) {
 	<div class="p-6 space-y-6">
-		<!-- Allocation Summary -->
-		<section data-overview-allocation-summary>
-			<h3 class="text-lg font-semibold text-neutral-900 dark:text-neutral-100 mb-4">Allocation Summary</h3>
-			if job.Allocations.Available {
-				<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-					@overviewMetric("Total", fmt.Sprintf("%d", job.Allocations.Total()), "text-neutral-900 dark:text-neutral-100")
-					@overviewMetric("Running", fmt.Sprintf("%d", job.Allocations.Running), "text-success-700")
-					@overviewMetric("Pending", fmt.Sprintf("%d", job.Allocations.Pending()), "text-warning-700")
-					@overviewMetric("Complete", fmt.Sprintf("%d", job.Allocations.Complete), "text-primary-700")
-					@overviewMetric("Unhealthy", fmt.Sprintf("%d", job.Allocations.Unhealthy()), "text-danger-700")
-				</div>
-			} else {
-				<div class="rounded-lg border border-warning-200 bg-warning-50 p-4 text-sm text-warning-800">Allocation summary is temporarily unavailable.</div>
-			}
-		</section>
+		<!-- Allocation Summary: a periodic or parameterized parent places no
+		     allocations of its own; the child-job section stands in for it. -->
+		if !job.ChildJobs.Applicable {
+			<section data-overview-allocation-summary>
+				<h3 class="text-lg font-semibold text-neutral-900 dark:text-neutral-100 mb-4">Allocation Summary</h3>
+				if job.Allocations.Available {
+					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+						@overviewMetric("Total", fmt.Sprintf("%d", job.Allocations.Total()), "text-neutral-900 dark:text-neutral-100")
+						@overviewMetric("Running", fmt.Sprintf("%d", job.Allocations.Running), "text-success-700")
+						@overviewMetric("Pending", fmt.Sprintf("%d", job.Allocations.Pending()), "text-warning-700")
+						@overviewMetric("Complete", fmt.Sprintf("%d", job.Allocations.Complete), "text-primary-700")
+						@overviewMetric("Unhealthy", fmt.Sprintf("%d", job.Allocations.Unhealthy()), "text-danger-700")
+					</div>
+				} else {
+					<div class="rounded-lg border border-warning-200 bg-warning-50 p-4 text-sm text-warning-800">Allocation summary is temporarily unavailable.</div>
+				}
+			</section>
+		}
 		<!-- Current Placement Status -->
 		<section data-overview-placement-status>
 			<h3 class="text-lg font-semibold text-neutral-900 dark:text-neutral-100 mb-4">Placement Status</h3>
