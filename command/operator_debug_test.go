@@ -27,6 +27,7 @@ import (
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/testutil"
+	"github.com/open-wander/wander/version"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -608,6 +609,45 @@ func TestDebug_PprofVersionCheck(t *testing.T) {
 				require.NoError(t, err, "expected no error from %s", tc.version)
 			} else {
 				require.EqualError(t, err, tc.errMsg)
+			}
+		})
+	}
+}
+
+// TestDebug_PprofGateUsesCompatibilityVersion pins that the pprof gate reads
+// the Nomad compatibility version and never the Wander release.
+func TestDebug_PprofGateUsesCompatibilityVersion(t *testing.T) {
+	cases := []struct {
+		name    string
+		build   string
+		wander  string
+		wantErr bool
+	}{
+		{"wander release inside the range is ignored", "1.6.5", "0.11.1", false},
+		{"compatibility version inside the range still matches", "0.11.1", "1.0.0", true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &OperatorDebugCommand{
+				members: &api.ServerMembers{Members: []*api.AgentMember{{
+					Name: "s1",
+					Tags: map[string]string{"build": tc.build, version.WanderVersionTag: tc.wander},
+				}}},
+				nodes: []*api.NodeListStub{{ID: "n1", Version: tc.build, WanderVersion: tc.wander}},
+			}
+
+			for _, got := range []string{
+				c.getCompatibilityVersion("s1", ""),
+				c.getCompatibilityVersion("", "n1"),
+			} {
+				require.Equal(t, tc.build, got)
+				err := checkVersion(got, minimumVersionPprofConstraint)
+				if tc.wantErr {
+					require.ErrorContains(t, err, "unsupported version")
+				} else {
+					require.NoError(t, err)
+				}
 			}
 		})
 	}

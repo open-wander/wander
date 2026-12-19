@@ -968,7 +968,7 @@ func (c *OperatorDebugCommand) collectPeriodicPprofs(client *api.Client) {
 
 	// threadcreate pprof causes a panic on Nomad 0.11.0 to 0.11.2 -- skip those versions
 	for _, serverID := range c.serverIDs {
-		version := c.getNomadVersion(serverID, "")
+		version := c.getCompatibilityVersion(serverID, "")
 		err := checkVersion(version, minimumVersionPprofConstraint)
 		if err != nil {
 			c.Ui.Warn(fmt.Sprintf("Skipping pprof: %v", err))
@@ -977,7 +977,7 @@ func (c *OperatorDebugCommand) collectPeriodicPprofs(client *api.Client) {
 	}
 
 	for _, nodeID := range c.nodeIDs {
-		version := c.getNomadVersion("", nodeID)
+		version := c.getCompatibilityVersion("", nodeID)
 		err := checkVersion(version, minimumVersionPprofConstraint)
 		if err != nil {
 			c.Ui.Warn(fmt.Sprintf("Skipping pprof: %v", err))
@@ -1948,8 +1948,10 @@ func isRedirectError(err error) bool {
 	return strings.Contains(err.Error(), redirectErr)
 }
 
-// getNomadVersion fetches the version of Nomad running on a given server/client node ID
-func (c *OperatorDebugCommand) getNomadVersion(serverID string, nodeID string) string {
+// getCompatibilityVersion reads the Nomad compatibility version (build tag,
+// version tag, node.Version) on purpose: minimumVersionPprofConstraint is a
+// Nomad release range, so the Wander release must never be matched against it.
+func (c *OperatorDebugCommand) getCompatibilityVersion(serverID string, nodeID string) string {
 	if serverID == "" && nodeID == "" {
 		return ""
 	}
