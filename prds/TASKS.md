@@ -89,12 +89,4 @@ only): the public `ui` job specification and JSON jobs pages.
 
 ## Phase 16: Migration tools (0.3.0) — 4 tasks completed 2026-12-19 (see [TASKS-archive.md](TASKS-archive.md))
 
-## Phase 17: Wander version display (0.3.0)
-
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 17.1 | Shared CLI helper for the displayed Wander version (server member tag and node stub, unknown fallback); export the wander_version tag name from a light package so command, ui and nomad share it (US-004) | [prd-wander-version-display.md](backlog/prd-wander-version-display.md) | TODO |  |
-| 17.2 | server members: replace the Build column with Wander Version in default and -verbose output; raw build tag stays in Tags; -json/-t unchanged (US-001) | [prd-wander-version-display.md](backlog/prd-wander-version-display.md) | TODO | needs: 17.1 |
-| 17.3 | node status: Wander Version column in -verbose list and Wander release wherever a version is labelled; attribute listing unchanged (US-002) | [prd-wander-version-display.md](backlog/prd-wander-version-display.md) | TODO | needs: 17.1 |
-| 17.4 | operator debug: label servers with the Wander release; raw member list unchanged (US-003) | [prd-wander-version-display.md](backlog/prd-wander-version-display.md) | TODO | needs: 17.1 |
-| 17.5 | Docs and help text (compatibility-boundary, CLI help, site examples), AGENTS.md gate rule, and deprecation plus breaking-change release notes (US-005, US-006, US-007) | [prd-wander-version-display.md](backlog/prd-wander-version-display.md) | TODO | needs: 17.2, 17.3, 17.4 |
+## Phase 17: Wander version display (0.3.0) — 5 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))

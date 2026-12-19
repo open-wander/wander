@@ -1966,3 +1966,24 @@ node update on every server.
 ## 2026-12-19 — 16.4 Operations guide for moving a cluster with export and push, and an end-to-end test from export to push against two dev agents — DONE
 
 - #288
+
+## 2026-12-20 — 17.1 Shared CLI helper for the displayed Wander version (server member tag and node stub, unknown fallback); export the wander_version tag name from a light package so command, ui and nomad share it (US-004) — DONE
+
+- Exported version.WanderVersionTag and version.UnknownWanderVersion; nomad, ui share them; command/wander_version.go adds memberWanderVersion and nodeStubWanderVersion with table tests. Advisor review MINOR (test literals, nil-tag cases outside the table).
+
+## 2026-12-20 — 17.2 server members: replace the Build column with Wander Version in default and -verbose output; raw build tag stays in Tags; -json/-t unchanged (US-001) — DONE
+
+- server members default and -verbose show Wander Version via memberWanderVersion; build tag stays in Tags. Review PASS.
+
+## 2026-12-20 — 17.3 node status: Wander Version column in -verbose list and Wander release wherever a version is labelled; attribute listing unchanged (US-002) — DONE
+
+- node status -verbose list shows Wander Version via nodeStubWanderVersion; list header and row extracted for tests; single-node view had no version label. Worker built in a stale worktree; tests run by the orchestrator on the branch.
+- PATTERN: workflow - isolated worktrees are cut from main, not the feature branch HEAD; tell workers to fast-forward to the branch first or apply and test patches on the branch
+
+## 2026-12-20 — 17.4 operator debug: label servers with the Wander release; raw member list unchanged (US-003) — DONE
+
+- operator debug displays no agent version; getNomadVersion renamed getCompatibilityVersion with why-comment and a test pinning that the pprof Nomad-range gate ignores wander_version. US-003 display criterion met vacuously. Review MINOR.
+
+## 2026-12-20 — 17.5 Docs and help text (compatibility-boundary, CLI help, site examples), AGENTS.md gate rule, and deprecation plus breaking-change release notes (US-005, US-006, US-007) — DONE
+
+- compatibility-boundary.md section on the two versions, AGENTS.md gate rule, runbook upgrade notes, .changelog/304.txt breaking-change plus deprecation. Docs task done by the orchestrator; no help text named the old columns.
