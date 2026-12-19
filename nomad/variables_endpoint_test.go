@@ -59,15 +59,15 @@ func TestVariablesEndpoint_auth(t *testing.T) {
 	alloc4.Job.Namespace = ns
 	alloc4.Namespace = ns
 
-	claims1 := alloc1.ToTaskIdentityClaims(nil, "web")
+	claims1 := alloc1.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, "")
 	idToken, _, err := srv.encrypter.SignClaims(claims1)
 	must.NoError(t, err)
 
-	claims2 := alloc2.ToTaskIdentityClaims(nil, "web")
+	claims2 := alloc2.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, "")
 	noPermissionsToken, _, err := srv.encrypter.SignClaims(claims2)
 	must.NoError(t, err)
 
-	claims3 := alloc3.ToTaskIdentityClaims(alloc3.Job, "web")
+	claims3 := alloc3.ToWorkloadIdentityClaims(alloc3.Job, structs.TaskIdentityOwner("web"), nil, "")
 	idDispatchToken, _, err := srv.encrypter.SignClaims(claims3)
 	must.NoError(t, err)
 
@@ -81,7 +81,7 @@ func TestVariablesEndpoint_auth(t *testing.T) {
 	idTokenParts[2] = strings.Join(sig, "")
 	invalidIDToken := strings.Join(idTokenParts, ".")
 
-	claims4 := alloc4.ToTaskIdentityClaims(alloc4.Job, "web")
+	claims4 := alloc4.ToWorkloadIdentityClaims(alloc4.Job, structs.TaskIdentityOwner("web"), nil, "")
 	wiOnlyToken, _, err := srv.encrypter.SignClaims(claims4)
 	must.NoError(t, err)
 
@@ -591,7 +591,7 @@ func TestVariablesEndpoint_ListFiltering(t *testing.T) {
 	alloc.Job.Namespace = ns
 	alloc.Namespace = ns
 
-	claims := alloc.ToTaskIdentityClaims(alloc.Job, "web")
+	claims := alloc.ToWorkloadIdentityClaims(alloc.Job, structs.TaskIdentityOwner("web"), nil, "")
 	token, _, err := srv.encrypter.SignClaims(claims)
 	must.NoError(t, err)
 

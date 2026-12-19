@@ -75,11 +75,15 @@ fi
 #
 # Every Wander host runs one, as in production: Wander registers services and
 # discovers its servers through 127.0.0.1:8500. Connect sidecars need gRPC on
-# 8502, which Consul leaves off on client agents by default.
+# 8502, which Consul leaves off on client agents by default. ACLs are on, as
+# on the Consul servers, and the agent's token is the management token. Only
+# the checks below send it; the Wander agent gets its own from its config.
 # -------------------------------------------------------------------------
 
 join_args=()
 for addr in ${CONSUL_JOIN:-}; do join_args+=("-retry-join=$addr"); done
+
+readonly consul_token=00000000-0000-4000-8000-000000000001
 
 # --- ID from the hostname: a recreated node keeps its name ---
 node_id=$(printf '%s' "$(hostname)" | md5sum |
@@ -92,10 +96,18 @@ consul agent \
   -bind="$ip" \
   -client=0.0.0.0 \
   -hcl='ports { grpc = 8502 }' \
+  -hcl="acl {
+    enabled                  = true
+    default_policy           = \"deny\"
+    enable_token_persistence = true
+    tokens {
+      agent = \"$consul_token\"
+    }
+  }" \
   "${join_args[@]}" \
   >/var/log/consul.log 2>&1 &
-for _ in $(seq 1 60); do consul members >/dev/null 2>&1 && break; sleep 1; done
-consul members >/dev/null 2>&1 || { log "Consul agent did not start"; tail -50 /var/log/consul.log; exit 1; }
+for _ in $(seq 1 60); do CONSUL_HTTP_TOKEN=$consul_token consul members >/dev/null 2>&1 && break; sleep 1; done
+CONSUL_HTTP_TOKEN=$consul_token consul members >/dev/null 2>&1 || { log "Consul agent did not start"; tail -50 /var/log/consul.log; exit 1; }
 
 # -------------------------------------------------------------------------
 # AGENT LOOP

@@ -247,6 +247,8 @@ type Service struct {
 	// Provider defines which backend system provides the service registration,
 	// either "consul" (default) or "nomad".
 	Provider string `hcl:"provider,optional"`
+
+	Identity *WorkloadIdentity `hcl:"identity,block"`
 }
 
 const (

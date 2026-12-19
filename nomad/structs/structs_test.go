@@ -1260,6 +1260,68 @@ func TestTaskGroup_UsesConnect(t *testing.T) {
 	})
 }
 
+func TestTaskGroup_AllServices(t *testing.T) {
+	ci.Parallel(t)
+
+	type pair struct{ task, service string }
+	cases := []struct {
+		name     string
+		group    *TaskGroup
+		expected []pair
+	}{
+		{
+			name:  "no services",
+			group: &TaskGroup{Tasks: []*Task{{Name: "web"}}},
+		},
+		{
+			name: "group services first, then each task's in order",
+			group: &TaskGroup{
+				Services: []*Service{{Name: "g1"}, {Name: "native", TaskName: "web"}},
+				Tasks: []*Task{
+					{Name: "web", Services: []*Service{{Name: "t1"}, {Name: "t2"}}},
+					{Name: "side"},
+					{Name: "db", Services: []*Service{{Name: "t3"}}},
+				},
+			},
+			expected: []pair{{"", "g1"}, {"", "native"}, {"web", "t1"}, {"web", "t2"}, {"db", "t3"}},
+		},
+		{
+			name: "nil entries are skipped",
+			group: &TaskGroup{
+				Services: []*Service{nil, {Name: "g1"}},
+				Tasks:    []*Task{nil, {Name: "web", Services: []*Service{nil, {Name: "t1"}}}},
+			},
+			expected: []pair{{"", "g1"}, {"web", "t1"}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []pair
+			for task, service := range tc.group.AllServices() {
+				name := ""
+				if task != nil {
+					name = task.Name
+				}
+				got = append(got, pair{name, service.Name})
+			}
+			must.Eq(t, tc.expected, got)
+		})
+	}
+
+	t.Run("stops when the loop breaks", func(t *testing.T) {
+		group := &TaskGroup{
+			Services: []*Service{{Name: "g1"}},
+			Tasks:    []*Task{{Name: "web", Services: []*Service{{Name: "t1"}}}},
+		}
+		var seen []string
+		for _, service := range group.AllServices() {
+			seen = append(seen, service.Name)
+			break
+		}
+		must.Eq(t, []string{"g1"}, seen)
+	})
+}
+
 func TestTaskGroup_Validate(t *testing.T) {
 	ci.Parallel(t)
 

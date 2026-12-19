@@ -3654,6 +3654,35 @@ func TestConversion_apiLogConfigToStructs(t *testing.T) {
 
 }
 
+// TestConversion_ConsulIdentityFields converts a task's consul block, a
+// service's identity and an identity's service name to the server types. A
+// service without an identity gets none.
+func TestConversion_ConsulIdentityFields(t *testing.T) {
+	ci.Parallel(t)
+
+	apiJob := &api.Job{
+		ID: new("j"),
+		TaskGroups: []*api.TaskGroup{{
+			Name: new("g"),
+			Tasks: []*api.Task{{
+				Name:   "t",
+				Driver: "raw_exec",
+				Consul: &api.Consul{Namespace: "team"},
+				Services: []*api.Service{
+					{Name: "web", Identity: &api.WorkloadIdentity{Name: "custom", Audience: []string{"consul.io"}, TTL: time.Hour, ServiceName: "web"}},
+					{Name: "plain"},
+				},
+			}},
+		}},
+	}
+	apiJob.Canonicalize()
+	task := ApiJobToStructJob(apiJob).TaskGroups[0].Tasks[0]
+
+	must.Eq(t, &structs.Consul{Namespace: "team"}, task.Consul)
+	must.Eq(t, &structs.WorkloadIdentity{Name: "custom", Audience: []string{"consul.io"}, TTL: time.Hour, ServiceName: "web"}, task.Services[0].Identity)
+	must.Nil(t, task.Services[1].Identity)
+}
+
 func TestConversion_apiResourcesToStructs(t *testing.T) {
 	ci.Parallel(t)
 

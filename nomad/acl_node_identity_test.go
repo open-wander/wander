@@ -47,7 +47,7 @@ func TestResolveACL_NoNilWhenEnabled(t *testing.T) {
 		{name: "remote ip only", identity: &structs.AuthenticatedIdentity{RemoteIP: net.ParseIP("10.0.0.1")}, enabled: true},
 		{name: "empty identity", identity: &structs.AuthenticatedIdentity{}, enabled: true},
 		{name: "management token", identity: &structs.AuthenticatedIdentity{ACLToken: mgmt}, enabled: true, wantMgmt: true},
-		{name: "claims", identity: &structs.AuthenticatedIdentity{Claims: alloc.ToTaskIdentityClaims(nil, "web")}, enabled: true},
+		{name: "claims", identity: &structs.AuthenticatedIdentity{Claims: alloc.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, "")}, enabled: true},
 		{name: "disabled client id", identity: &structs.AuthenticatedIdentity{ClientID: "node-1"}, enabled: false, wantNil: true, wantClientOK: true},
 		{name: "disabled nil identity", identity: nil, enabled: false, wantNil: true, wantClientOK: true},
 	}

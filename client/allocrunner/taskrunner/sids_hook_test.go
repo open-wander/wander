@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/ci"
+	"github.com/open-wander/wander/client/allocdir"
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	consulapi "github.com/open-wander/wander/client/consul"
 	"github.com/open-wander/wander/helper"
@@ -23,6 +24,7 @@ import (
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/unix"
 )
@@ -310,4 +312,82 @@ func TestTaskRunner_DeriveSIToken_UnWritableTokenFile(t *testing.T) {
 	token, err := os.ReadFile(tokenPath)
 	r.NoError(err)
 	r.Empty(token)
+}
+
+// TestSIDSHook_LoginToken has a Connect task whose service logged in to
+// Consul. The hook writes the login token over a read-only token left by an
+// earlier run, and derives no SI token. It never marks itself done, so a later
+// start writes the token of a new login.
+func TestSIDSHook_LoginToken(t *testing.T) {
+	ci.Parallel(t)
+
+	secrets := t.TempDir()
+	must.NoError(t, os.WriteFile(filepath.Join(secrets, sidsTokenFile), []byte("old"), 0o400))
+	siClient := consulapi.NewMockServiceIdentitiesClient()
+	siClient.DeriveTokenFn = func(*structs.Allocation, []string) (map[string]string, error) {
+		t.Error("derived an SI token")
+		return nil, nil
+	}
+	token := "login-token"
+	taskName, taskKind := sidecar("web")
+	h := newSIDSHook(sidsHookConfig{
+		alloc:      &structs.Allocation{ID: "a1"},
+		task:       &structs.Task{Name: taskName, Kind: taskKind},
+		sidsClient: siClient,
+		logger:     testlog.HCLogger(t),
+		loginToken: func() string { return token },
+	})
+
+	for _, want := range []string{"login-token", "new-login-token"} {
+		token = want
+		resp := &interfaces.TaskPrestartResponse{}
+		must.NoError(t, h.Prestart(context.Background(), &interfaces.TaskPrestartRequest{TaskDir: &allocdir.TaskDir{SecretsDir: secrets}}, resp))
+		must.False(t, resp.Done)
+		contents, err := os.ReadFile(filepath.Join(secrets, sidsTokenFile))
+		must.NoError(t, err)
+		must.Eq(t, want, string(contents))
+		info, err := os.Stat(filepath.Join(secrets, sidsTokenFile))
+		must.NoError(t, err)
+		must.Eq(t, os.FileMode(sidsTokenFilePerms), info.Mode().Perm())
+	}
+}
+
+// TestConnectServiceLogin finds the service a Connect task fronts, and says it
+// logs in only when the allocation holds a signed identity for it.
+func TestConnectServiceLogin(t *testing.T) {
+	ci.Parallel(t)
+
+	owner := structs.WorkloadIdentityOwner{Kind: structs.WorkloadIdentityOwnerService, Name: "/testconnect/9999"}
+	identity := &structs.WorkloadIdentity{Name: "consul-service_testconnect-9999", ServiceName: "testconnect"}
+	ref := structs.WorkloadIdentityRef{Owner: owner, IdentityName: identity.Name}
+	_, kind := sidecar("testconnect")
+	_, other := sidecar("other")
+
+	cases := []struct {
+		name     string
+		identity *structs.WorkloadIdentity
+		signed   bool
+		kind     structs.TaskKind
+		want     bool
+	}{
+		{name: "signed", identity: identity, signed: true, kind: kind, want: true},
+		{name: "not signed", identity: identity, kind: kind},
+		{name: "no identity", signed: true, kind: kind},
+		{name: "other service", identity: identity, signed: true, kind: other},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			alloc := mock.ConnectAlloc()
+			alloc.Job.TaskGroups[0].Services[0].Identity = tc.identity
+			if tc.signed {
+				alloc.SetNamedIdentityToken(ref, "jwt")
+			}
+
+			got, ok := connectServiceLogin(alloc, &structs.Task{Kind: tc.kind})
+			must.Eq(t, tc.want, ok)
+			if tc.want {
+				must.Eq(t, owner, got)
+			}
+		})
+	}
 }

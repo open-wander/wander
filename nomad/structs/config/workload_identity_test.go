@@ -150,8 +150,6 @@ func TestWorkloadIdentityConfig_Merge(t *testing.T) {
 func TestWorkloadIdentityConfig_WorkloadIdentity(t *testing.T) {
 	ci.Parallel(t)
 
-	must.Nil(t, (*WorkloadIdentityConfig)(nil).WorkloadIdentity("vault_default"))
-
 	c := &WorkloadIdentityConfig{
 		Audience: []string{"vault.io"},
 		File:     new(true),

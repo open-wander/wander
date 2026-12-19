@@ -555,6 +555,11 @@ func (t *Task) Diff(other *Task, contextual bool) (*TaskDiff, error) {
 		diff.Objects = append(diff.Objects, vDiff)
 	}
 
+	// Consul diff
+	if cDiff := primitiveObjectDiff(t.Consul, other.Consul, nil, "Consul", contextual); cDiff != nil {
+		diff.Objects = append(diff.Objects, cDiff)
+	}
+
 	// Template diff
 	tmplDiffs := templateDiffs(t.Templates, other.Templates, contextual)
 	if tmplDiffs != nil {
@@ -740,6 +745,11 @@ func serviceDiff(old, new *Service, contextual bool) *ObjectDiff {
 	// Consul Connect diffs
 	if conDiffs := connectDiffs(old.Connect, new.Connect, contextual); conDiffs != nil {
 		diff.Objects = append(diff.Objects, conDiffs)
+	}
+
+	// Identity diff
+	if iDiff := idDiff(old.Identity, new.Identity, contextual); iDiff != nil {
+		diff.Objects = append(diff.Objects, iDiff)
 	}
 
 	return diff

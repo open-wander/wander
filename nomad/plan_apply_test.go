@@ -507,9 +507,10 @@ func TestPlanApply_signAllocIdentities_Named(t *testing.T) {
 
 	must.NoError(t, signAllocIdentities(signer, job, []*structs.Allocation{alloc}, issuer))
 	must.Eq(t, "token", alloc.SignedIdentities[task.Name])
-	must.Eq(t, map[string]map[string]string{
-		task.Name: {"vault_default": "token", "reporter": "token"},
-	}, alloc.SignedNamedIdentities)
+	must.Eq(t, map[string]string{"vault_default": "token", "reporter": "token"},
+		alloc.NamedIdentityTokens(structs.TaskIdentityOwner(task.Name)))
+	must.Eq(t, map[string]map[string]string{task.Name: {"vault_default": "token", "reporter": "token"}},
+		alloc.SignedNamedIdentities)
 
 	subjectPrefix := strings.Join([]string{job.Region, alloc.Namespace, alloc.JobID, alloc.TaskGroup, task.Name, ""}, ":")
 	audiences := map[string]jwt.ClaimStrings{}
@@ -527,6 +528,47 @@ func TestPlanApply_signAllocIdentities_Named(t *testing.T) {
 	signer.calls = nil
 	must.NoError(t, signAllocIdentities(signer, job, []*structs.Allocation{alloc}, issuer))
 	must.SliceEmpty(t, signer.calls)
+}
+
+// TestPlanApply_signAllocIdentities_Services signs an alloc whose group has a
+// Consul group service and a Consul task service with identities, and a
+// Consul service whose name is interpolated at runtime. Only the first two are
+// signed, each under its service owner, naming its service and no task.
+func TestPlanApply_signAllocIdentities_Services(t *testing.T) {
+	ci.Parallel(t)
+
+	alloc := mockAlloc()
+	job := alloc.Job
+	tg := job.TaskGroups[0]
+	task := tg.Tasks[0]
+	consulID := func(name, service string) *structs.WorkloadIdentity {
+		return &structs.WorkloadIdentity{Name: name, ServiceName: service, Audience: []string{"consul.io"}, TTL: time.Hour}
+	}
+	tg.Services = []*structs.Service{
+		{Name: "api", PortLabel: "http", Provider: structs.ServiceProviderConsul, Identity: consulID("consul-service_api-http", "api")},
+	}
+	task.Services = []*structs.Service{
+		{Name: "admin", PortLabel: "admin", Provider: structs.ServiceProviderConsul, Identity: consulID("consul-service_web-admin-admin", "admin")},
+		{Name: "${NOMAD_META_svc}", Provider: structs.ServiceProviderConsul, Identity: consulID("consul-service_web-${NOMAD_META_svc}-", "${NOMAD_META_svc}")},
+	}
+	signer := &mockSigner{nextToken: "token", nextKeyID: "key"}
+
+	must.NoError(t, signAllocIdentities(signer, job, []*structs.Allocation{alloc}, ""))
+	must.Eq(t, map[string]string{"consul-service_api-http": "token"},
+		alloc.NamedIdentityTokens(structs.ServiceIdentityOwner(nil, tg.Services[0])))
+	must.Eq(t, map[string]string{"consul-service_web-admin-admin": "token"},
+		alloc.NamedIdentityTokens(structs.ServiceIdentityOwner(task, task.Services[0])))
+	must.MapLen(t, 2, alloc.SignedServiceIdentities)
+	must.MapEmpty(t, alloc.SignedNamedIdentities)
+
+	var services []string
+	for _, claims := range signer.calls {
+		if claims.ServiceName != "" {
+			must.Eq(t, "", claims.TaskName)
+			services = append(services, claims.ServiceName)
+		}
+	}
+	must.Eq(t, []string{"api", "admin"}, services)
 }
 
 // TestPlanApply_signAllocIdentities_SigningKeyIDs signs an alloc with key A, then

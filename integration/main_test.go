@@ -10,7 +10,8 @@
 // NOMAD_*, WANDER_*, CONSUL_*, VAULT_* and BAO_* variables, builds the node
 // image from the checkout's linux binary for the host's architecture, starts
 // compose.yml through Testcontainers, bootstraps ACLs on the servers and gives
-// every client in servers the management token, and removes the stack when the
+// every client in servers the management token, sets up the Consul auth method
+// tasks and services log in with, and removes the stack when the
 // run ends. A failed run saves each container's log, and the Consul and dockerd
 // logs from inside the nodes, under results/.
 // -------------------------------------------------------------------------------
@@ -51,6 +52,12 @@ const (
 	nodeImage      = nodeRepo + ":" + nodeTag
 	wanderBinary   = "../pkg/integration/wander"
 	upTimeout      = 5 * time.Minute
+
+	// consulRootToken is the Consul management token compose.yml configures.
+	consulRootToken = "00000000-0000-4000-8000-000000000001"
+
+	// consulClientToken is the Wander clients' token consul-init creates.
+	consulClientToken = "00000000-0000-4000-8000-000000000002"
 )
 
 // clusterEnvPrefixes are the variable prefixes that can point a client at a
@@ -73,7 +80,7 @@ var cluster *compose.DockerCompose
 
 // consulClient, vaultClient and openbaoClient reach the Consul servers, the dev
 // Vault and the dev OpenBao, which tests read to see what Wander registered
-// and what tokens it got. The two secrets clients carry the root token.
+// and what tokens it got. Each carries its backend's root or management token.
 var (
 	consulClient  *consulapi.Client
 	vaultClient   *vaultapi.Client
@@ -233,7 +240,8 @@ func copyExecutable(src, dst string) error {
 // -------------------------------------------------------------------------
 
 // connectClients fills servers, consulClient, vaultClient and openbaoClient,
-// each built from the host port Docker published for the service.
+// each built from the host port Docker published for the service, and lets the
+// stack set up Consul before any job can need it.
 func connectClients(ctx context.Context, stack *compose.DockerCompose) error {
 	servers = make(map[string]*api.Client, len(serverNames))
 	serverAddrs = make(map[string]string, len(serverNames))
@@ -255,8 +263,11 @@ func connectClients(ctx context.Context, stack *compose.DockerCompose) error {
 	if err != nil {
 		return err
 	}
-	if consulClient, err = consulapi.NewClient(&consulapi.Config{Address: addr}); err != nil {
+	if consulClient, err = consulapi.NewClient(&consulapi.Config{Address: addr, Token: consulRootToken}); err != nil {
 		return fmt.Errorf("consul client: %w", err)
+	}
+	if err := setupStackConsul(consulClient); err != nil {
+		return err
 	}
 
 	if vaultClient, err = rootSecretsClient(ctx, stack, "vault"); err != nil {

@@ -12,6 +12,7 @@ import (
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	"github.com/open-wander/wander/client/serviceregistration"
 	"github.com/open-wander/wander/client/serviceregistration/wrapper"
+	cstructs "github.com/open-wander/wander/client/structs"
 	"github.com/open-wander/wander/client/taskenv"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/structs"
@@ -41,6 +42,9 @@ type groupServiceHook struct {
 	// serviceRegWrapper is the handler wrapper that is used to perform service
 	// and check registration and deregistration.
 	serviceRegWrapper *wrapper.HandlerWrapper
+
+	resources *cstructs.AllocHookResources
+	events    func(*structs.TaskEvent)
 
 	logger hclog.Logger
 
@@ -72,6 +76,12 @@ type groupServiceHookConfig struct {
 	// serviceRegWrapper is the handler wrapper that is used to perform service
 	// and check registration and deregistration.
 	serviceRegWrapper *wrapper.HandlerWrapper
+
+	// resources holds the services' Consul logins.
+	resources *cstructs.AllocHookResources
+
+	// events sends an event to every task in the group.
+	events func(*structs.TaskEvent)
 }
 
 func newGroupServiceHook(cfg groupServiceHookConfig) *groupServiceHook {
@@ -94,6 +104,8 @@ func newGroupServiceHook(cfg groupServiceHookConfig) *groupServiceHook {
 		networkStatus:     cfg.networkStatus,
 		logger:            cfg.logger.Named(groupServiceHookName),
 		serviceRegWrapper: cfg.serviceRegWrapper,
+		resources:         cfg.resources,
+		events:            cfg.events,
 		services:          tg.Services,
 		shutdownDelayCtx:  cfg.shutdownDelayCtx,
 	}
@@ -279,5 +291,7 @@ func (h *groupServiceHook) getWorkloadServicesLocked() *serviceregistration.Work
 		NetworkStatus:     netStatus,
 		Ports:             h.ports,
 		Canary:            h.canary,
+		Token:             h.resources.ServiceTokens(nil, h.services),
+		Events:            h.events,
 	}
 }

@@ -6,7 +6,8 @@ replication across servers, the Consul, Vault and OpenBao integrations on real
 clients, and dynamic host volumes end to end.
 
 ```
-consul-server-1..3   10.77.0.11-13   Consul servers
+consul-server-1..3   10.77.0.11-13   Consul servers, ACLs on, deny by default
+consul-init          10.77.0.14      one-shot Consul setup (consul-init.sh)
 vault                10.77.0.20      Vault dev server, root token "root"
 vault-init           10.77.0.21      one-shot Vault setup (vault-init.sh)
 openbao              10.77.0.22      OpenBao dev server, root token "root"
@@ -19,6 +20,15 @@ Clients 1 and 2 use Vault, and client 3 uses OpenBao through
 
 Servers and clients are given no join addresses. They find each other through
 Consul, so a cluster that forms at all has exercised the Consul integration.
+
+Consul's ACLs deny by default. Every Consul agent, the Wander servers and the
+tests use the fixed management token in `compose.yml`. The Wander clients hold
+the narrow `wander-client` token that `consul-init.sh` creates, and let
+templates in tasks without a token of their own use it
+(`use_client_consul_token`). The servers give tasks under a `consul` block and
+every Consul service an identity, so `TestMain` creates the `nomad-workloads`
+JWT auth method against server 1's JWKS, and its two binding rules, before
+any test runs. The tasks rule only matches the default namespace.
 
 The tests live in their own Go module, so Testcontainers and its dependencies
 never reach the release binary.
@@ -70,6 +80,10 @@ each client, which the entrypoint writes inside the container.
 | `TestConsul_AgentsRegistered` | the 3 servers (`nomad`, tags http, rpc, serf) and 3 clients (`nomad-client`) are registered in Consul and passing |
 | `TestConsul_JobService` | a job's service registers one passing instance per client with its node's name in meta, and leaves the catalog when the job stops |
 | `TestConsul_Template` | a template renders a Consul KV key and the `consul` service exactly as Consul's API reports them, and renders again when the key changes |
+| `TestConsulLogin_TaskTemplate` | a task under a group `consul {}` block logs in to Consul and renders a key that only its role can read, and the clients' token cannot |
+| `TestConsulLogin_Service` | a group service logs in with its own identity, holds a service-identity token while registered, and stopping the job deregisters it and logs the token out |
+| `TestConsulLogin_Connect` | two Connect services, whose Envoy sidecars bootstrap with the services' own tokens, reach each other through an upstream once an intention allows it |
+| `TestConsulLogin_Refused` | a task in a namespace no binding rule matches is refused its login and fails before it starts, with a `Consul: login refused` event |
 | `TestVault_ClientsFingerprint` | every client reports `vault.accessible = true`, client 3 against OpenBao |
 | `TestVault_TaskToken` | on a Vault client, a task renders a KV v2 secret with the token the servers derive for it; the token has the job's policy, the `wander-cluster` role and a TTL, and is revoked when the alloc stops |
 | `TestVaultLogin` | for Vault at the default `jwt-nomad` mount and OpenBao at `jwt-openbao`, a task with a `vault_default` identity and `vault { role }` logs in, renders a KV v2 secret with the token, which carries the role's policy and the alloc's ID, and logs in again with its renewed identity once the token reaches the role's 100s max TTL |
@@ -91,8 +105,9 @@ each client, which the entrypoint writes inside the container.
 | `TestRunbook_Rehearsal` | the migration rehearsal of `docs/operations/dynamic-host-volumes.md`: a hand-made directory is registered, a job verifies its marker, the client restarts, a new run verifies it again, deregister keeps the directory, and a plugin-created volume is deleted with its directory; the test fails unless the committed specifications (`jobs/rehearsal-volume.hcl`, `jobs/rehearsal-create.hcl`, `jobs/rehearsal.wander.hcl`) and every command it runs appear in the document |
 
 `nomad` and `nomad-client` are Wander's default Consul service names, kept so
-1.6.5 clients still find upgraded servers. Connect and docker jobs on bridge
-networking come in later changes.
+1.6.5 clients still find upgraded servers. `TestConsulLogin_Connect` is the only
+test that pulls images: Envoy and busybox from Docker Hub, pinned by digest,
+into a client's own dockerd.
 
 The host volume tests are the end-to-end evidence for the scheduling rows of the
 dynamic host volume contract; see "End-to-end verification" in

@@ -37,8 +37,21 @@ acl {
   enabled = true
 }
 
+# --- Consul's management token; every task covered by a consul block and
+# --- every Consul service gets an identity that logs in to Consul ---
 consul {
   address = "127.0.0.1:8500"
+  token   = "00000000-0000-4000-8000-000000000001"
+
+  task_identity {
+    aud = ["consul.io"]
+    ttl = "1h"
+  }
+
+  service_identity {
+    aud = ["consul.io"]
+    ttl = "1h"
+  }
 }
 
 # --- vault-init creates this token with a fixed ID ---

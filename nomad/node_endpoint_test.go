@@ -4403,7 +4403,7 @@ func TestClientEndpoint_RenewWorkloadIdentities(t *testing.T) {
 	testutil.WaitForLeader(t, s1.RPC)
 
 	node, alloc := testRenewalAlloc(t, s1)
-	ref := structs.WorkloadIdentityRef{TaskName: "web", IdentityName: "vault_default"}
+	ref := structs.WorkloadIdentityRef{Owner: structs.TaskIdentityOwner("web"), TaskName: "web", IdentityName: "vault_default"}
 	req := &structs.RenewWorkloadIdentitiesRequest{
 		NodeID:     node.ID,
 		SecretID:   node.SecretID,
@@ -4419,7 +4419,7 @@ func TestClientEndpoint_RenewWorkloadIdentities(t *testing.T) {
 	must.Eq(t, ref, resp.Tokens[0].WorkloadIdentityRef)
 
 	renewed := resp.Tokens[0].Token
-	must.NotEq(t, alloc.SignedNamedIdentities["web"]["vault_default"], renewed)
+	must.NotEq(t, alloc.NamedIdentityToken(ref), renewed)
 	claims, err := s1.encrypter.VerifyClaim(renewed)
 	must.NoError(t, err)
 	must.Eq(t, time.Hour, claims.ExpiresAt.Sub(claims.IssuedAt.Time))
@@ -4430,6 +4430,81 @@ func TestClientEndpoint_RenewWorkloadIdentities(t *testing.T) {
 	must.Eq(t, alloc.SignedIdentities, stored.SignedIdentities)
 	must.Eq(t, alloc.SigningKeyIDs, stored.SigningKeyIDs)
 	must.Eq(t, uint64(3), stored.ModifyIndex)
+}
+
+// TestClientEndpoint_RenewWorkloadIdentities_Wander023Client renews a named
+// identity for a request as a 0.2.x client sends it, naming the task but no
+// owner. The returned token names both, so the old client reads it too.
+func TestClientEndpoint_RenewWorkloadIdentities_Wander023Client(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	node, alloc := testRenewalAlloc(t, s1)
+	req := &structs.RenewWorkloadIdentitiesRequest{
+		NodeID:     node.ID,
+		SecretID:   node.SecretID,
+		AllocID:    alloc.ID,
+		Identities: []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+		Region:     "global",
+	}
+
+	var resp structs.RenewWorkloadIdentitiesResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", req, &resp))
+	must.Nil(t, resp.Error)
+	must.Len(t, 1, resp.Tokens)
+	must.Eq(t, structs.WorkloadIdentityRef{
+		Owner:        structs.TaskIdentityOwner("web"),
+		TaskName:     "web",
+		IdentityName: "vault_default",
+	}, resp.Tokens[0].WorkloadIdentityRef)
+
+	claims, err := s1.encrypter.VerifyClaim(resp.Tokens[0].Token)
+	must.NoError(t, err)
+	must.Eq(t, "web", claims.TaskName)
+}
+
+// TestClientEndpoint_RenewWorkloadIdentities_Service renews a group service's
+// identity on a stored alloc. The renewed token names the service and no task.
+func TestClientEndpoint_RenewWorkloadIdentities_Service(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, nil)
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	store := s1.fsm.State()
+	node := mock.Node()
+	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 2, node))
+	alloc := mock.Alloc()
+	alloc.NodeID = node.ID
+	service := &structs.Service{Name: "api", PortLabel: "http", Provider: structs.ServiceProviderConsul,
+		Identity: &structs.WorkloadIdentity{Name: "consul-service_api-http", ServiceName: "api", Audience: []string{"consul.io"}, TTL: time.Hour}}
+	alloc.Job.TaskGroups[0].Services = []*structs.Service{service}
+	must.NoError(t, signAllocIdentities(s1.encrypter, alloc.Job, []*structs.Allocation{alloc}, ""))
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 3, []*structs.Allocation{alloc}))
+
+	ref := structs.WorkloadIdentityRef{Owner: structs.ServiceIdentityOwner(nil, service), IdentityName: service.Identity.Name}
+	req := &structs.RenewWorkloadIdentitiesRequest{
+		NodeID:     node.ID,
+		SecretID:   node.SecretID,
+		AllocID:    alloc.ID,
+		Identities: []*structs.WorkloadIdentityRef{&ref},
+		Region:     "global",
+	}
+	var resp structs.RenewWorkloadIdentitiesResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.RenewWorkloadIdentities", req, &resp))
+	must.Nil(t, resp.Error)
+	must.Len(t, 1, resp.Tokens)
+
+	claims, err := s1.encrypter.VerifyClaim(resp.Tokens[0].Token)
+	must.NoError(t, err)
+	must.Eq(t, "api", claims.ServiceName)
+	must.Eq(t, "", claims.TaskName)
 }
 
 // TestClientEndpoint_RenewWorkloadIdentities_NewKey rotates the root key after
@@ -4453,7 +4528,7 @@ func TestClientEndpoint_RenewWorkloadIdentities_NewKey(t *testing.T) {
 		NodeID:     node.ID,
 		SecretID:   node.SecretID,
 		AllocID:    alloc.ID,
-		Identities: []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+		Identities: []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner("web"), IdentityName: "vault_default"}},
 		Region:     "global",
 	}
 	var resp structs.RenewWorkloadIdentitiesResponse
@@ -4517,28 +4592,28 @@ func TestClientEndpoint_RenewWorkloadIdentities_Rejected(t *testing.T) {
 		{
 			name: "unknown task",
 			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
-				r.Identities = []*structs.WorkloadIdentityRef{{TaskName: "missing", IdentityName: "vault_default"}}
+				r.Identities = []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner("missing"), IdentityName: "vault_default"}}
 			},
-			errMsg: `does not contain task "missing"`,
+			errMsg: `has no identity "vault_default" of task "missing"`,
 		},
 		{
 			name: "unknown identity",
 			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
-				r.Identities = []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "missing"}}
+				r.Identities = []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner("web"), IdentityName: "missing"}}
 			},
 			errMsg: `has no identity "missing"`,
 		},
 		{
 			name: "identity without ttl",
 			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
-				r.Identities = []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "reporter"}}
+				r.Identities = []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner("web"), IdentityName: "reporter"}}
 			},
 			errMsg: "has no TTL",
 		},
 		{
 			name: "identity named twice",
 			mutate: func(r *structs.RenewWorkloadIdentitiesRequest) {
-				ref := &structs.WorkloadIdentityRef{TaskName: "web", IdentityName: "vault_default"}
+				ref := &structs.WorkloadIdentityRef{Owner: structs.TaskIdentityOwner("web"), IdentityName: "vault_default"}
 				r.Identities = []*structs.WorkloadIdentityRef{ref, ref}
 			},
 			errMsg: `names identity "vault_default" of task "web" more than once`,
@@ -4551,7 +4626,7 @@ func TestClientEndpoint_RenewWorkloadIdentities_Rejected(t *testing.T) {
 				NodeID:     node.ID,
 				SecretID:   node.SecretID,
 				AllocID:    alloc.ID,
-				Identities: []*structs.WorkloadIdentityRef{{TaskName: "web", IdentityName: "vault_default"}},
+				Identities: []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner("web"), IdentityName: "vault_default"}},
 				Region:     "global",
 			}
 			tc.mutate(req)

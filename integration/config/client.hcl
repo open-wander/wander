@@ -43,6 +43,11 @@ client {
   meta {
     vault_backend = "vault"
   }
+
+  # --- templates in tasks without a Consul token read with the client's ---
+  template {
+    use_client_consul_token = true
+  }
 }
 
 # --- the host volume tests read the plugin operation counter from here ---
@@ -56,8 +61,10 @@ plugin "raw_exec" {
   }
 }
 
+# --- consul-init creates this token with the narrow wander-client policy ---
 consul {
   address = "127.0.0.1:8500"
+  token   = "00000000-0000-4000-8000-000000000002"
 }
 
 vault {

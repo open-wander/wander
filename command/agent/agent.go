@@ -535,10 +535,12 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		conf.DefaultSchedulerConfig = *agentConfig.Server.DefaultSchedulerConfig
 	}
 
-	if di := agentConfig.Vault.DefaultIdentity; di != nil {
-		wi := di.WorkloadIdentity(structs.VaultIdentityName(structs.VaultDefaultCluster))
-		if err := wi.Validate(); err != nil {
-			return nil, fmt.Errorf("vault.default_identity: %w", err)
+	for _, b := range agentConfig.identityBlocks() {
+		if b.block == nil {
+			continue
+		}
+		if err := b.block.WorkloadIdentity(b.name).Validate(); err != nil {
+			return nil, fmt.Errorf("%s: %w", b.path, err)
 		}
 	}
 

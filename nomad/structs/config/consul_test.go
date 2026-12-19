@@ -14,6 +14,7 @@ import (
 	consulapi "github.com/hashicorp/consul/api"
 	sockaddr "github.com/hashicorp/go-sockaddr"
 	"github.com/open-wander/wander/ci"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -64,6 +65,8 @@ func TestConsulConfig_Merge(t *testing.T) {
 		ServerAutoJoin:       &no,
 		ClientAutoJoin:       &no,
 		ExtraKeysHCL:         []string{"a", "1"},
+		TaskAuthMethod:       "1",
+		ServiceAuthMethod:    "1",
 	}
 
 	c2 := &ConsulConfig{
@@ -92,6 +95,8 @@ func TestConsulConfig_Merge(t *testing.T) {
 		ServerAutoJoin:       &yes,
 		ClientAutoJoin:       &yes,
 		ExtraKeysHCL:         []string{"b", "2"},
+		TaskAuthMethod:       "2",
+		ServiceAuthMethod:    "2",
 	}
 
 	exp := &ConsulConfig{
@@ -120,6 +125,8 @@ func TestConsulConfig_Merge(t *testing.T) {
 		ServerAutoJoin:       &yes,
 		ClientAutoJoin:       &yes,
 		ExtraKeysHCL:         []string{"a", "1"}, // not merged
+		TaskAuthMethod:       "2",
+		ServiceAuthMethod:    "2",
 	}
 
 	result := c1.Merge(c2)
@@ -139,6 +146,8 @@ func TestConsulConfig_Defaults(t *testing.T) {
 	require.Equal(t, consulDef.Scheme == "https", *nomadDef.EnableSSL)
 	require.Equal(t, !consulDef.TLSConfig.InsecureSkipVerify, *nomadDef.VerifySSL)
 	require.Equal(t, consulDef.TLSConfig.CAFile, nomadDef.CAFile)
+	require.Equal(t, "nomad-workloads", nomadDef.TaskAuthMethod)
+	require.Equal(t, "nomad-workloads", nomadDef.ServiceAuthMethod)
 }
 
 // TestConsulConfig_Exec asserts Consul defaults use env vars when they are
@@ -211,4 +220,31 @@ func TestConsulConfig_IpTemplateParse(t *testing.T) {
 			require.Equal(t, tc.expectedOut, out.Address)
 		})
 	}
+}
+
+// TestConsulConfig_IdentityFields covers the identity blocks. A later file
+// merges each block field by field, a block set only later is taken whole,
+// and copies share no identity block.
+func TestConsulConfig_IdentityFields(t *testing.T) {
+	ci.Parallel(t)
+
+	a := &ConsulConfig{
+		TaskIdentity:    &WorkloadIdentityConfig{Audience: []string{"consul.io"}, TTL: time.Hour},
+		ServiceIdentity: &WorkloadIdentityConfig{Audience: []string{"consul.io"}},
+	}
+	b := &ConsulConfig{
+		TaskIdentity:    &WorkloadIdentityConfig{File: new(true)},
+		ServiceIdentity: &WorkloadIdentityConfig{TTL: time.Hour},
+	}
+	merged := a.Merge(b)
+	must.Eq(t, &WorkloadIdentityConfig{Audience: []string{"consul.io"}, File: new(true), TTL: time.Hour}, merged.TaskIdentity)
+	must.Eq(t, &WorkloadIdentityConfig{Audience: []string{"consul.io"}, TTL: time.Hour}, merged.ServiceIdentity)
+
+	must.Eq(t, b.TaskIdentity, (&ConsulConfig{}).Merge(b).TaskIdentity)
+
+	c := a.Copy()
+	c.TaskIdentity.Audience[0] = "other"
+	c.ServiceIdentity.Audience[0] = "other"
+	must.Eq(t, []string{"consul.io"}, a.TaskIdentity.Audience)
+	must.Eq(t, []string{"consul.io"}, a.ServiceIdentity.Audience)
 }

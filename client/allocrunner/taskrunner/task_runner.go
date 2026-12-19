@@ -25,6 +25,7 @@ import (
 	"github.com/open-wander/wander/client/consul"
 	"github.com/open-wander/wander/client/devicemanager"
 	"github.com/open-wander/wander/client/dynamicplugins"
+	"github.com/open-wander/wander/client/identitytoken"
 	cinterfaces "github.com/open-wander/wander/client/interfaces"
 	"github.com/open-wander/wander/client/lib/cgutil"
 	"github.com/open-wander/wander/client/pluginmanager/csimanager"
@@ -209,8 +210,7 @@ type TaskRunner struct {
 	nomadToken     string
 	nomadTokenLock sync.Mutex
 
-	identityTokens     map[string]string
-	identityTokensLock sync.Mutex
+	identityTokens *identitytoken.Tokens
 
 	// baseLabels are used when emitting tagged metrics. All task runner metrics
 	// will have these tags, and optionally more.
@@ -396,6 +396,7 @@ func NewTaskRunner(config *Config) (*TaskRunner, error) {
 		consulProxiesClient:    config.ConsulProxies,
 		siClient:               config.ConsulSI,
 		renewIdentities:        config.RenewIdentities,
+		identityTokens:         identitytoken.NewTokens(),
 		vaultClient:            config.Vault,
 		state:                  tstate,
 		localState:             state.NewLocalState(),

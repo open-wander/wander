@@ -250,6 +250,8 @@ consul {
   auto_advertise         = true
   checks_use_advertise   = true
   timeout                = "5s"
+  task_auth_method       = "nomad-tasks"
+  service_auth_method    = "nomad-services"
 }
 
 vault {

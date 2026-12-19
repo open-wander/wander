@@ -117,6 +117,21 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 	// Create the alloc directory hook. This is run first to ensure the
 	// directory path exists for other hooks.
 	alloc := ar.Alloc()
+	consulLogin := newConsulLoginHook(consulLoginHookConfig{
+		alloc:     ar.Alloc,
+		logins:    ar.consulLogins,
+		consul:    config.ConsulConfig,
+		nodeID:    config.Node.ID,
+		renew:     ar.renewIdentities,
+		resources: ar.hookResources,
+		stateDB:   ar.stateDB,
+		emit: func(task string, event *structs.TaskEvent) {
+			if tr, ok := ar.tasks[task]; ok {
+				tr.EmitEvent(event)
+			}
+		},
+		logger: hookLogger,
+	})
 	ar.runnerHooks = []interfaces.RunnerHook{
 		newAllocDirHook(hookLogger, ar.allocDir),
 		newCgroupHook(ar.Alloc(), ar.cpusetManager),
@@ -124,6 +139,7 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 		newDiskMigrationHook(hookLogger, ar.prevAllocMigrator, ar.allocDir),
 		newAllocHealthWatcherHook(hookLogger, alloc, newEnvBuilder, hs, ar.Listener(), ar.consulClient, ar.checkStore),
 		newNetworkHook(hookLogger, ns, alloc, nm, nc, ar, builtTaskEnv),
+		consulLogin,
 		newGroupServiceHook(groupServiceHookConfig{
 			alloc:             alloc,
 			providerNamespace: alloc.ServiceProviderNamespace(),
@@ -133,11 +149,18 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 			networkStatus:     ar,
 			logger:            hookLogger,
 			shutdownDelayCtx:  ar.shutdownDelayCtx,
+			resources:         ar.hookResources,
+			events: func(event *structs.TaskEvent) {
+				for _, tr := range ar.tasks {
+					tr.EmitEvent(event.Copy())
+				}
+			},
 		}),
 		newConsulGRPCSocketHook(hookLogger, alloc, ar.allocDir, config.ConsulConfig, config.Node.Attributes),
 		newConsulHTTPSocketHook(hookLogger, alloc, ar.allocDir, config.ConsulConfig),
 		newCSIHook(alloc, hookLogger, ar.csiManager, ar.rpcClient, ar, ar.hookResources, ar.clientConfig.Node.SecretID),
 		newChecksHook(hookLogger, alloc, ar.checkStore, ar, builtTaskEnv),
+		consulLogoutHook{login: consulLogin},
 	}
 	if config.ExtraAllocHooks != nil {
 		ar.runnerHooks = append(ar.runnerHooks, config.ExtraAllocHooks...)

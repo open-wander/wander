@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"hash"
 	"hash/crc32"
+	"iter"
 	"maps"
 	"math"
 	"net"
@@ -1180,7 +1181,7 @@ type AllocSigningKeysRequest struct {
 }
 
 // RenewWorkloadIdentitiesRequest asks a server to re-sign named identity tokens
-// for tasks of an allocation running on the requesting node.
+// for owners in an allocation running on the requesting node.
 type RenewWorkloadIdentitiesRequest struct {
 	NodeID     string
 	SecretID   string
@@ -1190,11 +1191,26 @@ type RenewWorkloadIdentitiesRequest struct {
 	WriteRequest
 }
 
-// WorkloadIdentityRef names one identity of one task, as a renewal request asks
-// for it and a renewal response answers it.
+// WorkloadIdentityRef names one named identity of one owner in an allocation.
+// Renewal requests and responses use it, and the alloc stores tokens by it.
 type WorkloadIdentityRef struct {
+	Owner WorkloadIdentityOwner
+
+	// TaskName repeats a task owner's name, the only field 0.2.x reads.
 	TaskName     string
 	IdentityName string
+}
+
+// Canonicalize makes a task ref name its task in both Owner and TaskName, so
+// 0.2.x and current peers agree on it, and clears TaskName on any other ref.
+func (r *WorkloadIdentityRef) Canonicalize() {
+	if r.Owner == (WorkloadIdentityOwner{}) && r.TaskName != "" {
+		r.Owner = TaskIdentityOwner(r.TaskName)
+	}
+	r.TaskName = ""
+	if r.Owner.Kind == WorkloadIdentityOwnerTask {
+		r.TaskName = r.Owner.Name
+	}
 }
 
 // RenewWorkloadIdentitiesResponse returns the renewed tokens. Error carries any
@@ -1206,11 +1222,21 @@ type RenewWorkloadIdentitiesResponse struct {
 	WriteMeta
 }
 
-// SignedWorkloadIdentity is a renewed identity token with the task and identity
-// it belongs to.
+// SignedWorkloadIdentity is a signed identity token with the owner and identity
+// it belongs to, as the alloc stores it and a renewal returns it.
 type SignedWorkloadIdentity struct {
 	WorkloadIdentityRef
 	Token string
+}
+
+// Copy returns a copy of the signed identity. Its fields are all values, so
+// the copy shares nothing with the original.
+func (s *SignedWorkloadIdentity) Copy() *SignedWorkloadIdentity {
+	if s == nil {
+		return nil
+	}
+	cp := *s
+	return &cp
 }
 
 // AllocUpdateDesiredTransitionRequest is used to submit changes to allocations
@@ -6839,23 +6865,39 @@ func (tg *TaskGroup) NomadServices() []*Service {
 }
 
 func (tg *TaskGroup) ConsulServices() []*Service {
-	return tg.filterServices(func(s *Service) bool {
-		return s.Provider == ServiceProviderConsul || s.Provider == ""
-	})
+	return tg.filterServices((*Service).IsConsul)
+}
+
+// AllServices yields every service in the group with the task it belongs to:
+// group services first, with a nil task, then each task's services in order. A
+// Connect Native group service names its task in TaskName, so the yielded task,
+// not TaskName, tells a group service from a task service. Nil tasks and
+// services are skipped, since admission walks jobs before validation.
+func (tg *TaskGroup) AllServices() iter.Seq2[*Task, *Service] {
+	return func(yield func(*Task, *Service) bool) {
+		for _, service := range tg.Services {
+			if service != nil && !yield(nil, service) {
+				return
+			}
+		}
+		for _, task := range tg.Tasks {
+			if task == nil {
+				continue
+			}
+			for _, service := range task.Services {
+				if service != nil && !yield(task, service) {
+					return
+				}
+			}
+		}
+	}
 }
 
 func (tg *TaskGroup) filterServices(f func(s *Service) bool) []*Service {
 	var services []*Service
-	for _, service := range tg.Services {
+	for _, service := range tg.AllServices() {
 		if f(service) {
 			services = append(services, service)
-		}
-	}
-	for _, task := range tg.Tasks {
-		for _, service := range task.Services {
-			if f(service) {
-				services = append(services, service)
-			}
 		}
 	}
 	return services
@@ -7546,6 +7588,10 @@ type Task struct {
 	// have access to.
 	Vault *Vault
 
+	// Consul is the task's own consul block. With the group's block, it decides
+	// whether the task gets a Consul identity.
+	Consul *Consul
+
 	// Templates are the set of templates to be rendered for the task.
 	Templates []*Template
 
@@ -7669,6 +7715,7 @@ func (t *Task) Copy() *Task {
 	nt.CSIPluginConfig = nt.CSIPluginConfig.Copy()
 
 	nt.Vault = nt.Vault.Copy()
+	nt.Consul = nt.Consul.Copy()
 	nt.Resources = nt.Resources.Copy()
 	nt.LogConfig = nt.LogConfig.Copy()
 	nt.Meta = maps.Clone(nt.Meta)
@@ -10608,7 +10655,11 @@ type Allocation struct {
 	// applier.
 	SignedIdentities map[string]string `json:"-"`
 
+	// SignedNamedIdentities maps task to identity to token, the form 0.2.x reads.
 	SignedNamedIdentities map[string]map[string]string `json:"-"`
+
+	// SignedServiceIdentities maps service owner to identity to token; 0.2.x skips it.
+	SignedServiceIdentities map[string]map[string]string `json:"-"`
 
 	// SigningKeyIDs lists every key that signed one of the alloc's identity
 	// tokens, so none of them is garbage collected while the alloc is live.
@@ -10766,12 +10817,8 @@ func (a *Allocation) copyImpl(job bool) *Allocation {
 
 	na.SignedIdentities = maps.Clone(a.SignedIdentities)
 	na.SigningKeyIDs = slices.Clone(a.SigningKeyIDs)
-	if a.SignedNamedIdentities != nil {
-		na.SignedNamedIdentities = make(map[string]map[string]string, len(a.SignedNamedIdentities))
-		for task, tokens := range a.SignedNamedIdentities {
-			na.SignedNamedIdentities[task] = maps.Clone(tokens)
-		}
-	}
+	na.SignedNamedIdentities = copyOwnerTokens(a.SignedNamedIdentities)
+	na.SignedServiceIdentities = copyOwnerTokens(a.SignedServiceIdentities)
 	return na
 }
 
@@ -11286,7 +11333,12 @@ func (a *Allocation) NeedsToReconnect() bool {
 	return disconnected
 }
 
-func (a *Allocation) ToIdentityClaims(job *Job) *IdentityClaims {
+// ToWorkloadIdentityClaims builds the claims for one identity of an owner: the
+// owner's claims plus the identity's subject, audience, expiry, a fresh token
+// ID, and the issuer when the servers have one. A nil identity means the
+// default one. A service's subject names the service, not its owner key, as
+// the reference's does.
+func (a *Allocation) ToWorkloadIdentityClaims(job *Job, owner WorkloadIdentityOwner, wi *WorkloadIdentity, issuer string) *IdentityClaims {
 	now := jwt.NewNumericDate(time.Now().UTC())
 	claims := &IdentityClaims{
 		Namespace:    a.Namespace,
@@ -11298,22 +11350,14 @@ func (a *Allocation) ToIdentityClaims(job *Job) *IdentityClaims {
 	if job != nil && job.ParentID != "" {
 		claims.JobID = job.ParentID
 	}
-	return claims
-}
-
-func (a *Allocation) ToTaskIdentityClaims(job *Job, taskName string) *IdentityClaims {
-	claims := a.ToIdentityClaims(job)
-	if claims != nil {
-		claims.TaskName = taskName
+	subjectOwner := owner.Name
+	switch owner.Kind {
+	case WorkloadIdentityOwnerTask:
+		claims.TaskName = owner.Name
+	case WorkloadIdentityOwnerService:
+		claims.ServiceName = wi.ServiceName
+		subjectOwner = wi.ServiceName
 	}
-	return claims
-}
-
-// ToWorkloadIdentityClaims builds the claims for one identity of a task: the task
-// claims plus the identity's subject, audience, expiry, a fresh token ID, and the
-// issuer when the servers have one. A nil identity means the default one.
-func (a *Allocation) ToWorkloadIdentityClaims(job *Job, taskName string, wi *WorkloadIdentity, issuer string) *IdentityClaims {
-	claims := a.ToTaskIdentityClaims(job, taskName)
 
 	name := WorkloadIdentityDefaultName
 	if wi != nil && wi.Name != "" {
@@ -11324,7 +11368,7 @@ func (a *Allocation) ToWorkloadIdentityClaims(job *Job, taskName string, wi *Wor
 		region = job.Region
 	}
 
-	claims.Subject = strings.Join([]string{region, a.Namespace, claims.JobID, a.TaskGroup, taskName, name}, ":")
+	claims.Subject = strings.Join([]string{region, a.Namespace, claims.JobID, a.TaskGroup, subjectOwner, name}, ":")
 	claims.ID = uuid.Generate()
 	claims.Issuer = issuer
 	if wi != nil {
@@ -11334,12 +11378,12 @@ func (a *Allocation) ToWorkloadIdentityClaims(job *Job, taskName string, wi *Wor
 		}
 	}
 
-	// The Vault identity names the role its vault block logs in with
-	if job == nil {
+	// A task's Vault identity names the role its vault block logs in with
+	if job == nil || owner.Kind != WorkloadIdentityOwnerTask {
 		return claims
 	}
 	if tg := job.LookupTaskGroup(a.TaskGroup); tg != nil {
-		if task := tg.LookupTask(taskName); task != nil && task.Vault != nil &&
+		if task := tg.LookupTask(owner.Name); task != nil && task.Vault != nil &&
 			name == VaultIdentityName(task.Vault.Cluster) {
 			claims.VaultRole = task.Vault.Role
 		}
@@ -11363,13 +11407,92 @@ func (a *Allocation) IdentityKeyIDs() []string {
 	for _, token := range a.SignedIdentities {
 		add(token)
 	}
-	for _, named := range a.SignedNamedIdentities {
-		for _, token := range named {
-			add(token)
+	for _, owners := range []map[string]map[string]string{a.SignedNamedIdentities, a.SignedServiceIdentities} {
+		for _, tokens := range owners {
+			for _, token := range tokens {
+				add(token)
+			}
 		}
 	}
 	slices.Sort(keyIDs)
 	return keyIDs
+}
+
+// ownerTokensField returns the alloc field holding tokens for owners of kind,
+// or nil for a kind that has none.
+func (a *Allocation) ownerTokensField(kind string) *map[string]map[string]string {
+	switch kind {
+	case WorkloadIdentityOwnerTask:
+		return &a.SignedNamedIdentities
+	case WorkloadIdentityOwnerService:
+		return &a.SignedServiceIdentities
+	}
+	return nil
+}
+
+// NamedIdentityToken returns the token the plan applier signed for one named
+// identity, or "" when the alloc holds none for it.
+func (a *Allocation) NamedIdentityToken(ref WorkloadIdentityRef) string {
+	field := a.ownerTokensField(ref.Owner.Kind)
+	if field == nil {
+		return ""
+	}
+	return (*field)[ref.Owner.Name][ref.IdentityName]
+}
+
+// NamedIdentityTokens returns the tokens the plan applier signed for one
+// owner, keyed by identity name. It returns an empty map when there are none.
+func (a *Allocation) NamedIdentityTokens(owner WorkloadIdentityOwner) map[string]string {
+	tokens := make(map[string]string)
+	if field := a.ownerTokensField(owner.Kind); field != nil {
+		maps.Copy(tokens, (*field)[owner.Name])
+	}
+	return tokens
+}
+
+// OwnerTokens returns the tokens in signed that belong to owner, keyed by
+// identity name. It returns an empty map when there are none.
+func OwnerTokens(signed []*SignedWorkloadIdentity, owner WorkloadIdentityOwner) map[string]string {
+	tokens := make(map[string]string)
+	for _, s := range signed {
+		if s.Owner == owner {
+			tokens[s.IdentityName] = s.Token
+		}
+	}
+	return tokens
+}
+
+// SetNamedIdentityToken stores token for one named identity, replacing any
+// token it had. It builds new maps, so shallow copies never share them.
+func (a *Allocation) SetNamedIdentityToken(ref WorkloadIdentityRef, token string) {
+	field := a.ownerTokensField(ref.Owner.Kind)
+	if field == nil {
+		return
+	}
+	owners := maps.Clone(*field)
+	if owners == nil {
+		owners = make(map[string]map[string]string)
+	}
+	tokens := maps.Clone(owners[ref.Owner.Name])
+	if tokens == nil {
+		tokens = make(map[string]string)
+	}
+	tokens[ref.IdentityName] = token
+	owners[ref.Owner.Name] = tokens
+	*field = owners
+}
+
+// copyOwnerTokens returns a deep copy of an owner to identity to token map,
+// or nil for nil.
+func copyOwnerTokens(owners map[string]map[string]string) map[string]map[string]string {
+	if owners == nil {
+		return nil
+	}
+	out := make(map[string]map[string]string, len(owners))
+	for owner, tokens := range owners {
+		out[owner] = maps.Clone(tokens)
+	}
+	return out
 }
 
 // AddSigningKeyIDs adds key IDs to the alloc's signing keys, keeping the list
@@ -11386,13 +11509,16 @@ func (a *Allocation) AddSigningKeyIDs(keyIDs ...string) {
 }
 
 // IdentityClaims are the input to a JWT identifying a workload. It
-// should never be serialized to msgpack unsigned. VaultRole is set only on a
-// task's Vault identity, when its vault block names a role.
+// should never be serialized to msgpack unsigned. A task's token carries
+// TaskName and a service's carries ServiceName, never both, since Consul's
+// selector `"nomad_service" in value` matches an empty claim too. VaultRole is
+// set only on a task's Vault identity, when its vault block names a role.
 type IdentityClaims struct {
 	Namespace    string `json:"nomad_namespace"`
 	JobID        string `json:"nomad_job_id"`
 	AllocationID string `json:"nomad_allocation_id"`
-	TaskName     string `json:"nomad_task"`
+	TaskName     string `json:"nomad_task,omitempty"`
+	ServiceName  string `json:"nomad_service,omitempty"`
 	VaultRole    string `json:"vault_role,omitempty"`
 
 	jwt.RegisteredClaims

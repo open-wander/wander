@@ -5,7 +5,6 @@ package agent
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,6 +17,7 @@ import (
 	"github.com/hashicorp/hcl/hcl/ast"
 	client "github.com/open-wander/wander/client/config"
 	"github.com/open-wander/wander/helper"
+	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
 )
 
@@ -154,9 +154,11 @@ func ParseConfigFile(path string) (*Config, error) {
 			fmt.Sprintf("audit.sink.%d", i), &sink.RotateDuration, &sink.RotateDurationHCL, nil})
 	}
 
-	// The default identity is nil unless set, since a set block turns injection on
-	if di := c.Vault.DefaultIdentity; di != nil {
-		tds = append(tds, durationConversionMap{"vault.default_identity.ttl", &di.TTL, &di.TTLHCL, nil})
+	// An identity block is nil unless set, since a set block turns injection on
+	for _, b := range c.identityBlocks() {
+		if b.block != nil {
+			tds = append(tds, durationConversionMap{b.path + ".ttl", &b.block.TTL, &b.block.TTLHCL, nil})
+		}
 	}
 
 	// convert strings to time.Durations
@@ -170,7 +172,7 @@ func ParseConfigFile(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := topLevelDefaultIdentity(buf.String()); err != nil {
+	if err := c.topLevelIdentityKeys(buf.String()); err != nil {
 		return nil, err
 	}
 
@@ -273,31 +275,66 @@ func extraKeys(c *Config) error {
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, "telemetry")
 	}
 
-	// JSON leaves the default identity's key behind on the top level
-	if c.Vault.DefaultIdentity != nil {
-		helper.RemoveEqualFold(&c.ExtraKeysHCL, "default_identity")
-	}
+	for _, b := range c.identityBlocks() {
+		if b.block == nil {
+			continue
+		}
+		// JSON leaves the block's key behind on the top level
+		helper.RemoveEqualFold(&c.ExtraKeysHCL, b.key())
 
-	// extra_claims names namespace claims, which Wander does not support yet
-	if di := c.Vault.DefaultIdentity; di != nil && slices.ContainsFunc(di.ExtraKeysHCL, func(k string) bool {
-		return strings.EqualFold(k, "extra_claims")
-	}) {
-		return errors.New("vault.default_identity: extra_claims is not supported")
+		// extra_claims names namespace claims, which Wander does not support yet
+		if slices.ContainsFunc(b.block.ExtraKeysHCL, func(k string) bool {
+			return strings.EqualFold(k, "extra_claims")
+		}) {
+			return fmt.Errorf("%s: extra_claims is not supported", b.path)
+		}
 	}
 
 	return helper.UnusedKeys(c)
 }
 
-// topLevelDefaultIdentity refuses a default_identity outside the vault block.
-// extraKeys cannot tell one from the key JSON leaks for vault.default_identity,
+// identityBlock is one block in the agent config that describes a workload
+// identity the servers add to jobs. path names it in errors, and name is the
+// identity it becomes, which decides the rules it is validated by.
+type identityBlock struct {
+	path  string
+	block *config.WorkloadIdentityConfig
+	name  string
+}
+
+// key returns the block's own key, which JSON also leaves on the top level.
+func (b identityBlock) key() string {
+	return b.path[strings.LastIndex(b.path, ".")+1:]
+}
+
+// identityBlocks lists every identity block the agent config can hold. A block
+// that is not set is nil.
+func (c *Config) identityBlocks() []identityBlock {
+	return []identityBlock{
+		{path: "vault.default_identity", block: c.Vault.DefaultIdentity, name: structs.VaultIdentityName(structs.VaultDefaultCluster)},
+		{path: "consul.task_identity", block: c.Consul.TaskIdentity, name: structs.ConsulTaskIdentityName},
+		// A service identity's name depends on its service, so it is validated
+		// as any named identity
+		{path: "consul.service_identity", block: c.Consul.ServiceIdentity, name: structs.ConsulServiceIdentityPrefix},
+	}
+}
+
+// topLevelIdentityKeys refuses an identity block's key outside its parent
+// block. extraKeys cannot tell one from the key JSON leaks for a nested block,
 // so this reads the top level of the parsed file itself.
-func topLevelDefaultIdentity(body string) error {
+func (c *Config) topLevelIdentityKeys(body string) error {
 	file, err := hcl.Parse(body)
 	if err != nil {
 		return err
 	}
-	if list, ok := file.Node.(*ast.ObjectList); ok && len(list.Filter("default_identity").Items) > 0 {
-		return errors.New("unexpected keys default_identity")
+	list, ok := file.Node.(*ast.ObjectList)
+	if !ok {
+		return nil
+	}
+	for _, b := range c.identityBlocks() {
+		if len(list.Filter(b.key()).Items) > 0 {
+			return fmt.Errorf("unexpected keys %s", b.key())
+		}
 	}
 	return nil
 }

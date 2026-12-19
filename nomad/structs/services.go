@@ -614,6 +614,16 @@ type Service struct {
 	// either ServiceProviderConsul or ServiceProviderNomad and defaults to the former when
 	// left empty by the operator.
 	Provider string
+
+	// Identity is the service's workload identity. The servers name every
+	// identity on a Consul service after the service when the job is admitted.
+	Identity *WorkloadIdentity
+}
+
+// IsConsul reports whether Consul provides the service. An unset provider
+// means Consul, the default Canonicalize fills in.
+func (s *Service) IsConsul() bool {
+	return s.Provider == ServiceProviderConsul || s.Provider == ""
 }
 
 // Copy the block recursively. Returns nil if nil.
@@ -635,6 +645,7 @@ func (s *Service) Copy() *Service {
 	}
 
 	ns.Connect = s.Connect.Copy()
+	ns.Identity = s.Identity.Copy()
 
 	ns.Meta = maps.Clone(s.Meta)
 	ns.CanaryMeta = maps.Clone(s.CanaryMeta)
@@ -739,6 +750,22 @@ func (s *Service) Validate() error {
 	default:
 		mErr.Errors = append(mErr.Errors, fmt.Errorf("Service provider must be %q, or %q; not %q",
 			ServiceProviderConsul, ServiceProviderNomad, s.Provider))
+	}
+
+	// A Consul service's identity is named at admission from the service's
+	// name as written, which may hold interpolation or pass the name rule's
+	// length, as the reference allows, so the other rules are checked under the
+	// bare prefix. Another provider's service needs the job to name it.
+	if id := s.Identity; id != nil {
+		check := *id
+		if s.Provider == ServiceProviderConsul {
+			check.Name = ConsulServiceIdentityPrefix
+		}
+		if check.Name == "" {
+			mErr.Errors = append(mErr.Errors, fmt.Errorf("Service %s has an identity with an empty name", s.Name))
+		} else if err := check.Validate(); err != nil {
+			mErr.Errors = append(mErr.Errors, fmt.Errorf("Identity %q is invalid: %w", id.Name, err))
+		}
 	}
 
 	return mErr.ErrorOrNil()
@@ -856,6 +883,9 @@ func (s *Service) Hash(allocID, taskName string, canary bool) string {
 	// registered services when upgrading Nomad versions. The provider is not
 	// used at the level the hash is and therefore is not needed to tell
 	// whether the service has changed.
+
+	// Don't hash the identity either: changing it updates the job in place and
+	// must not register the service again.
 
 	// Base32 is used for encoding the hash as sha1 hashes can always be
 	// encoded without padding, only 4 bytes larger than base64, and saves
@@ -975,6 +1005,10 @@ func (s *Service) Equal(o *Service) bool {
 	}
 
 	if s.EnableTagOverride != o.EnableTagOverride {
+		return false
+	}
+
+	if !s.Identity.Equal(o.Identity) {
 		return false
 	}
 

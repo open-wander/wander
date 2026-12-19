@@ -8541,6 +8541,38 @@ func TestTaskDiff(t *testing.T) {
 				},
 			},
 		},
+		{
+			Name: "Consul added",
+			Old:  &Task{},
+			New:  &Task{Consul: &Consul{Namespace: "team"}},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{{
+					Type:   DiffTypeAdded,
+					Name:   "Consul",
+					Fields: []*FieldDiff{{Type: DiffTypeAdded, Name: "Namespace", Old: "", New: "team"}},
+				}},
+			},
+		},
+		{
+			Name: "Service identity edited",
+			Old: &Task{Services: []*Service{{Name: "web", Identity: &WorkloadIdentity{
+				Name: "consul-service_t-web-", Audience: []string{"consul.io"}, TTL: time.Hour}}}},
+			New: &Task{Services: []*Service{{Name: "web", Identity: &WorkloadIdentity{
+				Name: "consul-service_t-web-", Audience: []string{"consul.io"}, TTL: 2 * time.Hour}}}},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{{
+					Type: DiffTypeEdited,
+					Name: "Service",
+					Objects: []*ObjectDiff{{
+						Type:   DiffTypeEdited,
+						Name:   "Identity",
+						Fields: []*FieldDiff{{Type: DiffTypeEdited, Name: "TTL", Old: "3600000000000", New: "7200000000000"}},
+					}},
+				}},
+			},
+		},
 	}
 
 	for _, c := range cases {

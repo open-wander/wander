@@ -37,6 +37,9 @@ type MemDB struct {
 	// alloc_id -> value
 	allocVolumeStates map[string]*arstate.AllocVolumes
 
+	// alloc_id -> value
+	consulTokens map[string]*arstate.ConsulTokens
+
 	// alloc_id -> task_name -> value
 	localTaskState map[string]map[string]*state.LocalState
 	taskState      map[string]map[string]*structs.TaskState
@@ -75,6 +78,7 @@ func NewMemDB(logger hclog.Logger) *MemDB {
 		deployStatus:      make(map[string]*structs.AllocDeploymentStatus),
 		networkStatus:     make(map[string]*structs.AllocNetworkStatus),
 		acknowledgedState: make(map[string]*arstate.State),
+		consulTokens:      make(map[string]*arstate.ConsulTokens),
 		localTaskState:    make(map[string]map[string]*state.LocalState),
 		taskState:         make(map[string]map[string]*structs.TaskState),
 		checks:            make(checks.ClientResults),
@@ -161,6 +165,19 @@ func (m *MemDB) GetAllocVolumes(allocID string) (*arstate.AllocVolumes, error) {
 	return m.allocVolumeStates[allocID], nil
 }
 
+func (m *MemDB) PutAllocConsulTokens(allocID string, tokens *arstate.ConsulTokens, _ ...WriteOption) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.consulTokens[allocID] = tokens
+	return nil
+}
+
+func (m *MemDB) GetAllocConsulTokens(allocID string) (*arstate.ConsulTokens, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.consulTokens[allocID], nil
+}
+
 func (m *MemDB) GetTaskRunnerState(allocID string, taskName string) (*state.LocalState, *structs.TaskState, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -237,6 +254,7 @@ func (m *MemDB) DeleteAllocationBucket(allocID string, _ ...WriteOption) error {
 	delete(m.allocs, allocID)
 	delete(m.taskState, allocID)
 	delete(m.localTaskState, allocID)
+	delete(m.consulTokens, allocID)
 
 	return nil
 }

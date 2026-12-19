@@ -433,7 +433,12 @@ func signAllocIdentities(signer claimSigner, job *structs.Job, allocations []*st
 				alloc.ID, alloc.TaskGroup, job.ID)
 		}
 		for _, task := range tg.Tasks {
-			if err := signTaskIdentities(signer, job, alloc, task, issuer); err != nil {
+			if err := signDefaultIdentity(signer, job, alloc, task, issuer); err != nil {
+				return err
+			}
+		}
+		for _, owned := range tg.NamedIdentities() {
+			if err := signNamedIdentity(signer, job, alloc, owned, issuer); err != nil {
 				return err
 			}
 		}
@@ -441,35 +446,35 @@ func signAllocIdentities(signer claimSigner, job *structs.Job, allocations []*st
 	return nil
 }
 
-// signTaskIdentities signs each identity of one task in an alloc that has no
-// token yet, storing the default token and each named token on the alloc.
-func signTaskIdentities(signer claimSigner, job *structs.Job, alloc *structs.Allocation, task *structs.Task, issuer string) error {
-	if _, ok := alloc.SignedIdentities[task.Name]; !ok {
-		token, keyID, err := signer.SignClaims(alloc.ToWorkloadIdentityClaims(job, task.Name, task.Identity, issuer))
-		if err != nil {
-			return err
-		}
-		alloc.SignedIdentities[task.Name] = token
-		recordSigningKey(alloc, keyID)
+// signDefaultIdentity signs the default identity of one task in an alloc that
+// has no token for it yet, and stores the token on the alloc.
+func signDefaultIdentity(signer claimSigner, job *structs.Job, alloc *structs.Allocation, task *structs.Task, issuer string) error {
+	if _, ok := alloc.SignedIdentities[task.Name]; ok {
+		return nil
 	}
+	owner := structs.TaskIdentityOwner(task.Name)
+	token, keyID, err := signer.SignClaims(alloc.ToWorkloadIdentityClaims(job, owner, task.Identity, issuer))
+	if err != nil {
+		return err
+	}
+	alloc.SignedIdentities[task.Name] = token
+	recordSigningKey(alloc, keyID)
+	return nil
+}
 
-	for _, wi := range task.Identities {
-		if _, ok := alloc.SignedNamedIdentities[task.Name][wi.Name]; ok {
-			continue
-		}
-		token, keyID, err := signer.SignClaims(alloc.ToWorkloadIdentityClaims(job, task.Name, wi, issuer))
-		if err != nil {
-			return err
-		}
-		if alloc.SignedNamedIdentities == nil {
-			alloc.SignedNamedIdentities = make(map[string]map[string]string)
-		}
-		if alloc.SignedNamedIdentities[task.Name] == nil {
-			alloc.SignedNamedIdentities[task.Name] = make(map[string]string, len(task.Identities))
-		}
-		alloc.SignedNamedIdentities[task.Name][wi.Name] = token
-		recordSigningKey(alloc, keyID)
+// signNamedIdentity signs one named identity of an owner in an alloc that has
+// no token for it yet, and stores the token on the alloc.
+func signNamedIdentity(signer claimSigner, job *structs.Job, alloc *structs.Allocation, owned structs.OwnedWorkloadIdentity, issuer string) error {
+	ref := structs.WorkloadIdentityRef{Owner: owned.Owner, IdentityName: owned.Identity.Name}
+	if alloc.NamedIdentityToken(ref) != "" {
+		return nil
 	}
+	token, keyID, err := signer.SignClaims(alloc.ToWorkloadIdentityClaims(job, owned.Owner, owned.Identity, issuer))
+	if err != nil {
+		return err
+	}
+	alloc.SetNamedIdentityToken(ref, token)
+	recordSigningKey(alloc, keyID)
 	return nil
 }
 

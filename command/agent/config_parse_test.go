@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -239,6 +240,8 @@ var basicConfig = &Config{
 		ChecksUseAdvertise:   &trueValue,
 		Timeout:              5 * time.Second,
 		TimeoutHCL:           "5s",
+		TaskAuthMethod:       "nomad-tasks",
+		ServiceAuthMethod:    "nomad-services",
 	},
 	Vault: &config.VaultConfig{
 		Addr:                 "127.0.0.1:9500",
@@ -455,113 +458,110 @@ func TestConfig_ParseMerge(t *testing.T) {
 	require.Equal(t, basicConfig, merged)
 }
 
-// TestConfig_Parse_VaultDefaultIdentityErrors parses vault blocks whose
-// default_identity is wrong. extra_claims, unknown keys and a bad ttl are
-// errors, and a config without the block leaves it nil.
-func TestConfig_Parse_VaultDefaultIdentityErrors(t *testing.T) {
+// identityBlockPaths lists the agent's identity blocks by config path.
+var identityBlockPaths = []string{"vault.default_identity", "consul.task_identity", "consul.service_identity"}
+
+// identityBlockHCL writes body as the identity block at path, such as
+// `vault { default_identity { ... } }`.
+func identityBlockHCL(path, body string) string {
+	parent, key, _ := strings.Cut(path, ".")
+	return fmt.Sprintf("%s { %s { %s } }", parent, key, body)
+}
+
+// identityBlockAt returns the block at path from a config.
+func identityBlockAt(t *testing.T, c *Config, path string) *config.WorkloadIdentityConfig {
+	t.Helper()
+	for _, b := range c.identityBlocks() {
+		if b.path == path {
+			return b.block
+		}
+	}
+	t.Fatalf("no identity block %s", path)
+	return nil
+}
+
+// TestConfig_Parse_IdentityBlockErrors parses each identity block when it is
+// wrong. extra_claims, unknown keys and a bad ttl are errors, and a config
+// without the block leaves it nil.
+func TestConfig_Parse_IdentityBlockErrors(t *testing.T) {
 	ci.Parallel(t)
 
 	cases := []struct {
 		name string
-		hcl  string
-		err  string
-	}{
-		{
-			name: "extra claims",
-			hcl:  `vault { default_identity { extra_claims = { a = "b" } } }`,
-			err:  "vault.default_identity: extra_claims is not supported",
-		},
-		{
-			name: "unknown key",
-			hcl:  `vault { default_identity { bogus = true } }`,
-			err:  "bogus",
-		},
-		{
-			name: "bad ttl",
-			hcl:  `vault { default_identity { ttl = "soon" } }`,
-			err:  "vault.default_identity.ttl can't parse time duration soon",
-		},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "agent.hcl")
-			must.NoError(t, os.WriteFile(path, []byte(tc.hcl), 0o600))
-			_, err := ParseConfigFile(path)
-			must.ErrorContains(t, err, tc.err)
-		})
-	}
-
-	path := filepath.Join(t.TempDir(), "agent.hcl")
-	must.NoError(t, os.WriteFile(path, []byte(`vault { enabled = true }`), 0o600))
-	c, err := ParseConfigFile(path)
-	must.NoError(t, err)
-	must.Nil(t, c.Vault.DefaultIdentity)
-}
-
-// TestConfig_Parse_VaultDefaultIdentityJSON parses default_identity from JSON
-// in both block forms. Each gives the same identity with no unexpected keys.
-func TestConfig_Parse_VaultDefaultIdentityJSON(t *testing.T) {
-	ci.Parallel(t)
-
-	exp := &config.WorkloadIdentityConfig{
-		Audience: []string{"vault.io"},
-		File:     new(true),
-		TTL:      time.Hour,
-		TTLHCL:   "1h",
-	}
-	forms := map[string]string{
-		"list":   `{"vault": [{"default_identity": [{"aud": ["vault.io"], "file": true, "ttl": "1h"}]}]}`,
-		"object": `{"vault": {"default_identity": {"aud": ["vault.io"], "file": true, "ttl": "1h"}}}`,
-	}
-
-	for name, body := range forms {
-		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "agent.json")
-			must.NoError(t, os.WriteFile(path, []byte(body), 0o600))
-			c, err := ParseConfigFile(path)
-			must.NoError(t, err)
-			must.Eq(t, exp, c.Vault.DefaultIdentity)
-		})
-	}
-}
-
-// TestConfig_Parse_VaultDefaultIdentityStray parses configs, in HCL and both
-// JSON forms, with a default_identity at the top level beside the one in the
-// vault block. Each is refused with the stray key named.
-func TestConfig_Parse_VaultDefaultIdentityStray(t *testing.T) {
-	ci.Parallel(t)
-
-	cases := []struct {
-		name string
-		file string
 		body string
+		err  string // PATH is replaced by the block's path
 	}{
-		{
-			name: "hcl",
-			file: "agent.hcl",
-			body: `default_identity { aud = ["vault.io"] }
-vault { default_identity { aud = ["vault.io"] } }`,
-		},
-		{
-			name: "json list",
-			file: "agent.json",
-			body: `{"default_identity": [{"aud": ["vault.io"]}], "vault": [{"default_identity": [{"aud": ["vault.io"]}]}]}`,
-		},
-		{
-			name: "json object",
-			file: "agent.json",
-			body: `{"default_identity": {"aud": ["vault.io"]}, "vault": {"default_identity": {"aud": ["vault.io"]}}}`,
-		},
+		{name: "extra claims", body: `extra_claims = { a = "b" }`, err: "PATH: extra_claims is not supported"},
+		{name: "unknown key", body: `bogus = true`, err: "bogus"},
+		{name: "bad ttl", body: `ttl = "soon"`, err: "PATH.ttl can't parse time duration soon"},
+	}
+	for _, path := range identityBlockPaths {
+		for _, tc := range cases {
+			t.Run(path+"/"+tc.name, func(t *testing.T) {
+				file := filepath.Join(t.TempDir(), "agent.hcl")
+				must.NoError(t, os.WriteFile(file, []byte(identityBlockHCL(path, tc.body)), 0o600))
+				_, err := ParseConfigFile(file)
+				must.ErrorContains(t, err, strings.ReplaceAll(tc.err, "PATH", path))
+			})
+		}
 	}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), tc.file)
-			must.NoError(t, os.WriteFile(path, []byte(tc.body), 0o600))
-			_, err := ParseConfigFile(path)
-			must.ErrorContains(t, err, "default_identity")
-		})
+	file := filepath.Join(t.TempDir(), "agent.hcl")
+	must.NoError(t, os.WriteFile(file, []byte("vault { enabled = true }\nconsul { address = \"127.0.0.1:8500\" }"), 0o600))
+	c, err := ParseConfigFile(file)
+	must.NoError(t, err)
+	for _, path := range identityBlockPaths {
+		must.Nil(t, identityBlockAt(t, c, path), must.Sprint(path))
+	}
+}
+
+// TestConfig_Parse_IdentityBlockJSON parses each identity block from JSON in
+// both block forms. Each gives the same identity with no unexpected keys.
+func TestConfig_Parse_IdentityBlockJSON(t *testing.T) {
+	ci.Parallel(t)
+
+	exp := &config.WorkloadIdentityConfig{Audience: []string{"example.io"}, File: new(true), TTL: time.Hour, TTLHCL: "1h"}
+	const ident = `{"aud": ["example.io"], "file": true, "ttl": "1h"}`
+
+	for _, path := range identityBlockPaths {
+		parent, key, _ := strings.Cut(path, ".")
+		forms := map[string]string{
+			"list":   fmt.Sprintf(`{%q: [{%q: [%s]}]}`, parent, key, ident),
+			"object": fmt.Sprintf(`{%q: {%q: %s}}`, parent, key, ident),
+		}
+		for form, body := range forms {
+			t.Run(path+"/"+form, func(t *testing.T) {
+				file := filepath.Join(t.TempDir(), "agent.json")
+				must.NoError(t, os.WriteFile(file, []byte(body), 0o600))
+				c, err := ParseConfigFile(file)
+				must.NoError(t, err)
+				must.Eq(t, exp, identityBlockAt(t, c, path))
+			})
+		}
+	}
+}
+
+// TestConfig_Parse_IdentityBlockStray parses configs, in HCL and both JSON
+// forms, with an identity block's key at the top level beside the block in
+// its parent. Each is refused with the stray key named.
+func TestConfig_Parse_IdentityBlockStray(t *testing.T) {
+	ci.Parallel(t)
+
+	for _, path := range identityBlockPaths {
+		parent, key, _ := strings.Cut(path, ".")
+		cases := map[string]struct{ file, body string }{
+			"hcl":         {"agent.hcl", fmt.Sprintf("%s { aud = [\"example.io\"] }\n%s", key, identityBlockHCL(path, `aud = ["example.io"]`))},
+			"json list":   {"agent.json", fmt.Sprintf(`{%q: [{"aud": ["example.io"]}], %q: [{%q: [{"aud": ["example.io"]}]}]}`, key, parent, key)},
+			"json object": {"agent.json", fmt.Sprintf(`{%q: {"aud": ["example.io"]}, %q: {%q: {"aud": ["example.io"]}}}`, key, parent, key)},
+		}
+		for name, tc := range cases {
+			t.Run(path+"/"+name, func(t *testing.T) {
+				file := filepath.Join(t.TempDir(), tc.file)
+				must.NoError(t, os.WriteFile(file, []byte(tc.body), 0o600))
+				_, err := ParseConfigFile(file)
+				must.ErrorContains(t, err, key)
+			})
+		}
 	}
 }
 

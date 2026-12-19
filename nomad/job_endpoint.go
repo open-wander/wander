@@ -68,9 +68,10 @@ func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
 		logger: s.logger.Named("job"),
 		mutators: []jobMutator{
 			&jobCanonicalizer{srv: s},
-			jobImplicitIdentitiesHook{srv: s},
 			jobConnectHook{},
 			jobExposeCheckHook{},
+			// After Connect, so the sidecar and gateway tasks it adds get identities too
+			jobImplicitIdentitiesHook{srv: s},
 			jobImpliedConstraints{},
 			jobNodePoolMutatingHook{srv: s},
 		},

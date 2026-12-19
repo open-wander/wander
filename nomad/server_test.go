@@ -287,6 +287,59 @@ func TestServer_Reload_VaultAdmission(t *testing.T) {
 	must.NotNil(t, out.TaskGroups[0].Tasks[0].GetIdentity("vault_default"))
 }
 
+// TestServer_Reload_ConsulAdmission reloads a server to add the Consul identity
+// blocks. A Connect job registered after the reload has consul_default on its
+// task and on the sidecar the Connect hook adds, and its services' identities
+// are named for them.
+func TestServer_Reload_ConsulAdmission(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	register := func() *structs.Job {
+		job := mock.ConnectJob()
+		tg := job.TaskGroups[0]
+		tg.Consul = &structs.Consul{}
+		// The Connect mock's bridge network drops the ports the task's
+		// services name
+		tg.Networks[0].DynamicPorts = []structs.Port{{Label: "http"}, {Label: "admin"}}
+		req := &structs.JobRegisterRequest{
+			Job:    job,
+			Region: "global", Namespace: job.Namespace,
+		}
+		var resp structs.JobRegisterResponse
+		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
+		out, err := s1.fsm.State().JobByID(nil, job.Namespace, job.ID)
+		must.NoError(t, err)
+		return out
+	}
+
+	before := register()
+	must.Nil(t, before.TaskGroups[0].Tasks[0].GetIdentity(structs.ConsulTaskIdentityName))
+	must.Nil(t, before.TaskGroups[0].Services[0].Identity)
+
+	conf := DefaultConfig()
+	conf.NumSchedulers = 0
+	conf.ConsulConfig.TaskIdentity = &config.WorkloadIdentityConfig{Audience: []string{"consul.io"}, TTL: time.Hour}
+	conf.ConsulConfig.ServiceIdentity = &config.WorkloadIdentityConfig{Audience: []string{"consul.io"}, TTL: time.Hour}
+	must.NoError(t, s1.Reload(conf))
+
+	after := register()
+	tg := after.TaskGroups[0]
+	must.Len(t, 2, tg.Tasks)
+	for _, task := range tg.Tasks {
+		must.NotNil(t, task.GetIdentity(structs.ConsulTaskIdentityName))
+	}
+	must.Eq(t, "consul-service_testconnect-9999", tg.Services[0].Identity.Name)
+	must.Eq(t, "consul-service_web-web-frontend-http", tg.Tasks[0].Services[0].Identity.Name)
+	must.Eq(t, "web-frontend", tg.Tasks[0].Services[0].Identity.ServiceName)
+}
+
 func connectionReset(msg string) bool {
 	return strings.Contains(msg, "EOF") || strings.Contains(msg, "connection reset by peer")
 }

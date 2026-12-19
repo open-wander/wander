@@ -1541,6 +1541,12 @@ func TestConfig_LoadConsulTemplate_FunctionDenylist(t *testing.T) {
 			"test-resources/client_with_empty_template.hcl",
 			nil,
 		},
+		{
+			"test-resources/client_with_consul_token_template.hcl",
+			&client.ClientTemplateConfig{
+				UseClientConsulToken: true,
+			},
+		},
 	}
 
 	for _, tc := range cases {

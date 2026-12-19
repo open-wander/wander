@@ -97,6 +97,9 @@ type TaskTemplateManagerConfig struct {
 	// ConsulNamespace is the Consul namespace for the task
 	ConsulNamespace string
 
+	// ConsulToken is the task's own Consul token, empty when it has none.
+	ConsulToken string
+
 	// VaultToken is the Vault token for the task.
 	VaultToken string
 
@@ -713,6 +716,21 @@ func parseTemplateConfigs(config *TaskTemplateManagerConfig) (map[*ctconf.Templa
 	return ctmpls, nil
 }
 
+// templateConsulToken returns the token a task's templates read Consul with:
+// the task's own, else the client agent's when the client allows it. Otherwise
+// it is a token Consul refuses, as the reference sends, so that neither the
+// client's token nor the Consul agent's default token is used.
+func templateConsulToken(taskToken string, cc *config.Config) string {
+	switch {
+	case taskToken != "":
+		return taskToken
+	case cc.TemplateConfig != nil && cc.TemplateConfig.UseClientConsulToken:
+		return cc.ConsulConfig.Token
+	default:
+		return "invalid-token"
+	}
+}
+
 // newRunnerConfig returns a consul-template runner configuration, setting the
 // Vault and Consul configurations based on the clients configs.
 func newRunnerConfig(config *TaskTemplateManagerConfig,
@@ -785,7 +803,7 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 	// Set up the Consul config
 	if cc.ConsulConfig != nil {
 		conf.Consul.Address = &cc.ConsulConfig.Addr
-		conf.Consul.Token = &cc.ConsulConfig.Token
+		conf.Consul.Token = new(templateConsulToken(config.ConsulToken, cc))
 
 		// Get the Consul namespace from agent config. This is the lower level
 		// of precedence (beyond default).

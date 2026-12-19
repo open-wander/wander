@@ -34,6 +34,7 @@ var (
 		"artifact",
 		"constraint",
 		"affinity",
+		"consul",
 		"dispatch_payload",
 		"identity",
 		"lifecycle",
@@ -104,6 +105,7 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 	delete(m, "config")
 	delete(m, "constraint")
 	delete(m, "affinity")
+	delete(m, "consul")
 	delete(m, "dispatch_payload")
 	delete(m, "lifecycle")
 	delete(m, "env")
@@ -291,6 +293,13 @@ func parseTask(item *ast.ObjectItem, keys []string) (*api.Task, error) {
 	if o := listVal.Filter("identity"); len(o.Items) > 0 {
 		if err := parseIdentities(&t, o); err != nil {
 			return nil, multierror.Prefix(err, "identity ->")
+		}
+	}
+
+	// Parse consul
+	if o := listVal.Filter("consul"); len(o.Items) > 0 {
+		if err := parseConsul(&t.Consul, o); err != nil {
+			return nil, multierror.Prefix(err, "consul ->")
 		}
 	}
 
@@ -760,6 +769,19 @@ func parseVolumeMounts(out *[]*api.VolumeMount, list *ast.ObjectList) error {
 // parseIdentities decodes every identity block of a task in order and adds
 // each through the task's routing of default and named identities.
 func parseIdentities(t *api.Task, list *ast.ObjectList) error {
+	for _, o := range list.Elem().Items {
+		id, err := parseIdentity(o)
+		if err != nil {
+			return err
+		}
+		t.AddIdentity(id)
+	}
+	return nil
+}
+
+// parseIdentity decodes one identity block. Every block that can declare an
+// identity decodes it here, so they accept the same keys.
+func parseIdentity(o *ast.ObjectItem) (*api.WorkloadIdentity, error) {
 	valid := []string{
 		"name",
 		"aud",
@@ -771,26 +793,22 @@ func parseIdentities(t *api.Task, list *ast.ObjectList) error {
 		"ttl",
 	}
 
-	for _, o := range list.Elem().Items {
-		ot, ok := o.Val.(*ast.ObjectType)
-		if !ok {
-			return fmt.Errorf("identity: should be an object")
-		}
-		if err := checkHCLKeys(ot.List, valid); err != nil {
-			return err
-		}
-
-		var m map[string]any
-		if err := hcl.DecodeObject(&m, o.Val); err != nil {
-			return err
-		}
-
-		var id api.WorkloadIdentity
-		if err := decodeWithDurations(m, &id); err != nil {
-			return err
-		}
-		t.AddIdentity(&id)
+	ot, ok := o.Val.(*ast.ObjectType)
+	if !ok {
+		return nil, fmt.Errorf("identity: should be an object")
+	}
+	if err := checkHCLKeys(ot.List, valid); err != nil {
+		return nil, err
 	}
 
-	return nil
+	var m map[string]any
+	if err := hcl.DecodeObject(&m, o.Val); err != nil {
+		return nil, err
+	}
+
+	var id api.WorkloadIdentity
+	if err := decodeWithDurations(m, &id); err != nil {
+		return nil, err
+	}
+	return &id, nil
 }

@@ -1,16 +1,18 @@
-# Workload Identity and Vault Login Operator Guide
+# Workload Identity, Vault and Consul Login Operator Guide
 
-This guide covers workload identities and logging tasks in to Vault or OpenBao
-with them: the identity block, renewal, the published keys, the Vault and
-OpenBao setup, the agent and job settings, moving jobs off the token workflow,
-troubleshooting, and the differences from Nomad.
+This guide covers workload identities and logging tasks in to Vault, OpenBao
+and Consul with them: the identity block, renewal, the published keys, the
+Vault, OpenBao and Consul setup, the agent and job settings, moving jobs off
+the token workflow and on to Consul identities, troubleshooting, and the
+differences from Nomad.
 
 Every task gets a signed identity token. A task can also ask for named
 identities, each with an audience and an expiry, which another service, such
-as Vault's or OpenBao's JWT auth method, verifies against the keys the
-servers publish. A task whose `vault` block has a `vault_default` identity
+as Vault's, OpenBao's or Consul's JWT auth method, verifies against the keys
+the servers publish. A task whose `vault` block has a `vault_default` identity
 logs in with it and gets a Vault token, so the servers need no Vault token of
-their own.
+their own. A task with a `consul_default` identity, and a Consul service with
+an identity, log in to Consul the same way.
 
 The evidence for each rule below, and the places where Wander deliberately
 differs from Nomad, are in the [workload identity plan](../plans/workload-identity.md).
@@ -22,13 +24,20 @@ behaviour to its evidence and tests.
 1. **Upgrade every server before submitting a job with a named identity.**
    Such jobs, including jobs that get `vault_default` from
    `default_identity`, are refused until every server runs Wander 0.2.0 or
-   later.
+   later. Jobs with Consul identities, written in the job or added from
+   `task_identity` or `service_identity`, are refused until every server runs
+   Wander 0.3.0 or later.
 2. **Upgrade the clients before moving jobs to the login.** An older client
    asks the servers to derive a token for a task that has a `vault_default`
    identity, the servers refuse, and the task fails.
 3. **Set the same `oidc_issuer` on every server**, or none. Each server signs
    with its own setting, and a verifier that checks the issuer refuses tokens
    from a server that disagrees.
+4. **If any job reads Consul in a template, set
+   `use_client_consul_token = true` on the clients before upgrading them.**
+   Templates in a task without a Consul token of its own no longer read with
+   the client's token unless it is set. See
+   [Move jobs to Consul identities](#move-jobs-to-consul-identities).
 
 ## Identities
 
@@ -91,13 +100,14 @@ token from the environment only sees a renewed token after a restart, so
 
 | Claim | Value |
 | --- | --- |
-| `sub` | `<region>:<namespace>:<job>:<group>:<task>:<identity name>` |
+| `sub` | `<region>:<namespace>:<job>:<group>:<task>:<identity name>`, with the service name in place of the task on a service's token |
 | `aud` | The identity's audiences, always a JSON array |
 | `exp` | `iat` plus the `ttl`, on named identities only |
 | `iss` | The server's `oidc_issuer`, when it is set |
 | `jti` | A new UUID for every token |
 | `iat`, `nbf` | When the token was signed |
 | `nomad_namespace`, `nomad_job_id`, `nomad_allocation_id`, `nomad_task` | The task the token belongs to |
+| `nomad_service` | The service a Consul service identity belongs to, in place of `nomad_task` |
 | `vault_role` | The task's `vault.role`, on its `vault_default` token, when set |
 
 Tokens are signed with Ed25519, `alg` `EdDSA`.
@@ -324,6 +334,294 @@ Both flows run side by side, so jobs move one at a time.
    variable as well and restart that server instead. A job that still sets
    `policies` is then refused at registration.
 
+## Log tasks and services in to Consul
+
+A task covered by a `consul` block, and every Consul service, gets an identity
+for Consul and logs in to Consul's JWT auth method with it. The task's token
+reads Consul for the task and its templates; a service's token registers the
+service, its checks and its Connect sidecar. The servers need no Consul token
+that can create tokens.
+
+### Set up Consul
+
+Create a JWT auth method, named `nomad-workloads` unless the clients say
+otherwise, that reads a server's JWKS:
+
+```shell
+cat > nomad-workloads.json <<'EOF'
+{
+  "JWKSURL": "https://wander.example.com:4646/.well-known/jwks.json",
+  "BoundAudiences": ["consul.io"],
+  "ClaimMappings": {
+    "nomad_namespace": "nomad_namespace",
+    "nomad_job_id": "nomad_job_id",
+    "nomad_task": "nomad_task",
+    "nomad_service": "nomad_service"
+  }
+}
+EOF
+
+consul acl auth-method create -type jwt -name nomad-workloads \
+  -config @nomad-workloads.json
+```
+
+- `BoundAudiences` must match the `aud` of the servers' `task_identity` and
+  `service_identity`. If Wander's HTTP API uses a private certificate
+  authority, add `JWKSCACert`.
+- **Leave `JWTSupportedAlgs` unset.** Consul refuses `EdDSA` in that list, but
+  does not check the list at login, so Wander's `EdDSA` tokens log in only
+  while it is empty. The integration suite pins the Consul version this was
+  checked against.
+- **Do not set `MaxTokenTTL`.** A client logs in once per allocation and never
+  replaces a token that expires.
+- Keep the default `TokenLocality`, local: the tokens are only used in the
+  client's own datacenter.
+
+Two binding rules turn a login into a token. A service gets a service identity
+for its own name, which lets it register itself and its sidecar and nothing
+else. A task gets a role for its namespace:
+
+```shell
+consul acl binding-rule create -method nomad-workloads \
+  -bind-type service -bind-name '${value.nomad_service}' \
+  -selector '"nomad_service" in value'
+
+consul acl binding-rule create -method nomad-workloads \
+  -bind-type role -bind-name 'nomad-${value.nomad_namespace}-tasks' \
+  -selector '"nomad_service" not in value'
+```
+
+A task token never carries `nomad_service`, and a service token never carries
+`nomad_task`, so each login matches one rule. Write the role, with a policy for
+what tasks in that namespace may read:
+
+```shell
+consul acl policy create -name nomad-default-tasks -rules - <<'EOF'
+key_prefix "web/" {
+  policy = "read"
+}
+service_prefix "" {
+  policy = "read"
+}
+EOF
+
+consul acl role create -name nomad-default-tasks -policy-name nomad-default-tasks
+```
+
+A login that no binding rule matches is refused with 403, and the task fails.
+Bind on `nomad_job_id` as well, in the selector or in a role per job, when jobs
+in one namespace must not share what they read.
+
+The clients' own token registers the agent, deregisters services and, with
+`use_client_consul_token`, reads for templates in tasks without a token. This is
+the narrowest policy that still lets a client deregister its tasks' services:
+
+```hcl
+agent_prefix "" {
+  policy = "read"
+}
+node_prefix "" {
+  policy = "read"
+}
+service_prefix "" {
+  policy = "write"
+}
+```
+
+Deregistration needs `service:write` on every service a client might run, and
+that also lets the client register any service. Service tokens stop one job
+from registering as another; they do not stop a client that holds this token.
+
+A terminating gateway's token needs `service:write` on every service linked to
+the gateway, which a service identity does not give, so Consul refuses the
+gateway's certificates for those services. Give the gateway's service a role
+as well:
+
+```shell
+consul acl policy create -name billing-gateway-links -rules - <<'EOF'
+service "billing-db" {
+  policy = "write"
+}
+EOF
+
+consul acl role create -name billing-gateway -policy-name billing-gateway-links
+
+consul acl binding-rule create -method nomad-workloads \
+  -bind-type role -bind-name billing-gateway \
+  -selector 'value.nomad_service == "billing-gateway"'
+```
+
+### Configure the agents
+
+Servers add the identities at job submission:
+
+```hcl
+consul {
+  task_identity {
+    aud = ["consul.io"]
+    ttl = "1h"
+  }
+
+  service_identity {
+    aud = ["consul.io"]
+    ttl = "1h"
+  }
+}
+```
+
+Clients name the auth methods, which default to `nomad-workloads`, and decide
+whether templates in tasks without a Consul token may read with the client's
+own token:
+
+```hcl
+consul {
+  task_auth_method    = "nomad-workloads"
+  service_auth_method = "nomad-workloads"
+}
+
+client {
+  template {
+    use_client_consul_token = false
+  }
+}
+```
+
+| Setting | Where | Meaning |
+| --- | --- | --- |
+| `task_identity` | servers | `aud`, `env`, `file` and `ttl` of the `consul_default` identity added to tasks covered by a `consul` block. `extra_claims` is refused. |
+| `service_identity` | servers | `aud` and `ttl` of the identity added to every Consul service without one. `env` and `file` are ignored. |
+| `task_auth_method` | clients | The auth method tasks log in with. Defaults to `nomad-workloads`. |
+| `service_auth_method` | clients | The auth method services log in with. Defaults to `nomad-workloads`. |
+| `client.template.use_client_consul_token` | clients | Templates in a task without a Consul token read with the client's token. Defaults to false. |
+
+Servers apply a change to `task_identity` or `service_identity` when they
+reload, to jobs registered from then on. Running allocations keep the
+identities they were signed with. Clients read their settings at startup.
+
+### Write the job
+
+```hcl
+group "web" {
+  consul {}
+
+  service {
+    name = "web"
+    port = "http"
+  }
+
+  task "web" {
+    template {
+      data        = <<EOT
+{{ key "web/config" }}
+EOT
+      destination = "local/config"
+    }
+  }
+}
+```
+
+- A group `consul` block covers every task in the group, including Connect
+  sidecars, gateways and lifecycle tasks. A task `consul` block covers that
+  task only. Each covered task gets an identity named `consul_default`.
+- A task with its own `identity { name = "consul_default" }` logs in whether a
+  `consul` block covers it or not, and its identity wins over `task_identity`.
+- A task whose only use of Consul is a `template` gets no identity.
+- Every Consul service gets an identity, named
+  `consul-service_<service>-<port label>` for a group service and
+  `consul-service_<task>-<service>-<port label>` for a task service. A service
+  without a port label keeps the trailing `-`. A service's own `identity`
+  block keeps its `aud` and `ttl` and gets the same name.
+- A service whose name is interpolated, such as `${NOMAD_JOB_NAME}-web`, keeps
+  its identity in the job but does not log in: its identity is signed before
+  the client knows the name. It registers with the client's token.
+
+### What the client does
+
+1. When the allocation starts, before any service registers, it logs in every
+   covered task and every service with an identity, poststart tasks included.
+   It waits for a usable identity token first; while it waits, a task event
+   says `Consul: waiting for a usable consul_default workload identity token`.
+2. It sends `POST /v1/acl/login` with the auth method, the identity token, and
+   meta `node_id` and `requested_by`, which is `nomad_task_<task>` or
+   `nomad_service_<service>`. The request carries no Consul token.
+3. When Consul cannot be reached, rate limits, or answers with a 5xx, it waits
+   and tries again, and the allocation stays pending. Consul answers a bad
+   signature, an unknown key, a wrong audience or an expired token with 500,
+   so those are retried too. The first failure in a run of retries gives a
+   task event `Consul: failed to log in, retrying: ...`.
+4. Any other 4xx is a refusal. A refused task fails with
+   `Consul: login refused: auth method "<name>": ...`. A refused service fails
+   the allocation, naming the service.
+5. A task's token goes to `secrets/consul_token`, mode `0640` and owned by the
+   task's user, and to `CONSUL_TOKEN` and `CONSUL_HTTP_TOKEN`. The task's
+   templates read Consul with it.
+6. Templates in a task without a token read with the client's token only when
+   `use_client_consul_token` is set. Otherwise they send `invalid-token`,
+   Consul refuses the reads, and the task waits on its template.
+7. A service registers itself, its checks and its sidecar with its own token,
+   and script and TTL check updates use it too. Deregistration uses the
+   client's token, so it still works after logout. When Consul refuses a
+   registration, a task event says
+   `Consul refused to register service "<name>": ...`, once per run of
+   refusals, to the task for a task service and to every task in the group for
+   a group service. The registration is tried again at the next sync.
+8. A Connect sidecar or gateway gets its service's token in `secrets/si_token`,
+   mode `0440`, and the servers derive no SI token for it. Connect services
+   without an identity still get SI tokens. The Envoy bootstrap reads the
+   token with `-token-file` and runs with only the group's `NOMAD_*`
+   variables and the Consul TLS, namespace and `CONSUL_HTTP_AUTH` settings. A
+   proxy without a token of its own also gets the client's `CONSUL_HTTP_TOKEN`
+   and `CONSUL_HTTP_TOKEN_FILE` from its environment. The saved
+   `.envoy_bootstrap.env` leaves out `CONSUL_HTTP_AUTH` and those two. A proxy
+   whose service logged in gets its token and bootstrap written again at every
+   start, so a new login after a client restart reaches Envoy when it next
+   restarts.
+9. A task logs in once per allocation. A task restart, an identity renewal or
+   a client restart does not log it in again, and tokens are never renewed.
+10. After a client restart, it checks each saved token with
+    `GET /v1/acl/token/self`. A token Consul no longer holds is replaced by a
+    new login; while Consul cannot be reached, the token is kept.
+11. When the allocation stops, its services are deregistered, and once its
+    tasks are killed every token of the allocation is logged out. A failed
+    logout is logged with the token's accessor ID.
+
+### Clean up after a lost client
+
+A client that is gone for good cannot log its tokens out, and the servers do
+not delete them. List the auth method's tokens through the API, since
+`consul acl token list` cannot filter by auth method, and delete those whose
+description holds the lost node's ID:
+
+```shell
+curl -s -H "X-Consul-Token: $CONSUL_HTTP_TOKEN" \
+  "$CONSUL_HTTP_ADDR/v1/acl/tokens?authmethod=nomad-workloads" |
+  jq -r --arg node "<node ID>" \
+    '.[] | select(.Description | contains($node)) | .AccessorID' |
+  xargs -n 1 consul acl token delete -id
+```
+
+### Move jobs to Consul identities
+
+1. **If any job reads Consul in a template, set
+   `use_client_consul_token = true` on the clients before upgrading them.**
+   Without it, a running task that reads Consul in a template keeps its last
+   render, but the client neither watches the task nor registers its services
+   again, and with a `consul_retry` attempts limit the task is killed once the
+   retries run out. To recover a client upgraded without it, set
+   `use_client_consul_token = true` and restart the client, so the restored
+   templates render with the client's token.
+2. Upgrade the servers, then the clients. A client from an earlier release
+   ignores Consul identities and registers services with its own Consul token.
+3. Set up Consul as above.
+4. Add `task_identity` and `service_identity` to the servers and reload them.
+5. Register each job again with a CLI from this release; earlier CLIs send an
+   empty `consul` block in every group, which gives every task a Consul
+   login. Its services get identities and log in. Add a
+   `consul` block to the groups or tasks whose templates read Consul; that
+   replaces their allocations, and the new ones log in.
+6. Once every job that reads Consul in a template has a `consul` block, set
+   `use_client_consul_token = false` and restart the clients.
+
 ## Troubleshooting
 
 | Symptom | Cause |
@@ -339,6 +637,12 @@ Both flows run side by side, so jobs move one at a time.
 | Admission error `Vault "<cluster>" not enabled but used in the job` | The servers' `vault` block is not enabled, or the job names a `cluster` other than `default`. |
 | Admission error `has no vault_default identity, and this server has no Vault token for the token workflow` | A task on the token workflow, on servers without a Vault `token`. Move the job to the login, or give the servers a token. |
 | A new Vault token each time the role's max TTL passes | The role has `token_explicit_max_ttl` and no `token_period`; the client logs in again as designed. |
+| Admission error `workload identities for Consul refused` | A server of the region runs a release before Wander 0.3.0. Upgrade it, then register the job again. |
+| Task fails with `Consul: login refused: auth method "...": Unexpected response code: 403` | No binding rule matches the token's claims, or the rule's role does not exist. |
+| Allocation pending, event `Consul: failed to log in, retrying` with a 500 | Consul cannot verify the token: a wrong `BoundAudiences`, a JWKS it cannot reach, or `JWTSupportedAlgs` set. |
+| Task pending on its template, Consul refusing the reads | The task has no Consul token and the client does not set `use_client_consul_token`. Add a `consul` block, or set it. |
+| Event `Consul refused to register service "..."` | The service registers with a token that may not write it, such as a binding rule that does not give the service its own name. |
+| A terminating gateway cannot get certificates for its linked services | Its token lacks `service:write` on them; give its service a role as shown above. |
 
 ## Differences from Nomad
 
@@ -356,3 +660,9 @@ lists them all. The ones an operator notices:
   `policies` on a task that logs in is an admission error instead of being
   dropped silently.
 - One Vault cluster, and the client's namespace for login.
+- A Consul login that fails for any reason but a refusal is retried with the
+  allocation pending, rather than failing the allocation at once.
+- When Consul refuses a service registration, the task gets an event.
+- The Consul login request carries no Consul token.
+- The Envoy bootstrap reads its token from a file, runs with an allowlisted
+  environment, and saves neither the token nor `CONSUL_HTTP_AUTH`.

@@ -52,6 +52,11 @@ type sidsHookConfig struct {
 	sidsClient consul.ServiceIdentityAPI
 	lifecycle  ti.TaskLifecycle
 	logger     hclog.Logger
+
+	// loginToken returns the token the task's service logged in to Consul
+	// with. It is nil when the service does not log in, and the hook derives
+	// an SI token instead.
+	loginToken func() string
 }
 
 // Service Identities hook for managing SI tokens of connect enabled tasks.
@@ -67,6 +72,8 @@ type sidsHook struct {
 
 	// lifecycle is used to signal, restart, and kill a task
 	lifecycle ti.TaskLifecycle
+
+	loginToken func() string
 
 	// derivationTimeout is the amount of time we may wait for Consul to successfully
 	// provide a SI token. Making this configurable for testing, otherwise
@@ -89,6 +96,7 @@ func newSIDSHook(c sidsHookConfig) *sidsHook {
 		task:              c.task,
 		sidsClient:        c.sidsClient,
 		lifecycle:         c.lifecycle,
+		loginToken:        c.loginToken,
 		derivationTimeout: sidsDerivationTimeout,
 		logger:            c.logger.Named(sidsHookName),
 		firstRun:          true,
@@ -99,6 +107,26 @@ func (h *sidsHook) Name() string {
 	return sidsHookName
 }
 
+// connectServiceLogin returns the owner of the group service a Connect task
+// fronts, found by name as the Envoy bootstrap finds it, and whether the
+// allocation holds a signed identity for it, so that the service logs in to
+// Consul.
+func connectServiceLogin(alloc *structs.Allocation, task *structs.Task) (structs.WorkloadIdentityOwner, bool) {
+	tg := alloc.Job.LookupTaskGroup(alloc.TaskGroup)
+	if tg == nil {
+		return structs.WorkloadIdentityOwner{}, false
+	}
+	for _, service := range tg.Services {
+		if service.Name != task.Kind.Value() {
+			continue
+		}
+		owner := structs.ServiceIdentityOwner(nil, service)
+		return owner, service.Identity != nil &&
+			alloc.NamedIdentityToken(structs.WorkloadIdentityRef{Owner: owner, IdentityName: service.Identity.Name}) != ""
+	}
+	return structs.WorkloadIdentityOwner{}, false
+}
+
 func (h *sidsHook) Prestart(
 	ctx context.Context,
 	req *interfaces.TaskPrestartRequest,
@@ -106,6 +134,16 @@ func (h *sidsHook) Prestart(
 
 	h.lock.Lock()
 	defer h.lock.Unlock()
+
+	// A service that logged in to Consul hands its token to the task instead.
+	// The hook never marks itself done: a restored client logs in again when
+	// Consul has lost the token, so every start writes the current one.
+	if h.loginToken != nil {
+		if err := writeSecret(req.TaskDir.SecretsDir, sidsTokenFile, h.loginToken(), sidsTokenFilePerms, -1); err != nil {
+			return fmt.Errorf("failed to write the service's Consul token: %w", err)
+		}
+		return nil
+	}
 
 	// do nothing if we have already done things
 	if h.earlyExit() {

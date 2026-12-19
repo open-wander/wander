@@ -39,8 +39,10 @@ acl {
   enabled = true
 }
 
+# --- Consul's management token; 0.1.1 has no Consul identities ---
 consul {
   address = "127.0.0.1:8500"
+  token   = "00000000-0000-4000-8000-000000000001"
 }
 
 # --- vault-init creates this token with a fixed ID ---

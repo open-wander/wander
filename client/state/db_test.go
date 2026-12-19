@@ -12,6 +12,7 @@ import (
 
 	"github.com/kr/pretty"
 	"github.com/open-wander/wander/ci"
+	arstate "github.com/open-wander/wander/client/allocrunner/state"
 	trstate "github.com/open-wander/wander/client/allocrunner/taskrunner/state"
 	dmstate "github.com/open-wander/wander/client/devicemanager/state"
 	"github.com/open-wander/wander/client/dynamicplugins"
@@ -306,6 +307,34 @@ func TestStateDB_TaskState(t *testing.T) {
 		require.NoError(err)
 		require.Equal(origLocalState, ls)
 		require.Nil(ts)
+	})
+}
+
+// TestStateDB_ConsulTokens stores an allocation's Consul tokens, reads them
+// back, and finds none before they are stored or once the allocation's bucket
+// is deleted.
+func TestStateDB_ConsulTokens(t *testing.T) {
+	ci.Parallel(t)
+
+	testDB(t, func(t *testing.T, db StateDB) {
+		alloc := mock.Alloc()
+		must.NoError(t, db.PutAllocation(alloc))
+		got, err := db.GetAllocConsulTokens(alloc.ID)
+		must.NoError(t, err)
+		must.Nil(t, got)
+
+		tokens := &arstate.ConsulTokens{Tokens: []*arstate.ConsulToken{
+			{Owner: structs.TaskIdentityOwner("web"), Accessor: "accessor", Secret: "secret"},
+		}}
+		must.NoError(t, db.PutAllocConsulTokens(alloc.ID, tokens))
+		got, err = db.GetAllocConsulTokens(alloc.ID)
+		must.NoError(t, err)
+		must.Eq(t, tokens, got)
+
+		must.NoError(t, db.DeleteAllocationBucket(alloc.ID))
+		got, err = db.GetAllocConsulTokens(alloc.ID)
+		must.NoError(t, err)
+		must.Nil(t, got)
 	})
 }
 

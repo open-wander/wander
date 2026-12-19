@@ -1699,7 +1699,7 @@ func TestTaskRunner_VaultIdentityLogin(t *testing.T) {
 	identityName := structs.VaultIdentityName(structs.VaultDefaultCluster)
 	task.Identities = []*structs.WorkloadIdentity{{Name: identityName, Audience: []string{"vault.io"}, TTL: time.Hour}}
 	jwt := testExpiringToken(t, time.Now().Add(time.Hour))
-	alloc.SignedNamedIdentities = map[string]map[string]string{task.Name: {identityName: jwt}}
+	alloc.SetNamedIdentityToken(structs.WorkloadIdentityRef{Owner: structs.TaskIdentityOwner(task.Name), IdentityName: identityName}, jwt)
 
 	conf, cleanup := testTaskRunnerConfig(t, alloc, task.Name)
 	defer cleanup()

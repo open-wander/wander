@@ -1212,6 +1212,7 @@ func apiWorkloadIdentityToStructs(id *api.WorkloadIdentity) *structs.WorkloadIde
 		File:         id.File,
 		Filepath:     id.Filepath,
 		TTL:          id.TTL,
+		ServiceName:  id.ServiceName,
 	}
 }
 
@@ -1241,6 +1242,7 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 	for _, id := range apiTask.Identities {
 		structsTask.Identities = append(structsTask.Identities, apiWorkloadIdentityToStructs(id))
 	}
+	structsTask.Consul = apiConsulToStructs(apiTask.Consul)
 
 	if apiTask.RestartPolicy != nil {
 		structsTask.RestartPolicy = &structs.RestartPolicy{
@@ -1502,6 +1504,10 @@ func ApiServicesToStructs(in []*api.Service, group bool) []*structs.Service {
 			TaggedAddresses:   maps.Clone(s.TaggedAddresses),
 			OnUpdate:          s.OnUpdate,
 			Provider:          s.Provider,
+		}
+
+		if s.Identity != nil {
+			out[i].Identity = apiWorkloadIdentityToStructs(s.Identity)
 		}
 
 		if l := len(s.Checks); l != 0 {

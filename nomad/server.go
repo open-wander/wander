@@ -261,6 +261,9 @@ type Server struct {
 	vault       VaultClient
 	vaultConfig atomic.Pointer[config.VaultConfig]
 
+	// consulConfig is the Consul config job admission reads, set by Reload
+	consulConfig atomic.Pointer[config.ConsulConfig]
+
 	// Worker used for processing
 	workers          []*Worker
 	workerLock       sync.RWMutex
@@ -850,6 +853,10 @@ func (s *Server) Reload(newConfig *Config) error {
 	if newConfig.VaultConfig != nil {
 		s.vaultConfig.Store(newConfig.VaultConfig)
 	}
+	// Admission must see new task_identity and service_identity blocks
+	if newConfig.ConsulConfig != nil {
+		s.consulConfig.Store(newConfig.ConsulConfig)
+	}
 
 	shouldReloadTLS, err := tlsutil.ShouldReloadRPCConnections(s.config.TLSConfig, newConfig.TLSConfig)
 	if err != nil {
@@ -904,6 +911,18 @@ func (s *Server) currentVaultConfig() *config.VaultConfig {
 		return nil
 	}
 	return s.config.VaultConfig
+}
+
+// currentConsulConfig returns the Consul config that job admission reads: the
+// last one a reload applied, or else the one the server started with.
+func (s *Server) currentConsulConfig() *config.ConsulConfig {
+	if c := s.consulConfig.Load(); c != nil {
+		return c
+	}
+	if s.config == nil {
+		return nil
+	}
+	return s.config.ConsulConfig
 }
 
 // setupBootstrapHandler() creates the closure necessary to support a Consul

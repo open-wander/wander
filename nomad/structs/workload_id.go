@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-multierror"
+	"github.com/open-wander/wander/helper/args"
 )
 
 // WorkloadIdentityDefaultName names the identity that authenticates a task to
@@ -27,11 +28,31 @@ const (
 // renewal is a Raft write, and clients renew at about half the ttl.
 const WorkloadIdentityMinTTL = time.Minute
 
+// ConsulTaskIdentityName is the identity a task logs in to Consul with. The
+// servers add it from consul.task_identity to tasks covered by a consul block.
+const ConsulTaskIdentityName = "consul_default"
+
+// ConsulServiceIdentityPrefix starts the name of every Consul service's
+// identity. The rest of the name is the task, the service and the port label.
+const ConsulServiceIdentityPrefix = "consul-service_"
+
+// ConsulServiceIdentityName returns the name of a Consul service's identity:
+// the prefix, the task for a task's service, the service name as written and
+// the port label. The names match the reference's, so binding rules written
+// for its tokens work unchanged; a service without a port keeps the trailing
+// dash for the same reason.
+func ConsulServiceIdentityName(task *Task, service *Service) string {
+	if task == nil {
+		return ConsulServiceIdentityPrefix + service.Name + "-" + service.PortLabel
+	}
+	return ConsulServiceIdentityPrefix + task.Name + "-" + service.Name + "-" + service.PortLabel
+}
+
 // validIdentityName is the pattern every identity name must match.
 var validIdentityName = regexp.MustCompile(`^[a-zA-Z0-9-_]{1,128}$`)
 
 // WorkloadIdentity is the jobspec block which determines if and how a workload
-// identity is exposed to tasks similar to the Vault block.
+// identity is signed for a task or a Consul service, and exposed to the task.
 type WorkloadIdentity struct {
 	// Env injects the Workload Identity into the Task's environment if
 	// set.
@@ -47,6 +68,11 @@ type WorkloadIdentity struct {
 	ChangeSignal string
 	Filepath     string
 	TTL          time.Duration
+
+	// ServiceName is the service a Consul service identity belongs to. The
+	// servers set it when the job is admitted; it is empty on a task's
+	// identities.
+	ServiceName string
 }
 
 func (wi *WorkloadIdentity) Copy() *WorkloadIdentity {
@@ -70,7 +96,8 @@ func (wi *WorkloadIdentity) Equal(other *WorkloadIdentity) bool {
 		wi.Env == other.Env &&
 		wi.File == other.File &&
 		wi.Filepath == other.Filepath &&
-		wi.TTL == other.TTL
+		wi.TTL == other.TTL &&
+		wi.ServiceName == other.ServiceName
 }
 
 // Validate returns every problem with one identity's own fields. An unnamed
@@ -173,6 +200,105 @@ func (t *Task) GetIdentity(name string) *WorkloadIdentity {
 	for _, wi := range t.Identities {
 		if wi != nil && wi.Name == name {
 			return wi
+		}
+	}
+	return nil
+}
+
+// WorkloadIdentityOwnerTask is the kind of owner a task is. Named identities
+// are signed, stored, renewed and delivered by owner, so each kind of owner
+// shares that plumbing instead of having its own.
+const WorkloadIdentityOwnerTask = "task"
+
+// WorkloadIdentityOwnerService is the kind of owner a Consul service is. Its
+// token logs the service in to Consul to register it.
+const WorkloadIdentityOwnerService = "service"
+
+// WorkloadIdentityOwner names what in a task group a named identity belongs
+// to: its kind and its name within the group.
+type WorkloadIdentityOwner struct {
+	Kind string
+	Name string
+}
+
+// TaskIdentityOwner returns the owner for the task with the given name. It is
+// how every caller names a task as the owner of its identities.
+func TaskIdentityOwner(name string) WorkloadIdentityOwner {
+	return WorkloadIdentityOwner{Kind: WorkloadIdentityOwnerTask, Name: name}
+}
+
+// ServiceIdentityOwner returns the owner for a service, with a nil task for a
+// group service. Its name joins the task, the service name and the port label
+// with "/", which validation keeps unique in a group. The identity name is not
+// unique: group service "t-web" and task t's service "web" share one.
+func ServiceIdentityOwner(task *Task, service *Service) WorkloadIdentityOwner {
+	var taskName string
+	if task != nil {
+		taskName = task.Name
+	}
+	return WorkloadIdentityOwner{
+		Kind: WorkloadIdentityOwnerService,
+		Name: strings.Join([]string{taskName, service.Name, service.PortLabel}, "/"),
+	}
+}
+
+// String names the owner the way error messages refer to it, such as
+// `task "web"`.
+func (o WorkloadIdentityOwner) String() string {
+	return fmt.Sprintf("%s %q", o.Kind, o.Name)
+}
+
+// OwnedWorkloadIdentity is a named identity together with the owner it
+// belongs to, as the group's enumeration of identities returns it.
+type OwnedWorkloadIdentity struct {
+	Owner    WorkloadIdentityOwner
+	Identity *WorkloadIdentity
+}
+
+// signsServiceIdentity reports whether the servers sign the service's
+// identity: only a Consul service's, and only when its name is known at
+// submission. A name interpolated on the client would put the wrong service in
+// the token, so such a service registers with the client agent's token, as it
+// does in the reference.
+func signsServiceIdentity(service *Service) bool {
+	if service.Identity == nil || args.ContainsEnv(service.Name) {
+		return false
+	}
+	return service.IsConsul()
+}
+
+// NamedIdentities returns every named identity in the group with its owner, in
+// order: the tasks', then each Consul service's the servers sign. It is the only
+// place that knows which kinds of owner exist. Signing, renewal and key
+// retention all iterate it.
+func (tg *TaskGroup) NamedIdentities() []OwnedWorkloadIdentity {
+	if tg == nil {
+		return nil
+	}
+	var owned []OwnedWorkloadIdentity
+	for _, task := range tg.Tasks {
+		if task == nil {
+			continue
+		}
+		for _, wi := range task.Identities {
+			if wi != nil {
+				owned = append(owned, OwnedWorkloadIdentity{Owner: TaskIdentityOwner(task.Name), Identity: wi})
+			}
+		}
+	}
+	for task, service := range tg.AllServices() {
+		if signsServiceIdentity(service) {
+			owned = append(owned, OwnedWorkloadIdentity{Owner: ServiceIdentityOwner(task, service), Identity: service.Identity})
+		}
+	}
+	return owned
+}
+
+// NamedIdentity returns the named identity ref names in the group, or nil.
+func (tg *TaskGroup) NamedIdentity(ref WorkloadIdentityRef) *WorkloadIdentity {
+	for _, owned := range tg.NamedIdentities() {
+		if owned.Owner == ref.Owner && owned.Identity.Name == ref.IdentityName {
+			return owned.Identity
 		}
 	}
 	return nil

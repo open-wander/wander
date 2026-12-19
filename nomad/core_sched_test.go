@@ -2790,7 +2790,7 @@ func TestCoreScheduler_RootKeyGC_RotateAndRenew(t *testing.T) {
 		NodeID:     node.ID,
 		SecretID:   node.SecretID,
 		AllocID:    alloc.ID,
-		Identities: []*structs.WorkloadIdentityRef{{TaskName: task.Name, IdentityName: "vault_default"}},
+		Identities: []*structs.WorkloadIdentityRef{{Owner: structs.TaskIdentityOwner(task.Name), IdentityName: "vault_default"}},
 		Region:     "global",
 	}
 	var renewResp structs.RenewWorkloadIdentitiesResponse

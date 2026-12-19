@@ -47,6 +47,14 @@ type WorkloadServices struct {
 
 	// DriverNetwork is the network specified by the driver and may be nil.
 	DriverNetwork *drivers.DriverNetwork
+
+	// Token returns the Consul token a service and its checks register with,
+	// or "" for the client agent's token. It may be nil.
+	Token func(*structs.Service) string
+
+	// Events sends an event to the tasks a refused registration concerns. It
+	// may be nil.
+	Events func(*structs.TaskEvent)
 }
 
 // RegistrationProvider identifies the service registration provider for the

@@ -128,11 +128,11 @@ func TestAuthenticate_mTLS(t *testing.T) {
 	alloc2.JobID = job.ID
 	alloc2.ClientStatus = structs.AllocClientStatusRunning
 
-	claims1 := alloc1.ToTaskIdentityClaims(nil, "web")
+	claims1 := alloc1.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, "")
 	claims1Token, _, err := leader.encrypter.SignClaims(claims1)
 	must.NoError(t, err, must.Sprint("could not sign claims"))
 
-	claims2 := alloc2.ToTaskIdentityClaims(nil, "web")
+	claims2 := alloc2.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, "")
 	claims2Token, _, err := leader.encrypter.SignClaims(claims2)
 	must.NoError(t, err, must.Sprint("could not sign claims"))
 
@@ -315,10 +315,10 @@ func TestAuthenticate_mTLS(t *testing.T) {
 	}
 }
 
-// TestServer_VerifyClaim_DefaultIdentityOnly verifies three validly signed
-// tokens for a running alloc's task: the default token the alloc holds, the
-// task's named identity token, and a second default token the alloc does not
-// hold. Only the first may verify.
+// TestServer_VerifyClaim_DefaultIdentityOnly verifies four validly signed
+// tokens for a running alloc: the default token the alloc holds, the task's
+// named identity token, a service's identity token, and a second default token
+// the alloc does not hold. Only the first may verify.
 func TestServer_VerifyClaim_DefaultIdentityOnly(t *testing.T) {
 	ci.Parallel(t)
 
@@ -332,16 +332,24 @@ func TestServer_VerifyClaim_DefaultIdentityOnly(t *testing.T) {
 	task.Identities = []*structs.WorkloadIdentity{
 		{Name: "vault_default", Audience: []string{"vault.io"}, TTL: time.Hour},
 	}
+	service := &structs.Service{Name: "api", PortLabel: "http", Provider: structs.ServiceProviderConsul,
+		Identity: &structs.WorkloadIdentity{Name: "consul-service_api-http", ServiceName: "api", Audience: []string{"consul.io"}, TTL: time.Hour}}
+	alloc.Job.TaskGroups[0].Services = []*structs.Service{service}
 	must.NoError(t, signAllocIdentities(srv.encrypter, alloc.Job, []*structs.Allocation{alloc}, ""))
 	must.NoError(t, srv.fsm.State().UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
 
 	_, err := srv.VerifyClaim(alloc.SignedIdentities[task.Name])
 	must.NoError(t, err)
 
-	_, err = srv.VerifyClaim(alloc.SignedNamedIdentities[task.Name]["vault_default"])
+	owner := structs.TaskIdentityOwner(task.Name)
+	_, err = srv.VerifyClaim(alloc.NamedIdentityToken(structs.WorkloadIdentityRef{Owner: owner, IdentityName: "vault_default"}))
 	must.ErrorContains(t, err, "not the allocation's default identity")
 
-	unheld, _, err := srv.encrypter.SignClaims(alloc.ToWorkloadIdentityClaims(alloc.Job, task.Name, task.Identity, ""))
+	_, err = srv.VerifyClaim(alloc.NamedIdentityToken(structs.WorkloadIdentityRef{
+		Owner: structs.ServiceIdentityOwner(nil, service), IdentityName: service.Identity.Name}))
+	must.ErrorContains(t, err, "not the allocation's default identity")
+
+	unheld, _, err := srv.encrypter.SignClaims(alloc.ToWorkloadIdentityClaims(alloc.Job, owner, task.Identity, ""))
 	must.NoError(t, err)
 	_, err = srv.VerifyClaim(unheld)
 	must.ErrorContains(t, err, "not the allocation's default identity")

@@ -262,6 +262,58 @@ Warnings print with an `Identity[<name>]` prefix.
 **OpenBao.** It reports `version: "2.7.3"` with no prefix, so the client's
 Vault fingerprint and the implied version constraint work as they are.
 
+### Consul identities
+
+- Baseline: the official Nomad 2.1.1 binary (revision
+  `d0f21042997689c7690421ede8849be694e2ce46`, sha256
+  `611293c617653b49e2fcd1b40f18e1946d713b806be6429628b8941cdad44665`) as one
+  server and one client, beside
+  `hashicorp/consul:2.1.1@sha256:a88c5e1c766c8060c70310127b045ab9073b97e7bbeb81da63906c8e23738e04`
+  with ACLs on and deny by default.
+- Setup: the JWT auth method `nomad-workloads` on the server's JWKS, a service
+  binding rule and a task role binding rule, servers with `task_identity` and
+  `service_identity` (`aud = ["consul.io"]`, `ttl = "1h"`), on an internal
+  Docker network with no published ports and synthetic `raw_exec` jobs.
+- Captured: 2026-12-15.
+
+**Which groups have a `consul` block.**
+
+- The CLI sends `"Consul": null` for a group without a block, and
+  `{"Namespace": "", "Cluster": "", "Partition": ""}` for `consul {}`.
+- The server stores `null` for a group without a block, and its tasks get no
+  `consul_default`. Any group object, including `{"Namespace": ""}` sent as
+  JSON, is stored with `Cluster: "default"`, and every task gets
+  `consul_default`.
+- A job-level `ConsulNamespace` without a group block is accepted, stored as
+  `""`, and adds neither a block nor an identity.
+
+**Service identity names.**
+
+- A Consul service's `identity { name = "custom" }` is stored as
+  `consul-service_<service>-<port label>`, with its own `aud` and `ttl` kept,
+  and `ServiceName` set to the service name.
+- Its login sends `requested_by: nomad_service_<service>`, and its `sub` ends
+  in `:<service>:consul-service_<service>-<port label>`.
+- The name is built from the service name as written. A group service
+  `${NOMAD_META_svc}-grp` on port `http` is stored as
+  `consul-service_${NOMAD_META_svc}-grp-http`, and task `t`'s service
+  `${NOMAD_TASK_NAME}-web` without a port as
+  `consul-service_t-${NOMAD_TASK_NAME}-web-`. `ServiceName` and the token's
+  `sub` keep the raw text too. An 80-character task with a 61-character
+  service gives a 158-character name. All three jobs are accepted.
+- All three log in. The `nomad_service` claim and `requested_by` carry the
+  interpolated name (`metaname-grp`, `t-web`), so the binding rule gives the
+  token a service identity for the name the service registers under.
+- The long name registers with its login token. Both interpolated services
+  register with the client agent's token instead.
+
+**Job updates.**
+
+- Adding a Consul service and changing a service identity's `ttl` are both
+  in-place updates. The plan shows the added service's identity.
+- The allocation logs in no new service. The added service registers with the
+  client agent's token, and the changed `ttl` is stored with no new login.
+
 ## Implementation boundary
 
 Wander deliberately differs from the reference here:
@@ -281,15 +333,22 @@ Wander deliberately differs from the reference here:
   `default`), a `filepath` that leaves the task directory, and a named
   identity without an `aud` are validation errors. The reference accepts the
   first three and only warns about the last.
-- Two validation messages are Wander's own: `identity "<name>" is declared
-  more than once`, and an unknown `change_mode` that lists the allowed values,
-  `invalid change_mode "<mode>": must be one of noop, restart, signal`.
+- Three validation messages are Wander's own: `identity "<name>" is declared
+  more than once`; an unknown `change_mode` that lists the allowed values,
+  `invalid change_mode "<mode>": must be one of noop, restart, signal`; and
+  `Service <name> has an identity with an empty name`, for an unnamed identity
+  on a service Consul does not provide.
 - `extra_claims` is not parsed yet, so a job using it fails with HCL's
   unsupported-argument error. It names claims defined on the namespace, which
   Wander does not support, and Vault does not need it. Namespace claims and
   the field come together in a follow-up.
-- `ServiceName` is not implemented. Service identities belong to the Consul
-  integration, which is out of scope.
+- A Consul service whose name is interpolated at runtime, such as
+  `${NOMAD_META_svc}-grp`, keeps its identity in the job, but the servers do
+  not sign it and its allocation does not log in with it. Tokens are signed
+  when the plan is applied, before the client knows the name, so a token would
+  name the uninterpolated text. The reference logs such a service in and still
+  registers it with the client agent's token; Wander uses that token without
+  the login.
 - The JWKS sends `Cache-Control: max-age=3600`. The reference sent about 16
   days, from a source that was not determined. One hour keeps a verifier's
   cached key set from outliving a deleted key by long.

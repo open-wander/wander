@@ -102,25 +102,6 @@ func (tr *TaskRunner) setNomadToken(token string) {
 	}
 }
 
-// getIdentityToken returns the current token of the task's named identity, or
-// an empty string when it has none. The identity hook keeps it current.
-func (tr *TaskRunner) getIdentityToken(name string) string {
-	tr.identityTokensLock.Lock()
-	defer tr.identityTokensLock.Unlock()
-	return tr.identityTokens[name]
-}
-
-// setIdentityToken records the current token of the task's named identity, for
-// hooks such as Vault's that log in with it.
-func (tr *TaskRunner) setIdentityToken(name, token string) {
-	tr.identityTokensLock.Lock()
-	defer tr.identityTokensLock.Unlock()
-	if tr.identityTokens == nil {
-		tr.identityTokens = make(map[string]string)
-	}
-	tr.identityTokens[name] = token
-}
-
 // getDriverHandle returns a driver handle.
 func (tr *TaskRunner) getDriverHandle() *DriverHandle {
 	tr.handleLock.Lock()

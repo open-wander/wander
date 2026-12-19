@@ -4,6 +4,8 @@
 package structs
 
 import (
+	"slices"
+
 	"github.com/hashicorp/go-set"
 )
 
@@ -110,10 +112,5 @@ func (j *Job) RequiredConsulServiceDiscovery() map[string]bool {
 // requiresConsulServiceDiscovery identifies whether any of the services passed
 // to the function are utilising Consul service discovery.
 func requiresConsulServiceDiscovery(services []*Service) bool {
-	for _, tgService := range services {
-		if tgService.Provider == ServiceProviderConsul || tgService.Provider == "" {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(services, (*Service).IsConsul)
 }

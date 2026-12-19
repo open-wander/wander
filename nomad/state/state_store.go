@@ -4046,22 +4046,17 @@ func (s *StateStore) upsertAllocsImpl(index uint64, allocs []*structs.Allocation
 	return nil
 }
 
-// keepSignedIdentities keeps exist's identity tokens on alloc where they expire
-// later, adds the tokens only alloc holds, and lists the keys of every token
-// along with the keys exist records for tokens the client keeps.
+// keepSignedIdentities keeps every identity token exist holds on alloc, in
+// place of any alloc holds for the same identity, adds the tokens only alloc
+// holds, and lists the keys of every token along with the keys exist records
+// for tokens the client keeps.
 func keepSignedIdentities(alloc, exist *structs.Allocation) {
-	if len(exist.SignedIdentities) == 0 && len(exist.SignedNamedIdentities) == 0 {
+	if len(exist.SignedIdentities) == 0 && len(exist.SignedNamedIdentities) == 0 && len(exist.SignedServiceIdentities) == 0 {
 		return
 	}
 	alloc.SignedIdentities = keepTokens(exist.SignedIdentities, alloc.SignedIdentities)
-	if len(exist.SignedNamedIdentities) > 0 {
-		named := make(map[string]map[string]string, len(exist.SignedNamedIdentities))
-		maps.Copy(named, alloc.SignedNamedIdentities)
-		for task, tokens := range exist.SignedNamedIdentities {
-			named[task] = keepTokens(tokens, named[task])
-		}
-		alloc.SignedNamedIdentities = named
-	}
+	alloc.SignedNamedIdentities = keepOwnerTokens(exist.SignedNamedIdentities, alloc.SignedNamedIdentities)
+	alloc.SignedServiceIdentities = keepOwnerTokens(exist.SignedServiceIdentities, alloc.SignedServiceIdentities)
 	keyIDs := alloc.IdentityKeyIDs()
 	alloc.SigningKeyIDs = exist.SigningKeyIDs
 	alloc.AddSigningKeyIDs(keyIDs...)
@@ -4073,6 +4068,20 @@ func keepTokens(kept, other map[string]string) map[string]string {
 	merged := make(map[string]string, len(kept)+len(other))
 	maps.Copy(merged, other)
 	maps.Copy(merged, kept)
+	return merged
+}
+
+// keepOwnerTokens does what keepTokens does for each owner of an owner to
+// identity to token map. It returns other unchanged when kept is empty.
+func keepOwnerTokens(kept, other map[string]map[string]string) map[string]map[string]string {
+	if len(kept) == 0 {
+		return other
+	}
+	merged := make(map[string]map[string]string, len(kept)+len(other))
+	maps.Copy(merged, other)
+	for owner, tokens := range kept {
+		merged[owner] = keepTokens(tokens, merged[owner])
+	}
 	return merged
 }
 

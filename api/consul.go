@@ -14,8 +14,8 @@ type Consul struct {
 	Namespace string `mapstructure:"namespace" hcl:"namespace,optional"`
 }
 
-// Canonicalize Consul into a canonical form. The Canonicalize structs containing
-// a Consul should ensure it is not nil.
+// Canonicalize Consul into a canonical form. A nil block means the job set
+// none, so callers canonicalize it only when it is set.
 func (c *Consul) Canonicalize() {
 	// Nothing to do here.
 	//

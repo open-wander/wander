@@ -56,6 +56,7 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 		"tagged_addresses",
 		"on_update",
 		"provider",
+		"identity",
 	}
 	if err := checkHCLKeys(o.Val, valid); err != nil {
 		return nil, err
@@ -73,6 +74,7 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 	delete(m, "meta")
 	delete(m, "canary_meta")
 	delete(m, "tagged_addresses")
+	delete(m, "identity")
 
 	if err := mapstructure.WeakDecode(m, &service); err != nil {
 		return nil, err
@@ -115,6 +117,18 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 			return nil, multierror.Prefix(err, fmt.Sprintf("'%s',", service.Name))
 		}
 		service.Connect = c
+	}
+
+	// Filter identity
+	if io := listVal.Filter("identity"); len(io.Items) > 0 {
+		if len(io.Items) > 1 {
+			return nil, fmt.Errorf("identity '%s': cannot have more than 1 identity block", service.Name)
+		}
+		id, err := parseIdentity(io.Items[0])
+		if err != nil {
+			return nil, multierror.Prefix(err, fmt.Sprintf("'%s',", service.Name))
+		}
+		service.Identity = id
 	}
 
 	// Parse out meta fields. These are in HCL as a list so we need

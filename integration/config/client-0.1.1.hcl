@@ -49,8 +49,10 @@ plugin "raw_exec" {
   }
 }
 
+# --- consul-init creates this token with the narrow wander-client policy ---
 consul {
   address = "127.0.0.1:8500"
+  token   = "00000000-0000-4000-8000-000000000002"
 }
 
 vault {

@@ -336,9 +336,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     new(true),
 						},
-						Consul: &Consul{
-							Namespace: "",
-						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
 							MaxParallel:      new(1),
@@ -421,9 +418,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 							Delay:         pointerOf(5 * time.Second),
 							MaxDelay:      pointerOf(time.Duration(0)),
 							Unlimited:     new(false),
-						},
-						Consul: &Consul{
-							Namespace: "",
 						},
 						Tasks: []*Task{
 							{
@@ -512,9 +506,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     new(true),
-						},
-						Consul: &Consul{
-							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
@@ -686,9 +677,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 							Sticky:  new(false),
 							Migrate: new(false),
 							SizeMB:  new(300),
-						},
-						Consul: &Consul{
-							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),
@@ -997,9 +985,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     new(true),
 						},
-						Consul: &Consul{
-							Namespace: "",
-						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(1 * time.Second),
 							MaxParallel:      new(1),
@@ -1127,9 +1112,6 @@ func TestJobs_Canonicalize(t *testing.T) {
 							Delay:         pointerOf(30 * time.Second),
 							MaxDelay:      pointerOf(1 * time.Hour),
 							Unlimited:     new(true),
-						},
-						Consul: &Consul{
-							Namespace: "",
 						},
 						Update: &UpdateStrategy{
 							Stagger:          pointerOf(30 * time.Second),

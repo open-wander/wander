@@ -4397,7 +4397,8 @@ func TestFSM_AllocSigningKeys(t *testing.T) {
 
 	fsm := testFSM(t)
 	alloc := mock.Alloc()
-	alloc.SignedNamedIdentities = map[string]map[string]string{"web": {"vault_default": "placement-token"}}
+	ref := structs.WorkloadIdentityRef{Owner: structs.TaskIdentityOwner("web"), IdentityName: "vault_default"}
+	alloc.SetNamedIdentityToken(ref, "placement-token")
 	alloc.SigningKeyIDs = []string{"key-a"}
 	must.NoError(t, fsm.State().UpsertAllocs(structs.MsgTypeTestSetup, 10, []*structs.Allocation{alloc}))
 
@@ -4411,5 +4412,5 @@ func TestFSM_AllocSigningKeys(t *testing.T) {
 	stored, err := fsm.State().AllocByID(nil, alloc.ID)
 	must.NoError(t, err)
 	must.Eq(t, []string{"key-a", "key-b"}, stored.SigningKeyIDs)
-	must.Eq(t, "placement-token", stored.SignedNamedIdentities["web"]["vault_default"])
+	must.Eq(t, "placement-token", stored.NamedIdentityToken(ref))
 }

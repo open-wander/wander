@@ -78,6 +78,20 @@ func (s *State) ClientTerminalStatus() bool {
 	}
 }
 
+// ConsulTokens are the Consul tokens an allocation's tasks and services logged
+// in for. They are saved so that a restarted client uses them again instead of
+// logging in, and still logs them out when the allocation stops.
+type ConsulTokens struct {
+	Tokens []*ConsulToken
+}
+
+// ConsulToken is one owner's Consul token. Accessor names it in logs.
+type ConsulToken struct {
+	Owner    structs.WorkloadIdentityOwner
+	Accessor string
+	Secret   string
+}
+
 type AllocVolumes struct {
 	CSIVolumes map[string]*CSIVolumeStub // volume request name -> CSIVolumeStub
 }

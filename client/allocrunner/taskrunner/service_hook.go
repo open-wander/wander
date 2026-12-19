@@ -13,6 +13,7 @@ import (
 	tinterfaces "github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
 	"github.com/open-wander/wander/client/serviceregistration"
 	"github.com/open-wander/wander/client/serviceregistration/wrapper"
+	cstructs "github.com/open-wander/wander/client/structs"
 	"github.com/open-wander/wander/client/taskenv"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/plugins/drivers"
@@ -43,6 +44,12 @@ type serviceHookConfig struct {
 	// Restarter is a subset of the TaskLifecycle interface
 	restarter serviceregistration.WorkloadRestarter
 
+	// resources holds the services' Consul logins.
+	resources *cstructs.AllocHookResources
+
+	// events sends an event to the task.
+	events func(*structs.TaskEvent)
+
 	logger log.Logger
 }
 
@@ -54,6 +61,12 @@ type serviceHook struct {
 	namespace string
 	restarter serviceregistration.WorkloadRestarter
 	logger    log.Logger
+
+	// task owns the services' Consul logins in resources; updates keep its
+	// name.
+	task      *structs.Task
+	resources *cstructs.AllocHookResources
+	events    func(*structs.TaskEvent)
 
 	// The following fields may be updated
 	driverExec tinterfaces.ScriptExecutor
@@ -96,6 +109,9 @@ func newServiceHook(c serviceHookConfig) *serviceHook {
 		serviceRegWrapper: c.serviceRegWrapper,
 		services:          c.task.Services,
 		restarter:         c.restarter,
+		task:              c.task,
+		resources:         c.resources,
+		events:            c.events,
 		ports:             c.alloc.AllocatedResources.Shared.Ports,
 	}
 
@@ -243,5 +259,7 @@ func (h *serviceHook) getWorkloadServices() *serviceregistration.WorkloadService
 		Networks:          h.networks,
 		Canary:            h.canary,
 		Ports:             h.ports,
+		Token:             h.resources.ServiceTokens(h.task, h.services),
+		Events:            h.events,
 	}
 }
