@@ -39,7 +39,7 @@ func TestJobOverviewRendersLiveSummaryRecentAllocationsAndMetadata(t *testing.T)
 	}
 	html := renderJobDetail(t, job)
 	for _, expected := range []string{
-		"Allocation Summary", "4", "Recent Allocations", "/ui/allocations/allocation-123456",
+		"Recent Allocations", "/ui/allocations/allocation-123456",
 		"node-a", "Placement Failures", "2 nodes exhausted", "Child Jobs", "Scheduling", "workers",
 		"All At Once", "Periodic Enabled", "Periodic Schedule", "0 * * * *", "Required Dispatch Metadata", "environment",
 		"west", "Volumes", "cache-data", "read-only, per allocation", "Task Lifecycle", "prestart",
@@ -290,6 +290,100 @@ func TestJobOverviewJobLaunchesAndParentLink(t *testing.T) {
 			for _, unwanted := range tt.absent {
 				if strings.Contains(html, unwanted) {
 					t.Errorf("rendered overview contains %q", unwanted)
+				}
+			}
+		})
+	}
+}
+
+func TestJobOverviewShowsChildJobsInPlaceOfAllocationsForParents(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		job            JobDetail
+		wantAllocation bool
+		wantChildJobs  bool
+	}{
+		{
+			name: "service job",
+			job: JobDetail{ID: "web", Name: "web", Type: "service", Allocations: AllocationSummary{
+				Available: true, Running: 2,
+			}},
+			wantAllocation: true,
+		},
+		{
+			name: "periodic parent",
+			job: JobDetail{ID: "nightly", Name: "nightly", Type: "batch", Periodic: true, Allocations: AllocationSummary{Available: true},
+				ChildJobs: ChildJobSummary{Applicable: true, Available: true, Dead: 1}},
+			wantChildJobs: true,
+		},
+		{
+			name: "parameterized parent",
+			job: JobDetail{ID: "dispatcher", Name: "dispatcher", Type: "batch", Parameterized: &ParameterizedJob{Payload: "optional"},
+				Allocations: AllocationSummary{Available: true},
+				ChildJobs:   ChildJobSummary{Applicable: true, Available: true, Running: 1}},
+			wantChildJobs: true,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			html := renderJobDetail(t, test.job)
+			if got := strings.Contains(html, "data-overview-allocation-summary"); got != test.wantAllocation {
+				t.Errorf("allocation summary shown = %t, want %t", got, test.wantAllocation)
+			}
+			if got := strings.Contains(html, "data-overview-child-jobs"); got != test.wantChildJobs {
+				t.Errorf("child jobs shown = %t, want %t", got, test.wantChildJobs)
+			}
+		})
+	}
+}
+
+func TestJobRowCountsChildJobsForParents(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		job       JobSummary
+		want      []string
+		forbidden []string
+	}{
+		{
+			name:      "service job",
+			job:       JobSummary{ID: "web", Name: "web", Allocations: AllocationSummary{Available: true, Running: 2, Starting: 1}},
+			want:      []string{"2 running / 3 total", "1 pending · 0 complete · 0 unhealthy"},
+			forbidden: []string{"child"},
+		},
+		{
+			name: "periodic parent with one finished run",
+			job: JobSummary{ID: "nightly", Name: "nightly", Allocations: AllocationSummary{Available: true},
+				ChildJobs: ChildJobSummary{Applicable: true, Available: true, Dead: 1}},
+			want:      []string{"0 running / 1 child", "0 pending · 1 dead"},
+			forbidden: []string{"total", "unhealthy"},
+		},
+		{
+			name: "parameterized parent with dispatched runs",
+			job: JobSummary{ID: "dispatcher", Name: "dispatcher", Allocations: AllocationSummary{Available: true},
+				ChildJobs: ChildJobSummary{Applicable: true, Available: true, Pending: 1, Running: 2, Dead: 3}},
+			want:      []string{"2 running / 6 children", "1 pending · 3 dead"},
+			forbidden: []string{"total", "unhealthy"},
+		},
+		{
+			name:      "parent whose summary could not be read",
+			job:       JobSummary{ID: "nightly", Name: "nightly", ChildJobs: ChildJobSummary{Applicable: true}},
+			want:      []string{"Unavailable"},
+			forbidden: []string{"children", "0 running"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var output bytes.Buffer
+			if err := jobRow(test.job).Render(context.Background(), &output); err != nil {
+				t.Fatalf("render job row: %v", err)
+			}
+			html := output.String()
+			for _, expected := range test.want {
+				if !strings.Contains(html, expected) {
+					t.Errorf("job row does not contain %q: %s", expected, html)
+				}
+			}
+			for _, unexpected := range test.forbidden {
+				if strings.Contains(html, unexpected) {
+					t.Errorf("job row unexpectedly contains %q: %s", unexpected, html)
 				}
 			}
 		})

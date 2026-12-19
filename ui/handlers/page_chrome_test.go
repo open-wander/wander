@@ -1,0 +1,194 @@
+package handlers
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/hashicorp/go-hclog"
+
+	"github.com/open-wander/wander/ui/templates/components"
+)
+
+// renderPageChrome serves one request through the HTMX middleware and Render,
+// as a page handler does after building its layout props with build.
+func renderPageChrome(headers map[string]string, build func(handler *Handler, r *http.Request)) string {
+	handler := NewHandler(hclog.NewNullLogger())
+	server := HTMXMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if build != nil {
+			build(handler, r)
+		}
+		_ = Render(w, r, mockFullPage("page body"), mockPartial("page body"))
+	}))
+	request := httptest.NewRequest(http.MethodGet, "/ui/topology", nil)
+	for name, value := range headers {
+		request.Header.Set(name, value)
+	}
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	return response.Body.String()
+}
+
+func buildTopologyProps(handler *Handler, r *http.Request) {
+	handler.BaseLayoutProps(r, "Topology - Wander", "", "/ui/topology", []components.Breadcrumb{
+		{Label: "Home", URL: "/ui/"},
+		{Label: "Cluster", URL: ""},
+		{Label: "Topology", URL: ""},
+	})
+}
+
+var mainContentNavigation = map[string]string{HXRequest: "true", HXTarget: mainContentTarget}
+
+func TestRenderRefreshesPageChromeOnlyForMainContentNavigation(t *testing.T) {
+	for _, test := range []struct {
+		name         string
+		headers      map[string]string
+		buildProps   bool
+		wantChrome   bool
+		wantFullPage bool
+	}{
+		{
+			name:       "navigation into main content",
+			headers:    mainContentNavigation,
+			buildProps: true,
+			wantChrome: true,
+		},
+		{
+			name:       "tab swap inside the page",
+			headers:    map[string]string{HXRequest: "true", HXTarget: "allocation-detail-panel"},
+			buildProps: true,
+		},
+		{
+			name:       "table refresh inside the page",
+			headers:    map[string]string{HXRequest: "true", HXTarget: "allocations-table-container"},
+			buildProps: true,
+		},
+		{
+			name:       "request without a target",
+			headers:    map[string]string{HXRequest: "true"},
+			buildProps: true,
+		},
+		{
+			name:       "history restore",
+			headers:    map[string]string{HXRequest: "true", HXTarget: mainContentTarget, HXHistoryRestoreRequest: "true"},
+			buildProps: true,
+		},
+		{
+			name:    "handler without layout props",
+			headers: mainContentNavigation,
+		},
+		{
+			name:         "full page load",
+			headers:      map[string]string{},
+			buildProps:   true,
+			wantFullPage: true,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			build := buildTopologyProps
+			if !test.buildProps {
+				build = nil
+			}
+			body := renderPageChrome(test.headers, build)
+
+			wantPrefix := "<div>page body</div>"
+			if test.wantFullPage {
+				wantPrefix = "<html><body>page body</body></html>"
+			}
+			if !strings.HasPrefix(body, wantPrefix) {
+				t.Fatalf("body does not start with the page content %q: %s", wantPrefix, body)
+			}
+			chrome := strings.TrimPrefix(body, wantPrefix)
+			if !test.wantChrome {
+				if chrome != "" {
+					t.Fatalf("unexpected page chrome after the content: %s", chrome)
+				}
+				return
+			}
+			for _, expected := range []string{
+				"<title>Topology - Wander</title>",
+				`id="page-breadcrumbs"`,
+				`hx-swap-oob="outerHTML"`,
+				`aria-label="Breadcrumb"`,
+				`id="sidebar-section-main" hx-swap-oob="innerHTML"`,
+				`id="sidebar-section-cluster" hx-swap-oob="innerHTML"`,
+				`id="sidebar-section-system" hx-swap-oob="innerHTML"`,
+			} {
+				if !strings.Contains(chrome, expected) {
+					t.Errorf("page chrome missing %s: %s", expected, chrome)
+				}
+			}
+			if !strings.HasPrefix(chrome, "<title>") {
+				t.Errorf("htmx only takes a top-level <title> as the document title: %s", chrome)
+			}
+			crumbs := chrome[strings.Index(chrome, `id="page-breadcrumbs"`):strings.Index(chrome, `id="sidebar-section-main"`)]
+			for _, label := range []string{"Home", "Cluster", "Topology"} {
+				if !strings.Contains(crumbs, label) {
+					t.Errorf("breadcrumbs missing %q: %s", label, crumbs)
+				}
+			}
+			active := strings.Count(chrome, `aria-current="page"`)
+			if active != 1 || !strings.Contains(chrome, `href="/ui/topology"`) {
+				t.Errorf("sidebar update marks %d items current, want only Topology: %s", active, chrome)
+			}
+			topology := strings.Index(chrome, `href="/ui/topology"`)
+			current := strings.Index(chrome, `aria-current="page"`)
+			if current < topology {
+				t.Errorf("the current sidebar item is not Topology: %s", chrome)
+			}
+		})
+	}
+}
+
+func TestRenderPageChromeFollowsTheLastLayoutProps(t *testing.T) {
+	body := renderPageChrome(mainContentNavigation, func(handler *Handler, r *http.Request) {
+		handler.BaseLayoutProps(r, "Jobs - Wander", "", "/ui/jobs", []components.Breadcrumb{{Label: "Jobs"}})
+		handler.BaseLayoutProps(r, "boathouse - Wander", "", "/ui/jobs", []components.Breadcrumb{
+			{Label: "Jobs", URL: "/ui/jobs"},
+			{Label: "boathouse"},
+		})
+	})
+	if !strings.Contains(body, "<title>boathouse - Wander</title>") || !strings.Contains(body, "boathouse") {
+		t.Fatalf("page chrome does not use the layout props built last: %s", body)
+	}
+}
+
+func TestRenderPageChromeEscapesBreadcrumbsAndTitle(t *testing.T) {
+	body := renderPageChrome(mainContentNavigation, func(handler *Handler, r *http.Request) {
+		handler.BaseLayoutProps(r, `<script>x</script>`, "", "/ui/jobs", []components.Breadcrumb{{Label: `<img src=x onerror=y>`}})
+	})
+	if strings.Contains(body, "<script>x") || strings.Contains(body, "<img src=x") {
+		t.Fatalf("page chrome did not escape job-controlled text: %s", body)
+	}
+}
+
+func TestRouterTopologyNavigationRefreshesPageChrome(t *testing.T) {
+	backend := newTopologyBackend(t)
+	defer backend.Close()
+	router := NewRouter(newJobsTestHandler(t, backend.URL))
+
+	request := httptest.NewRequest(http.MethodGet, "/ui/topology?namespace=team-a&region=west", nil)
+	request.Header.Set(HXRequest, "true")
+	request.Header.Set(XNomadToken, "browser-token")
+	request.Header.Set(HXTarget, mainContentTarget)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("topology status = %d, body: %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	if strings.Contains(body, "<html") {
+		t.Fatalf("htmx navigation returned the full page")
+	}
+	for _, expected := range []string{
+		"<title>Topology - Wander</title>",
+		`id="page-breadcrumbs" class="flex min-w-0" hx-swap-oob="outerHTML"`,
+		`id="sidebar-section-main" hx-swap-oob="innerHTML"`,
+	} {
+		if !strings.Contains(body, expected) {
+			t.Errorf("topology navigation missing %s", expected)
+		}
+	}
+}

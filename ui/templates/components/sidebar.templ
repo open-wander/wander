@@ -108,38 +108,85 @@ templ Sidebar(props SidebarProps) {
 
 // sidebarNav renders the navigation items and sections
 templ sidebarNav(props SidebarProps) {
+	{{ sections := sidebarSections(props.ShowAccessControl) }}
 	<!-- Main Navigation Items -->
-	<div class="space-y-1">
-		@navItem(NavItem{Label: "Jobs", Path: "/ui/jobs", Icon: "briefcase"}, props.CurrentPath)
-		@navItem(NavItem{Label: "Allocations", Path: "/ui/allocations", Icon: "cube"}, props.CurrentPath)
-		@navItem(NavItem{Label: "Clients", Path: "/ui/clients", Icon: "server"}, props.CurrentPath)
-		@navItem(NavItem{Label: "Servers", Path: "/ui/servers", Icon: "database"}, props.CurrentPath)
-		@navItem(NavItem{Label: "Services", Path: "/ui/services", Icon: "network"}, props.CurrentPath)
-		@navItem(NavItem{Label: "Topology", Path: "/ui/topology", Icon: "chart"}, props.CurrentPath)
-	</div>
+	@navItems(sections[0], props.CurrentPath, "space-y-1")
 	<!-- Collapsible Sections -->
 	<div class="mt-6 space-y-1">
-		@navSection(
-			NavSection{
-				ID:    "cluster",
-				Label: "Cluster",
-				Items: clusterNavItems(props.ShowAccessControl),
-			},
-			props,
-		)
-		@navSection(
-			NavSection{
-				ID:    "system",
-				Label: "System",
-				Items: []NavItem{
-					{Label: "Evaluations", Path: "/ui/evaluations", Icon: "clipboard"},
-					{Label: "CSI", Path: "/ui/csi/volumes", Icon: "storage"},
-					{Label: "Host Volumes", Path: "/ui/host-volumes", Icon: "storage"},
-				},
-			},
-			props,
-		)
+		for _, section := range sections[1:] {
+			@navSection(section, props)
+		}
 	</div>
+}
+
+// SidebarNavUpdate re-renders every item list of the sidebar as out-of-band
+// swaps. An htmx page navigation replaces only #main-content, so without it
+// the previous page's item stays highlighted. Only the lists are swapped:
+// the sections around them keep the expanded state the user chose.
+templ SidebarNavUpdate(props SidebarProps) {
+	for _, section := range sidebarSections(props.ShowAccessControl) {
+		<div id={ sidebarSectionID(section) } hx-swap-oob="innerHTML">
+			for _, item := range section.Items {
+				@navItem(item, props.CurrentPath)
+			}
+		</div>
+	}
+}
+
+// navItems renders one section's item list in the container that
+// SidebarNavUpdate targets.
+templ navItems(section NavSection, currentPath, class string) {
+	<div id={ sidebarSectionID(section) } class={ class }>
+		for _, item := range section.Items {
+			@navItem(item, currentPath)
+		}
+	</div>
+}
+
+// sidebarSections lists the sidebar's item groups in display order. The first
+// is the always-visible main list; the rest are collapsible.
+func sidebarSections(showAccessControl bool) []NavSection {
+	return []NavSection{
+		{
+			ID: "main",
+			Items: []NavItem{
+				{Label: "Jobs", Path: "/ui/jobs", Icon: "briefcase"},
+				{Label: "Allocations", Path: "/ui/allocations", Icon: "cube"},
+				{Label: "Clients", Path: "/ui/clients", Icon: "server"},
+				{Label: "Servers", Path: "/ui/servers", Icon: "database"},
+				{Label: "Services", Path: "/ui/services", Icon: "network"},
+				{Label: "Topology", Path: "/ui/topology", Icon: "chart"},
+			},
+		},
+		{ID: "cluster", Label: "Cluster", Items: clusterNavItems(showAccessControl)},
+		{
+			ID:    "system",
+			Label: "System",
+			Items: []NavItem{
+				{Label: "Evaluations", Path: "/ui/evaluations", Icon: "clipboard"},
+				{Label: "CSI", Path: "/ui/csi/volumes", Icon: "storage"},
+				{Label: "Host Volumes", Path: "/ui/host-volumes", Icon: "storage"},
+			},
+		},
+	}
+}
+
+func sidebarSectionID(section NavSection) string {
+	return "sidebar-section-" + section.ID
+}
+
+// sectionExpanded opens a section on a full page load when it was asked for or
+// holds the current page, so the highlighted item is not hidden.
+func sectionExpanded(section NavSection, props SidebarProps) bool {
+	if contains(props.ExpandedSections, section.ID) {
+		return true
+	}
+	for _, item := range section.Items {
+		if isPathActive(props.CurrentPath, item.Path) {
+			return true
+		}
+	}
+	return false
 }
 
 func clusterNavItems(showAccessControl bool) []NavItem {
@@ -182,7 +229,7 @@ templ navItem(item NavItem, currentPath string) {
 
 // navSection renders a collapsible navigation section
 templ navSection(section NavSection, props SidebarProps) {
-	<div x-data={ "{ expanded: " + boolToString(contains(props.ExpandedSections, section.ID)) + " }" }>
+	<div x-data={ "{ expanded: " + boolToString(sectionExpanded(section, props)) + " }" }>
 		<!-- Section Header -->
 		<button
 			@click="expanded = !expanded"
@@ -213,11 +260,9 @@ templ navSection(section NavSection, props SidebarProps) {
 			x-transition:leave="transition ease-in duration-75"
 			x-transition:leave-start="opacity-100 translate-y-0"
 			x-transition:leave-end="opacity-0 -translate-y-1"
-			class="mt-1 space-y-1 ml-6"
+			class="mt-1 ml-6"
 		>
-			for _, item := range section.Items {
-				@navItem(item, props.CurrentPath)
-			}
+			@navItems(section, props.CurrentPath, "space-y-1")
 		</div>
 	</div>
 }

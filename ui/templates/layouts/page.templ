@@ -58,3 +58,18 @@ templ pageContent(props PageLayoutProps, content templ.Component) {
 		@components.Footer(components.FooterProps{Version: props.Version})
 	</div>
 }
+
+// PageChromeUpdate is appended to a page partial that htmx swaps into
+// #main-content. The header, sidebar and document title sit outside that
+// element, so they are refreshed from the same props the full page would use:
+// htmx takes the top-level <title> as the document title and swaps the rest
+// out of band.
+templ PageChromeUpdate(props PageLayoutProps) {
+	<title>{ props.Title }</title>
+	@components.Breadcrumbs(props.Breadcrumbs, true)
+	@components.SidebarNavUpdate(components.SidebarProps{
+		CurrentPath:       props.CurrentPath,
+		ExpandedSections:  props.ExpandedSections,
+		ShowAccessControl: props.ShowAccessControl,
+	})
+}

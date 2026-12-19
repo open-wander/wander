@@ -137,6 +137,7 @@ func HTMXMiddleware(next http.Handler) http.Handler {
 
 		// Add HTMX status to context
 		ctx := context.WithValue(r.Context(), htmxContextKey, isHTMX)
+		ctx = withPageChrome(ctx)
 
 		// Add current URL to context if available
 		if currentURL := GetCurrentURL(r); currentURL != "" {
