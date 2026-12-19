@@ -165,10 +165,12 @@ func (h *Handler) NomadClientForRequest(r *http.Request) *api.Client {
 }
 
 // BaseLayoutProps returns PageLayoutProps with common request-scoped fields.
+// It also records them for Render, which refreshes the page chrome from them
+// on an htmx navigation.
 func (h *Handler) BaseLayoutProps(r *http.Request, title, description, currentPath string, breadcrumbs []components.Breadcrumb) layouts.PageLayoutProps {
 	client := h.NomadClientForRequest(r)
 	permissions := GetPermissionsFromRequest(r)
-	return layouts.PageLayoutProps{
+	props := layouts.PageLayoutProps{
 		Title:               title,
 		Description:         description,
 		CurrentPath:         currentPath,
@@ -181,6 +183,8 @@ func (h *Handler) BaseLayoutProps(r *http.Request, title, description, currentPa
 		Version:             "v" + version.GetVersion().VersionNumber(),
 		ShowAccessControl:   permissions != nil && permissions.IsManagement(),
 	}
+	recordPageChrome(r, props)
+	return props
 }
 
 // CheckClusterError checks if an error indicates cluster unavailability and renders

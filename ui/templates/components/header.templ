@@ -58,33 +58,7 @@ templ Header(props HeaderProps) {
 					</svg>
 				</button>
 				<!-- Breadcrumbs -->
-				if len(props.Breadcrumbs) > 0 {
-					<nav class="flex min-w-0 overflow-hidden" aria-label="Breadcrumb">
-						<ol class="flex min-w-0 items-center space-x-2 overflow-hidden">
-							for i, crumb := range props.Breadcrumbs {
-								<li class="flex items-center">
-									if i > 0 {
-										<svg class="shrink-0 h-5 w-5 text-neutral-400 mr-2" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-											<path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
-										</svg>
-									}
-									if crumb.URL != "" {
-										<a
-											href={ templ.SafeURL(crumb.URL) }
-											class="text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 transition-colors truncate dark:hover:text-neutral-100"
-										>
-											{ crumb.Label }
-										</a>
-									} else {
-									<span class="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
-											{ crumb.Label }
-										</span>
-									}
-								</li>
-							}
-						</ol>
-					</nav>
-				}
+				@Breadcrumbs(props.Breadcrumbs, false)
 			</div>
 			<!-- Right: Connection status, region selector, namespace selector and user menu -->
 			<div class="flex items-center space-x-4 shrink-0">
@@ -231,4 +205,45 @@ templ Header(props HeaderProps) {
 			</div>
 		</div>
 	</header>
+}
+
+// Breadcrumbs renders the header trail. The wrapper is rendered even when the
+// trail is empty so that an htmx page navigation always has an element to
+// replace out of band; otherwise the previous page's trail stays on screen.
+templ Breadcrumbs(crumbs []Breadcrumb, outOfBand bool) {
+	<div
+		id="page-breadcrumbs"
+		class="flex min-w-0"
+		if outOfBand {
+			hx-swap-oob="outerHTML"
+		}
+	>
+		if len(crumbs) > 0 {
+			<nav class="flex min-w-0 overflow-hidden" aria-label="Breadcrumb">
+				<ol class="flex min-w-0 items-center space-x-2 overflow-hidden">
+					for i, crumb := range crumbs {
+						<li class="flex items-center">
+							if i > 0 {
+								<svg class="shrink-0 h-5 w-5 text-neutral-400 mr-2" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+									<path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path>
+								</svg>
+							}
+							if crumb.URL != "" {
+								<a
+									href={ templ.SafeURL(crumb.URL) }
+									class="text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 transition-colors truncate dark:hover:text-neutral-100"
+								>
+									{ crumb.Label }
+								</a>
+							} else {
+								<span class="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">
+									{ crumb.Label }
+								</span>
+							}
+						</li>
+					}
+				</ol>
+			</nav>
+		}
+	</div>
 }

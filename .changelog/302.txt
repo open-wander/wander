@@ -1,0 +1,23 @@
+```release-note:bug
+ui: Moving between pages now updates the breadcrumbs, the page title and the highlighted sidebar item, which kept showing the previous page until a reload
+```
+
+```release-note:bug
+ui: The allocation Files tab no longer stays on "Loading..." after the Exec tab has been open
+```
+
+```release-note:bug
+ui: Periodic and parameterized parent jobs show the counts of their child jobs on the Jobs list, in place of an allocation count that is always zero
+```
+
+```release-note:bug
+ui: Reverting a job to an earlier version from the Versions tab works again; the confirmation dialog did not open
+```
+
+```release-note:bug
+ui: A link inside a clickable table row opens only its own page; the row's page was also requested and could replace it
+```
+
+```release-note:bug
+ui: The Submit button in the job plan dialog and the Cancel button when deleting a variable work again
+```

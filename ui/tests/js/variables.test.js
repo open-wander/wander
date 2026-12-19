@@ -105,3 +105,12 @@ test('protects unsaved variable edits and clears state after a successful save',
     assert.equal(creator.dirty, false);
     assert.equal(creator.$refs.modifyIndex.value, '42');
 });
+
+test('cancelling the delete dialog closes it and clears unsaved state', () => {
+    const editor = loadVariablePatterns().variableEditor();
+    editor.deleteModal = true;
+    editor.dirty = true;
+    editor.cancelDelete();
+    assert.equal(editor.deleteModal, false);
+    assert.equal(editor.dirty, false);
+});

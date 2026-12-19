@@ -4,7 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 class FakeTerminal {
+    static instances = [];
+
     constructor() {
+        FakeTerminal.instances.push(this);
+        this.disposed = false;
         this.cols = 80;
         this.rows = 24;
         this.handlers = [];
@@ -16,7 +20,7 @@ class FakeTerminal {
     focus() {}
     write(value) { this.output += value; }
     writeln(value = '') { this.output += `${value}\n`; }
-    dispose() {}
+    dispose() { this.disposed = true; }
 
     onData(handler) {
         this.handlers.push(handler);
@@ -60,6 +64,7 @@ function loadExecTerminal() {
     global.WebSocket = FakeWebSocket;
     global.CustomEvent = class CustomEvent { constructor(type, init) { this.type = type; this.detail = init.detail; } };
     FakeWebSocket.instances = [];
+    FakeTerminal.instances = [];
     delete require.cache[require.resolve('../../static/js/alpine-patterns.js')];
     require('../../static/js/alpine-patterns.js');
 
@@ -86,7 +91,8 @@ test('sends one input subscription and scoped resize frames across reconnects', 
     assert.deepEqual(first.sent[0], { type: 'resize', cols: 80, rows: 24 });
     assert.match(first.url, /namespace=team-a&region=region-a/);
 
-    terminal.terminal.emitData('first');
+    const xterm = FakeTerminal.instances[0];
+    xterm.emitData('first');
     assert.equal(first.sent.filter(message => message.type === 'input').length, 1);
     terminal.disconnect();
     assert.equal(terminal.connectionState, 'disconnected');
@@ -95,9 +101,9 @@ test('sends one input subscription and scoped resize frames across reconnects', 
     terminal.connect();
     const second = FakeWebSocket.instances[1];
     second.open();
-    terminal.terminal.emitData('second');
+    xterm.emitData('second');
     assert.equal(second.sent.filter(message => message.type === 'input').length, 1);
-    assert.equal(terminal.terminal.handlers.length, 1);
+    assert.equal(xterm.handlers.length, 1);
 });
 
 test('preserves command completion and non-zero exit status after socket close', () => {
@@ -130,4 +136,21 @@ test('distinguishes unexpected socket loss from intentional disconnect', () => {
     terminal.disconnect();
     closedSocket.onclose({ code: 1000 });
     assert.equal(terminal.connectionState, 'disconnected');
+});
+
+test('keeps xterm objects out of the reactive component state', () => {
+    // Alpine wraps every object reachable from component data in a proxy, and
+    // xterm cannot dispose of addons it is handed back through one. A throw
+    // from destroy() stops Alpine initialising the next tab's content.
+    const terminal = loadExecTerminal();
+    for (const key of Object.keys(terminal)) {
+        assert.ok(!(terminal[key] instanceof FakeTerminal), `${key} holds the terminal`);
+    }
+    assert.equal('fitAddon' in terminal, false);
+    assert.equal('inputDisposable' in terminal, false);
+
+    const xterm = FakeTerminal.instances[0];
+    terminal.destroy();
+    assert.equal(xterm.disposed, true);
+    assert.equal(xterm.handlers.length, 0);
 });

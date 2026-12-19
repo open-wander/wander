@@ -41,7 +41,10 @@ type JobSummary struct {
 	PackName    string
 	PackVersion string
 	Allocations AllocationSummary
-	DetailURL   string
+	// ChildJobs is Applicable for periodic and parameterized parents, whose
+	// work runs as child jobs rather than as their own allocations.
+	ChildJobs ChildJobSummary
+	DetailURL string
 }
 
 type JobListFilters struct {
@@ -214,7 +217,13 @@ templ jobRow(job JobSummary) {
 		@textCell(valueOrDash(job.Type))
 		@textCell(valueOrDash(job.NodePool))
 		@components.TableCell("center", "") { { taskGroupCount(job.Allocations) } }
-		@components.TableCell("left", "") { @jobAllocationCounts(job.Allocations) }
+		@components.TableCell("left", "") {
+			if job.ChildJobs.Applicable {
+				@childJobCounts(job.ChildJobs)
+			} else {
+				@jobAllocationCounts(job.Allocations)
+			}
+		}
 		@components.TableCell("center", "") { { fmt.Sprintf("%d", job.Priority) } }
 		@components.TableCell("right", "") { <span class="text-neutral-600 dark:text-neutral-400">{ formatTimeAgo(job.Submitted) }</span> }
 	</tr>
@@ -229,6 +238,26 @@ templ jobAllocationCounts(summary AllocationSummary) {
 	} else {
 		<span class="text-neutral-500 dark:text-neutral-400">Unavailable</span>
 	}
+}
+
+// childJobCounts fills the allocations cell for a periodic or parameterized
+// parent with its child jobs, in the same two-line shape as the allocation
+// counts of an ordinary job.
+templ childJobCounts(children ChildJobSummary) {
+	if children.Available {
+		<div class="font-medium text-neutral-800 dark:text-neutral-200" data-child-job-counts>{ childJobHeadline(children) }</div>
+		<div class="text-xs text-neutral-500 dark:text-neutral-400">{ fmt.Sprintf("%d pending · %d dead", children.Pending, children.Dead) }</div>
+	} else {
+		<span class="text-neutral-500 dark:text-neutral-400">Unavailable</span>
+	}
+}
+
+func childJobHeadline(children ChildJobSummary) string {
+	noun := "children"
+	if children.Total() == 1 {
+		noun = "child"
+	}
+	return fmt.Sprintf("%d running / %d %s", children.Running, children.Total(), noun)
 }
 
 templ textCell(value string) {

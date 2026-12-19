@@ -65,3 +65,29 @@ func TestDefinitionTabHidesEditControlsWithoutSubmitPermission(t *testing.T) {
 		t.Fatalf("definition rendered edit controls without submit permission: %s", html)
 	}
 }
+
+func TestVersionsTabRevertsThroughTheRevertComponent(t *testing.T) {
+	var output bytes.Buffer
+	versions := []JobVersion{{Version: 4, Active: true}, {Version: 3}}
+	if err := VersionsTab(versions, "nightly/periodic-1").Render(context.Background(), &output); err != nil {
+		t.Fatalf("render versions tab: %v", err)
+	}
+	html := output.String()
+	for _, expected := range []string{
+		`x-data="jobVersionRevert"`,
+		`data-revert-base="/ui/jobs/nightly%2Fperiodic-1/versions/"`,
+		`@click="openRevert(3)"`,
+		`@click="confirmRevert"`,
+		`@htmx:after-request="revertFinished"`,
+	} {
+		if !strings.Contains(html, expected) {
+			t.Errorf("versions tab does not contain %s", expected)
+		}
+	}
+	if strings.Contains(html, "openRevert(4)") {
+		t.Error("the active version offers a revert")
+	}
+	if strings.Contains(html, "${jobID}") || strings.Contains(html, ":hx-post") {
+		t.Error("the revert URL is still built in an attribute expression")
+	}
+}

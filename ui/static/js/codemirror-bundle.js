@@ -1427,6 +1427,13 @@
         this.showRunModal = true;
       },
 
+      // Alpine's CSP build cannot run "closePlanModal(); showRunConfirm()"
+      // from an attribute, so the plan modal's Submit button calls this.
+      submitFromPlan() {
+        this.closePlanModal();
+        this.showRunConfirm();
+      },
+
       closeRunModal() {
         this.showRunModal = false;
       },

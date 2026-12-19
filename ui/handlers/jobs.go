@@ -517,6 +517,7 @@ func projectJobListStub(r *http.Request, job *api.JobListStub) jobspartials.JobS
 		PackName:    job.Meta["pack.name"],
 		PackVersion: job.Meta["pack.version"],
 		Allocations: summarizeJobAllocations(job.JobSummary),
+		ChildJobs:   summarizeChildJobs(job.JobSummary, job.Periodic || job.ParameterizedJob),
 		DetailURL:   scopedUIURL("/ui/jobs/"+url.PathEscape(job.ID), job.Namespace, GetRegionFromRequest(r)),
 	}
 }
@@ -646,6 +647,23 @@ func summarizeJobAllocations(summary *api.JobSummary) jobspartials.AllocationSum
 		result.Failed += group.Failed
 		result.Lost += group.Lost
 		result.Unknown += group.Unknown
+	}
+	return result
+}
+
+// summarizeChildJobs reads the child-job counts of a periodic or
+// parameterized parent. Such a parent never places allocations itself; its
+// runs are child jobs, so its own allocation counts are always zero.
+func summarizeChildJobs(summary *api.JobSummary, parent bool) jobspartials.ChildJobSummary {
+	result := jobspartials.ChildJobSummary{Applicable: parent}
+	if !parent || summary == nil {
+		return result
+	}
+	result.Available = true
+	if summary.Children != nil {
+		result.Pending = summary.Children.Pending
+		result.Running = summary.Children.Running
+		result.Dead = summary.Children.Dead
 	}
 	return result
 }
@@ -925,14 +943,7 @@ func (h *JobsHandler) getJobOverview(r *http.Request, jobID, namespace, token st
 		h.handler.logger.Warn("failed to fetch job allocation summary", "jobID", jobID, "namespace", namespace, "error", summaryErr)
 	} else {
 		jobDetail.Allocations = summarizeJobAllocations(summary)
-		if jobDetail.ChildJobs.Applicable && summary != nil {
-			jobDetail.ChildJobs.Available = true
-			if summary.Children != nil {
-				jobDetail.ChildJobs.Pending = summary.Children.Pending
-				jobDetail.ChildJobs.Running = summary.Children.Running
-				jobDetail.ChildJobs.Dead = summary.Children.Dead
-			}
-		}
+		jobDetail.ChildJobs = summarizeChildJobs(summary, jobDetail.ChildJobs.Applicable)
 	}
 
 	if jobDetail.ChildJobs.Applicable {
