@@ -15,6 +15,16 @@ import (
 	"github.com/open-wander/wander/ui/templates/partials/serverspartials"
 )
 
+// serverWanderVersionTag is the serf tag in which servers advertise their
+// Wander release; the build tag carries the pinned Nomad compatibility
+// version. The server package keeps its constant unexported and the UI does
+// not import the server package, so the name is repeated here.
+const serverWanderVersionTag = "wander_version"
+
+func serverWanderVersion(member *api.AgentMember) string {
+	return components.WanderVersionOrUnknown(member.Tags[serverWanderVersionTag])
+}
+
 // ServersHandler handles requests for the servers list page.
 type ServersHandler struct {
 	handler *Handler
@@ -138,7 +148,7 @@ func (h *ServersHandler) getServersList(r *http.Request) ([]serverspartials.Serv
 		if dc == "" {
 			dc = serverMembers.ServerDC
 		}
-		version := member.Tags["build"]
+		version := serverWanderVersion(member)
 
 		// Check if this member is the leader
 		isLeader := false
@@ -256,7 +266,7 @@ func (h *ServersHandler) getServerDetail(r *http.Request, serverName string) (se
 	if dc == "" {
 		dc = serverMembers.ServerDC
 	}
-	version := targetMember.Tags["build"]
+	version := serverWanderVersion(targetMember)
 	raftVersion := targetMember.Tags["raft_vsn"]
 
 	// Build protocol version string

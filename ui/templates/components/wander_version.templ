@@ -1,0 +1,26 @@
+package components
+
+// UnknownWanderVersion stands in for the Wander version of nodes and servers
+// that do not report one, such as Nomad 1.6.5 agents during a migration, so it
+// can be filtered, searched and sorted like a release.
+const UnknownWanderVersion = "unknown"
+
+// WanderVersionOrUnknown returns the Wander release an agent reported, or the
+// placeholder, so that every column, filter, search and sort sees one value.
+func WanderVersionOrUnknown(version string) string {
+	if version == "" {
+		return UnknownWanderVersion
+	}
+	return version
+}
+
+// WanderVersionValue mutes the placeholder so it does not read as a release.
+// It takes the font size of its container. subject names what lacks the
+// version ("client", "server") in the hover hint.
+templ WanderVersionValue(version, subject, class string) {
+	if version == UnknownWanderVersion {
+		<span class="text-neutral-500 dark:text-neutral-400 italic" title={ "This " + subject + " does not report its Wander version" }>{ version }</span>
+	} else {
+		<span class={ class }>{ version }</span>
+	}
+}

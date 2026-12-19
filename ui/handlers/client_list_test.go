@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/open-wander/wander/api"
+	"github.com/open-wander/wander/ui/templates/components"
 	"github.com/open-wander/wander/ui/templates/partials/clientspartials"
 )
 
@@ -143,7 +144,7 @@ func TestClientListShowsWanderVersion(t *testing.T) {
 	for _, client := range clientsList {
 		got[client.ID] = client.Version
 	}
-	want := map[string]string{"node-new": "0.3.0-dev", "node-old": clientspartials.UnknownClientVersion}
+	want := map[string]string{"node-new": "0.3.0-dev", "node-old": components.UnknownWanderVersion}
 	for id, version := range want {
 		if got[id] != version {
 			t.Errorf("client %s version = %q, want %q", id, got[id], version)
@@ -167,7 +168,7 @@ func TestClientListUnknownVersionFiltersSearchesAndSorts(t *testing.T) {
 	handler := &ClientsHandler{}
 	clientsList := []clientspartials.ClientSummary{
 		{ID: "node-a", Name: "alpha", Version: "0.3.0"},
-		{ID: "node-b", Name: "beta", Version: clientspartials.UnknownClientVersion},
+		{ID: "node-b", Name: "beta", Version: components.UnknownWanderVersion},
 		{ID: "node-c", Name: "gamma", Version: "0.3.1-dev"},
 	}
 

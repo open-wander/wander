@@ -181,7 +181,7 @@ func (h *TopologyHandler) getTopologyData(r *http.Request, token string) (topolo
 			Datacenter:         nodeStub.Datacenter,
 			NodeClass:          nodeStub.NodeClass,
 			NodePool:           nodeStub.NodePool,
-			Version:            nodeStub.Version,
+			Version:            components.WanderVersionOrUnknown(nodeStub.WanderVersion),
 			Allocations:        nodeAllocs.Count,
 			AllocationItems:    allocationsByNode[nodeStub.ID],
 			CPUUsed:            int(nodeAllocs.CPU),
@@ -308,7 +308,7 @@ func topologyFilterOptions(nodes []*api.NodeListStub, allocations []*api.Allocat
 		addNonEmpty(datacenters, node.Datacenter)
 		addNonEmpty(nodeClasses, node.NodeClass)
 		addNonEmpty(states, topologyNodeStatus(node))
-		addNonEmpty(versions, node.Version)
+		addNonEmpty(versions, components.WanderVersionOrUnknown(node.WanderVersion))
 	}
 	for _, allocation := range allocations {
 		if allocation != nil {
@@ -327,7 +327,7 @@ func topologyNodeMatches(node *api.NodeListStub, filters topologypartials.Filter
 		(filters.Datacenter == "" || node.Datacenter == filters.Datacenter) &&
 		(filters.NodeClass == "" || node.NodeClass == filters.NodeClass) &&
 		(filters.State == "" || topologyNodeStatus(node) == filters.State) &&
-		(filters.Version == "" || node.Version == filters.Version)
+		(filters.Version == "" || components.WanderVersionOrUnknown(node.WanderVersion) == filters.Version)
 }
 
 func topologyNodeStatus(node *api.NodeListStub) string {

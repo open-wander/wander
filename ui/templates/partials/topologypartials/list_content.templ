@@ -278,9 +278,10 @@ templ nodeCard(node Node, data TopologyData) {
 			if node.NodePool != "" {
 				<span>Pool: { node.NodePool }</span>
 			}
-			if node.Version != "" {
-				<span>Version: { node.Version }</span>
-			}
+			<span data-topology-node-version>
+				Version:{ " " }
+				@components.WanderVersionValue(node.Version, "client", "")
+			</span>
 		</div>
 		<!-- Allocations Count -->
 		<div class="mb-3">

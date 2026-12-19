@@ -18,7 +18,6 @@ type ClientDetail struct {
 	Datacenter              string
 	Address                 string
 	Version                 string
-	NomadAPIVersion         string
 	Uptime                  string
 	NodeClass               string
 	Drain                   bool
@@ -208,15 +207,9 @@ templ DetailContent(client ClientDetail) {
 							<div data-client-wander-version>
 								<span class="text-neutral-600 dark:text-neutral-400">Wander version:</span>
 								<span class="ml-2">
-									@clientVersionValue(client.Version, "font-medium text-neutral-900 dark:text-neutral-100")
+									@components.WanderVersionValue(client.Version, "client", "font-medium text-neutral-900 dark:text-neutral-100")
 								</span>
 							</div>
-							if client.NomadAPIVersion != "" {
-								<div data-client-nomad-api-version>
-									<span class="text-neutral-600 dark:text-neutral-400">Nomad API compatibility:</span>
-									<span class="font-medium text-neutral-900 dark:text-neutral-100 ml-2">{ client.NomadAPIVersion }</span>
-								</div>
-							}
 							<div>
 								<span class="text-neutral-600 dark:text-neutral-400">Node Class:</span>
 								if client.NodeClass != "" {

@@ -67,9 +67,12 @@ templ DetailContent(server ServerDetail) {
 					@detailRow("Address", server.Address)
 					@detailRow("Region", server.Region)
 					@detailRow("Datacenter", server.Datacenter)
-					if server.Version != "" {
-						@detailRow("Wander Version", server.Version)
-					}
+					<div class="flex justify-between py-2 border-b border-neutral-100 dark:border-neutral-800" data-server-wander-version>
+						<dt class="text-sm font-medium text-neutral-500 dark:text-neutral-400">Wander version</dt>
+						<dd class="text-sm text-neutral-900 dark:text-neutral-100 font-mono">
+							@components.WanderVersionValue(server.Version, "server", "")
+						</dd>
+					</div>
 					if server.ProtocolVersion != "" {
 						@detailRow("Protocol Version", server.ProtocolVersion)
 					}

@@ -158,7 +158,7 @@ func TestClientDetailDistinguishesUnavailableAndEmptyStatistics(t *testing.T) {
 	}
 }
 
-func TestClientDetailShowsWanderAndCompatibilityVersions(t *testing.T) {
+func TestClientDetailShowsOnlyWanderVersion(t *testing.T) {
 	for _, test := range []struct {
 		name        string
 		attributes  map[string]string
@@ -166,20 +166,22 @@ func TestClientDetailShowsWanderAndCompatibilityVersions(t *testing.T) {
 		notWantText []string
 	}{
 		{
-			name:       "wander client",
-			attributes: map[string]string{"nomad.version": "1.6.5", "wander.version": "0.3.0-dev"},
-			wantText:   []string{"Wander version:", ">0.3.0-dev<", "Nomad API compatibility:", ">1.6.5<"},
+			name:        "wander client",
+			attributes:  map[string]string{"nomad.version": "1.6.5", "wander.version": "0.3.0-dev"},
+			wantText:    []string{"Wander version:", ">0.3.0-dev<"},
+			notWantText: []string{"Nomad API compatibility"},
 		},
 		{
-			name:       "client without wander.version",
-			attributes: map[string]string{"nomad.version": "1.6.5"},
-			wantText:   []string{"Wander version:", ">unknown<", "Nomad API compatibility:", ">1.6.5<"},
+			name:        "client without wander.version",
+			attributes:  map[string]string{"nomad.version": "1.6.5"},
+			wantText:    []string{"Wander version:", ">unknown<"},
+			notWantText: []string{"Nomad API compatibility"},
 		},
 		{
 			name:        "no version attributes",
 			attributes:  map[string]string{},
 			wantText:    []string{"Wander version:", ">unknown<"},
-			notWantText: []string{"Nomad API compatibility:"},
+			notWantText: []string{"Nomad API compatibility"},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

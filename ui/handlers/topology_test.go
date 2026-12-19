@@ -3,10 +3,13 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/open-wander/wander/api"
+	"github.com/open-wander/wander/ui/templates/components"
+	"github.com/open-wander/wander/ui/templates/partials/topologypartials"
 )
 
 func TestTopologyProjectsDeterministicMultiDatacenterGraph(t *testing.T) {
@@ -50,16 +53,9 @@ func TestTopologyFiltersAndSelectsNodeAllocationRelationship(t *testing.T) {
 	backend := newTopologyBackend(t)
 	defer backend.Close()
 	target := "/ui/topology?namespace=team-a&region=west&metric=memory&allocation_status=running" +
-		"&node_pool=default&datacenter=dc1&class=general&state=ready&version=1.6.5" +
+		"&node_pool=default&datacenter=dc1&class=general&state=ready&version=0.3.0" +
 		"&selected_node=node-beta&selected_allocation=alloc-running"
-	request := requestWithToken(http.MethodGet, target)
-	response := httptest.NewRecorder()
-	NewTopologyHandler(newJobsTestHandler(t, backend.URL)).ServeHTTP(response, request)
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("topology status = %d, body: %s", response.Code, response.Body.String())
-	}
-	body := response.Body.String()
+	body := renderTopology(t, backend.URL, target)
 	for _, expected := range []string{
 		"Metrics", "Allocation Status", "Node Pool", "Datacenter", "Class", "State", "Version",
 		`data-topology-node-id="node-beta"`, `data-topology-allocation-id="alloc-running"`,
@@ -97,12 +93,114 @@ func TestTopologyRendersTruthfulEmptyFilterState(t *testing.T) {
 	}
 }
 
+func TestTopologyVersionFilterOptionsUseWanderVersion(t *testing.T) {
+	nodes := []*api.NodeListStub{
+		topologyNodeFixture("node-b", "b", "dc1", "default", "", "0.3.0", api.NodeStatusReady),
+		topologyNodeFixture("node-a", "a", "dc1", "default", "", "0.2.0", api.NodeStatusReady),
+		topologyNodeFixture("node-c", "c", "dc1", "default", "", "", api.NodeStatusReady),
+		topologyNodeFixture("node-d", "d", "dc1", "default", "", "0.3.0", api.NodeStatusReady),
+		nil,
+	}
+	got := topologyFilterOptions(nodes, nil).Versions
+	want := []string{"0.2.0", "0.3.0", components.UnknownWanderVersion}
+	if !slices.Equal(got, want) {
+		t.Fatalf("version options = %q, want %q", got, want)
+	}
+}
+
+func TestTopologyNodeMatchesWanderVersion(t *testing.T) {
+	current := topologyNodeFixture("node-new", "new", "dc1", "default", "", "0.3.0", api.NodeStatusReady)
+	legacy := topologyNodeFixture("node-old", "old", "dc1", "default", "", "", api.NodeStatusReady)
+	for _, test := range []struct {
+		name       string
+		version    string
+		wantNew    bool
+		wantLegacy bool
+	}{
+		{name: "no filter", version: "", wantNew: true, wantLegacy: true},
+		{name: "wander release", version: "0.3.0", wantNew: true, wantLegacy: false},
+		{name: "unknown", version: components.UnknownWanderVersion, wantNew: false, wantLegacy: true},
+		{name: "compatibility version matches nothing", version: "1.6.5", wantNew: false, wantLegacy: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			filters := topologypartials.Filters{Version: test.version}
+			if got := topologyNodeMatches(current, filters); got != test.wantNew {
+				t.Errorf("current node match = %t, want %t", got, test.wantNew)
+			}
+			if got := topologyNodeMatches(legacy, filters); got != test.wantLegacy {
+				t.Errorf("legacy node match = %t, want %t", got, test.wantLegacy)
+			}
+		})
+	}
+}
+
+func TestTopologyPageShowsWanderVersion(t *testing.T) {
+	backend := newTopologyBackend(t)
+	defer backend.Close()
+	for _, test := range []struct {
+		name          string
+		query         string
+		wantNodes     []string
+		unwantedNodes []string
+		wantText      []string
+		unwantedText  []string
+	}{
+		{
+			name:      "all nodes",
+			wantNodes: []string{"node-alpha", "node-beta", "node-zeta"},
+			wantText: []string{
+				`<option value="0.3.0">0.3.0</option>`, `<option value="0.3.1">0.3.1</option>`,
+				`<option value="unknown">Unknown</option>`,
+				`title="This client does not report its Wander version">unknown</span>`,
+			},
+			unwantedText: []string{`<option value="1.6.5"`, `>1.6.5<`},
+		},
+		{
+			name:          "unknown version",
+			query:         "&version=unknown",
+			wantNodes:     []string{"node-alpha"},
+			unwantedNodes: []string{"node-beta", "node-zeta"},
+			wantText:      []string{`<option value="unknown" selected>Unknown</option>`, "Showing 1 client(s)"},
+		},
+		{
+			name:          "wander release",
+			query:         "&version=0.3.1",
+			wantNodes:     []string{"node-zeta"},
+			unwantedNodes: []string{"node-alpha", "node-beta"},
+			wantText:      []string{"data-topology-node-version>Version: <span", ">0.3.1</span>", "Showing 1 client(s)"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			body := renderTopology(t, backend.URL, "/ui/topology?namespace=team-a&region=west"+test.query)
+			for _, node := range test.wantNodes {
+				assertContainsAll(t, body, `data-topology-node-id="`+node+`"`)
+			}
+			for _, node := range test.unwantedNodes {
+				assertNotContainsAll(t, body, `data-topology-node-id="`+node+`"`)
+			}
+			assertContainsAll(t, body, test.wantText...)
+			assertNotContainsAll(t, body, test.unwantedText...)
+		})
+	}
+}
+
+func renderTopology(t *testing.T, backendURL, target string) string {
+	t.Helper()
+	response := httptest.NewRecorder()
+	NewTopologyHandler(newJobsTestHandler(t, backendURL)).ServeHTTP(response, requestWithToken(http.MethodGet, target))
+	if response.Code != http.StatusOK {
+		t.Fatalf("topology status = %d, body: %s", response.Code, response.Body.String())
+	}
+	return response.Body.String()
+}
+
 func newTopologyBackend(t *testing.T) *httptest.Server {
 	t.Helper()
 	nodes := []*api.NodeListStub{
-		topologyNodeFixture("node-zeta", "zeta", "dc2", "gpu", "compute", "1.6.5", api.NodeStatusReady),
-		topologyNodeFixture("node-beta", "beta", "dc1", "default", "general", "1.6.5", api.NodeStatusReady),
-		topologyNodeFixture("node-alpha", "alpha", "dc1", "default", "general", "1.6.4", api.NodeStatusDown),
+		topologyNodeFixture("node-zeta", "zeta", "dc2", "gpu", "compute", "0.3.1", api.NodeStatusReady),
+		topologyNodeFixture("node-beta", "beta", "dc1", "default", "general", "0.3.0", api.NodeStatusReady),
+		// alpha stands for a Nomad 1.6.5 client that reports no Wander version.
+		topologyNodeFixture("node-alpha", "alpha", "dc1", "default", "general", "", api.NodeStatusDown),
 	}
 	allocations := []*api.AllocationListStub{
 		topologyAllocationFixture("alloc-running", "node-beta", "beta-job", "web", api.AllocClientStatusRunning, 100, 32),
@@ -143,10 +241,13 @@ func assertTopologyScope(t *testing.T, r *http.Request) {
 	}
 }
 
-func topologyNodeFixture(id, name, datacenter, nodePool, nodeClass, version, status string) *api.NodeListStub {
+func topologyNodeFixture(id, name, datacenter, nodePool, nodeClass, wanderVersion, status string) *api.NodeListStub {
 	node := testResourceNode(1000, 2048, 10_000, 100, 128, 100)
 	node.ID, node.Name, node.Datacenter = id, name, datacenter
-	node.NodePool, node.NodeClass, node.Version = nodePool, nodeClass, version
+	node.NodePool, node.NodeClass = nodePool, nodeClass
+	// Every node reports the pinned compatibility version, so a filter or
+	// label that used it could not tell the nodes apart.
+	node.Version, node.WanderVersion = "1.6.5", wanderVersion
 	node.Status = status
 	node.SchedulingEligibility = api.NodeSchedulingEligible
 	return node
