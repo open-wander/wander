@@ -23,8 +23,9 @@ func TestNomadFingerprint(t *testing.T) {
 	h := "8.8.8.8:4646"
 	c := &config.Config{
 		Version: &version.VersionInfo{
-			Revision: r,
-			Version:  "0.1.0",
+			Revision:          r,
+			Version:           "0.1.0",
+			VersionPrerelease: "dev",
 		},
 		NomadServiceDiscovery: true,
 	}
@@ -51,6 +52,8 @@ func TestNomadFingerprint(t *testing.T) {
 	if response.Attributes["nomad.version"] != version.ClusterCompatibilityVersion {
 		t.Fatalf("incorrect version")
 	}
+
+	require.Equal(t, "0.1.0-dev", response.Attributes["wander.version"], "wander.version attr incorrect")
 
 	if response.Attributes["nomad.revision"] != r {
 		t.Fatalf("incorrect revision")

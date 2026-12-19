@@ -18,6 +18,7 @@ func TestClientAndTopologyResourcesUseLiveReservations(t *testing.T) {
 	node.NodePool = "batch"
 	node.NodeClass = "gpu"
 	node.Version = "1.6.5"
+	node.WanderVersion = "0.3.0"
 	node.HostVolumes = map[string]*api.HostVolumeInfo{"models": {Path: "/srv/models"}}
 	node.Status = "ready"
 	activeAllocation := testAllocation("alloc-running", node.ID, api.AllocClientStatusRunning, 50, 32, 10)
@@ -58,7 +59,7 @@ func TestClientAndTopologyResourcesUseLiveReservations(t *testing.T) {
 		t.Fatalf("client count = %d, want 1", len(clientList))
 	}
 	client := clientList[0]
-	if client.NodePool != "batch" || client.Version != "1.6.5" || len(client.Volumes) != 1 || client.Volumes[0] != "models" {
+	if client.NodePool != "batch" || client.Version != "0.3.0" || len(client.Volumes) != 1 || client.Volumes[0] != "models" {
 		t.Fatalf("client list metadata = %#v", client)
 	}
 	if client.DetailURL != "/ui/clients/node-1?namespace=team-a&region=region-1" {

@@ -18,6 +18,7 @@ type ClientDetail struct {
 	Datacenter              string
 	Address                 string
 	Version                 string
+	NomadAPIVersion         string
 	Uptime                  string
 	NodeClass               string
 	Drain                   bool
@@ -191,7 +192,7 @@ templ DetailContent(client ClientDetail) {
 								}
 							}
 						</div>
-						<div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+						<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4 text-sm">
 							<div>
 								<span class="text-neutral-600 dark:text-neutral-400">ID:</span>
 								<span class="font-mono text-xs text-neutral-700 dark:text-neutral-300 ml-2" title={ client.ID }>{ truncateID(client.ID) }</span>
@@ -204,10 +205,18 @@ templ DetailContent(client ClientDetail) {
 								<span class="text-neutral-600 dark:text-neutral-400">Address:</span>
 								<span class="font-medium text-neutral-900 dark:text-neutral-100 ml-2">{ client.Address }</span>
 							</div>
-							<div>
-								<span class="text-neutral-600 dark:text-neutral-400">Version:</span>
-								<span class="font-medium text-neutral-900 dark:text-neutral-100 ml-2">{ client.Version }</span>
+							<div data-client-wander-version>
+								<span class="text-neutral-600 dark:text-neutral-400">Wander version:</span>
+								<span class="ml-2">
+									@clientVersionValue(client.Version, "font-medium text-neutral-900 dark:text-neutral-100")
+								</span>
 							</div>
+							if client.NomadAPIVersion != "" {
+								<div data-client-nomad-api-version>
+									<span class="text-neutral-600 dark:text-neutral-400">Nomad API compatibility:</span>
+									<span class="font-medium text-neutral-900 dark:text-neutral-100 ml-2">{ client.NomadAPIVersion }</span>
+								</div>
+							}
 							<div>
 								<span class="text-neutral-600 dark:text-neutral-400">Node Class:</span>
 								if client.NodeClass != "" {

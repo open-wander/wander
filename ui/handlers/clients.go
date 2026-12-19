@@ -806,7 +806,7 @@ func (h *ClientsHandler) getClientsList(r *http.Request, token string) ([]client
 			Datacenter:           node.Datacenter,
 			NodePool:             node.NodePool,
 			NodeClass:            node.NodeClass,
-			Version:              node.Version,
+			Version:              clientWanderVersion(node.WanderVersion),
 			Volumes:              volumes,
 			DetailURL:            scopedUIURL("/ui/clients/"+url.PathEscape(node.ID), GetNamespaceFromRequest(r), GetRegionFromRequest(r)),
 			Allocations:          allocated.Count,
@@ -835,6 +835,16 @@ func (h *ClientsHandler) renderClientListError(w http.ResponseWriter, r *http.Re
 	h.handler.RenderClusterUnavailable(w, r, ClusterUnavailableError{
 		Message: "Wander could not list client nodes from the cluster.",
 	})
+}
+
+// clientWanderVersion returns the Wander release a client reported, or a
+// fixed placeholder for clients that predate the wander.version attribute so
+// that the column, its filter, search and sort all see the same value.
+func clientWanderVersion(version string) string {
+	if version == "" {
+		return clientspartials.UnknownClientVersion
+	}
+	return version
 }
 
 func validClientSortColumn(column string) bool {
@@ -930,14 +940,6 @@ func (h *ClientsHandler) getClientDetail(r *http.Request, clientID string, token
 		status = "draining"
 	} else if node.SchedulingEligibility == "ineligible" {
 		status = "ineligible"
-	}
-
-	// Get version from attributes
-	version := ""
-	if node.Attributes != nil {
-		if v, ok := node.Attributes["nomad.version"]; ok {
-			version = v
-		}
 	}
 
 	// Calculate uptime from StatusUpdatedAt
@@ -1046,7 +1048,7 @@ func (h *ClientsHandler) getClientDetail(r *http.Request, clientID string, token
 		Status:     status,
 		Datacenter: node.Datacenter,
 		Address:    node.HTTPAddr,
-		Version:    version,
+		Version:    clientWanderVersion(node.Attributes["wander.version"]),
 		Uptime:     uptime,
 		NodeClass:  node.NodeClass,
 		Drain:      node.Drain,
@@ -1075,6 +1077,10 @@ func (h *ClientsHandler) getClientDetail(r *http.Request, clientID string, token
 		Namespace:            GetNamespaceFromRequest(r),
 		Region:               GetRegionFromRequest(r),
 	}
+	// Job constraints on nomad.version are evaluated against the
+	// compatibility version, so operators still need to see it next to the
+	// Wander release.
+	detail.NomadAPIVersion = node.Attributes["nomad.version"]
 	// Fetch the current host statistics sample independently from node
 	// detail, now that the token-scoped node lookup above has succeeded.
 	h.loadHostStats(r, node.ID, token, &detail)

@@ -860,12 +860,6 @@
     @apply bg-neutral-800/50;
   }
 
-  /* Compact table variant */
-  .table-compact th,
-  .table-compact td {
-    @apply px-3 py-2;
-  }
-
   /* ----------------------------------------
      Alerts
      ---------------------------------------- */
@@ -1190,6 +1184,17 @@
    UTILITY LAYER - Custom Utilities
    ============================================ */
 @layer utilities {
+  /* ----------------------------------------
+     Compact table variant
+     ---------------------------------------- */
+  /* This lives in the utilities layer because the cells carry px-6 and py-4
+     utilities, and a rule in the components layer always loses to those
+     whatever its specificity. */
+  .table-compact th,
+  .table-compact td {
+    @apply px-2.5 py-2;
+  }
+
   /* ----------------------------------------
      Scrollbar Styles
      ---------------------------------------- */

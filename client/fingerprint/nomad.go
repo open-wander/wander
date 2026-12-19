@@ -30,6 +30,10 @@ func (f *NomadFingerprint) Fingerprint(req *FingerprintRequest, resp *Fingerprin
 	// release sequence without disabling legacy feature gates.
 	resp.AddAttribute("nomad.version", version.ClusterCompatibilityVersion)
 	resp.AddAttribute("nomad.revision", req.Config.Version.Revision)
+	// wander.version carries the product version so operators and the UI can
+	// tell which Wander release a client runs; nomad.version cannot, because
+	// it stays pinned for job constraint compatibility.
+	resp.AddAttribute("wander.version", req.Config.Version.VersionNumber())
 	resp.AddAttribute("nomad.service_discovery", strconv.FormatBool(req.Config.NomadServiceDiscovery))
 	resp.Detected = true
 	return nil

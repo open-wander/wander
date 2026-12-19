@@ -922,6 +922,7 @@ type NodeListStub struct {
 	NodeClass             string
 	NodePool              string
 	Version               string
+	WanderVersion         string                     `json:",omitempty"` // Empty for clients older than the wander.version attribute; Version is the Nomad compatibility version.
 	HostVolumes           map[string]*HostVolumeInfo `json:",omitempty"`
 	Drain                 bool
 	SchedulingEligibility string
