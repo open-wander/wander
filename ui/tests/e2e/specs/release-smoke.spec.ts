@@ -979,11 +979,15 @@ test.describe('Wander release smoke', () => {
 
     await expectColumnHeaders(page, ['Name', 'Status', 'Leader', 'Address', 'Port', 'Datacenter', 'Version']);
     await expect(page.locator('[data-server-port]').first()).not.toBeEmpty();
-    await expect(page.locator('[data-server-version]').first()).not.toBeEmpty();
+    const serverVersion = page.locator('[data-server-version]').first();
+    await expect(serverVersion).toHaveText(/^\s*\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?\s*$/);
+    await expect(serverVersion).not.toHaveText('1.6.5');
 
     await page.locator('a[href^="/ui/servers/"]').first().click();
     await expect(page).toHaveURL(/\/ui\/servers\/[^/]+/);
     await expect(page.getByRole('heading', { name: 'Server Information' })).toBeVisible();
+    await expect(page.locator('[data-server-wander-version]')).toBeVisible();
+    await expect(page.getByText('Nomad API compatibility')).toHaveCount(0);
     const tagNames = await page.locator('[data-server-tag] dt').allTextContents();
     if (tagNames.length === 0) {
       await expect(page.getByText('No tags available', { exact: true })).toBeVisible();

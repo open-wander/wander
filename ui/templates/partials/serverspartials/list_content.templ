@@ -122,7 +122,9 @@ templ serverRow(server ServerSummary) {
 			</span>
 		}
 		@components.TableCell("left", "w-28") {
-			<span class="text-neutral-700 dark:text-neutral-300" data-server-version>{ server.Version }</span>
+			<span data-server-version>
+				@components.WanderVersionValue(server.Version, "server", "text-neutral-700 dark:text-neutral-300")
+			</span>
 		}
 	</tr>
 }
