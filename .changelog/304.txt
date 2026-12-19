@@ -1,0 +1,7 @@
+```release-note:breaking-change
+cli: The `Build` column of `server members` is now `Wander Version` and shows the Wander release of each server, or unknown when a server does not report one. The `Version` column of `node status -verbose` is now `Wander Version` and shows the Wander release of each client. Scripts that parse these columns need updating. The raw `build` tag is still listed under `server members -verbose`, and `-json` and `-t` output are unchanged.
+```
+
+```release-note:deprecation
+The Nomad API compatibility version (the `nomad.version` client attribute, the `build` server tag and the `Version` field of `/v1/nodes`) is deprecated as a display value. It stays at 1.6.5 for inherited version gates, job constraints and API clients. The Wander release is in `wander.version`, `wander_version` and `WanderVersion`.
+```

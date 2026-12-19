@@ -50,6 +50,26 @@ These identifiers are compatibility surface, not an indication that Wander
 tracks later Nomad source. New Wander-specific APIs should use Wander names,
 while compatibility aliases should be isolated and documented.
 
+## Compatibility version and Wander release
+
+Every Wander agent reports two versions.
+
+| Value | Where it appears | Value today |
+|---|---|---|
+| Nomad API compatibility version | the `nomad.version` client attribute, the server serf tag `build`, the `Version` field of `/v1/nodes` and `NodeListStub`, `version.ClusterCompatibilityVersion` | `1.6.5` |
+| Wander release | the `wander.version` client attribute, the server serf tag `wander_version`, the `WanderVersion` field of `/v1/nodes` and `NodeListStub` | for example `0.3.0` |
+
+The compatibility version is frozen at 1.6.5. It stays for inherited version
+gates, job constraints and API clients that read it, and Wander does not
+change its value. Showing it as the agent's version is deprecated. The web UI
+and the CLI (`server members`, `node status -verbose`) show the Wander
+release, or `unknown` for an agent that does not report one, such as a Nomad
+1.6.5 agent during a migration. Raw tag and attribute listings, `-json` and
+`-t` output still show both values.
+
+New version gates use the Wander release: `ServersMeetMinimumWanderVersion`
+for servers and the `wander.version` attribute for clients.
+
 ## Review rule
 
 When a new or changed line introduces `Nomad` or `nomad`, reviewers should

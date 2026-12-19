@@ -63,6 +63,10 @@ and [docs/plans/license-safe-parity-method.md](docs/plans/license-safe-parity-me
 - A change to Raft state or a new RPC that older servers do not understand
   needs a version gate: check `ServersMeetMinimumWanderVersion` (in
   `nomad/util.go`) before submitting it, and fail closed.
+- New version gates read the Wander release only: `ServersMeetMinimumWanderVersion`
+  for servers, the `wander.version` attribute for clients. Never gate on
+  `ServersMeetMinimumVersion`, the `build` serf tag or `nomad.version`; those
+  carry the Nomad API compatibility version, which is frozen at 1.6.5.
 - Never put a task, phase or requirement number in a code comment.
 - Code comments explain why, not what. British English in prose. No emojis.
 - New dependencies must have an MPL-2.0-compatible licence.
