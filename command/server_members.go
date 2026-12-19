@@ -159,7 +159,7 @@ func (c *ServerMembersCommand) Run(args []string) int {
 func standardOutput(mem []*api.AgentMember, leaders map[string]string) []string {
 	// Format the members list
 	members := make([]string, len(mem)+1)
-	members[0] = "Name|Address|Port|Status|Leader|Raft Version|Build|Datacenter|Region"
+	members[0] = "Name|Address|Port|Status|Leader|Raft Version|Wander Version|Datacenter|Region"
 	for i, member := range mem {
 		members[i+1] = fmt.Sprintf("%s|%s|%d|%s|%t|%s|%s|%s|%s",
 			member.Name,
@@ -168,7 +168,7 @@ func standardOutput(mem []*api.AgentMember, leaders map[string]string) []string 
 			member.Status,
 			isLeader(member, leaders),
 			member.Tags["raft_vsn"],
-			member.Tags["build"],
+			memberWanderVersion(member),
 			member.Tags["dc"],
 			member.Tags["region"])
 	}
@@ -178,7 +178,7 @@ func standardOutput(mem []*api.AgentMember, leaders map[string]string) []string 
 func verboseOutput(mem []*api.AgentMember, leaders map[string]string) []string {
 	// Format the members list
 	members := make([]string, len(mem)+1)
-	members[0] = "Name|Address|Port|Status|Leader|Protocol|Raft Version|Build|Datacenter|Region|Tags"
+	members[0] = "Name|Address|Port|Status|Leader|Protocol|Raft Version|Wander Version|Datacenter|Region|Tags"
 	for i, member := range mem {
 		// Format the tags
 		tagPairs := make([]string, 0, len(member.Tags))
@@ -195,7 +195,7 @@ func verboseOutput(mem []*api.AgentMember, leaders map[string]string) []string {
 			isLeader(member, leaders),
 			member.ProtocolCur,
 			member.Tags["raft_vsn"],
-			member.Tags["build"],
+			memberWanderVersion(member),
 			member.Tags["dc"],
 			member.Tags["region"],
 			tags,

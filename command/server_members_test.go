@@ -13,6 +13,7 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/command/agent"
+	"github.com/open-wander/wander/version"
 	"github.com/shoenig/test/must"
 )
 
@@ -142,4 +143,61 @@ func TestServerMembersCommand_MultiRegion_Leave(t *testing.T) {
 	must.Zero(t, code)
 
 	must.StrContains(t, ui.OutputWriter.String(), name)
+}
+
+func TestServerMembers_WanderVersionColumn(t *testing.T) {
+	ci.Parallel(t)
+
+	const (
+		defaultHeader = "Name|Address|Port|Status|Leader|Raft Version|Wander Version|Datacenter|Region"
+		verboseHeader = "Name|Address|Port|Status|Leader|Protocol|Raft Version|Wander Version|Datacenter|Region|Tags"
+	)
+
+	cases := []struct {
+		name string
+		tags map[string]string
+		want string
+	}{
+		{
+			name: "wander version tag set",
+			tags: map[string]string{"build": "1.6.5", version.WanderVersionTag: "0.3.0-dev"},
+			want: "0.3.0-dev",
+		},
+		{
+			name: "tag missing",
+			tags: map[string]string{"build": "1.6.5"},
+			want: version.UnknownWanderVersion,
+		},
+		{
+			name: "tag empty",
+			tags: map[string]string{"build": "1.6.5", version.WanderVersionTag: ""},
+			want: version.UnknownWanderVersion,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ci.Parallel(t)
+			mem := []*api.AgentMember{{
+				Name: "s1.global", Addr: "10.0.0.1", Port: 4648, Status: "alive",
+				ProtocolCur: 2, Tags: tc.tags,
+			}}
+			leaders := map[string]string{}
+
+			std := standardOutput(mem, leaders)
+			must.Eq(t, defaultHeader, std[0])
+			fields := strings.Split(std[1], "|")
+			must.Len(t, 9, fields)
+			must.Eq(t, tc.want, fields[6])
+			must.StrNotContains(t, std[1], "1.6.5")
+
+			verbose := verboseOutput(mem, leaders)
+			must.Eq(t, verboseHeader, verbose[0])
+			must.StrNotContains(t, verbose[0], "Build")
+			vf := strings.Split(verbose[1], "|")
+			must.Len(t, 11, vf)
+			must.Eq(t, tc.want, vf[7])
+			must.SliceContains(t, strings.Split(vf[10], ","), "build=1.6.5")
+		})
+	}
 }
