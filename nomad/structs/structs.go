@@ -2495,6 +2495,7 @@ func (n *Node) Stub(fields *NodeStubFields) *NodeListStub {
 		NodeClass:             n.NodeClass,
 		NodePool:              n.NodePool,
 		Version:               n.Attributes["nomad.version"],
+		WanderVersion:         n.Attributes["wander.version"],
 		Drain:                 n.DrainStrategy != nil,
 		SchedulingEligibility: n.SchedulingEligibility,
 		Status:                n.Status,
@@ -2534,6 +2535,7 @@ type NodeListStub struct {
 	NodePool              string
 	NodeClass             string
 	Version               string
+	WanderVersion         string `json:",omitempty"` // Empty for clients older than the wander.version attribute; Version is the Nomad compatibility version.
 	Drain                 bool
 	SchedulingEligibility string
 	Status                string

@@ -8,6 +8,10 @@ import (
 	"github.com/open-wander/wander/ui/templates/components"
 )
 
+// UnknownClientVersion stands in for the Wander version of clients that do
+// not report one, so it can be filtered, searched and sorted like a release.
+const UnknownClientVersion = "unknown"
+
 // ClientSummary represents a summary view of a client for list display.
 type ClientSummary struct {
 	ID                   string
@@ -134,7 +138,6 @@ templ ClientsTable(props ListProps) {
 		Hover:      true,
 		SortURL:    buildClientsURL(props.Filters, "", "", props.Pagination.PerPage),
 		HxTarget:   "#main-content",
-		Class:      "min-w-[96rem]",
 	}) {
 		@components.TableBody() {
 			if len(props.Clients) == 0 {
@@ -192,7 +195,9 @@ templ clientRow(client ClientSummary) {
 				{ client.Datacenter }
 			</span>
 		}
-		@textClientCell(client.Version)
+		@components.TableCell("left", "") {
+			@clientVersionValue(client.Version, "text-sm text-neutral-700 dark:text-neutral-300")
+		}
 		@textClientCell(formatClientVolumes(client.Volumes))
 		@components.TableCell("center", "w-20") {
 			if client.AllocationsAvailable {
@@ -207,12 +212,12 @@ templ clientRow(client ClientSummary) {
 			if !client.ResourcesAvailable {
 				<span class="text-sm text-neutral-500 dark:text-neutral-400">Unavailable</span>
 			} else {
-				<div class="space-y-2 min-w-[200px]" aria-label="Allocated resources and schedulable capacity">
+				<div class="space-y-2 min-w-32" aria-label="Allocated resources and schedulable capacity">
 					<!-- CPU Resource Bar -->
 					<div>
-						<div class="flex items-center justify-between text-xs mb-1">
+						<div class="flex flex-wrap items-baseline justify-between gap-x-3 text-xs mb-1">
 							<span class="text-neutral-600 dark:text-neutral-400">CPU allocated</span>
-							<span class="text-neutral-700 dark:text-neutral-300 font-medium">
+							<span class="ml-auto text-neutral-700 dark:text-neutral-300 font-medium">
 								{ fmt.Sprintf("%d / %d MHz", client.CPUUsed, client.CPUTotal) }
 							</span>
 						</div>
@@ -225,9 +230,9 @@ templ clientRow(client ClientSummary) {
 					</div>
 					<!-- Memory Resource Bar -->
 					<div>
-						<div class="flex items-center justify-between text-xs mb-1">
+						<div class="flex flex-wrap items-baseline justify-between gap-x-3 text-xs mb-1">
 							<span class="text-neutral-600 dark:text-neutral-400">Memory allocated</span>
-							<span class="text-neutral-700 dark:text-neutral-300 font-medium">
+							<span class="ml-auto text-neutral-700 dark:text-neutral-300 font-medium">
 								{ formatMemory(client.MemUsed) } / { formatMemory(client.MemTotal) }
 							</span>
 						</div>
@@ -240,9 +245,9 @@ templ clientRow(client ClientSummary) {
 					</div>
 					<!-- Disk Resource Bar -->
 					<div>
-						<div class="flex items-center justify-between text-xs mb-1">
+						<div class="flex flex-wrap items-baseline justify-between gap-x-3 text-xs mb-1">
 							<span class="text-neutral-600 dark:text-neutral-400">Disk allocated</span>
-							<span class="text-neutral-700 dark:text-neutral-300 font-medium">
+							<span class="ml-auto text-neutral-700 dark:text-neutral-300 font-medium">
 								{ formatMemory(client.DiskUsed) } / { formatMemory(client.DiskTotal) }
 							</span>
 						</div>
@@ -257,6 +262,15 @@ templ clientRow(client ClientSummary) {
 			}
 		}
 	</tr>
+}
+
+// clientVersionValue mutes the placeholder so it does not read as a release.
+templ clientVersionValue(version, class string) {
+	if version == UnknownClientVersion {
+		<span class="text-sm text-neutral-500 dark:text-neutral-400 italic" title="This client does not report its Wander version">{ version }</span>
+	} else {
+		<span class={ class }>{ version }</span>
+	}
 }
 
 templ textClientCell(value string) {

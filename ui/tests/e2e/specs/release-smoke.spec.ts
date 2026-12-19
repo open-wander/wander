@@ -816,6 +816,36 @@ test.describe('Wander release smoke', () => {
     expect(browserErrors).toEqual([]);
   });
 
+  test('fits the clients table at 1440px and shows the Wander version', async ({ page }) => {
+    const browserErrors = captureBrowserErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/ui/clients?namespace=default&region=global');
+    const clientRow = page.locator('[data-client-id]').first();
+    await expect(clientRow).toContainText('CPU allocated');
+
+    const tableScroller = page.locator('#clients-table-container .overflow-x-auto').first();
+    const geometry = await tableScroller.evaluate(element => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth);
+
+    // Each resource label and its value either share a line without touching
+    // or the value sits on the line below.
+    const resourceLines = await clientRow.locator('[aria-label="Allocated resources and schedulable capacity"] > div > div:first-child').evaluateAll(lines =>
+      lines.map(line => {
+        const [label, value] = Array.from(line.children).map(child => child.getBoundingClientRect());
+        return { separate: value.top >= label.bottom || value.left >= label.right + 4 };
+      }));
+    expect(resourceLines).toHaveLength(3);
+    for (const line of resourceLines) expect(line.separate).toBe(true);
+
+    const versionCell = clientRow.locator('td').nth(6);
+    await expect(versionCell).toHaveText(/^\s*\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?\s*$/);
+    await expect(versionCell).not.toHaveText('1.6.5');
+    expect(browserErrors).toEqual([]);
+  });
+
   test('searches live scoped resources and follows a result', async ({ page }) => {
     const browserErrors = await openCheckedDesktopPage(page, '/ui/jobs?namespace=default&region=global');
     const search = page.locator('#global-search');

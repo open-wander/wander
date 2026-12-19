@@ -1,0 +1,7 @@
+```release-note:improvement
+ui: The Clients list and client detail page show the Wander version each client runs, from a new `wander.version` node attribute, in place of the Nomad API compatibility version. The client detail page shows the compatibility version separately
+```
+
+```release-note:bug
+ui: Compact tables on the Clients, Jobs and Allocations lists now use compact cell padding, so the Clients table fits the page from 1280 pixels wide and the resource labels no longer run into their values
+```

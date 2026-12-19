@@ -95,7 +95,7 @@ templ sortableHeaderCell(col Column, props TableProps) {
 	>
 		<button
 			type="button"
-			class="group inline-flex items-center gap-2 w-full text-left font-semibold uppercase tracking-wider focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-neutral-800 rounded-xs"
+			class={ sortButtonClasses(props.Compact) }
 			hx-get={ buildSortURL(props.SortURL, col.Key, props.SortColumn, props.SortDir) }
 			hx-target={ tableHxTarget(props.HxTarget) }
 			hx-swap="outerHTML"
@@ -106,6 +106,17 @@ templ sortableHeaderCell(col Column, props TableProps) {
 			@sortIndicator(col.Key, props.SortColumn, props.SortDir)
 		</button>
 	</th>
+}
+
+// sortButtonClasses lets a compact table wrap the sort arrows beneath the
+// label when the column is narrow, so the arrows do not set the width of
+// columns whose values are shorter than their heading.
+func sortButtonClasses(compact bool) string {
+	classes := "group inline-flex items-center gap-2 w-full text-left font-semibold uppercase tracking-wider focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-neutral-800 rounded-xs"
+	if compact {
+		classes += " flex-wrap gap-y-0.5"
+	}
+	return classes
 }
 
 func tableAriaSort(direction string) string {

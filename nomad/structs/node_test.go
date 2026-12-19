@@ -163,3 +163,41 @@ func TestNodeMeta_Validate(t *testing.T) {
 		})
 	}
 }
+
+func TestNode_Stub_Versions(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name          string
+		attributes    map[string]string
+		wantVersion   string
+		wantWanderVer string
+	}{
+		{
+			name: "wander client",
+			attributes: map[string]string{
+				"nomad.version":  "1.6.5",
+				"wander.version": "0.3.0-dev",
+			},
+			wantVersion:   "1.6.5",
+			wantWanderVer: "0.3.0-dev",
+		},
+		{
+			name:        "client without wander.version",
+			attributes:  map[string]string{"nomad.version": "1.6.5"},
+			wantVersion: "1.6.5",
+		},
+		{
+			name: "no attributes",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			node := &Node{ID: "node-1", HTTPAddr: "127.0.0.1:4646", Attributes: tc.attributes}
+			stub := node.Stub(nil)
+			must.Eq(t, tc.wantVersion, stub.Version)
+			must.Eq(t, tc.wantWanderVer, stub.WanderVersion)
+		})
+	}
+}

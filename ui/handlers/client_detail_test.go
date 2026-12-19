@@ -158,6 +158,50 @@ func TestClientDetailDistinguishesUnavailableAndEmptyStatistics(t *testing.T) {
 	}
 }
 
+func TestClientDetailShowsWanderAndCompatibilityVersions(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		attributes  map[string]string
+		wantText    []string
+		notWantText []string
+	}{
+		{
+			name:       "wander client",
+			attributes: map[string]string{"nomad.version": "1.6.5", "wander.version": "0.3.0-dev"},
+			wantText:   []string{"Wander version:", ">0.3.0-dev<", "Nomad API compatibility:", ">1.6.5<"},
+		},
+		{
+			name:       "client without wander.version",
+			attributes: map[string]string{"nomad.version": "1.6.5"},
+			wantText:   []string{"Wander version:", ">unknown<", "Nomad API compatibility:", ">1.6.5<"},
+		},
+		{
+			name:        "no version attributes",
+			attributes:  map[string]string{},
+			wantText:    []string{"Wander version:", ">unknown<"},
+			notWantText: []string{"Nomad API compatibility:"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			backend := newClientDetailBackend(t, clientDetailBackendConfig{Attributes: test.attributes})
+			defer backend.Close()
+			response := serveClientRequest(t, backend.URL, http.MethodGet, "/ui/clients/node-1?namespace=*&region=west", "")
+			assertHTTPResponse(t, response, http.StatusOK, "Wander version:")
+			body := response.Body.String()
+			for _, want := range test.wantText {
+				if !strings.Contains(body, want) {
+					t.Errorf("client detail does not contain %q", want)
+				}
+			}
+			for _, notWant := range test.notWantText {
+				if strings.Contains(body, notWant) {
+					t.Errorf("client detail unexpectedly contains %q", notWant)
+				}
+			}
+		})
+	}
+}
+
 func TestClientDetailDistinguishesMissingDeniedAndUnavailableNode(t *testing.T) {
 	assertClientDetailNodeFailure(t, http.StatusNotFound, http.StatusNotFound, "not found")
 	assertClientDetailNodeFailure(t, http.StatusForbidden, http.StatusForbidden, "Access Denied")
@@ -284,6 +328,8 @@ type clientDetailBackendConfig struct {
 	MetadataStatus   int
 	StatsStatus      int
 	EmptyStats       bool
+	// Attributes replaces the node attributes; nil keeps the default set.
+	Attributes map[string]string
 }
 
 func newClientDetailBackend(t *testing.T, config clientDetailBackendConfig) *httptest.Server {
@@ -297,6 +343,9 @@ func newClientDetailBackend(t *testing.T, config clientDetailBackendConfig) *htt
 	if config.StatsStatus == 0 {
 		config.StatsStatus = http.StatusOK
 	}
+	if config.Attributes == nil {
+		config.Attributes = map[string]string{"nomad.version": "1.6.5", "wander.version": "0.3.0-dev"}
+	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -305,7 +354,7 @@ func newClientDetailBackend(t *testing.T, config clientDetailBackendConfig) *htt
 			writeJSON(t, w, &api.Node{
 				ID: "node-1", Name: "worker-1", Datacenter: "dc1", HTTPAddr: "127.0.0.1:4646",
 				Status: api.NodeStatusReady, SchedulingEligibility: api.NodeSchedulingEligible,
-				Attributes: map[string]string{"nomad.version": "1.6.5"}, Meta: map[string]string{"rack": "r1"},
+				Attributes: config.Attributes, Meta: map[string]string{"rack": "r1"},
 				HostVolumes: map[string]*api.HostVolumeInfo{
 					"scratch": {Path: "/tmp/scratch"},
 					"models":  {Path: "/srv/models", ReadOnly: true},
