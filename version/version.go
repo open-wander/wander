@@ -9,6 +9,18 @@ import (
 	"time"
 )
 
+const (
+	// WanderVersionTag is the serf tag that carries the Wander product
+	// version. It is separate from the build tag, which is pinned to the Nomad
+	// compatibility version, so only this tag tells a Wander server from Nomad
+	// 1.6.5. Older servers read it, so the name must not change.
+	WanderVersionTag = "wander_version"
+
+	// UnknownWanderVersion stands in for the Wander version of agents that do
+	// not report one, such as Nomad 1.6.5 agents during a migration.
+	UnknownWanderVersion = "unknown"
+)
+
 var (
 	// BuildDate is the time of the git commit used to build the program,
 	// in RFC3339 format. It is filled in by the compiler via makefile.

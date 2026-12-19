@@ -13,16 +13,11 @@ import (
 	"github.com/open-wander/wander/ui/templates/components"
 	"github.com/open-wander/wander/ui/templates/pages/servers"
 	"github.com/open-wander/wander/ui/templates/partials/serverspartials"
+	wanderversion "github.com/open-wander/wander/version"
 )
 
-// serverWanderVersionTag is the serf tag in which servers advertise their
-// Wander release; the build tag carries the pinned Nomad compatibility
-// version. The server package keeps its constant unexported and the UI does
-// not import the server package, so the name is repeated here.
-const serverWanderVersionTag = "wander_version"
-
 func serverWanderVersion(member *api.AgentMember) string {
-	return components.WanderVersionOrUnknown(member.Tags[serverWanderVersionTag])
+	return components.WanderVersionOrUnknown(member.Tags[wanderversion.WanderVersionTag])
 }
 
 // ServersHandler handles requests for the servers list page.
