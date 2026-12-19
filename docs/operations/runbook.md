@@ -12,7 +12,9 @@ Wander 0.2.x and 0.1.x release lines.
 - An existing Wander 0.1.x cluster may be upgraded to 0.2.0 in a rolling
   operation. See [Upgrade from 0.1.x to 0.2.0](#upgrade-from-01x-to-020).
 - Newer Nomad versions, Nomad Enterprise-only features, and downgrades from
-  later state formats are not supported migration sources.
+  later state formats are not supported sources for this in-place migration.
+  A cluster on a newer Nomad release is moved with `wander operator migrate`;
+  see [Migrate a cluster to Wander](migrate-a-cluster.md).
 - Preview releases are for compatibility and UI testing. Use a stable release
   for production.
 
