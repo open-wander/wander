@@ -27,8 +27,8 @@ releases. Each release below becomes its own PRD or norman phase when it starts.
   specification, the CLI, agent configuration, the Go `api` package and the
   on-disk and Raft formats.
 - G-2: An operator can move a cluster from Nomad 1.6.5, or from a later Nomad
-  release that uses only the features listed in US-005 to US-008, to Wander
-  without changing job files.
+  release that uses only the features listed in US-005 to US-008 and the job
+  `secret` block, to Wander without changing job files.
 - G-3: Every platform built today passes a release gate: Linux amd64 and
   arm64, Darwin amd64 and arm64, and Windows amd64. Linux arm (32-bit) is built
   and must start under emulation, but is not tested on that platform (owner
@@ -49,7 +49,7 @@ releases. Each release below becomes its own PRD or norman phase when it starts.
 | 0.1.2 | Dynamic host volumes; the pending security advisory. Released. | (done in the dynamic host volume PRD) |
 | 0.2.0 | Security cleanup: gosec G.1 and G.2, a whole-repository gosec gate, UI write protection (U.1), the known flaky tests and races, and the dynamic host volume release-gate follow-ups (R.1 to R.3 in `prds/TASKS.md`). Vault and OpenBao integration through workload identity (owner decision 2026-12-01, `prds/done/prd-workload-identity-vault.md`, issue #126), planned for 0.3.0, shipped here. Released 2026-12-13; 0.2.1 (2026-12-14) publishes the Docker image for linux/arm64 as well as linux/amd64. | US-001 to US-004 |
 | 0.2.2 | Job `ui` block (issue #241; owner decision 2026-12-15, moved from 0.3.0 because job files with the block fail to parse today). Made on main and backported to release/0.2.x. | US-005 |
-| 0.3.0 | Migration features: unknown-field warnings, export of a cluster to an encrypted file and push into Wander. The `policy-override` ACL capability name (#235) is accepted once every server runs 0.3.0. | US-006 to US-008 |
+| 0.3.0 | Migration features: unknown-field warnings, export of a cluster to an encrypted file and push into Wander. The `policy-override` ACL capability name (#235) is accepted once every server runs 0.3.0. The job `secret` block (issue #264, `prds/backlog/prd-secret-block.md`; owner decision 2026-12-18), because migrated jobs that use it fail to parse today. | US-006 to US-008 |
 | 0.4.0 | Update check v1 in the agent. The update service is built in `open-wander/updates`; the agent still calls HashiCorp's checkpoint service. | US-009, US-010 |
 | 0.5.0 | Terraform/OpenTofu provider for Wander, first release (separate repository, not yet created) | US-011 |
 | 0.9.0 | Release candidate: compatibility promise, deprecation policy, platform gates, packages, documentation site, governance, support policy | US-012 to US-019 |
@@ -434,8 +434,8 @@ something goes wrong.
   and reading that format would mean using source under a non-MPL licence.
 - Migrating ACL tokens (owner decision 2026-12-14). Operators create new
   tokens on Wander from the list that US-007 exports.
-- Features of later Nomad releases beyond US-005 to US-008. They are added
-  after 1.0 on demand, each with its own PRD.
+- Features of later Nomad releases beyond US-005 to US-008 and the job
+  `secret` block. They are added after 1.0 on demand, each with its own PRD.
 - The leader-only usage reporting of `prd-usage-reporting-v2.md`. It follows
   after 1.0.
 - A hosted or commercial offering.
