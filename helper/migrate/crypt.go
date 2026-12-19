@@ -6,6 +6,7 @@ package migrate
 import (
 	"bufio"
 	"bytes"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"io"
@@ -95,22 +96,9 @@ func WriteIdentityFile(path string) (*age.HybridRecipient, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Clean(path), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return nil, fmt.Errorf("%w: %s", ErrExists, path)
-		}
-		return nil, err
-	}
 	content := fmt.Sprintf("# created: %s\n# public key: %s\n%s\n",
 		time.Now().UTC().Format(time.RFC3339), id.Recipient(), id)
-	if _, err := f.WriteString(content); err != nil {
-		_ = f.Close()
-		_ = os.Remove(path)
-		return nil, err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(path)
+	if err := writeNewPrivateFile(path, content); err != nil {
 		return nil, err
 	}
 	return id.Recipient(), nil
@@ -133,19 +121,52 @@ func CheckOutput(path string) error {
 	return nil
 }
 
-// WriteFile encrypts the export to the recipients and writes it to path.
+// MaxPayloadSize caps the decrypted content of an export file. Push holds
+// the whole content in memory, and decodes it, before it acts on any of it,
+// so an unbounded file could exhaust the memory of the machine running push.
+// 512 MiB is far above the configuration and jobs of any cluster the tools
+// are meant for (a variable is at most 64 KiB, a job typically a few tens of
+// KiB with its job file), and export refuses to write a file over the cap,
+// so a file push refuses was not written by export.
+const MaxPayloadSize = 512 << 20
+
+// maxPayload is MaxPayloadSize, lowered by tests.
+var maxPayload int64 = MaxPayloadSize
+
+// ErrTooLarge is returned for an export over MaxPayloadSize.
+var ErrTooLarge = fmt.Errorf("the decrypted export is larger than the %d MiB limit", MaxPayloadSize>>20)
+
+// WriteFile signs the export with key, encrypts it to the recipients and
+// writes it to path. key may be nil only when the recipient is a passphrase:
+// anyone holding a public key can encrypt to it, so a file encrypted to one
+// is only trusted when it is signed.
 //
 // The plaintext is only ever in memory: it is streamed through the age writer
 // into a temporary file in the target directory, created with mode 0600, and
 // that file is renamed into place once it is complete. A failed write removes
 // the temporary file.
-func WriteFile(path string, e *Export, recipients ...age.Recipient) (err error) {
+func WriteFile(path string, e *Export, key ed25519.PrivateKey, recipients ...age.Recipient) (err error) {
 	if len(recipients) == 0 {
 		return errors.New("no recipient to encrypt to")
+	}
+	if key == nil {
+		for _, r := range recipients {
+			if _, ok := r.(*age.ScryptRecipient); !ok {
+				return ErrSigningKeyRequired
+			}
+		}
 	}
 	path = filepath.Clean(path)
 	if err := CheckOutput(path); err != nil {
 		return err
+	}
+	var plain bytes.Buffer
+	if err := EncodeSigned(&plain, e, key); err != nil {
+		return fmt.Errorf("write export: %w", err)
+	}
+	if int64(plain.Len()) > maxPayload {
+		return fmt.Errorf("%w (it is %d MiB); push would refuse it, so it is not written",
+			ErrTooLarge, plain.Len()>>20)
 	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*.tmp")
@@ -169,7 +190,7 @@ func WriteFile(path string, e *Export, recipients ...age.Recipient) (err error) 
 	if err != nil {
 		return fmt.Errorf("start encryption: %w", err)
 	}
-	if err = Encode(w, e); err != nil {
+	if _, err = w.Write(plain.Bytes()); err != nil {
 		return fmt.Errorf("write export: %w", err)
 	}
 	// Close writes the final authenticated chunk; without it the file would
@@ -189,33 +210,62 @@ func WriteFile(path string, e *Export, recipients ...age.Recipient) (err error) 
 	return os.Rename(tmpPath, path)
 }
 
-// Read decrypts and decodes an export.
+// Read decrypts an export, checks its signature against verify, and decodes
+// it. verify may be nil only for a file encrypted to a passphrase; a file
+// encrypted to a public key is refused without it, and a file that is
+// unsigned or whose signature fails is refused whenever verify is given.
 //
 // age authenticates the header and every 64 KiB chunk of the payload, and
 // marks the last chunk, so a changed, truncated or extended file fails to
 // decrypt. Because a chunk is released before later chunks are checked, Read
-// decrypts the whole file before it decodes anything: an export that Read
-// returns has been verified completely, and push can act on it.
-func Read(r io.Reader, identities ...age.Identity) (*Export, error) {
-	dr, err := age.Decrypt(r, identities...)
+// decrypts the whole file, and verifies the signature, before it decodes
+// anything: an export that Read returns has been verified completely, and
+// push can act on it.
+func Read(r io.Reader, verify ed25519.PublicKey, identities ...age.Identity) (*Export, error) {
+	// The header is read once to learn the kind of encryption, and replayed
+	// to age from the copy.
+	var header bytes.Buffer
+	enc, err := DetectEncryption(io.TeeReader(r, &header))
+	if err != nil {
+		return nil, err
+	}
+	if enc == EncryptedToKey && verify == nil {
+		return nil, ErrVerifyKeyRequired
+	}
+	dr, err := age.Decrypt(io.MultiReader(&header, r), identities...)
 	if err != nil {
 		return nil, decryptError(err)
 	}
-	plain, err := io.ReadAll(dr)
+	plain, err := io.ReadAll(io.LimitReader(dr, maxPayload+1))
 	if err != nil {
 		return nil, decryptError(err)
 	}
-	return Decode(bytes.NewReader(plain))
+	if int64(len(plain)) > maxPayload {
+		return nil, ErrTooLarge
+	}
+	payload, sig, err := openEnvelope(plain)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyPayload(enc, payload, sig, verify); err != nil {
+		return nil, err
+	}
+	e, err := Decode(bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	e.Signed = sig != nil
+	return e, nil
 }
 
 // ReadFile opens path and calls Read.
-func ReadFile(path string, identities ...age.Identity) (*Export, error) {
+func ReadFile(path string, verify ed25519.PublicKey, identities ...age.Identity) (*Export, error) {
 	f, err := os.Open(filepath.Clean(path))
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	return Read(f, identities...)
+	return Read(f, verify, identities...)
 }
 
 // ErrDecrypt is returned when the file cannot be decrypted with the given

@@ -20,11 +20,8 @@ import (
 
 func exportFrom(t *testing.T, src *migratetest.Source) *migrate.Export {
 	t.Helper()
-	client, err := api.NewClient(&api.Config{Address: src.URL, SecretID: migratetest.Token})
-	must.NoError(t, err)
 	x := &migrate.Exporter{
-		Client:          client,
-		Address:         src.URL,
+		Config:          &api.Config{Address: src.URL, SecretID: migratetest.Token},
 		ExporterVersion: "0.3.0",
 		Now:             func() time.Time { return time.Date(2026, 12, 18, 10, 0, 0, 0, time.FixedZone("x", 3600)) },
 	}
@@ -251,9 +248,7 @@ func TestExport_UnreachableSourceFails(t *testing.T) {
 	addr := src.URL
 	src.Close()
 
-	client, err := api.NewClient(&api.Config{Address: addr, SecretID: migratetest.Token})
-	must.NoError(t, err)
-	_, err = (&migrate.Exporter{Client: client, Address: addr}).Export(context.Background())
+	_, err := (&migrate.Exporter{Config: &api.Config{Address: addr, SecretID: migratetest.Token}}).Export(context.Background())
 	must.Error(t, err)
 	must.StrNotContains(t, err.Error(), migratetest.Token)
 }

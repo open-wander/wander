@@ -5,10 +5,11 @@ package command
 
 import (
 	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
+	"strconv"
 	"strings"
 
 	"filippo.io/age"
@@ -54,19 +55,31 @@ Usage: wander operator migrate export -source-address <url> -out <file> [options
 
   The file is encrypted with age and never written unencrypted. By default the
   passphrase is asked for twice on the terminal. With -recipient the file is
-  encrypted to a public key from 'wander operator migrate keygen' instead.
+  encrypted to a public key from 'wander operator migrate keygen' instead,
+  and must be signed with -sign-key: anyone holding the public key can
+  encrypt to it, so push only trusts such a file when its signature verifies.
 
-  Variable values, secrets and the passphrase are never printed.
+  The source token is read from -source-token-file or the
+  ` + EnvMigrateSourceToken + ` environment variable, never from the
+  command line, where it would show in the shell history and the process
+  list. Each response from the source is limited to ` + strconv.Itoa(migrate.MaxResponseSize>>20) + ` MiB, and the
+  export to ` + strconv.Itoa(migrate.MaxPayloadSize>>20) + ` MiB.
+
+  Variable values, secrets, the token and the passphrase are never printed.
 
 Source Options:
 
   -source-address=<url>
-    The HTTP API address of the source cluster. Required.
+    The HTTP API address of the source cluster. Required. When the source has
+    no TLS, run the export on a source server against http://127.0.0.1, so
+    that the token and the variables do not cross the network in clear text.
 
-  -source-token=<token>
-    The ACL token for the source cluster. Overrides the
-    ` + EnvMigrateSourceToken + ` environment variable. WANDER_TOKEN is not
-    used, so that a token for one cluster is never sent to the other.
+  -source-token-file=<path>
+    Read the ACL token for the source cluster from this file. Surrounding
+    whitespace is removed. The file must not be readable by group or others.
+    Overrides the ` + EnvMigrateSourceToken + ` environment variable.
+    WANDER_TOKEN is not used, so that a token for one cluster is never sent to
+    the other.
 
   -source-ca-cert=<path>
     Path to a PEM-encoded CA certificate to verify the source's certificate.
@@ -99,6 +112,13 @@ Export Options:
     Encrypt to this age public key instead of a passphrase. A post-quantum
     hybrid key from 'wander operator migrate keygen' (age1pq1...) is
     recommended; an existing X25519 age key (age1...) is also accepted.
+    Requires -sign-key.
+
+  -sign-key=<file>
+    Sign the export with the signing key in this file, from
+    'wander operator migrate keygen -signing'. Required with -recipient and
+    optional with a passphrase. The signature is inside the encryption. The
+    file must not be readable by group or others.
 
   -passphrase-file=<path>
     Read the passphrase from this file instead of the terminal. Overrides the
@@ -120,7 +140,7 @@ func (c *OperatorMigrateExportCommand) Name() string { return "operator migrate 
 func (c *OperatorMigrateExportCommand) AutocompleteFlags() complete.Flags {
 	return complete.Flags{
 		"-source-address":         complete.PredictAnything,
-		"-source-token":           complete.PredictAnything,
+		"-source-token-file":      complete.PredictFiles("*"),
 		"-source-ca-cert":         complete.PredictFiles("*"),
 		"-source-ca-path":         complete.PredictDirs("*"),
 		"-source-client-cert":     complete.PredictFiles("*"),
@@ -129,6 +149,7 @@ func (c *OperatorMigrateExportCommand) AutocompleteFlags() complete.Flags {
 		"-source-tls-skip-verify": complete.PredictNothing,
 		"-out":                    complete.PredictFiles("*"),
 		"-recipient":              complete.PredictAnything,
+		"-sign-key":               complete.PredictFiles("*"),
 		"-passphrase-file":        complete.PredictFiles("*"),
 		"-dry-run":                complete.PredictNothing,
 	}
@@ -139,9 +160,9 @@ func (c *OperatorMigrateExportCommand) AutocompleteArgs() complete.Predictor {
 }
 
 type migrateExportFlags struct {
-	address, token, out, recipient, passphraseFile string
-	tls                                            api.TLSConfig
-	dryRun                                         bool
+	address, tokenFile, out, recipient, signKey, passphraseFile string
+	tls                                                         api.TLSConfig
+	dryRun                                                      bool
 }
 
 func (c *OperatorMigrateExportCommand) Run(args []string) int {
@@ -149,7 +170,7 @@ func (c *OperatorMigrateExportCommand) Run(args []string) int {
 	flags := c.Meta.FlagSet(c.Name(), FlagSetNone)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
 	flags.StringVar(&f.address, "source-address", "", "")
-	flags.StringVar(&f.token, "source-token", "", "")
+	flags.StringVar(&f.tokenFile, "source-token-file", "", "")
 	flags.StringVar(&f.tls.CACert, "source-ca-cert", "", "")
 	flags.StringVar(&f.tls.CAPath, "source-ca-path", "", "")
 	flags.StringVar(&f.tls.ClientCert, "source-client-cert", "", "")
@@ -158,6 +179,7 @@ func (c *OperatorMigrateExportCommand) Run(args []string) int {
 	flags.BoolVar(&f.tls.Insecure, "source-tls-skip-verify", false, "")
 	flags.StringVar(&f.out, "out", "", "")
 	flags.StringVar(&f.recipient, "recipient", "", "")
+	flags.StringVar(&f.signKey, "sign-key", "", "")
 	flags.StringVar(&f.passphraseFile, "passphrase-file", "", "")
 	flags.BoolVar(&f.dryRun, "dry-run", false, "")
 	if err := flags.Parse(args); err != nil {
@@ -168,19 +190,27 @@ func (c *OperatorMigrateExportCommand) Run(args []string) int {
 		c.Ui.Error(commandErrorText(c))
 		return 1
 	}
-	if f.token == "" {
-		f.token = os.Getenv(EnvMigrateSourceToken)
+	token, err := migrateSourceToken(f.tokenFile)
+	if err != nil {
+		c.Ui.Error(err.Error())
+		return 1
 	}
 
-	// The output and the encryption are settled before the source is read,
-	// so that a long export does not end in a refusal.
+	// The output, the signing key and the encryption are settled before the
+	// source is read, so that a long export does not end in a refusal.
 	var recipient age.Recipient
+	var signKey ed25519.PrivateKey
 	if !f.dryRun {
 		if err := migrate.CheckOutput(f.out); err != nil {
 			c.Ui.Error(fmt.Sprintf("Error with the output file: %v", err))
 			return 1
 		}
-		var err error
+		if f.signKey != "" {
+			if signKey, err = migrate.ReadSigningKeyFile(f.signKey); err != nil {
+				c.Ui.Error(fmt.Sprintf("Error reading the signing key: %v", err))
+				return 1
+			}
+		}
 		if recipient, err = c.recipient(&f); err != nil {
 			c.Ui.Error(err.Error())
 			return 1
@@ -188,23 +218,17 @@ func (c *OperatorMigrateExportCommand) Run(args []string) int {
 	}
 
 	tls := f.tls
-	client, err := api.NewClient(&api.Config{
-		Address:   f.address,
-		SecretID:  f.token,
-		TLSConfig: &tls,
-	})
-	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error initializing the source client: %v", err))
-		return 1
-	}
 	x := &migrate.Exporter{
-		Client:          client,
-		Address:         f.address,
+		Config: &api.Config{
+			Address:   f.address,
+			SecretID:  token,
+			TLSConfig: &tls,
+		},
 		ExporterVersion: version.GetVersion().VersionNumber(),
 	}
 	e, err := x.Export(context.Background())
 	if err != nil {
-		c.Ui.Error(fmt.Sprintf("Error reading the source: %v", err))
+		c.Ui.Error(migrate.Printable(fmt.Sprintf("Error reading the source: %v", err)))
 		return 1
 	}
 
@@ -213,11 +237,16 @@ func (c *OperatorMigrateExportCommand) Run(args []string) int {
 		c.Ui.Output("\nDry run: nothing was written.")
 		return 0
 	}
-	if err := migrate.WriteFile(f.out, e, recipient); err != nil {
+	if err := migrate.WriteFile(f.out, e, signKey, recipient); err != nil {
 		c.Ui.Error(fmt.Sprintf("Error writing the export: %v", err))
 		return 1
 	}
-	c.Ui.Output(fmt.Sprintf("\nEncrypted export written to %s", f.out))
+	if signKey != nil {
+		c.Ui.Output(fmt.Sprintf("\nSigned and encrypted export written to %s", f.out))
+	} else {
+		c.Ui.Output(fmt.Sprintf("\nEncrypted export written to %s", f.out))
+	}
+	c.Ui.Output("Delete it once the push is done; it holds every variable value of the source.")
 	return 0
 }
 
@@ -234,7 +263,8 @@ func (c *OperatorMigrateExportCommand) validate(f *migrateExportFlags, args []st
 		return errors.New("The -source-address option must be an http or https URL")
 	}
 	if u.User != nil {
-		return errors.New("The -source-address option must not carry user information; use -source-token")
+		return errors.New("The -source-address option must not carry user information; give the token with " +
+			"-source-token-file or " + EnvMigrateSourceToken)
 	}
 	if f.dryRun {
 		return nil
@@ -244,6 +274,11 @@ func (c *OperatorMigrateExportCommand) validate(f *migrateExportFlags, args []st
 	}
 	if f.recipient != "" && f.passphraseFile != "" {
 		return errors.New("The -recipient and -passphrase-file options cannot be used together")
+	}
+	if f.recipient != "" && f.signKey == "" {
+		return errors.New("The -recipient option requires -sign-key: anyone holding the public key can " +
+			"encrypt to it, so push only trusts a file encrypted to a key when it is signed. Create a " +
+			"signing key with 'wander operator migrate keygen -signing -out <file>'")
 	}
 	return nil
 }
@@ -264,7 +299,8 @@ func (c *OperatorMigrateExportCommand) recipient(f *migrateExportFlags) (age.Rec
 }
 
 // printSummary prints the manifest and the unreadable list. It prints names,
-// paths and IDs only, never an object's content.
+// paths and IDs only, never an object's content, and escapes what came from
+// the source.
 func (c *OperatorMigrateExportCommand) printSummary(e *migrate.Export) {
 	m := e.Manifest
 	n := m.Counts
@@ -285,7 +321,7 @@ func (c *OperatorMigrateExportCommand) printSummary(e *migrate.Export) {
 	if len(e.Unreadable) > 0 {
 		rows := []string{"Kind|Namespace|Name|Reason"}
 		for _, u := range e.Unreadable {
-			rows = append(rows, fmt.Sprintf("%s|%s|%s|%s", u.Kind, u.Namespace, u.Name, u.Reason))
+			rows = append(rows, migrateRow(u.Kind, u.Namespace, u.Name, u.Reason))
 		}
 		c.Ui.Output("\nUnreadable objects:")
 		c.Ui.Output(formatList(rows))
@@ -295,7 +331,7 @@ func (c *OperatorMigrateExportCommand) printSummary(e *migrate.Export) {
 		rows := []string{"Namespace|ID"}
 		for _, v := range e.CSIVolumes {
 			if v.SecretsRequired {
-				rows = append(rows, v.Namespace+"|"+v.ID)
+				rows = append(rows, migrateRow(v.Namespace, v.ID))
 			}
 		}
 		c.Ui.Output("\nCSI volumes whose secrets were not exported and must be supplied on push:")
@@ -303,6 +339,6 @@ func (c *OperatorMigrateExportCommand) printSummary(e *migrate.Export) {
 	}
 
 	for _, note := range m.Notes {
-		c.Ui.Output("\nNote: " + note)
+		c.Ui.Output("\nNote: " + migrate.Printable(note))
 	}
 }

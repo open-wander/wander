@@ -51,12 +51,11 @@ var csiVolumeFields = []string{
 // Exporter reads a source cluster through its public HTTP API. It only sends
 // GET requests, so it makes no change to the source.
 type Exporter struct {
-	// Client talks to the source. Its configuration should name no namespace,
-	// so that only the namespace set per request is sent.
-	Client *api.Client
-
-	// Address is recorded in the manifest, without user information.
-	Address string
+	// Config is the client configuration for the source. It should name no
+	// namespace, so that only the namespace set per request is sent. Its
+	// HttpClient is replaced by one that caps the size of each response.
+	// Its address is recorded in the manifest, without user information.
+	Config *api.Config
 
 	// ExporterVersion is recorded in the manifest.
 	ExporterVersion string
@@ -80,14 +79,18 @@ func (x *Exporter) Export(ctx context.Context) (*Export, error) {
 	if x.Now != nil {
 		now = x.Now
 	}
+	client, err := newSourceClient(x.Config)
+	if err != nil {
+		return nil, fmt.Errorf("set up the source client: %w", err)
+	}
 	e := &Export{
 		Manifest: Manifest{
-			SourceAddress:   RedactAddress(x.Address),
+			SourceAddress:   RedactAddress(x.Config.Address),
 			ExporterVersion: x.ExporterVersion,
 			ExportedAt:      now().UTC(),
 		},
 	}
-	r := &run{ctx: ctx, client: x.Client, e: e}
+	r := &run{ctx: ctx, client: client, e: e}
 
 	steps := []func() error{
 		r.sourceVersion,
@@ -127,12 +130,16 @@ type run struct {
 // get reads endpoint into out. An HTTP error status becomes an
 // unreadableError whose reason holds only the status: the body is never
 // used, so nothing the source says, a variable value included, can reach the
-// unreadable list or the terminal.
+// unreadable list or the terminal. A response over the size cap stops the
+// export, because the export would otherwise look complete without it.
 func (r *run) get(endpoint, namespace string, out any) error {
 	q := (&api.QueryOptions{Namespace: namespace}).WithContext(r.ctx)
 	_, err := r.client.Raw().Query(endpoint, out, q)
 	if err == nil {
 		return nil
+	}
+	if tooLarge, ok := errors.AsType[*ResponseTooLargeError](err); ok {
+		return tooLarge
 	}
 	if ure, ok := errors.AsType[api.UnexpectedResponseError](err); ok && ure.HasStatusCode() {
 		return &unreadableError{reason: statusReason(ure.StatusCode())}
