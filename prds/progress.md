@@ -1946,3 +1946,23 @@ node update on every server.
 ## 2026-12-18 — 15.6 Chart host CPU and memory over time on the client page — DONE
 
 - #280
+
+## 2026-12-19 — 15.3 Serve the task URLs and show task volume mounts — DONE
+
+- #281
+
+## 2026-12-19 — 16.1 Warn about unknown job fields on register: the HCL parser passes unknown blocks and attributes through, register returns Warnings with their paths, job run and plan print them and exit 0, an agent option turns them into a 400 — DONE
+
+- #286
+
+## 2026-12-19 — 16.2 wander operator migrate export and keygen: read namespaces, node pools, ACL policies and roles, variables, host volume registrations and jobs (with submission source) through the source's HTTP API into one age-encrypted file with a manifest; list tokens without IDs — DONE
+
+- #285
+
+## 2026-12-19 — 16.3 wander operator migrate push: decrypt and verify, create objects in dependency order, register jobs only with -job or -jobs all, -dry-run, idempotent rerun, print the tokens to create — DONE
+
+- #287
+
+## 2026-12-19 — 16.4 Operations guide for moving a cluster with export and push, and an end-to-end test from export to push against two dev agents — DONE
+
+- #288

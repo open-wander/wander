@@ -114,3 +114,12 @@ preserved.
 | V.18 | Release 0.1.5 with V.1 and V.2 | — | DONE | Needs: V.1, V.2. Changelog entries under `## UNRELEASED` before the release workflow. Done 2026-12-03: 0.1.5 released 2026-12-03 (wander-v0.1.5), changelog #180 |
 | V.19 | Run the invariant sweep over the passing stories | [prd-dynamic-host-volumes.md](done/prd-dynamic-host-volumes.md) | DONE (2026-12-03) | 57 invariants broken by `go test -overlay`: 55 guarded, 1 claimed gap refuted (a test exists), 1 confirmed gap, now V.20. See verification.md |
 | V.20 | Test that the built-in plugin refuses a volume directory swapped for another directory after inspection | [prd-dynamic-host-volumes.md](done/prd-dynamic-host-volumes.md) | DONE | Sweep gap, low. Disabling the `os.SameFile` check at `client/hostvolume/builtin.go:264` leaves every test green; the symlink and FIFO tests are caught earlier by `O_NOFOLLOW`. Model on `TestBuiltin_FifoSwappedInAfterInspection`. Done 2026-12-03: `TestBuiltin_DirectorySwappedInAfterInspection` |
+
+## Phase 16: Migration tools (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 16.1 | Warn about unknown job fields on register: the HCL parser passes unknown blocks and attributes through, register returns Warnings with their paths, job run and plan print them and exit 0, an agent option turns them into a 400 | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-19) | #286 |
+| 16.2 | wander operator migrate export and keygen: read namespaces, node pools, ACL policies and roles, variables, host volume registrations and jobs (with submission source) through the source's HTTP API into one age-encrypted file with a manifest; list tokens without IDs | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-19) | #285 |
+| 16.3 | wander operator migrate push: decrypt and verify, create objects in dependency order, register jobs only with -job or -jobs all, -dry-run, idempotent rerun, print the tokens to create | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-19) | #287 |
+| 16.4 | Operations guide for moving a cluster with export and push, and an end-to-end test from export to push against two dev agents | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-19) | #288 |

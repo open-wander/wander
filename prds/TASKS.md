@@ -81,17 +81,10 @@ only): the public `ui` job specification and JSON jobs pages.
 |---|------|-----|--------|-------|
 | 15.1 | Serve or redirect the baseline URLs: /ui/csi, /ui/jobs/{id}@{ns}/{group}, /ui/jobs/{id}@{ns}/dispatch, /ui/variables/var/* and /ui/variables/path/* |  | DONE (2026-12-18) | #275 |
 | 15.2 | Show service health-check status on the allocation page |  | DONE (2026-12-18) | #274 |
-| 15.3 | Serve the task URLs and show task volume mounts |  | TODO | #268. /{task} returns 404; /{task}/logs ignores the path task; /{task}/fs works |
+| 15.3 | Serve the task URLs and show task volume mounts |  | DONE (2026-12-19) | #281 |
 | 15.4 | Add Exec to the job and task-group pages |  | DONE (2026-12-18) | #278 |
 | 15.5 | List child jobs on periodic and parameterized parent jobs, and link a child to its parent |  | DONE (2026-12-18) | #277 |
 | 15.6 | Chart host CPU and memory over time on the client page |  | DONE (2026-12-18) | #280 |
 | 15.7 | Show deployment history and update settings |  | TODO | #270. Low priority |
 
-## Phase 16: Migration tools (0.3.0)
-
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 16.1 | Warn about unknown job fields on register: the HCL parser passes unknown blocks and attributes through, register returns Warnings with their paths, job run and plan print them and exit 0, an agent option turns them into a 400 | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | US-006 |
-| 16.2 | wander operator migrate export and keygen: read namespaces, node pools, ACL policies and roles, variables, host volume registrations and jobs (with submission source) through the source's HTTP API into one age-encrypted file with a manifest; list tokens without IDs | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | US-007. Adds filippo.io/age (BSD-3-Clause) |
-| 16.3 | wander operator migrate push: decrypt and verify, create objects in dependency order, register jobs only with -job or -jobs all, -dry-run, idempotent rerun, print the tokens to create | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | US-008. needs: 16.2 |
-| 16.4 | Operations guide for moving a cluster with export and push, and an end-to-end test from export to push against two dev agents | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | TODO | needs: 16.3. First real use: the Pi cluster (Nomad 2.0.x) |
+## Phase 16: Migration tools (0.3.0) — 4 tasks completed 2026-12-19 (see [TASKS-archive.md](TASKS-archive.md))
