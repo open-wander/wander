@@ -1,0 +1,3 @@
+```release-note:bug
+server: Stopping a server no longer waits on the background Consul service identity token revocation. Before, shutdown could block indefinitely when a revocation pass was in progress or waiting for the same lock.
+```
