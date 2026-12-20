@@ -2050,3 +2050,11 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 
 - PR #313. Split: fixed a real deadlock in consulACLsAPI.Stop (lock + unbuffered send; overlay revert proof, stuck frame bgRevokeLock.Lock). Field hang NOT reproduced; unlikely cause. Root cause moved to phase 22. Review MINOR.
 - PATTERN: Worker reported PARTIAL honestly instead of claiming the field hang fixed
+
+## 2026-12-20 — 21.2 Bound agent shutdown: if client and server shutdown exceed a time limit, log a goroutine dump and exit non-zero instead of waiting for the service manager to kill the process — DONE
+
+- PR #314. shutdown_timeout (default 60s): on expiry logs, writes pprof goroutine dump to stderr, exits 1, skips HTTP shutdown. Runbook section. Review MINOR (doc comment and import grouping fixed by orchestrator; Run exit-code wiring untested).
+
+## 2026-12-20 — 22.1 Reproduce the agent hanging in shutdown after the server stepped down as leader, through Agent.Shutdown with a co-located client and a running template that reads a Nomad variable; check vault.Stop (tomb.Wait) and raft.Shutdown waiting on runFSM with an FSM apply blocked; capture the stuck stack and fix the cause — DONE
+
+- Added to PR #313. Reproduced a real unbounded wait: raft.Shutdown waits on a leader replication goroutine blocked reading from a peer that accepted and never answered; RaftLayer.Dial TLS handshake had no deadline. RaftLayer now tracks and closes all Raft conns on Close; handshake bounded by dial timeout. Forced-condition reproduction; field cause plausible (peer was restarting) but unconfirmed. Review MINOR.

@@ -87,15 +87,6 @@ only): the public `ui` job specification and JSON jobs pages.
 
 ## Phase 20: Follow-up: logs tab read-logs check (0.3.0) — 1 task completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
-## Phase 21: Server shutdown hang after losing leadership (0.3.0)
+## Phase 21: Server shutdown hang after losing leadership (0.3.0) — 2 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 21.1 | Reproduce and fix the agent hanging in server shutdown when the server stepped down as leader shortly before SIGINT: a test where a server loses leadership and Shutdown must return within a bounded time, find the blocked call (suspect raft.Shutdown waiting on raft's main loop, or leadership revocation), fix it |  | DONE (2026-12-20) | PR #313. Split: fixed a real deadlock in consulACLsAPI.Stop (lock + unbuffered send; overlay revert proof, stuck frame bgRevokeLock.Lock). Field hang NOT reproduced; unlikely cause. Root cause moved to phase 22. Review MINOR. |
-| 21.2 | Bound agent shutdown: if client and server shutdown exceed a time limit, log a goroutine dump and exit non-zero instead of waiting for the service manager to kill the process |  | TODO | needs: 21.1. Limit must sit below the packaged systemd TimeoutStopSec; document it. |
-
-## Phase 22: Reproduce the ex-leader shutdown hang (0.3.0)
-
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 22.1 | Reproduce the agent hanging in shutdown after the server stepped down as leader, through Agent.Shutdown with a co-located client and a running template that reads a Nomad variable; check vault.Stop (tomb.Wait) and raft.Shutdown waiting on runFSM with an FSM apply blocked; capture the stuck stack and fix the cause |  | TODO | Follows 21.1 (PR #313 fixed a different deadlock). Field timeline in that PR and the phase 21 notes. Client template watcher kept retrying a variable read against 127.0.0.1 after client shutdown: possibly a template runner not stopped by allocRunner.Shutdown. |
+## Phase 22: Reproduce the ex-leader shutdown hang (0.3.0) — 1 task completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))

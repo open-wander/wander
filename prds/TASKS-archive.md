@@ -167,3 +167,16 @@ preserved.
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
 | 20.1 | Refuse the allocation logs tab and log stream to tokens without read-logs |  | DONE (2026-12-20) | PR #311. Shared authorizeAllocationTab on *Handler; logs handler gates before SSE setup. Mutation-proved. Review MINOR: another inline token/policy fake backend (candidate shared test helper); request-namespace and missing read-job check noted as known limits. |
+
+## Phase 21: Server shutdown hang after losing leadership (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 21.1 | Reproduce and fix the agent hanging in server shutdown when the server stepped down as leader shortly before SIGINT: a test where a server loses leadership and Shutdown must return within a bounded time, find the blocked call (suspect raft.Shutdown waiting on raft's main loop, or leadership revocation), fix it |  | DONE (2026-12-20) | PR #313. Split: fixed a real deadlock in consulACLsAPI.Stop (lock + unbuffered send; overlay revert proof, stuck frame bgRevokeLock.Lock). Field hang NOT reproduced; unlikely cause. Root cause moved to phase 22. Review MINOR. |
+| 21.2 | Bound agent shutdown: if client and server shutdown exceed a time limit, log a goroutine dump and exit non-zero instead of waiting for the service manager to kill the process |  | DONE (2026-12-20) | PR #314. shutdown_timeout (default 60s): on expiry logs, writes pprof goroutine dump to stderr, exits 1, skips HTTP shutdown. Runbook section. Review MINOR (doc comment and import grouping fixed by orchestrator; Run exit-code wiring untested). |
+
+## Phase 22: Reproduce the ex-leader shutdown hang (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 22.1 | Reproduce the agent hanging in shutdown after the server stepped down as leader, through Agent.Shutdown with a co-located client and a running template that reads a Nomad variable; check vault.Stop (tomb.Wait) and raft.Shutdown waiting on runFSM with an FSM apply blocked; capture the stuck stack and fix the cause |  | DONE (2026-12-20) | Added to PR #313. Reproduced a real unbounded wait: raft.Shutdown waits on a leader replication goroutine blocked reading from a peer that accepted and never answered; RaftLayer.Dial TLS handshake had no deadline. RaftLayer now tracks and closes all Raft conns on Close; handshake bounded by dial timeout. Forced-condition reproduction; field cause plausible (peer was restarting) but unconfirmed. Review MINOR. |
