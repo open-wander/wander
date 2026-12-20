@@ -846,6 +846,61 @@ test.describe('Wander release smoke', () => {
     expect(browserErrors).toEqual([]);
   });
 
+  test('fits the jobs and allocations tables at 1440px with a long job name', async ({ page }) => {
+    const browserErrors = captureBrowserErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const jobID = `wander-ui-long-${Date.now()}-`.padEnd(60, 'n');
+    expect(jobID).toHaveLength(60);
+    const definition = `job "${jobID}" {\n  datacenters = ["dc1"]\n  type = "batch"\n\n  group "work" {\n    task "complete" {\n      driver = "raw_exec"\n      config {\n        command = "/usr/bin/true"\n      }\n    }\n  }\n}`;
+
+    try {
+      const create = await page.request.post('/ui/jobs/_new/run?namespace=default&region=global', {
+        headers: sameOrigin(),
+        data: { definition, format: 'hcl' },
+      });
+      expect(create.ok(), await create.text()).toBeTruthy();
+
+      const pages = [
+        { path: '/ui/jobs', query: 'per_page=100', container: '#jobs-table-container', row: `tr[data-job-id="${jobID}"]`, truncated: ['td:nth-child(1) a', 'td:nth-child(1) > div'] },
+        { path: '/ui/allocations', query: `search=${jobID}`, container: '#allocations-table-container', row: `tr[data-alloc-id]:has(a:text-is("${jobID}"))`, truncated: ['td:nth-child(2) a'] },
+      ];
+      for (const target of pages) {
+        await page.goto(`${target.path}?namespace=default&region=global&${target.query}`);
+        const row = page.locator(target.row).first();
+        await expect(row).toBeVisible({ timeout: 30_000 });
+
+        const scroller = page.locator(`${target.container} .overflow-x-auto`).first();
+        const geometry = await scroller.evaluate(element => ({ clientWidth: element.clientWidth, scrollWidth: element.scrollWidth }));
+        expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth);
+        await expectNoDocumentOverflow(page);
+
+        const link = row.getByRole('link', { name: jobID, exact: true });
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute('title', jobID);
+        const linkGeometry = await link.evaluate(element => ({ clientWidth: element.clientWidth, scrollWidth: element.scrollWidth }));
+        expect(linkGeometry.scrollWidth).toBeGreaterThan(linkGeometry.clientWidth);
+
+        const cells = await row.locator('td').evaluateAll(tds => tds.map(td => {
+          const box = td.getBoundingClientRect();
+          return { left: box.left, right: box.right };
+        }));
+        for (let index = 0; index < cells.length - 1; index++) {
+          expect(cells[index].right, `cell ${index} overlaps cell ${index + 1}`).toBeLessThanOrEqual(cells[index + 1].left + 1);
+        }
+        for (const selector of target.truncated) {
+          const overflow = await row.locator(selector).first().evaluate(element => {
+            const cell = element.closest('td') as HTMLElement;
+            return { inner: element.getBoundingClientRect().right, cell: cell.getBoundingClientRect().right };
+          });
+          expect(overflow.inner).toBeLessThanOrEqual(overflow.cell + 1);
+        }
+      }
+      expect(browserErrors).toEqual([]);
+    } finally {
+      await page.request.post(`/api/jobs/${jobID}/purge?namespace=default&region=global`, { headers: sameOrigin() });
+    }
+  });
+
   test('searches live scoped resources and follows a result', async ({ page }) => {
     const browserErrors = await openCheckedDesktopPage(page, '/ui/jobs?namespace=default&region=global');
     const search = page.locator('#global-search');
@@ -1580,6 +1635,37 @@ test.describe('Wander release smoke', () => {
     await expect(page).toHaveURL(new RegExp(`/ui/allocations/${allocationID}`));
     await expect(crumbs).toContainText(allocationID.slice(0, 8));
     expect(browserErrors).toEqual([]);
+  });
+
+  test('shows an error page and its breadcrumbs when a navigation ends on not found', async ({ page }) => {
+    const browserErrors = await openCheckedDesktopPage(page, '/ui/jobs/wander-ui-smoke?namespace=default');
+    const crumbs = page.locator('#page-breadcrumbs');
+    await expect(crumbs).toContainText('wander-ui-smoke');
+
+    // A link to a job that does not exist, followed the way a page link is.
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.id = 'missing-job-link';
+      link.href = '/ui/jobs/no-such-job-here?namespace=default';
+      link.setAttribute('hx-get', link.href);
+      link.setAttribute('hx-target', '#main-content');
+      link.setAttribute('hx-push-url', 'true');
+      link.textContent = 'missing job';
+      document.querySelector('#main-content')!.prepend(link);
+      (window as any).htmx.process(link);
+    });
+    await page.locator('#missing-job-link').click();
+
+    await expect(page).toHaveURL(/\/ui\/jobs\/no-such-job-here/);
+    await expect(crumbs).toContainText('Not found');
+    await expect(crumbs).not.toContainText('wander-ui-smoke');
+    await expect(page).toHaveTitle('Not found - Wander');
+    await expect(page.locator('#main-content')).toContainText(/could not be found|not found/i);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/ui\/jobs\/wander-ui-smoke/);
+    await expect(crumbs).toContainText('wander-ui-smoke');
+    expect(browserErrors.filter(error => !/404/.test(error))).toEqual([]);
   });
 
   test('loads the files tree after the exec tab was open', async ({ page }) => {

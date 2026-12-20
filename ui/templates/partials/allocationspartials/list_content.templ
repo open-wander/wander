@@ -139,7 +139,6 @@ templ AllocationsTable(props ListProps) {
 		Hover:      true,
 		SortURL:    buildAllocationsBaseURL(props.Filters, props.Pagination.PerPage),
 		HxTarget:   "#main-content",
-		Class:      "min-w-[88rem]",
 	}) {
 		@components.TableBody() {
 			if len(props.Allocations) == 0 {
@@ -192,7 +191,8 @@ templ allocationRow(allocation AllocationSummary) {
 		@components.TableCell("left", "w-1/5") {
 			<a
 				href={ templ.SafeURL(allocation.JobURL) }
-				class="font-medium text-neutral-900 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-400"
+				class="block max-w-[13rem] truncate font-medium text-neutral-900 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-400"
+				title={ allocation.JobID }
 				@click.stop
 				hx-get={ allocation.JobURL }
 				hx-target="#main-content"
@@ -204,7 +204,7 @@ templ allocationRow(allocation AllocationSummary) {
 		}
 		@textAllocationCell(valueOrDash(allocation.JobType))
 		@components.TableCell("left", "w-1/6") {
-			<span class="text-neutral-700 dark:text-neutral-300">
+			<span class="block max-w-[12rem] truncate text-neutral-700 dark:text-neutral-300" title={ allocation.TaskGroup }>
 				{ allocation.TaskGroup }
 			</span>
 		}
@@ -212,8 +212,8 @@ templ allocationRow(allocation AllocationSummary) {
 			{ fmt.Sprintf("%d", allocation.JobVersion) }
 		}
 		@components.TableCell("left", "w-1/5") {
-			<a href={ templ.SafeURL(allocation.ClientURL) } hx-get={ allocation.ClientURL } hx-target="#main-content" hx-push-url="true" @click.stop class="text-neutral-900 hover:text-primary-600 dark:text-neutral-100 dark:hover:text-primary-400">{ valueOrDash(allocation.NodeName) }</a>
-			<div class="text-xs font-mono text-neutral-500 dark:text-neutral-400">
+			<a href={ templ.SafeURL(allocation.ClientURL) } hx-get={ allocation.ClientURL } hx-target="#main-content" hx-push-url="true" title={ valueOrDash(allocation.NodeName) } @click.stop class="block max-w-[13rem] truncate text-neutral-900 hover:text-primary-600 dark:text-neutral-100 dark:hover:text-primary-400">{ valueOrDash(allocation.NodeName) }</a>
+			<div class="max-w-[13rem] truncate text-xs font-mono text-neutral-500 dark:text-neutral-400" title={ allocation.NodeID }>
 				{ shortID(allocation.NodeID) }
 			</div>
 		}

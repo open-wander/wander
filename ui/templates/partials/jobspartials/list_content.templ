@@ -129,7 +129,6 @@ templ ListContent(props ListProps) {
 				Hover: true,
 				SortURL: buildJobsURL(props.Filters, "", "", props.Pagination.PerPage),
 				HxTarget: "#main-content",
-				Class: "min-w-[90rem]",
 			}) {
 				@components.TableBody() {
 					if len(props.Jobs) == 0 {
@@ -205,14 +204,14 @@ templ multiValueFilter(name, label string, selected, options []string) {
 templ jobRow(job JobSummary) {
 	<tr data-job-id={ job.ID } class="cursor-pointer transition-colors duration-100 hover:bg-neutral-50 dark:hover:bg-neutral-800" hx-get={ job.DetailURL } hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">
 		@components.TableCell("left", "") {
-			<a href={ templ.SafeURL(job.DetailURL) } class="font-medium text-neutral-900 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-400" @click.stop hx-get={ job.DetailURL } hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">{ job.Name }</a>
-			<div class="text-xs text-neutral-500 dark:text-neutral-400">{ job.ID }</div>
+			<a href={ templ.SafeURL(job.DetailURL) } class="block max-w-[13rem] truncate font-medium text-neutral-900 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-400" title={ job.Name } @click.stop hx-get={ job.DetailURL } hx-target="#main-content" hx-swap="innerHTML" hx-push-url="true">{ job.Name }</a>
+			<div class="max-w-[13rem] truncate text-xs text-neutral-500 dark:text-neutral-400" title={ job.ID }>{ job.ID }</div>
 			if job.PackName != "" {
 				<span class="mt-1 inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" title={ packTitle(job) }>Pack · { job.PackName }</span>
 			}
 		}
 		@textCell(valueOrDash(job.Namespace))
-		@textCell(valueOrDash(strings.Join(job.Datacenters, ", ")))
+		@wrappingTextCell(valueOrDash(strings.Join(job.Datacenters, ", ")))
 		@components.TableCell("center", "") { @components.Badge(components.BadgeProps{Variant: statusVariant(job.Status), Dot: true, Size: "sm"}) { { job.Status } } }
 		@textCell(valueOrDash(job.Type))
 		@textCell(valueOrDash(job.NodePool))
@@ -234,7 +233,7 @@ templ jobRow(job JobSummary) {
 templ jobAllocationCounts(summary AllocationSummary) {
 	if summary.Available {
 		<div class="font-medium text-neutral-800 dark:text-neutral-200">{ fmt.Sprintf("%d running / %d total", summary.Running, summary.Total()) }</div>
-		<div class="text-xs text-neutral-500 dark:text-neutral-400">{ allocationDetails(summary) }</div>
+		<div class="whitespace-normal text-xs text-neutral-500 dark:text-neutral-400">{ allocationDetails(summary) }</div>
 	} else {
 		<span class="text-neutral-500 dark:text-neutral-400">Unavailable</span>
 	}
@@ -258,6 +257,14 @@ func childJobHeadline(children ChildJobSummary) string {
 		noun = "child"
 	}
 	return fmt.Sprintf("%d running / %d %s", children.Running, children.Total(), noun)
+}
+
+// wrappingTextCell lets a list of values break across lines so that a long
+// list does not widen the table past the page.
+templ wrappingTextCell(value string) {
+	@components.TableCell("left", "") {
+		<span class="block whitespace-normal text-neutral-700 dark:text-neutral-300">{ value }</span>
+	}
 }
 
 templ textCell(value string) {
