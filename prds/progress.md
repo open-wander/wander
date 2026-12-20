@@ -2045,3 +2045,8 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 
 - PR #311. Shared authorizeAllocationTab on *Handler; logs handler gates before SSE setup. Mutation-proved. Review MINOR: another inline token/policy fake backend (candidate shared test helper); request-namespace and missing read-job check noted as known limits.
 - PATTERN: ui - gate streaming handlers before query parsing and SSE setup, so a refusal never writes event-stream headers
+
+## 2026-12-20 — 21.1 Reproduce and fix the agent hanging in server shutdown when the server stepped down as leader shortly before SIGINT: a test where a server loses leadership and Shutdown must return within a bounded time, find the blocked call (suspect raft.Shutdown waiting on raft's main loop, or leadership revocation), fix it — DONE
+
+- PR #313. Split: fixed a real deadlock in consulACLsAPI.Stop (lock + unbuffered send; overlay revert proof, stuck frame bgRevokeLock.Lock). Field hang NOT reproduced; unlikely cause. Root cause moved to phase 22. Review MINOR.
+- PATTERN: Worker reported PARTIAL honestly instead of claiming the field hang fixed
