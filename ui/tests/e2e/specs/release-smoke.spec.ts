@@ -421,7 +421,7 @@ test.describe('Wander release smoke', () => {
     await expect(page.getByRole('button', { name: 'Promote canaries' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Fail deployment' })).toBeVisible();
 
-    const jobLink = page.getByRole('link', { name: 'wander-ui-region-deployment' });
+    const jobLink = page.getByRole('link', { name: 'wander-ui-region-deployment', exact: true });
     const jobURL = new URL((await jobLink.getAttribute('href'))!, 'http://wander.test');
     expect(jobURL.searchParams.get('namespace')).toBe('default');
     expect(jobURL.searchParams.get('region')).toBe('region-a');
