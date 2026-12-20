@@ -1,0 +1,3 @@
+```release-note:breaking-change
+cli: `wander operator api` no longer reads a request body from piped input unless `-X` is POST, PUT or PATCH. Scripts that piped a body without `-X` must add `-X POST`. The method is now upper-cased before it is sent.
+```

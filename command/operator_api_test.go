@@ -5,10 +5,12 @@ package command
 
 import (
 	"bytes"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,7 +212,7 @@ func TestOperatorAPICommand_ContentLength(t *testing.T) {
 	cmd := &OperatorAPICommand{Ui: ui}
 
 	// Assert that a request has the expected content length.
-	exitCode := cmd.Run([]string{"-address=" + ts.URL, "/v1/jobs"})
+	exitCode := cmd.Run([]string{"-address=" + ts.URL, "-X", "POST", "/v1/jobs"})
 	require.Zero(t, exitCode, buf.String())
 
 	select {
@@ -218,5 +220,128 @@ func TestOperatorAPICommand_ContentLength(t *testing.T) {
 		require.Equal(t, len(input), l)
 	case <-time.After(10 * time.Second):
 		t.Fatalf("timed out waiting for request")
+	}
+}
+
+// pipeStdin swaps the package Stdin for a pipe and restores it on cleanup.
+// The writer is closed after writing body only when closeWriter is set, so
+// a command that wrongly reads stdin blocks.
+func pipeStdin(t *testing.T, body string, closeWriter bool) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	must.NoError(t, err)
+	if body != "" {
+		_, err = w.WriteString(body)
+		must.NoError(t, err)
+	}
+	if closeWriter {
+		must.NoError(t, w.Close())
+	}
+	Stdin = r
+	t.Cleanup(func() {
+		Stdin = os.Stdin
+		_ = r.Close()
+		_ = w.Close()
+	})
+}
+
+// runWithTimeout fails the test if the command does not return, which is how
+// an unwanted stdin read shows up.
+func runWithTimeout(t *testing.T, cmd *OperatorAPICommand, args []string) int {
+	t.Helper()
+	done := make(chan int, 1)
+	go func() { done <- cmd.Run(args) }()
+	select {
+	case code := <-done:
+		return code
+	case <-time.After(5 * time.Second):
+		t.Fatal("command blocked, it must not read stdin")
+		return -1
+	}
+}
+
+// TestOperatorAPICommand_StdinBody asserts that stdin is only read as the
+// request body for POST, PUT and PATCH.
+//
+// Don't run it in parallel as it modifies the package's Stdin variable.
+func TestOperatorAPICommand_StdinBody(t *testing.T) {
+	type got struct{ method, body string }
+
+	cases := []struct {
+		name       string
+		args       []string
+		closeStdin bool
+		wantMethod string
+		wantBody   string
+	}{
+		{"no method never reads", nil, false, "GET", ""},
+		{"POST", []string{"-X", "POST"}, true, "POST", "payload"},
+		{"lowercase put", []string{"-X", "put"}, true, "PUT", "payload"},
+		{"PATCH", []string{"-X", "PATCH"}, true, "PATCH", "payload"},
+		{"DELETE never reads", []string{"-X", "DELETE"}, false, "DELETE", ""},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hits := make(chan got, 1)
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, _ := io.ReadAll(r.Body)
+				hits <- got{r.Method, string(b)}
+			}))
+			defer ts.Close()
+
+			pipeStdin(t, "payload", tc.closeStdin)
+
+			buf := bytes.NewBuffer(nil)
+			cmd := &OperatorAPICommand{Ui: &cli.BasicUi{ErrorWriter: buf, Writer: buf}}
+			args := append([]string{"-address=" + ts.URL}, tc.args...)
+			args = append(args, "/v1/jobs")
+			must.Zero(t, runWithTimeout(t, cmd, args))
+
+			select {
+			case h := <-hits:
+				must.Eq(t, tc.wantMethod, h.method)
+				must.Eq(t, tc.wantBody, h.body)
+			case <-time.After(5 * time.Second):
+				t.Fatal("timed out waiting for request")
+			}
+		})
+	}
+}
+
+// TestOperatorAPICommand_DryrunStdin asserts the curl output reflects the
+// stdin rule.
+//
+// Don't run it in parallel as it modifies the package's Stdin variable.
+func TestOperatorAPICommand_DryrunStdin(t *testing.T) {
+	cases := []struct {
+		name       string
+		args       []string
+		closeStdin bool
+		wantParts  []string
+		denyParts  []string
+	}{
+		{"POST", []string{"-X", "POST"}, true, []string{"-X POST", "--data-binary @-"}, nil},
+		{"lowercase put", []string{"-X", "put"}, true, []string{"-X PUT", "--data-binary @-"}, nil},
+		{"no method", nil, false, []string{"-X GET"}, []string{"--data-binary"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pipeStdin(t, "payload", tc.closeStdin)
+
+			buf := bytes.NewBuffer(nil)
+			cmd := &OperatorAPICommand{Ui: &cli.BasicUi{ErrorWriter: buf, Writer: buf}}
+			args := append([]string{"-dryrun", "-address=http://127.0.0.1:4646"}, tc.args...)
+			args = append(args, "/v1/jobs")
+			must.Zero(t, runWithTimeout(t, cmd, args))
+
+			for _, p := range tc.wantParts {
+				must.StrContains(t, buf.String(), p)
+			}
+			for _, p := range tc.denyParts {
+				must.False(t, strings.Contains(buf.String(), p))
+			}
+		})
 	}
 }
