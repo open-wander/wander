@@ -85,8 +85,4 @@ only): the public `ui` job specification and JSON jobs pages.
 
 ## Phase 19: Follow-ups: UI polish and operator api stdin (0.3.0) — 4 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
-## Phase 20: Follow-up: logs tab read-logs check (0.3.0)
-
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 20.1 | Refuse the allocation logs tab and log stream to tokens without read-logs |  | TODO | Owner approved 2026-12-20. AllocationLogsHandler (ui/handlers/allocation_logs.go: LogsTab, StreamLogs) never checks read-logs; the router sends every /ui/allocations/<id>/logs, /<id>/<task>/logs and /<id>/logs/stream path there, so the logs case in authorizeAllocationTab (ui/handlers/allocations.go) is unreachable. A read-job-only token gets the log viewer shell; the API still refuses the log data. Add the read-logs gate for the tab, the per-task path and the SSE stream, rendering ForbiddenError{Capability: read-logs} as the exec and files tabs do (reuse authorizeAllocationTab or its helper; remove the dead case if it stays unused). Router-level tests with ACLs on, following ui/handlers/allocation_tab_acl_test.go: read-job-only gets 403 naming read-logs with no log-viewer markup, positive control with read-logs, the stream path refused without opening an SSE response; mutation proof via go test -overlay. .changelog security entry. |
+## Phase 20: Follow-up: logs tab read-logs check (0.3.0) — 1 task completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))

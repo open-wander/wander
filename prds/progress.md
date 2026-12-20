@@ -2040,3 +2040,8 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 
 - PR #308. stdin read only for POST, PUT, PATCH; method upper-cased; breaking-change note. Review PASS. gosec run from the main checkout: 0 findings, 0 load errors.
 - PATTERN: tooling - workflow worktrees under .claude/worktrees make ci/gosec.sh report load errors in the main checkout; remove them before the gate
+
+## 2026-12-20 — 20.1 Refuse the allocation logs tab and log stream to tokens without read-logs — DONE
+
+- PR #311. Shared authorizeAllocationTab on *Handler; logs handler gates before SSE setup. Mutation-proved. Review MINOR: another inline token/policy fake backend (candidate shared test helper); request-namespace and missing read-job check noted as known limits.
+- PATTERN: ui - gate streaming handlers before query parsing and SSE setup, so a refusal never writes event-stream headers

@@ -161,3 +161,9 @@ preserved.
 | 19.2 | Update the breadcrumbs, title and sidebar when an htmx navigation lands on an error page |  | DONE (2026-12-20) | PR #309. Error navigations swap via X-Wander-Navigation-Error plus one htmx:beforeSwap listener. Review MINOR; orchestrator fixed: GET-only navigation (form posts no longer push their URL), breadcrumb assertions scoped to the trail, SidebarSectionFor test. Open: 41 plain http.NotFound sites do not get the chrome. Playwright error-navigation test first runs in CI. |
 | 19.3 | Make the Jobs and Allocations tables fit at 1440 px with long job names |  | DONE (2026-12-20) | PR #309. Removed fixed table min-widths, truncated name cells with title and full accessible name, wrapped datacenter and detail lines. Playwright overflow test failed before (1196 vs 1072 px) and passes after. Review MINOR. |
 | 19.4 | Make wander operator api read stdin only for POST, PUT and PATCH |  | DONE (2026-12-20) | PR #308. stdin read only for POST, PUT, PATCH; method upper-cased; breaking-change note. Review PASS. gosec run from the main checkout: 0 findings, 0 load errors. |
+
+## Phase 20: Follow-up: logs tab read-logs check (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 20.1 | Refuse the allocation logs tab and log stream to tokens without read-logs |  | DONE (2026-12-20) | PR #311. Shared authorizeAllocationTab on *Handler; logs handler gates before SSE setup. Mutation-proved. Review MINOR: another inline token/policy fake backend (candidate shared test helper); request-namespace and missing read-job check noted as known limits. |
