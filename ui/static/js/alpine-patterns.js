@@ -402,8 +402,10 @@ function enhanceFileTree(root = document) {
 
 document.addEventListener('DOMContentLoaded', () => enhanceFileTree());
 // Enhance after settle, once htmx has attached its handlers to the new rows, so a
-// row is never announced as a button before it can load its contents.
-document.addEventListener('htmx:afterSettle', event => enhanceFileTree(event.detail.target));
+// row is never announced as a button before it can load its contents. The event
+// fires on the swapped-in content: after an outerHTML swap detail.target is the
+// element that was replaced and is no longer in the document.
+document.addEventListener('htmx:afterSettle', event => enhanceFileTree(event.target));
 document.addEventListener('keydown', event => {
     const fileRow = event.target instanceof Element ? event.target.closest('[data-file-name], .file-tree-node > [role="button"]') : null;
     if (fileRow && (event.key === 'Enter' || event.key === ' ')) {
@@ -2557,6 +2559,21 @@ function swapHostVolumeWriteErrors(event) {
         detail.isError = false;
     }
 }
+
+/**
+ * Swaps error responses the server marked as page navigations. htmx does not
+ * swap error statuses by default, so a navigation that ended on a not found,
+ * forbidden or unavailable page would otherwise leave the old page in place.
+ * Only the marker header opts in, so tab, table and polling errors still do
+ * not swap.
+ */
+document.addEventListener('htmx:beforeSwap', event => {
+    const xhr = event.detail && event.detail.xhr;
+    if (xhr && xhr.getResponseHeader('X-Wander-Navigation-Error') === 'true') {
+        event.detail.shouldSwap = true;
+        event.detail.isError = false;
+    }
+});
 
 function hostVolumeWrites() {
     return {

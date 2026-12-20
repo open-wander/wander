@@ -263,7 +263,7 @@ func (h *ClientsHandler) extractFilterOptions(clientsList []clientspartials.Clie
 	}
 	sort.Strings(nodeClasses)
 	nodePools := sortedSetValues(npSet)
-	versions := sortedSetValues(versionSet)
+	versions := sortedVersionSetValues(versionSet)
 	volumes := sortedSetValues(volumeSet)
 
 	return clientspartials.ClientFilterOptions{
@@ -849,7 +849,19 @@ func validClientSortColumn(column string) bool {
 func (h *ClientsHandler) sortClients(clientsList []clientspartials.ClientSummary, column, direction string) {
 	sort.SliceStable(clientsList, func(i, j int) bool {
 		left, right := clientsList[i], clientsList[j]
-		comparison := compareClientSummaries(left, right, column)
+		var comparison int
+		if column == "version" {
+			desc := direction == "desc"
+			comparison = compareWanderVersionsDirected(left.Version, right.Version, desc)
+			if comparison == 0 {
+				comparison = strings.Compare(left.ID, right.ID)
+				if desc {
+					comparison = -comparison
+				}
+			}
+			return comparison < 0
+		}
+		comparison = compareClientSummaries(left, right, column)
 		if comparison == 0 {
 			comparison = strings.Compare(left.ID, right.ID)
 		}

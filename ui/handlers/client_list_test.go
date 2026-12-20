@@ -199,7 +199,7 @@ func TestClientListUnknownVersionFiltersSearchesAndSorts(t *testing.T) {
 		t.Errorf("ascending version sort = %q", got)
 	}
 	handler.sortClients(clientsList, "version", "desc")
-	if got := clientIDs(clientsList); got != "node-b,node-c,node-a" {
+	if got := clientIDs(clientsList); got != "node-c,node-a,node-b" {
 		t.Errorf("descending version sort = %q", got)
 	}
 }
@@ -226,5 +226,38 @@ func clientListFixtures() []clientspartials.ClientSummary {
 	return []clientspartials.ClientSummary{
 		{ID: "node-a", Name: "alpha", Status: "ready", Datacenter: "dc2", NodePool: "default", NodeClass: "general", Version: "0.2.4", Volumes: []string{"cache"}, Allocations: 1},
 		{ID: "node-b", Name: "worker", Status: "ready", Datacenter: "dc1", NodePool: "batch", NodeClass: "gpu", Version: "0.3.0", Volumes: []string{"models"}, Allocations: 4},
+	}
+}
+
+func TestClientListVersionSortUsesVersionOrder(t *testing.T) {
+	build := func() []clientspartials.ClientSummary {
+		return []clientspartials.ClientSummary{
+			{ID: "n1", Version: "0.10.0"},
+			{ID: "n2", Version: "unknown"},
+			{ID: "n3", Version: "0.9.0"},
+			{ID: "n4", Version: "0.3.0-dev"},
+			{ID: "n5", Version: ""},
+		}
+	}
+	handler := &ClientsHandler{}
+	for direction, want := range map[string]string{
+		"asc":  "n4,n3,n1,n2,n5",
+		"desc": "n1,n3,n4,n5,n2",
+	} {
+		list := build()
+		handler.sortClients(list, "version", direction)
+		if got := clientIDs(list); got != want {
+			t.Fatalf("%s version sort = %s, want %s", direction, got, want)
+		}
+	}
+}
+
+func TestClientListVersionFilterOptionsUseVersionOrder(t *testing.T) {
+	handler := &ClientsHandler{}
+	options := handler.extractFilterOptions([]clientspartials.ClientSummary{
+		{ID: "a", Version: "0.10.0"}, {ID: "b", Version: "0.9.0"}, {ID: "c", Version: "0.3.0-dev"}, {ID: "d", Version: "unknown"},
+	})
+	if got, want := strings.Join(options.Versions, ","), "0.3.0-dev,0.9.0,0.10.0,unknown"; got != want {
+		t.Fatalf("versions = %s, want %s", got, want)
 	}
 }

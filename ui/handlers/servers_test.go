@@ -181,3 +181,28 @@ func TestServerSortAndEqualityUseWanderVersion(t *testing.T) {
 		t.Fatalf("version sort = %q, want %q", got, want)
 	}
 }
+
+func TestServerVersionSortUsesVersionOrder(t *testing.T) {
+	build := func() []serverspartials.ServerSummary {
+		return []serverspartials.ServerSummary{
+			{Name: "s1", Version: "0.10.0"},
+			{Name: "s2", Version: components.UnknownWanderVersion},
+			{Name: "s3", Version: "0.9.0"},
+			{Name: "s4", Version: "0.3.0-dev"},
+		}
+	}
+	for direction, want := range map[string][]string{
+		"asc":  {"s4", "s3", "s1", "s2"},
+		"desc": {"s1", "s3", "s4", "s2"},
+	} {
+		list := build()
+		sortServers(list, "version", direction)
+		var got []string
+		for _, s := range list {
+			got = append(got, s.Name)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s = %q, want %q", direction, got, want)
+		}
+	}
+}

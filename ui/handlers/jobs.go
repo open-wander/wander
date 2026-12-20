@@ -388,7 +388,15 @@ func (h *JobsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if jobDetail == nil {
-		http.NotFound(w, r)
+		// RenderNotFound, not a bare 404, so a navigation from a stale link
+		// still swaps in an error page with matching chrome and URL.
+		h.handler.RenderNotFound(w, r, NotFoundError{
+			Message:     fmt.Sprintf("Job %q could not be found.", jobName),
+			RequestPath: r.URL.Path,
+			Suggestions: []template.HTML{
+				`Go to <a href="/ui/jobs" class="underline">Jobs List</a>`,
+			},
+		})
 		return
 	}
 	if tabName != "" {

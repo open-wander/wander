@@ -261,3 +261,17 @@ func topologyAllocationFixture(id, nodeID, jobID, taskGroup, status string, cpu,
 	allocation.DesiredStatus = api.AllocDesiredStatusRun
 	return allocation
 }
+
+func TestTopologyVersionFilterOptionsUseVersionOrder(t *testing.T) {
+	nodes := []*api.NodeListStub{
+		topologyNodeFixture("node-a", "a", "dc1", "default", "", "0.10.0", api.NodeStatusReady),
+		topologyNodeFixture("node-b", "b", "dc1", "default", "", "0.9.0", api.NodeStatusReady),
+		topologyNodeFixture("node-c", "c", "dc1", "default", "", "0.9.0-dev", api.NodeStatusReady),
+		topologyNodeFixture("node-d", "d", "dc1", "default", "", "", api.NodeStatusReady),
+	}
+	got := topologyFilterOptions(nodes, nil).Versions
+	want := []string{"0.9.0-dev", "0.9.0", "0.10.0", components.UnknownWanderVersion}
+	if !slices.Equal(got, want) {
+		t.Fatalf("version options = %q, want %q", got, want)
+	}
+}

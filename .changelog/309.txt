@@ -1,0 +1,15 @@
+```release-note:bug
+ui: Wander versions in the Clients, Servers and Topology views sort in version order, with unknown versions last.
+```
+
+```release-note:bug
+ui: Following a link to a page that is not found, forbidden or unavailable shows the error page and updates the breadcrumbs, tab title, sidebar and address bar.
+```
+
+```release-note:bug
+ui: The Jobs and Allocations tables fit a 1440 px window with long job names. Long names are cut with an ellipsis and shown in full on hover.
+```
+
+```release-note:bug
+ui: Choosing a task or pressing Refresh on an allocation's Files tab replaces the whole tab, so it no longer shows a second header, and Refresh uses the chosen task.
+```
