@@ -86,3 +86,10 @@ only): the public `ui` job specification and JSON jobs pages.
 ## Phase 19: Follow-ups: UI polish and operator api stdin (0.3.0) — 4 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 20: Follow-up: logs tab read-logs check (0.3.0) — 1 task completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
+
+## Phase 21: Server shutdown hang after losing leadership (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 21.1 | Reproduce and fix the agent hanging in server shutdown when the server stepped down as leader shortly before SIGINT: a test where a server loses leadership and Shutdown must return within a bounded time, find the blocked call (suspect raft.Shutdown waiting on raft's main loop, or leadership revocation), fix it |  | TODO | Seen on a 3-server cluster: serf shut down, then HTTP kept serving until systemd killed the agent after 90 s. The node missed heartbeats, system allocs were replaced, and autopilot reaped and re-added the server. |
+| 21.2 | Bound agent shutdown: if client and server shutdown exceed a time limit, log a goroutine dump and exit non-zero instead of waiting for the service manager to kill the process |  | TODO | needs: 21.1. Limit must sit below the packaged systemd TimeoutStopSec; document it. |
