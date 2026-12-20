@@ -80,3 +80,10 @@ only): the public `ui` job specification and JSON jobs pages.
 ## Phase 16: Migration tools (0.3.0) — 4 tasks completed 2026-12-19 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 17: Wander version display (0.3.0) — 5 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
+
+## Phase 18: UI test gaps from the phase 15 sweep
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 18.1 | Test that the allocation exec, logs and files tabs refuse a token without alloc-exec, read-logs or read-fs |  | TODO | Sweep 2026-12-20: removing the case in authorizeAllocationTab (ui/handlers/allocations.go) goes unnoticed. Table test through the router: each tab with a token lacking the capability gets the forbidden page naming it, and no terminal or log markup. Test only, no behaviour change. |
+| 18.2 | Test that task volume mounts come from the allocation's own task group |  | TODO | Sweep 2026-12-20: dropping the TaskGroup match in allocationTaskSpecs (ui/handlers/allocation_tasks.go) goes unnoticed. Fixture: groups a and b both with task app and different volume mounts; allocation in group b shows only b's mounts. Test only, no behaviour change. |
