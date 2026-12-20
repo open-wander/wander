@@ -115,24 +115,31 @@ const allocationTasksJob = `{"TaskGroups":[{"Name":"web",
 		{"Name":"sidecar"}
 	]}]}`
 
-// newAllocationTasksBackend serves an allocation with two tasks, one of which
-// mounts volumes, and fails the test if any read lacks the browser's scope.
-func newAllocationTasksBackend(t *testing.T) *Handler {
+// newAllocationBackend serves one allocation, given as JSON, and fails the
+// test if any read lacks the browser's scope.
+func newAllocationBackend(t *testing.T, allocID, allocJSON string) *Handler {
 	t.Helper()
 	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assertScopedBrowserRequest(t, r)
-		if r.URL.Path != "/v1/allocation/alloc-1" {
+		if r.URL.Path != "/v1/allocation/"+allocID {
 			http.NotFound(w, r)
 			return
 		}
-		writeJSON(t, w, json.RawMessage(`{
-			"ID":"alloc-1","Namespace":"team-a","JobID":"example","TaskGroup":"web","ClientStatus":"running",
-			"TaskStates":{"app":{"State":"running"},"sidecar":{"State":"running"}},
-			"Job":`+allocationTasksJob+`
-		}`))
+		writeJSON(t, w, json.RawMessage(allocJSON))
 	}))
 	t.Cleanup(backend.Close)
 	return newJobsTestHandler(t, backend.URL)
+}
+
+// newAllocationTasksBackend serves an allocation with two tasks, one of which
+// mounts volumes.
+func newAllocationTasksBackend(t *testing.T) *Handler {
+	t.Helper()
+	return newAllocationBackend(t, "alloc-1", `{
+		"ID":"alloc-1","Namespace":"team-a","JobID":"example","TaskGroup":"web","ClientStatus":"running",
+		"TaskStates":{"app":{"State":"running"},"sidecar":{"State":"running"}},
+		"Job":`+allocationTasksJob+`
+	}`)
 }
 
 // serveAllocationTaskRequest makes a request carrying the browser's token.
@@ -246,5 +253,41 @@ func TestAllocationLogsTaskFromPath(t *testing.T) {
 				assertContainsAll(t, body, `logViewer(&#34;alloc-1&#34;, &#34;`+tc.wantTask+`&#34;`)
 			})
 		}
+	}
+}
+
+// The allocation sits in the middle group so that neither a first-match nor a
+// last-wins lookup lands on it by accident.
+const allocationGroupsJob = `{"TaskGroups":[
+	{"Name":"a","Tasks":[{"Name":"app","VolumeMounts":[{"Volume":"vol-alpha","Destination":"/srv/alpha-only"}]}]},
+	{"Name":"b","Tasks":[{"Name":"app","VolumeMounts":[{"Volume":"vol-bravo","Destination":"/srv/bravo-only"}]}]},
+	{"Name":"c","Tasks":[{"Name":"app","VolumeMounts":[{"Volume":"vol-charlie","Destination":"/srv/charlie-only"}]}]}
+]}`
+
+func TestAllocationTaskViewUsesOwnGroup(t *testing.T) {
+	for _, htmx := range []bool{false, true} {
+		name := "full page"
+		if htmx {
+			name = "htmx"
+		}
+		t.Run(name, func(t *testing.T) {
+			handler := newAllocationBackend(t, "alloc-b", `{
+				"ID":"alloc-b","Namespace":"team-a","JobID":"example","TaskGroup":"b","ClientStatus":"running",
+				"TaskStates":{"app":{"State":"running"}},
+				"Job":`+allocationGroupsJob+`
+			}`)
+			body := serveAllocationTaskRequest(t, NewAllocationsHandler(handler), "/ui/allocations/alloc-b/app?namespace=team-a&region=west", htmx, http.StatusOK)
+			assertContainsAll(t, body,
+				`data-allocation-task-view="app"`,
+				`data-task-volume-mounts="app"`,
+				"vol-bravo",
+				"/srv/bravo-only",
+			)
+			for _, value := range []string{"vol-alpha", "/srv/alpha-only", "vol-charlie", "/srv/charlie-only"} {
+				if strings.Contains(body, value) {
+					t.Errorf("response contains %q from another group", value)
+				}
+			}
+		})
 	}
 }
