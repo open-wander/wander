@@ -38,6 +38,8 @@ type JobDetail struct {
 	ActiveTabContent           templ.Component
 	Namespace                  string
 	Region                     string
+	ActiveDeploymentID         string
+	ActiveDeploymentStatus     string
 	UI                         *JobUI
 	ExecTargets                []allocationspartials.ExecTarget
 }
@@ -132,6 +134,7 @@ type TaskGroupSummary struct {
 	Name  string
 	Count int
 	Tasks []string
+	Update components.UpdateStrategyView
 }
 
 // jobUIDescription is the only place the description reaches templ.Raw, and
@@ -159,6 +162,14 @@ templ DetailContent(job JobDetail) {
 				<div class="flex items-center space-x-4">
 					<span class="text-sm text-neutral-600 dark:text-neutral-400">Type: <span class="font-medium">{ job.Type }</span></span>
 					<span class="text-sm text-neutral-600 dark:text-neutral-400">Priority: <span class="font-medium">{ fmt.Sprintf("%d", job.Priority) }</span></span>
+					if job.ActiveDeploymentID != "" {
+						<a
+							href={ templ.SafeURL(scopedJobURL("/ui/deployments/"+url.PathEscape(job.ActiveDeploymentID), job)) }
+							class="inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-700"
+						>
+							{ "Deployment " + job.ActiveDeploymentStatus }
+						</a>
+					}
 					<!-- Action Buttons -->
 					<div class="flex items-center space-x-2">
 						@allocationspartials.ExecLauncher(job.ExecTargets)

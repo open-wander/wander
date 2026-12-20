@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: The deployment page lists the health changes of the deployment's allocations, newest first. The job and task group pages show each group's update settings. The job page links to the job's active deployment, where it can be promoted or failed.
+```

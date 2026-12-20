@@ -278,25 +278,15 @@ func (r *Router) registerAPIRoutes() {
 	r.mux.Handle("/api/v1/auth/clear-cache", ACLMiddleware(http.HandlerFunc(r.handler.ClearTokenCache)))
 }
 
-// wrapMiddleware applies HTMX middleware and any other necessary middleware
-// to the provided handler.
+// wrapMiddleware applies the page middleware chain, outermost first:
+// ACLMiddleware stores the token from headers or cookies,
+// TokenValidationMiddleware resolves the ACL mode and permissions,
+// SelectionMiddleware resolves namespace and region, and HTMXMiddleware adds
+// the HTMX request context.
 //
-// Current middleware chain:
-// 1. ACLMiddleware - extracts and stores token from headers/cookies
-// 2. TokenValidationMiddleware - validates tokens and resolves permissions
-// 3. HTMXMiddleware - adds HTMX request context
-//
-// Optional middleware available but not enabled by default:
-// - RequireToken - enforces authentication (blocks unauthenticated requests)
-//
-// To enforce authentication on specific routes, wrap them with:
-//
-//	r.handler.RequireToken(handler)
+// Authentication is not enforced here. Wrap a route with
+// r.handler.RequireToken to refuse unauthenticated requests.
 func (r *Router) wrapMiddleware(h http.Handler) http.Handler {
-	// Apply middleware in order:
-	// 1. ACL middleware extracts and stores token from headers/cookies
-	// 2. Token validation resolves ACL mode and permissions
-	// 3. HTMX middleware adds HTMX request context
 	return ACLMiddleware(r.handler.TokenValidationMiddleware(SelectionMiddleware(HTMXMiddleware(h))))
 }
 
