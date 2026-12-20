@@ -1,9 +1,11 @@
 package components
 
+import wanderversion "github.com/open-wander/wander/version"
+
 // UnknownWanderVersion stands in for the Wander version of nodes and servers
 // that do not report one, such as Nomad 1.6.5 agents during a migration, so it
 // can be filtered, searched and sorted like a release.
-const UnknownWanderVersion = "unknown"
+const UnknownWanderVersion = wanderversion.UnknownWanderVersion
 
 // WanderVersionOrUnknown returns the Wander release an agent reported, or the
 // placeholder, so that every column, filter, search and sort sees one value.

@@ -19,6 +19,7 @@ import (
 	"github.com/hashicorp/serf/serf"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
+	wanderversion "github.com/open-wander/wander/version"
 )
 
 const (
@@ -172,10 +173,8 @@ func ServersMeetMinimumVersion(members []serf.Member, region string, minVersion 
 	return true
 }
 
-// wanderVersionTag is the serf tag that carries the Wander product version. It
-// is separate from the build tag, which is pinned to the Nomad compatibility
-// version, so only this tag tells a Wander server from Nomad 1.6.5.
-const wanderVersionTag = "wander_version"
+// wanderVersionTag is the shared serf tag name, kept short for local use.
+const wanderVersionTag = wanderversion.WanderVersionTag
 
 // ServersMeetMinimumWanderVersion returns whether every server of the region
 // advertises a wander_version of at least minVersion. Unlike

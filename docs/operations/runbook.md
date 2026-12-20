@@ -161,7 +161,10 @@ Use the same rolling procedure for every Wander upgrade:
 2. Verify the archive checksum and retain the installed binary.
 3. Save and verify a fresh snapshot.
 4. Upgrade servers one at a time, waiting for membership and quorum health.
-5. Upgrade clients in controlled batches.
+   `wander server members` shows the Wander release of each server in its
+   `Wander Version` column.
+5. Upgrade clients in controlled batches. `wander node status -verbose` shows
+   the Wander release of each client.
 6. Exercise representative API, UI, scheduling, log, and exec operations.
 
 Do not skip directly across a release whose notes require an intermediate step.
