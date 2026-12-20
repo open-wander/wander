@@ -118,6 +118,8 @@ jobs:
       - name: Install UI build dependencies
         working-directory: ui
         run: npm ci
+      - name: Test UI JavaScript
+        run: node --test 'ui/tests/js/*.test.js'
       - name: Install browser test dependencies
         working-directory: ui/tests/e2e
         run: |

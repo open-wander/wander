@@ -2,18 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-
-function loadListeners() {
-    const listeners = {};
-    global.document = {
-        addEventListener: (type, listener) => { (listeners[type] ||= []).push(listener); },
-        querySelectorAll: () => [],
-    };
-    global.window = {};
-    delete require.cache[require.resolve('../../static/js/alpine-patterns.js')];
-    require('../../static/js/alpine-patterns.js');
-    return listeners;
-}
+const { loadAlpineListeners } = require('./helpers/alpine-listeners');
 
 function fakeRow() {
     const attributes = {};
@@ -37,7 +26,7 @@ test.afterEach(() => {
 });
 
 test('enhances the file tree that an outerHTML swap put in the document', () => {
-    const listeners = loadListeners();
+    const listeners = loadAlpineListeners();
     const newRow = fakeRow();
     const replacedRow = fakeRow();
     const event = {
