@@ -319,6 +319,9 @@ func serverSortOptions(query url.Values) (string, string) {
 func sortServers(servers []serverspartials.ServerSummary, column, direction string) {
 	sort.SliceStable(servers, func(i, j int) bool {
 		left, right := servers[i], servers[j]
+		if column == "version" {
+			return compareWanderVersionsDirected(left.Version, right.Version, direction == "desc") < 0
+		}
 		var less bool
 		switch column {
 		case "status":
@@ -333,8 +336,6 @@ func sortServers(servers []serverspartials.ServerSummary, column, direction stri
 			less = leftPort < rightPort
 		case "datacenter":
 			less = left.Datacenter < right.Datacenter
-		case "version":
-			less = left.Version < right.Version
 		default:
 			less = left.Name < right.Name
 		}

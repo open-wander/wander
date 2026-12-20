@@ -317,7 +317,7 @@ func topologyFilterOptions(nodes []*api.NodeListStub, allocations []*api.Allocat
 	}
 	return topologypartials.FilterOptions{
 		NodePools: sortedKeys(nodePools), Datacenters: sortedKeys(datacenters),
-		NodeClasses: sortedKeys(nodeClasses), States: sortedKeys(states), Versions: sortedKeys(versions),
+		NodeClasses: sortedKeys(nodeClasses), States: sortedKeys(states), Versions: sortedVersionSetValues(versions),
 		AllocationStatuses: sortedKeys(allocationStatuses),
 	}
 }
