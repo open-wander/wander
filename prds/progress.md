@@ -1994,3 +1994,20 @@ node update on every server.
 - PATTERN: ui - markup goes in the partials, not the page wrappers, so it survives HTMX navigation
 - PATTERN: ui - side reads that can fail degrade only their own section with a warning log, as getJobOverview does
 - PATTERN: tests - ScopedURL adds namespace=default and region=global when unscoped; assert the full href
+
+## Sweep: Phase 15 (2026-12-20)
+
+Comments: no task or phase references left. Two pre-existing blocks compressed
+(router wrapMiddleware chain, which omitted SelectionMiddleware; LogsTabContent
+doc comment), committed to PR #306.
+
+Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-break.
+- exec-tab-forbidden-without-alloc-exec (medium): removing the alloc-exec case in
+  authorizeAllocationTab (ui/handlers/allocations.go) serves the exec terminal page
+  to a token without alloc-exec; no test notices. The WebSocket and API still refuse
+  the exec. The logs (read-logs) and files (read-fs) tab denials are untested too.
+- task-specs-from-allocation-group-only (medium): dropping the TaskGroup match in
+  allocationTaskSpecs (ui/handlers/allocation_tasks.go) shows another group's volume
+  mounts for a same-named task; every fixture has one group.
+- Refuted: redirect-target-local-ui-prefix; every redirectToUIPath caller builds
+  the target from a fixed /ui/ literal, so the guard is defence in depth only.
