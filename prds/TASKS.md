@@ -81,18 +81,6 @@ only): the public `ui` job specification and JSON jobs pages.
 
 ## Phase 17: Wander version display (0.3.0) — 5 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
-## Phase 18: UI test gaps from the phase 15 sweep
+## Phase 18: UI test gaps from the phase 15 sweep — 2 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 18.1 | Test that the allocation exec, logs and files tabs refuse a token without alloc-exec, read-logs or read-fs |  | TODO | Sweep 2026-12-20: removing the case in authorizeAllocationTab (ui/handlers/allocations.go) goes unnoticed. Table test through the router: each tab with a token lacking the capability gets the forbidden page naming it, and no terminal or log markup. Test only, no behaviour change. |
-| 18.2 | Test that task volume mounts come from the allocation's own task group |  | TODO | Sweep 2026-12-20: dropping the TaskGroup match in allocationTaskSpecs (ui/handlers/allocation_tasks.go) goes unnoticed. Fixture: groups a and b both with task app and different volume mounts; allocation in group b shows only b's mounts. Test only, no behaviour change. |
-
-## Phase 19: Follow-ups: UI polish and operator api stdin (0.3.0)
-
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 19.1 | Sort Wander versions by version order, not text order, in the UI |  | TODO | Clients list sort by version (ui/handlers/clients.go sortClients case version), the version filter values (sortedSetValues(versionSet)), the servers list and the topology version filter. 0.10.0 must sort after 0.9.0; pre-releases such as 0.3.0-dev before 0.3.0; 'unknown' or empty always last in both directions. Use hashicorp/go-version (already a dependency); unparseable values fall back to text order after parseable ones. Table tests per surface. |
-| 19.2 | Update the breadcrumbs, title and sidebar when an htmx navigation lands on an error page |  | TODO | #302 sends breadcrumbs, tab title and sidebar state with each page navigation, but error responses (ui/handlers/errors.go: RenderForbidden, RenderNotFound, renderScopedReadError, writeErrorHTML) keep the previous page's breadcrumbs. Reuse the #302 mechanism; do not touch the ~40 page handlers. Partial (non-navigation) htmx requests that error must leave the header alone. Handler tests plus a Playwright check: navigate from a job page to a missing allocation and assert the breadcrumbs changed. |
-| 19.3 | Make the Jobs and Allocations tables fit at 1440 px with long job names |  | TODO | #301 fixed the Clients table at 1280 px; Jobs and Allocations still scroll horizontally at 1440 px when job names are long. Truncate long name cells with an ellipsis and keep the full name in a title attribute and in the link's accessible name; no columns removed. Extend the existing Playwright overflow check (from #301) to Jobs and Allocations at 1440 px with a 60-character job name fixture. |
-| 19.4 | Make wander operator api read stdin only for POST, PUT and PATCH |  | TODO | Owner decision 2026-12-20. command/operator_api.go currently reads stdin whenever it is not a terminal and switches to POST, so scripts with an open stdin hang. New rule: read the request body from stdin only when -X is POST, PUT or PATCH (case-insensitive); with no -X the method is GET and stdin is ignored. Update the help text and the docs page for the command. Tests with a piped Stdin for GET (no read, no hang), POST, PUT, PATCH, DELETE. .changelog entry release-note:breaking-change: piped input without -X POST is no longer sent. |
+## Phase 19: Follow-ups: UI polish and operator api stdin (0.3.0) — 4 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))

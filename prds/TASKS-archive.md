@@ -145,3 +145,19 @@ preserved.
 | 15.5 | List child jobs on periodic and parameterized parent jobs, and link a child to its parent |  | DONE (2026-12-18) | #277 |
 | 15.6 | Chart host CPU and memory over time on the client page |  | DONE (2026-12-18) | #280 |
 | 15.7 | Show deployment history and update settings |  | DONE (2026-12-20) | Deployment allocation health table, per-group update strategy on job and task group pages, active-deployment link on job page; PR #306; advisor plan REVISE (use partials), code review MINOR (scoped link and status coverage tests added by orchestrator) |
+
+## Phase 18: UI test gaps from the phase 15 sweep
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 18.1 | Test that the allocation exec, logs and files tabs refuse a token without alloc-exec, read-logs or read-fs |  | DONE (2026-12-20) | PR #310. Exec and files tabs (incl. files sub-route and legacy /fs routes) covered through the router with ACLs on; mutation-proved via overlay. Advisor REVISE: logs dropped from scope, because the logs case in authorizeAllocationTab is unreachable and AllocationLogsHandler has no read-logs check (UI gap, API still enforces). Review MINOR. |
+| 18.2 | Test that task volume mounts come from the allocation's own task group |  | DONE (2026-12-20) | PR #310. Three groups each with task app; allocation in the middle group, so first-match and last-match mutations both fail. Review PASS. |
+
+## Phase 19: Follow-ups: UI polish and operator api stdin (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 19.1 | Sort Wander versions by version order, not text order, in the UI |  | DONE (2026-12-20) | PR #309. Shared compareWanderVersions (go-version) for clients, servers and topology sorts and filters; unknown last both ways. Review MINOR: handler tests call the sort functions rather than asserting rendered HTML. |
+| 19.2 | Update the breadcrumbs, title and sidebar when an htmx navigation lands on an error page |  | DONE (2026-12-20) | PR #309. Error navigations swap via X-Wander-Navigation-Error plus one htmx:beforeSwap listener. Review MINOR; orchestrator fixed: GET-only navigation (form posts no longer push their URL), breadcrumb assertions scoped to the trail, SidebarSectionFor test. Open: 41 plain http.NotFound sites do not get the chrome. Playwright error-navigation test first runs in CI. |
+| 19.3 | Make the Jobs and Allocations tables fit at 1440 px with long job names |  | DONE (2026-12-20) | PR #309. Removed fixed table min-widths, truncated name cells with title and full accessible name, wrapped datacenter and detail lines. Playwright overflow test failed before (1196 vs 1072 px) and passes after. Review MINOR. |
+| 19.4 | Make wander operator api read stdin only for POST, PUT and PATCH |  | DONE (2026-12-20) | PR #308. stdin read only for POST, PUT, PATCH; method upper-cased; breaking-change note. Review PASS. gosec run from the main checkout: 0 findings, 0 load errors. |
