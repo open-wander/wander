@@ -1987,3 +1987,10 @@ node update on every server.
 ## 2026-12-20 — 17.5 Docs and help text (compatibility-boundary, CLI help, site examples), AGENTS.md gate rule, and deprecation plus breaking-change release notes (US-005, US-006, US-007) — DONE
 
 - compatibility-boundary.md section on the two versions, AGENTS.md gate rule, runbook upgrade notes, .changelog/304.txt breaking-change plus deprecation. Docs task done by the orchestrator; no help text named the old columns.
+
+## 2026-12-20 — 15.7 Show deployment history and update settings — DONE
+
+- Deployment allocation health table, per-group update strategy on job and task group pages, active-deployment link on job page; PR #306; advisor plan REVISE (use partials), code review MINOR (scoped link and status coverage tests added by orchestrator)
+- PATTERN: ui - markup goes in the partials, not the page wrappers, so it survives HTMX navigation
+- PATTERN: ui - side reads that can fail degrade only their own section with a warning log, as getJobOverview does
+- PATTERN: tests - ScopedURL adds namespace=default and region=global when unscoped; assert the full href

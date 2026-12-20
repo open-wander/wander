@@ -133,3 +133,15 @@ preserved.
 | 17.3 | node status: Wander Version column in -verbose list and Wander release wherever a version is labelled; attribute listing unchanged (US-002) | [prd-wander-version-display.md](done/prd-wander-version-display.md) | DONE (2026-12-20) | node status -verbose list shows Wander Version via nodeStubWanderVersion; list header and row extracted for tests; single-node view had no version label. Worker built in a stale worktree; tests run by the orchestrator on the branch. |
 | 17.4 | operator debug: label servers with the Wander release; raw member list unchanged (US-003) | [prd-wander-version-display.md](done/prd-wander-version-display.md) | DONE (2026-12-20) | operator debug displays no agent version; getNomadVersion renamed getCompatibilityVersion with why-comment and a test pinning that the pprof Nomad-range gate ignores wander_version. US-003 display criterion met vacuously. Review MINOR. |
 | 17.5 | Docs and help text (compatibility-boundary, CLI help, site examples), AGENTS.md gate rule, and deprecation plus breaking-change release notes (US-005, US-006, US-007) | [prd-wander-version-display.md](done/prd-wander-version-display.md) | DONE (2026-12-20) | compatibility-boundary.md section on the two versions, AGENTS.md gate rule, runbook upgrade notes, .changelog/304.txt breaking-change plus deprecation. Docs task done by the orchestrator; no help text named the old columns. |
+
+## Phase 15: UI parity gaps (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 15.1 | Serve or redirect the baseline URLs: /ui/csi, /ui/jobs/{id}@{ns}/{group}, /ui/jobs/{id}@{ns}/dispatch, /ui/variables/var/* and /ui/variables/path/* |  | DONE (2026-12-18) | #275 |
+| 15.2 | Show service health-check status on the allocation page |  | DONE (2026-12-18) | #274 |
+| 15.3 | Serve the task URLs and show task volume mounts |  | DONE (2026-12-19) | #281 |
+| 15.4 | Add Exec to the job and task-group pages |  | DONE (2026-12-18) | #278 |
+| 15.5 | List child jobs on periodic and parameterized parent jobs, and link a child to its parent |  | DONE (2026-12-18) | #277 |
+| 15.6 | Chart host CPU and memory over time on the client page |  | DONE (2026-12-18) | #280 |
+| 15.7 | Show deployment history and update settings |  | DONE (2026-12-20) | Deployment allocation health table, per-group update strategy on job and task group pages, active-deployment link on job page; PR #306; advisor plan REVISE (use partials), code review MINOR (scoped link and status coverage tests added by orchestrator) |

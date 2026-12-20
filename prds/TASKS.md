@@ -75,17 +75,7 @@ only): the public `ui` job specification and JSON jobs pages.
 | 7.3 | Show the description as sanitised Markdown and the links on the job page | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE (2026-12-15) | ui/markdown: goldmark v1.8.7 (GFM, no raw HTML) then bluemonday v1.0.27 (http, https, mailto only; no relative URLs; rel nofollow noopener noreferrer). Header card shows the description and links on full page renders; licences recorded in docs/licenses. Review MINOR |
 | 7.4 | Changelog, pull request and backport to release/0.2.x | [prd-wander-1.0.md](backlog/prd-wander-1.0.md) | DONE | 2026-12-15; #245 (ec149c7601), backport #246 (56e2c68127) |
 
-## Phase 15: UI parity gaps (0.3.0)
-
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 15.1 | Serve or redirect the baseline URLs: /ui/csi, /ui/jobs/{id}@{ns}/{group}, /ui/jobs/{id}@{ns}/dispatch, /ui/variables/var/* and /ui/variables/path/* |  | DONE (2026-12-18) | #275 |
-| 15.2 | Show service health-check status on the allocation page |  | DONE (2026-12-18) | #274 |
-| 15.3 | Serve the task URLs and show task volume mounts |  | DONE (2026-12-19) | #281 |
-| 15.4 | Add Exec to the job and task-group pages |  | DONE (2026-12-18) | #278 |
-| 15.5 | List child jobs on periodic and parameterized parent jobs, and link a child to its parent |  | DONE (2026-12-18) | #277 |
-| 15.6 | Chart host CPU and memory over time on the client page |  | DONE (2026-12-18) | #280 |
-| 15.7 | Show deployment history and update settings |  | TODO | #270. Low priority |
+## Phase 15: UI parity gaps (0.3.0) — 7 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 16: Migration tools (0.3.0) — 4 tasks completed 2026-12-19 (see [TASKS-archive.md](TASKS-archive.md))
 
