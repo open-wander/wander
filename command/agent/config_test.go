@@ -1591,3 +1591,48 @@ func TestParseMultipleIPTemplates(t *testing.T) {
 		})
 	}
 }
+
+func TestConfig_ShutdownTimeout(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name    string
+		value   string
+		want    time.Duration
+		wantErr bool
+	}{
+		{"unset uses default", "", DefaultShutdownTimeout, false},
+		{"explicit", "75s", 75 * time.Second, false},
+		{"zero rejected", "0s", 0, true},
+		{"negative rejected", "-5s", 0, true},
+		{"garbage rejected", "soon", 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := (&Config{ShutdownTimeout: tc.value}).ShutdownLimit()
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+
+	require.Less(t, DefaultShutdownTimeout, 90*time.Second)
+
+	// Merge: a set value wins, an unset one keeps the earlier value.
+	base := &Config{ShutdownTimeout: "30s"}
+	require.Equal(t, "30s", base.Merge(&Config{}).ShutdownTimeout)
+	require.Equal(t, "45s", base.Merge(&Config{ShutdownTimeout: "45s"}).ShutdownTimeout)
+}
+
+func TestConfig_ShutdownTimeout_Parse(t *testing.T) {
+	ci.Parallel(t)
+
+	path := filepath.Join(t.TempDir(), "agent.hcl")
+	require.NoError(t, os.WriteFile(path, []byte(`shutdown_timeout = "42s"`), 0o600))
+	c, err := LoadConfig(path)
+	require.NoError(t, err)
+	require.Equal(t, "42s", c.ShutdownTimeout)
+}

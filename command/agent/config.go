@@ -115,6 +115,11 @@ type Config struct {
 	// Telemetry is used to configure sending telemetry
 	Telemetry *Telemetry `hcl:"telemetry"`
 
+	// ShutdownTimeout bounds Agent.Shutdown after a shutdown signal. When it
+	// expires the agent logs an error, writes a goroutine dump to stderr and
+	// exits non-zero. Empty means DefaultShutdownTimeout.
+	ShutdownTimeout string `hcl:"shutdown_timeout"`
+
 	// LeaveOnInt is used to gracefully leave on the interrupt signal
 	LeaveOnInt bool `hcl:"leave_on_interrupt"`
 
@@ -1287,6 +1292,27 @@ func DevConfig(mode *devModeConfig) *Config {
 	return conf
 }
 
+// DefaultShutdownTimeout sits below the systemd default stop timeout of 90s,
+// leaving room for the graceful leave and for the dump to be written.
+const DefaultShutdownTimeout = 60 * time.Second
+
+// ShutdownLimit returns the parsed shutdown_timeout, or the default when it
+// is unset. A value that is not a positive duration is an error rather than
+// silently disabling the bound.
+func (c *Config) ShutdownLimit() (time.Duration, error) {
+	if c.ShutdownTimeout == "" {
+		return DefaultShutdownTimeout, nil
+	}
+	d, err := time.ParseDuration(c.ShutdownTimeout)
+	if err != nil {
+		return 0, fmt.Errorf("invalid shutdown_timeout %q: %w", c.ShutdownTimeout, err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("invalid shutdown_timeout %q: must be greater than zero", c.ShutdownTimeout)
+	}
+	return d, nil
+}
+
 // DefaultConfig is the baseline configuration for Nomad.
 func DefaultConfig() *Config {
 	return &Config{
@@ -1454,6 +1480,9 @@ func (c *Config) Merge(b *Config) *Config {
 	}
 	if b.EnableDebug {
 		result.EnableDebug = true
+	}
+	if b.ShutdownTimeout != "" {
+		result.ShutdownTimeout = b.ShutdownTimeout
 	}
 	if b.LeaveOnInt {
 		result.LeaveOnInt = true

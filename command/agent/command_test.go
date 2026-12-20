@@ -4,12 +4,15 @@
 package agent
 
 import (
+	"bytes"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/mitchellh/cli"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper/pointer"
@@ -523,6 +526,55 @@ func TestIsValidConfig(t *testing.T) {
 			assert.False(t, result)
 			require.Contains(t, mui.ErrorWriter.String(), tc.err)
 			t.Logf("%s returned: %s", tc.name, mui.ErrorWriter.String())
+		})
+	}
+}
+
+func TestCommand_shutdownAgent(t *testing.T) {
+	ci.Parallel(t)
+
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+
+	blocked := func() error {
+		<-release
+		return nil
+	}
+
+	cases := []struct {
+		name     string
+		shutdown func() error
+		wantOK   bool
+		wantDump bool
+	}{
+		{"prompt shutdown", func() error { return nil }, true, false},
+		{"prompt shutdown with error", func() error { return os.ErrClosed }, true, false},
+		{"blocked shutdown", blocked, false, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var dump, logs bytes.Buffer
+			logger := hclog.New(&hclog.LoggerOptions{Output: &logs})
+			c := &Command{}
+
+			limit := 50 * time.Millisecond
+			start := time.Now()
+			ok := c.shutdownAgent(tc.shutdown, limit, &dump, logger)
+			elapsed := time.Since(start)
+
+			require.Equal(t, tc.wantOK, ok)
+			if tc.wantDump {
+				require.GreaterOrEqual(t, elapsed, limit)
+				require.Less(t, elapsed, 10*time.Second)
+				require.Contains(t, dump.String(), "goroutine ")
+				require.Contains(t, dump.String(), "TestCommand_shutdownAgent")
+				require.Contains(t, logs.String(), "[ERROR]")
+				require.Contains(t, logs.String(), "limit=50ms")
+			} else {
+				require.Empty(t, dump.String())
+				require.Empty(t, logs.String())
+			}
 		})
 	}
 }

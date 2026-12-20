@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"reflect"
+	"runtime/pprof"
 	"sort"
 	"strconv"
 	"strings"
@@ -721,7 +722,33 @@ func (c *Command) AutocompleteArgs() complete.Predictor {
 	return nil
 }
 
-func (c *Command) Run(args []string) int {
+// shutdownAgent runs shutdown and waits for it for at most limit. On timeout
+// it logs an error and writes a dump of every goroutine to dump, then returns
+// false. The goroutine running shutdown is abandoned, so this is only safe
+// when the process exits straight afterwards. The dump goes to a plain writer
+// rather than the logger because the logger or its gate may be what is stuck.
+func (c *Command) shutdownAgent(shutdown func() error, limit time.Duration, dump io.Writer, logger hclog.Logger) bool {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = shutdown()
+	}()
+
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+
+	select {
+	case <-done:
+		return true
+	case <-timer.C:
+	}
+
+	logger.Error("agent shutdown did not finish within limit; writing goroutine dump to stderr", "limit", limit.String())
+	_ = pprof.Lookup("goroutine").WriteTo(dump, 2)
+	return false
+}
+
+func (c *Command) Run(args []string) (code int) {
 	// Taken before any plugin or task is started, so none of them inherits
 	// the systemd notification socket.
 	c.notifier = sdnotify.FromEnv()
@@ -802,8 +829,20 @@ func (c *Command) Run(args []string) int {
 		return 1
 	}
 
+	shutdownLimit, err := config.ShutdownLimit()
+	if err != nil {
+		c.Ui.Error(err.Error())
+		return 1
+	}
+
 	defer func() {
-		_ = c.agent.Shutdown()
+		if !c.shutdownAgent(c.agent.Shutdown, shutdownLimit, os.Stderr, c.agent.logger) {
+			// The stuck goroutine is abandoned; the process exits through
+			// main straight after this returns. The HTTP servers are left
+			// alone because their shutdown may block as well.
+			code = 1
+			return
+		}
 
 		// Shutdown the http server at the end, to ease debugging if
 		// the agent takes long to shutdown
