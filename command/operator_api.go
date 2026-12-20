@@ -79,8 +79,15 @@ Operator API Specific Options:
     Output extra information to stderr similar to curl's --verbose flag.
 
   -X <HTTP Method>
-    HTTP method of request. If there is data piped to stdin, then the method
-    defaults to POST. Otherwise the method defaults to GET.
+    HTTP method of request. Defaults to GET. The method is case-insensitive.
+    The request body is read from piped or redirected stdin only when the
+    method is POST, PUT or PATCH; stdin is never read for any other method.
+    A terminal or /dev/null as stdin sends no body.
+
+Examples:
+
+  wander operator api /v1/jobs
+  wander operator api -X POST /v1/jobs < job.json
 `
 
 	return strings.TrimSpace(helpText)
@@ -145,25 +152,29 @@ func (c *OperatorAPICommand) Run(args []string) int {
 		}
 	}
 
-	// Opportunistically read from stdin and POST unless method has been
-	// explicitly set.
-	stat, _ := Stdin.Stat()
-	if (stat.Mode() & os.ModeCharDevice) == 0 {
-		verbose("* Reading request body from stdin.")
-
-		// Load stdin into a *bytes.Reader so that http.NewRequest can set the
-		// correct Content-Length value.
-		b, err := io.ReadAll(Stdin)
-		if err != nil {
-			c.Ui.Error(fmt.Sprintf("Error reading stdin: %v", err))
-			return 1
-		}
-		c.body = bytes.NewReader(b)
-		if c.method == "" {
-			c.method = "POST"
-		}
-	} else if c.method == "" {
+	// Wander's HTTP handlers match methods case-sensitively, so normalise
+	// before anything uses the method.
+	c.method = strings.ToUpper(c.method)
+	if c.method == "" {
 		c.method = "GET"
+	}
+
+	// Only methods that carry a body read stdin, so a script whose stdin stays
+	// open cannot hang the command.
+	switch c.method {
+	case "POST", "PUT", "PATCH":
+		if stat, err := Stdin.Stat(); err == nil && (stat.Mode()&os.ModeCharDevice) == 0 {
+			verbose("* Reading request body from stdin.")
+
+			// Load stdin into a *bytes.Reader so that http.NewRequest can set
+			// the correct Content-Length value.
+			b, err := io.ReadAll(Stdin)
+			if err != nil {
+				c.Ui.Error(fmt.Sprintf("Error reading stdin: %v", err))
+				return 1
+			}
+			c.body = bytes.NewReader(b)
+		}
 	}
 
 	config := c.clientConfig()
