@@ -17,6 +17,7 @@ const (
 	attrConsulVersion     = `${attr.consul.version}`
 	attrNomadVersion      = `${attr.nomad.version}`
 	attrNomadServiceDisco = `${attr.nomad.service_discovery}`
+	attrProviderVersion   = `${attr.plugins.secrets.%s.version}` // takes the provider name
 )
 
 var (
@@ -170,12 +171,6 @@ func (jobImpliedConstraints) Mutate(j *structs.Job) (*structs.Job, []error, erro
 	// Identify which task groups are utilising Consul service discovery.
 	consulServiceDisco := j.RequiredConsulServiceDiscovery()
 
-	// Hot path
-	if len(signals) == 0 && len(vaultBlocks) == 0 &&
-		nativeServiceDisco.Empty() && len(consulServiceDisco) == 0 {
-		return j, nil, nil
-	}
-
 	// Iterate through all the task groups within the job and add any required
 	// constraints. When adding new implicit constraints, they should go inside
 	// this single loop, with a new constraintMatcher if needed.
@@ -208,6 +203,14 @@ func (jobImpliedConstraints) Mutate(j *structs.Job) (*structs.Job, []error, erro
 		// If the task group utilises Consul service discovery, run the mutator.
 		if ok := consulServiceDisco[tg.Name]; ok {
 			mutateConstraint(constraintMatcherLeft, tg, consulServiceDiscoveryConstraint)
+		}
+
+		// Place the group only on clients with every secrets provider it uses.
+		for _, provider := range tg.SecretProviders() {
+			mutateConstraint(constraintMatcherLeft, tg, &structs.Constraint{
+				LTarget: fmt.Sprintf(attrProviderVersion, provider),
+				Operand: structs.ConstraintAttributeIsSet,
+			})
 		}
 	}
 

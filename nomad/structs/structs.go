@@ -7662,6 +7662,8 @@ type Task struct {
 	Identity *WorkloadIdentity
 
 	Identities []*WorkloadIdentity
+
+	Secrets []*Secret
 }
 
 // UsesConnect is for conveniently detecting if the Task is able to make use
@@ -7734,11 +7736,8 @@ func (t *Task) Copy() *Task {
 		nt.Artifacts = artifacts
 	}
 
-	if i, err := copystructure.Copy(nt.Config); err != nil {
-		panic(err.Error())
-	} else {
-		nt.Config = i.(map[string]any)
-	}
+	nt.Config = copyConfig(nt.Config)
+	nt.Secrets = helper.CopySlice(nt.Secrets)
 
 	if t.Templates != nil {
 		templates := make([]*Template, len(t.Templates))
@@ -7928,6 +7927,7 @@ func (t *Task) Validate(jobType string, tg *TaskGroup) error {
 
 	// Validate the default and named workload identities
 	mErr.Errors = append(mErr.Errors, t.identityErrors()...)
+	mErr.Errors = append(mErr.Errors, t.secretErrors()...)
 
 	// Validate the Lifecycle block if there
 	if t.Lifecycle != nil {

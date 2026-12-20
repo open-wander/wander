@@ -50,7 +50,7 @@ func TestJobEndpoint_Register_UIVersionGate(t *testing.T) {
 
 	advertiseWanderVersion(t, s1, "0.2.1")
 	err := register(uiJob("ui-old"))
-	mustCoded(t, err, 503, jobErrUIVersionGate)
+	mustCoded(t, err, 503, `job ui block refused: all servers in region "global" must be running Wander 0.2.2 or later`)
 	must.Nil(t, stored("ui-old"))
 
 	plain := mock.Job()

@@ -4,6 +4,7 @@
 package jobspec2
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -468,6 +469,96 @@ func TestParse_ConsulIdentities(t *testing.T) {
 	task := group.Tasks[0]
 	must.Eq(t, &api.Consul{Namespace: "team"}, task.Consul)
 	must.Eq(t, &api.WorkloadIdentity{Name: "custom", Audience: []string{"consul.io"}, TTL: 30 * time.Minute}, task.Services[0].Identity)
+}
+
+// TestParse_Secrets parses secret blocks at job, group and task level and
+// expects each task to hold its own secrets, then the group's, then the job's,
+// each task with its own copies, config values of any type, and runtime
+// references left as written.
+func TestParse_Secrets(t *testing.T) {
+	ci.Parallel(t)
+
+	hcl := `
+job "example" {
+  secret "j" {
+    provider = "nomad"
+    path     = "nomad/jobs/example"
+  }
+
+  group "web" {
+    secret "g" {
+      provider = "keystore"
+      path     = "shared/db"
+      env {
+        ADDR = "${attr.unique.hostname}"
+      }
+    }
+
+    task "a" {
+      driver = "raw_exec"
+      secret "t" {
+        provider = "vault"
+        path     = "secret/data/a"
+        config {
+          engine  = "kv_v2"
+          version = 3
+          opts    = { strict = true, keys = ["x", "y"] }
+        }
+      }
+      env {
+        PASSWORD = "${secret.t.password}"
+      }
+    }
+
+    task "b" {
+      driver = "raw_exec"
+    }
+  }
+}
+`
+	job, err := ParseWithConfig(&ParseConfig{Path: "input.hcl", Body: []byte(hcl)})
+	must.NoError(t, err)
+
+	jobSecret := &api.Secret{Name: "j", Provider: "nomad", Path: "nomad/jobs/example"}
+	groupSecret := &api.Secret{Name: "g", Provider: "keystore", Path: "shared/db", Env: map[string]string{"ADDR": "${attr.unique.hostname}"}}
+	taskSecret := &api.Secret{Name: "t", Provider: "vault", Path: "secret/data/a", Config: map[string]any{
+		"engine":  "kv_v2",
+		"version": 3,
+		"opts":    []map[string]any{{"strict": true, "keys": []any{"x", "y"}}},
+	}}
+	a, b := job.TaskGroups[0].Tasks[0], job.TaskGroups[0].Tasks[1]
+	must.Eq(t, []*api.Secret{taskSecret, groupSecret, jobSecret}, a.Secrets)
+	must.Eq(t, []*api.Secret{groupSecret, jobSecret}, b.Secrets)
+	must.Eq(t, "${secret.t.password}", a.Env["PASSWORD"])
+
+	a.Secrets[1].Env["ADDR"] = "changed"
+	must.Eq(t, "${attr.unique.hostname}", b.Secrets[0].Env["ADDR"])
+}
+
+// TestParse_InheritedBlockErrors expects a mistake in a job's or group's vault
+// or secret block to fail the parse, not to be dropped.
+func TestParse_InheritedBlockErrors(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name  string
+		job   string
+		group string
+		err   string
+	}{
+		{name: "job secret argument", job: "secret \"s\" {\n bogus = 1\n}", err: "Unsupported argument"},
+		{name: "job secret without a name", job: "secret {\n provider = \"nomad\"\n}", err: "Missing name for secret"},
+		{name: "group secret argument", group: "secret \"s\" {\n bogus = 1\n}", err: "Unsupported argument"},
+		{name: "group secret without a name", group: "secret {\n provider = \"nomad\"\n}", err: "Missing name for secret"},
+		{name: "group vault argument", group: "vault {\n bogus = 1\n}", err: "Unsupported argument"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hcl := fmt.Sprintf("job \"example\" {\n%s\ngroup \"web\" {\n%s\ntask \"a\" {\n driver = \"raw_exec\"\n}\n}\n}\n", tc.job, tc.group)
+			_, err := ParseWithConfig(&ParseConfig{Path: "input.hcl", Body: []byte(hcl)})
+			must.ErrorContains(t, err, tc.err)
+		})
+	}
 }
 
 func TestParseDynamic(t *testing.T) {

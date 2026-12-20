@@ -195,9 +195,48 @@ restart policy too:
 The plugin's standard error is not shown. The event is followed by
 `Not Restarting: Error was unrecoverable`.
 
+### Follow-up, 2026-12-19
+
+Same binary and setup, with the client agent in its own container so that it
+could be restarted, and an `exec` driver for the `volume_mount` case.
+
+- **Job files:** 2.1.1 has no `-hcl1` flag. `nomad job run -hcl1` and
+  `nomad job validate -hcl1` fail with `flag provided but not defined: -hcl1`.
+- **Plugin directory:** with `common_plugin_dir` unset, the client reads
+  plugins from `<data_dir>/common_plugins/secrets`, not from `plugin_dir`.
+- **Fingerprinting:** plugins are fingerprinted when the client starts and on
+  `SIGHUP`, never on a timer. A plugin added, or a version changed, was not
+  seen in 150 seconds. After `SIGHUP`, a new plugin was listed, a changed version
+  updated and a removed plugin dropped.
+- **Updates:** changing a secret's `path`, `env`, `config` or `provider`, and
+  adding or removing a secret, are all destructive updates. The plan diff shows
+  an object `Secret` per secret, matched by name, with the fields `Name`,
+  `Path`, `Provider`, `Env[<key>]` and `Config[<key>]`. Removing the last use of
+  a provider removes its group constraint.
+- **Interpolation:** `volume_mount` `destination` is interpolated. `user`,
+  template `source` and identity `aud` are not:
+  - `user` fails the task with `failed driver config validation: failed to
+    identify user "${secret.<s>.<key>}"`;
+  - template `source` fails it with `template: failed to read template: open
+    <task dir>/${secret.<s>.<key>}`;
+  - the identity token's `aud` holds the literal text.
+- **Lifecycle tasks:** prestart, prestart sidecar, poststart and poststop tasks
+  each fetch their own secrets when they start.
+- **Client restart:** the client fetches every secret again within seconds of
+  starting. The running task keeps its process and gets no event. A later task
+  restart uses the values fetched at the client restart and fetches nothing.
+  - A plugin that exits non-zero on that fetch fails the task: the event is
+    `Task hook failed: secrets: failed executing plugin "<p>" for secret "<s>":
+    exit status 1`, then `Not Restarting: Error was unrecoverable`. The
+    running task is killed and the allocation fails.
+  - A missing variable on that fetch leaves the running task running, with the
+    event `Template: Missing: nomad.var.block(<path>@<namespace>.global)`.
+    Later secrets of the task are not fetched until the variable exists again.
+    The running task is then still untouched.
+
 ### Not observed
 
-- Whether fetched secrets survive a client restart.
-- Other fields: `volume_mount`, `user`, template `source`, `identity`.
-- Poststart and sidecar lifecycle tasks.
+- The `vault` provider on a client restart.
+- Connect sidecar tasks.
+- A task restart while a client restart's fetch is still waiting.
 - OpenBao.

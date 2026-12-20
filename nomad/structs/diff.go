@@ -577,6 +577,11 @@ func (t *Task) Diff(other *Task, contextual bool) (*TaskDiff, error) {
 		func(wi *WorkloadIdentity) string { return wi.Name },
 		func(o, n *WorkloadIdentity) *ObjectDiff { return idDiff(o, n, contextual) })...)
 
+	// Secret diffs, matched by name
+	diff.Objects = append(diff.Objects, keyedObjectDiffs(t.Secrets, other.Secrets,
+		func(s *Secret) string { return s.Name },
+		func(o, n *Secret) *ObjectDiff { return secretDiff(o, n, contextual) })...)
+
 	return diff, nil
 }
 
@@ -2497,6 +2502,27 @@ func idDiff(oldWI, newWI *WorkloadIdentity, contextual bool) *ObjectDiff {
 		diff.Objects = append(diff.Objects, setDiff)
 	}
 
+	return diff
+}
+
+// secretDiff returns the diff of two secrets, with their env and config keys as
+// fields such as Env[KEY]. If contextual diff is enabled, all fields are returned.
+func secretDiff(old, new *Secret, contextual bool) *ObjectDiff {
+	if reflect.DeepEqual(old, new) {
+		return nil
+	}
+	diff := &ObjectDiff{Type: DiffTypeEdited, Name: "Secret"}
+	switch {
+	case old == nil:
+		diff.Type = DiffTypeAdded
+	case new == nil:
+		diff.Type = DiffTypeDeleted
+	}
+	oldFlat := flatmap.Flatten(old, nil, false)
+	newFlat := flatmap.Flatten(new, nil, false)
+	delete(oldFlat, "")
+	delete(newFlat, "")
+	diff.Fields = fieldDiffs(oldFlat, newFlat, contextual)
 	return diff
 }
 

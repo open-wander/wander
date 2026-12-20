@@ -728,6 +728,7 @@ type Task struct {
 	ScalingPolicies []*ScalingPolicy       `hcl:"scaling,block"`
 	Identity        *WorkloadIdentity      `hcl:"identity,block"`
 	Identities      []*WorkloadIdentity
+	Secrets         []*Secret              `hcl:"secret,block"`
 }
 
 func (t *Task) Canonicalize(tg *TaskGroup, job *Job) {
@@ -1173,6 +1174,16 @@ type WorkloadIdentity struct {
 	// ServiceName is set by the servers on a Consul service's identity, so it
 	// has no jobspec key.
 	ServiceName string
+}
+
+// Secret is the jobspec block for a secret a task fetches from a provider when
+// it starts.
+type Secret struct {
+	Name     string            `hcl:"name,label"`
+	Provider string            `hcl:"provider,optional"`
+	Path     string            `hcl:"path,optional"`
+	Config   map[string]any    `hcl:"config,block"`
+	Env      map[string]string `hcl:"env,block"`
 }
 
 // WorkloadIdentityDefaultName is the name of the identity that authenticates a

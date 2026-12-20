@@ -1,0 +1,11 @@
+```release-note:feature
+jobspec: Jobs, groups and tasks accept the `secret` block in HCL2 and the API. Job and group secrets are copied into each task after the task's own, submission validates secrets with Nomad's rules and messages and places each group only on clients that report every secrets provider its tasks use, and any change to a task's secrets is a destructive update.
+```
+
+```release-note:note
+jobspec: Jobs with secrets are refused until every server in the region runs this release.
+```
+
+```release-note:improvement
+server: Every job version gate refuses with HTTP 503 and `<feature> refused: all servers in region "<region>" must be running Wander <version> or later` on job register, revert, plan, scale and dispatch, and job validate reports it as a validation error. The workload identity gates answered with HTTP 500, and the sticky volume and job `ui` gates were checked on register only, with different texts.
+```

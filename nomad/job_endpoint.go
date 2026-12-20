@@ -81,7 +81,6 @@ func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
 			jobVaultHook{srv: s},
 			jobNamespaceConstraintCheckHook{srv: s},
 			jobNodePoolValidatingHook{srv: s},
-			jobWorkloadIdentityVersionHook{srv: s},
 			&jobValidate{srv: s},
 			&memoryOversubscriptionValidate{srv: s},
 		},
@@ -178,21 +177,9 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return structs.ErrJobRegistrationDisabled
 	}
 
-	// A server older than Wander 0.1.2 drops the Sticky field of a volume
-	// request when it applies the job, and its job state would then differ
-	// from the leader's. A job that uses it waits until every server runs a
-	// version that knows the field.
-	if jobUsesStickyVolumes(args.Job) &&
-		!ServersMeetMinimumWanderVersion(j.srv.serf.Members(), j.srv.Region(), minWanderVersionDynamicHostVolumes) {
-		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, jobErrStickyVersionGate)
-	}
-
-	// A server older than Wander 0.2.2 drops the Ui key when it applies the
-	// job or restores a snapshot, so its job state would differ from the
-	// leader's. Fail closed until every server knows the field.
-	if jobUsesUI(args.Job) &&
-		!ServersMeetMinimumWanderVersion(j.srv.serf.Members(), j.srv.Region(), minWanderVersionJobUI) {
-		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, jobErrUIVersionGate)
+	// An older server would drop gated fields from its copy of the job.
+	if err := j.srv.refuseJobVersion(args.Job); err != nil {
+		return err
 	}
 
 	// Lookup the job
@@ -569,6 +556,9 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 
 	// Validate the job and capture any warnings
 	validateWarnings, err := j.admissionValidators(args.Job)
+	if gateErr := j.srv.checkJobVersion(args.Job); gateErr != nil {
+		err = multierror.Append(err, gateErr)
+	}
 
 	// Check the volume mount permissions as Job.Register does. This runs
 	// after validation, as it does there, so that a job that fails validation
@@ -1137,6 +1127,10 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 
 		if deployment != nil && deployment.Active() && deployment.JobCreateIndex == job.CreateIndex {
 			return structs.NewErrRPCCoded(400, "job scaling blocked due to active deployment")
+		}
+
+		if err := j.srv.refuseJobVersion(job); err != nil {
+			return err
 		}
 
 		// Commit the job update
@@ -1817,6 +1811,10 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		}
 	}
 
+	if err := j.srv.refuseJobVersion(args.Job); err != nil {
+		return err
+	}
+
 	// Acquire a snapshot of the state
 	snap, err := j.srv.fsm.State().Snapshot()
 	if err != nil {
@@ -2110,6 +2108,10 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 
 	// Compress the payload
 	dispatchJob.Payload = snappy.Encode(nil, args.Payload)
+
+	if err := j.srv.refuseJobVersion(dispatchJob); err != nil {
+		return err
+	}
 
 	regReq := &structs.JobRegisterRequest{
 		Job:          dispatchJob,

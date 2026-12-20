@@ -4,6 +4,7 @@
 package jobspec2
 
 import (
+	"maps"
 	"time"
 
 	"github.com/open-wander/wander/api"
@@ -45,13 +46,25 @@ func normalizeJob(jc *jobConfig) {
 			}
 
 			normalizeTemplates(t.Templates)
-
-			// normalize Vault
 			normalizeVault(t.Vault)
+		}
+		inheritBlocks(tg.Tasks, jc.Vault, jc.Secrets)
+	}
+}
 
-			if t.Vault == nil {
-				t.Vault = jc.Vault
-			}
+// inheritBlocks hands a job's or group's vault and secret blocks down to its
+// tasks. A task keeps its own vault block, and gets its own copy of each secret
+// after the secrets it declares.
+func inheritBlocks(tasks []*api.Task, vault *api.Vault, secrets []*api.Secret) {
+	for _, t := range tasks {
+		if t.Vault == nil {
+			t.Vault = vault
+		}
+		for _, s := range secrets {
+			c := *s
+			c.Config = maps.Clone(s.Config)
+			c.Env = maps.Clone(s.Env)
+			t.Secrets = append(t.Secrets, &c)
 		}
 	}
 }
