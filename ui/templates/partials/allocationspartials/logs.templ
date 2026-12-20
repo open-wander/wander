@@ -10,14 +10,9 @@ type LogsTabProps struct {
 	LogType      string // "stdout" or "stderr"
 }
 
-// LogsTab renders the allocation logs tab with SSE streaming
-// This component provides:
-// - Task selector dropdown (when multiple tasks exist)
-// - stdout/stderr toggle
-// - Log output container with auto-scroll
-// - Pause/resume scrolling control
-// - Clear button
-// - SSE connection status indicator
+// LogsTabContent renders the allocation logs tab, streamed over SSE: a task
+// selector when there are several tasks, a stdout/stderr toggle, auto-scroll
+// with pause, clear, and the connection status.
 templ LogsTabContent(props LogsTabProps) {
 	<div
 		x-data={ logViewerData(props) }
