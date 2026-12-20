@@ -60,7 +60,10 @@ type ForbiddenError struct {
 // For full page requests, it returns a full error page.
 func (h *Handler) RenderForbidden(w http.ResponseWriter, r *http.Request, err ForbiddenError) {
 	if IsHTMXFromRequest(r) {
-		writeErrorHTML(w, http.StatusForbidden, renderForbiddenPartial(err))
+		partial := renderForbiddenPartial(err)
+		if !writeNavigationError(w, r, http.StatusForbidden, "Forbidden", "Forbidden", partial) {
+			writeErrorHTML(w, http.StatusForbidden, partial)
+		}
 		return
 	}
 	writeErrorHTML(w, http.StatusForbidden, renderForbiddenPage(err))
@@ -211,7 +214,10 @@ type NotFoundError struct {
 // For full page requests, it returns a full error page.
 func (h *Handler) RenderNotFound(w http.ResponseWriter, r *http.Request, err NotFoundError) {
 	if IsHTMXFromRequest(r) {
-		writeErrorHTML(w, http.StatusNotFound, renderNotFoundPartial(err))
+		partial := renderNotFoundPartial(err)
+		if !writeNavigationError(w, r, http.StatusNotFound, "Not found", "Not found", partial) {
+			writeErrorHTML(w, http.StatusNotFound, partial)
+		}
 		return
 	}
 	writeErrorHTML(w, http.StatusNotFound, renderNotFoundPage(err))
@@ -348,7 +354,10 @@ type ClusterUnavailableError struct {
 // For full page requests, it returns a full error page with auto-refresh.
 func (h *Handler) RenderClusterUnavailable(w http.ResponseWriter, r *http.Request, err ClusterUnavailableError) {
 	if IsHTMXFromRequest(r) {
-		writeErrorHTML(w, http.StatusServiceUnavailable, renderClusterUnavailablePartial(err))
+		partial := renderClusterUnavailablePartial(err)
+		if !writeNavigationError(w, r, http.StatusServiceUnavailable, "Cluster unavailable", "Cluster unavailable", partial) {
+			writeErrorHTML(w, http.StatusServiceUnavailable, partial)
+		}
 		return
 	}
 	writeErrorHTML(w, http.StatusServiceUnavailable, renderClusterUnavailablePage(err))

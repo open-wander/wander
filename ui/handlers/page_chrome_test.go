@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/go-hclog"
 
 	"github.com/open-wander/wander/ui/templates/components"
+	"github.com/open-wander/wander/ui/templates/layouts"
 )
 
 // renderPageChrome serves one request through the HTMX middleware and Render,
@@ -191,4 +192,139 @@ func TestRouterTopologyNavigationRefreshesPageChrome(t *testing.T) {
 			t.Errorf("topology navigation missing %s", expected)
 		}
 	}
+}
+
+func TestNavigationErrorsRefreshPageChromeOnlyForNavigation(t *testing.T) {
+	renderers := map[string]struct {
+		status int
+		title  string
+		label  string
+		render func(h *Handler, w http.ResponseWriter, r *http.Request)
+	}{
+		"forbidden": {http.StatusForbidden, "Forbidden - Wander", "Forbidden", func(h *Handler, w http.ResponseWriter, r *http.Request) {
+			h.RenderForbidden(w, r, ForbiddenError{Message: "no <access>"})
+		}},
+		"not found": {http.StatusNotFound, "Not found - Wander", "Not found", func(h *Handler, w http.ResponseWriter, r *http.Request) {
+			h.RenderNotFound(w, r, NotFoundError{Message: "missing"})
+		}},
+		"unavailable": {http.StatusServiceUnavailable, "Cluster unavailable - Wander", "Cluster unavailable", func(h *Handler, w http.ResponseWriter, r *http.Request) {
+			h.RenderClusterUnavailable(w, r, ClusterUnavailableError{Message: "down"})
+		}},
+	}
+	requests := []struct {
+		name       string
+		headers    map[string]string
+		navigation bool
+		htmx       bool
+	}{
+		{"navigation", mainContentNavigation, true, true},
+		{"partial", map[string]string{HXRequest: "true", HXTarget: "allocations-table-container"}, false, true},
+		{"history restore", map[string]string{HXRequest: "true", HXTarget: mainContentTarget, HXHistoryRestoreRequest: "true"}, false, true},
+		{"full page", nil, false, false},
+	}
+	for rname, rc := range renderers {
+		for _, req := range requests {
+			t.Run(rname+"/"+req.name, func(t *testing.T) {
+				handler := NewHandler(hclog.NewNullLogger())
+				server := HTMXMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					rc.render(handler, w, r)
+				}))
+				request := httptest.NewRequest(http.MethodGet, "/ui/jobs/missing?namespace=default", nil)
+				for name, value := range req.headers {
+					request.Header.Set(name, value)
+				}
+				response := httptest.NewRecorder()
+				server.ServeHTTP(response, request)
+				body := response.Body.String()
+
+				if response.Code != rc.status {
+					t.Fatalf("status = %d, want %d", response.Code, rc.status)
+				}
+				marker := response.Header().Get(NavigationErrorHeader)
+				push := response.Header().Get("HX-Push-Url")
+				if req.navigation {
+					if marker != "true" || push != "/ui/jobs/missing?namespace=default" {
+						t.Fatalf("marker %q push %q", marker, push)
+					}
+					for _, want := range []string{"<title>" + rc.title + "</title>", rc.label} {
+						if !strings.Contains(body, want) {
+							t.Errorf("body missing %q:\n%s", want, body)
+						}
+					}
+					// The sidebar update also links to /ui/jobs, so look only
+					// inside the breadcrumb trail for the section crumb.
+					crumbs := breadcrumbFragment(t, body)
+					for _, want := range []string{`href="/ui/jobs"`, ">Jobs<", rc.label} {
+						if !strings.Contains(crumbs, want) {
+							t.Errorf("breadcrumbs missing %q:\n%s", want, crumbs)
+						}
+					}
+					return
+				}
+				if marker != "" || push != "" {
+					t.Errorf("unexpected marker %q push %q", marker, push)
+				}
+				if strings.Contains(body, `id="page-breadcrumbs"`) && req.htmx {
+					t.Errorf("partial carries page chrome")
+				}
+				if !req.htmx && !strings.Contains(body, "<html") {
+					t.Errorf("full page request did not get a full page")
+				}
+			})
+		}
+	}
+}
+
+func TestNavigationErrorKeepsRecordedSectionButReplacesLastCrumb(t *testing.T) {
+	handler := NewHandler(hclog.NewNullLogger())
+	server := HTMXMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recordPageChrome(r, layouts.PageLayoutProps{Breadcrumbs: []components.Breadcrumb{
+			{Label: "Home", URL: "/ui/"}, {Label: "Jobs", URL: "/ui/jobs"}, {Label: "stale-job"},
+		}})
+		handler.RenderNotFound(w, r, NotFoundError{})
+	}))
+	request := httptest.NewRequest(http.MethodGet, "/ui/jobs/stale-job", nil)
+	request = request.WithContext(withPageChrome(request.Context()))
+	for name, value := range mainContentNavigation {
+		request.Header.Set(name, value)
+	}
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	body := response.Body.String()
+	crumbs := breadcrumbFragment(t, body)
+	if strings.Contains(body, "stale-job") || !strings.Contains(crumbs, "Not found") || !strings.Contains(crumbs, `href="/ui/jobs"`) {
+		t.Errorf("breadcrumbs not refreshed:\n%s", crumbs)
+	}
+}
+
+func TestNavigationErrorIgnoresFormPosts(t *testing.T) {
+	handler := NewHandler(hclog.NewNullLogger())
+	server := HTMXMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.RenderNotFound(w, r, NotFoundError{})
+	}))
+	request := httptest.NewRequest(http.MethodPost, "/ui/acl/policies/new", strings.NewReader("name=x"))
+	for name, value := range mainContentNavigation {
+		request.Header.Set(name, value)
+	}
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	if marker, push := response.Header().Get(NavigationErrorHeader), response.Header().Get("HX-Push-Url"); marker != "" || push != "" {
+		t.Errorf("form post treated as navigation: marker %q push %q", marker, push)
+	}
+}
+
+// breadcrumbFragment returns the page-breadcrumbs element from body, up to
+// the end of its trail, so assertions cannot be satisfied by the sidebar.
+func breadcrumbFragment(t *testing.T, body string) string {
+	t.Helper()
+	start := strings.Index(body, `id="page-breadcrumbs"`)
+	if start < 0 {
+		t.Fatalf("no breadcrumbs in body:\n%s", body)
+	}
+	rest := body[start:]
+	if end := strings.Index(rest, "</nav>"); end >= 0 {
+		return rest[:end]
+	}
+	t.Fatalf("breadcrumbs have no trail:\n%s", rest)
+	return ""
 }

@@ -2558,6 +2558,21 @@ function swapHostVolumeWriteErrors(event) {
     }
 }
 
+/**
+ * Swaps error responses the server marked as page navigations. htmx does not
+ * swap error statuses by default, so a navigation that ended on a not found,
+ * forbidden or unavailable page would otherwise leave the old page in place.
+ * Only the marker header opts in, so tab, table and polling errors still do
+ * not swap.
+ */
+document.addEventListener('htmx:beforeSwap', event => {
+    const xhr = event.detail && event.detail.xhr;
+    if (xhr && xhr.getResponseHeader('X-Wander-Navigation-Error') === 'true') {
+        event.detail.shouldSwap = true;
+        event.detail.isError = false;
+    }
+});
+
 function hostVolumeWrites() {
     return {
         swapWriteErrors(event) {
