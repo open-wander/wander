@@ -1679,7 +1679,18 @@ test.describe('Wander release smoke', () => {
     await page.getByRole('tab', { name: 'Exec' }).click();
     await expect(page.locator('[data-exec-terminal]')).toBeVisible();
     await page.getByRole('tab', { name: 'Files' }).click();
-    await page.locator('#task-select').selectOption('fixture');
+    // Choosing a task reloads the whole tab. Wait until htmx has bound the
+    // selector and then for the reload, so that the reload cannot land half
+    // way through the steps below and reset the tree under them.
+    const taskSelect = page.locator('#task-select');
+    await expect(taskSelect).toBeVisible();
+    await expect(page.locator('.htmx-added')).toHaveCount(0);
+    const tabReload = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/files'));
+    await taskSelect.selectOption('fixture');
+    await tabReload;
+    await expect(page.locator('.htmx-added')).toHaveCount(0);
+    await expect(taskSelect).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Refresh' })).toHaveCount(1);
 
     const directoryContents = page.locator('.directory-contents');
     await expect(directoryContents.first()).toBeAttached();
@@ -1691,7 +1702,9 @@ test.describe('Wander release smoke', () => {
     await expect(localDirectory).toHaveAttribute('aria-expanded', 'true');
     const nestedDirectory = page.getByRole('button', { name: /nested/ });
     await nestedDirectory.click();
-    await page.getByText('file.txt', { exact: true }).click();
+    // A row becomes a button only once htmx has bound it, so waiting for the
+    // role keeps the click from landing before the row can load its preview.
+    await page.getByRole('button', { name: /^file\.txt/ }).click();
     await expect(page.locator('#file-preview-content')).toContainText('nested');
 
     await page.getByRole('button', { name: 'Refresh' }).click();

@@ -194,6 +194,62 @@ func TestRouterTopologyNavigationRefreshesPageChrome(t *testing.T) {
 	}
 }
 
+func TestRouterMissingJobNavigationSwapsNotFoundPage(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/acl/token/self":
+			http.Error(w, "ACL support disabled", http.StatusBadRequest)
+		case r.URL.Path == "/v1/namespaces" || r.URL.Path == "/v1/regions":
+			_, _ = w.Write([]byte("[]"))
+		default:
+			http.Error(w, "job not found", http.StatusNotFound)
+		}
+	}))
+	defer backend.Close()
+	router := NewRouter(newJobsTestHandler(t, backend.URL))
+
+	for _, test := range []struct {
+		name       string
+		headers    map[string]string
+		wantMarker bool
+		wantFull   bool
+	}{
+		{name: "navigation into main content", headers: mainContentNavigation, wantMarker: true},
+		{name: "full page load", headers: map[string]string{}, wantFull: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/ui/jobs/no-such-job?namespace=default", nil)
+			for name, value := range test.headers {
+				request.Header.Set(name, value)
+			}
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, request)
+
+			if response.Code != http.StatusNotFound {
+				t.Fatalf("status = %d, want 404; body: %s", response.Code, response.Body.String())
+			}
+			body := response.Body.String()
+			if !strings.Contains(body, `Job &#34;no-such-job&#34; could not be found.`) {
+				t.Errorf("body does not name the missing job: %s", body)
+			}
+			if got := response.Header().Get(NavigationErrorHeader) == "true"; got != test.wantMarker {
+				t.Errorf("navigation error marker = %v, want %v", got, test.wantMarker)
+			}
+			if test.wantMarker {
+				if push := response.Header().Get("HX-Push-Url"); push != "/ui/jobs/no-such-job?namespace=default" {
+					t.Errorf("HX-Push-Url = %q", push)
+				}
+				if !strings.Contains(body, "<title>Not found - Wander</title>") {
+					t.Errorf("navigation error lacks the page chrome: %s", body)
+				}
+			}
+			if got := strings.Contains(body, "<html"); got != test.wantFull {
+				t.Errorf("full page = %v, want %v", got, test.wantFull)
+			}
+		})
+	}
+}
+
 func TestNavigationErrorsRefreshPageChromeOnlyForNavigation(t *testing.T) {
 	renderers := map[string]struct {
 		status int

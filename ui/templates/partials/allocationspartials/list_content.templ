@@ -191,7 +191,7 @@ templ allocationRow(allocation AllocationSummary) {
 		@components.TableCell("left", "w-1/5") {
 			<a
 				href={ templ.SafeURL(allocation.JobURL) }
-				class="block max-w-[13rem] truncate font-medium text-neutral-900 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-400"
+				class="block max-w-[10rem] truncate font-medium text-neutral-900 dark:text-neutral-100 hover:text-primary-600 dark:hover:text-primary-400"
 				title={ allocation.JobID }
 				@click.stop
 				hx-get={ allocation.JobURL }
@@ -204,7 +204,7 @@ templ allocationRow(allocation AllocationSummary) {
 		}
 		@textAllocationCell(valueOrDash(allocation.JobType))
 		@components.TableCell("left", "w-1/6") {
-			<span class="block max-w-[12rem] truncate text-neutral-700 dark:text-neutral-300" title={ allocation.TaskGroup }>
+			<span class="block max-w-[9rem] truncate text-neutral-700 dark:text-neutral-300" title={ allocation.TaskGroup }>
 				{ allocation.TaskGroup }
 			</span>
 		}
@@ -212,8 +212,8 @@ templ allocationRow(allocation AllocationSummary) {
 			{ fmt.Sprintf("%d", allocation.JobVersion) }
 		}
 		@components.TableCell("left", "w-1/5") {
-			<a href={ templ.SafeURL(allocation.ClientURL) } hx-get={ allocation.ClientURL } hx-target="#main-content" hx-push-url="true" title={ valueOrDash(allocation.NodeName) } @click.stop class="block max-w-[13rem] truncate text-neutral-900 hover:text-primary-600 dark:text-neutral-100 dark:hover:text-primary-400">{ valueOrDash(allocation.NodeName) }</a>
-			<div class="max-w-[13rem] truncate text-xs font-mono text-neutral-500 dark:text-neutral-400" title={ allocation.NodeID }>
+			<a href={ templ.SafeURL(allocation.ClientURL) } hx-get={ allocation.ClientURL } hx-target="#main-content" hx-push-url="true" title={ valueOrDash(allocation.NodeName) } @click.stop class="block max-w-[10rem] truncate text-neutral-900 hover:text-primary-600 dark:text-neutral-100 dark:hover:text-primary-400">{ valueOrDash(allocation.NodeName) }</a>
+			<div class="max-w-[10rem] truncate text-xs font-mono text-neutral-500 dark:text-neutral-400" title={ allocation.NodeID }>
 				{ shortID(allocation.NodeID) }
 			</div>
 		}
@@ -229,16 +229,16 @@ templ allocationRow(allocation AllocationSummary) {
 		@components.TableCell("left", "") {
 			<div class="font-medium text-neutral-800 dark:text-neutral-200">{ capitalizeFirst(valueOrDash(allocation.DesiredStatus)) }</div>
 			if allocation.DesiredDescription != "" {
-				<div class="max-w-48 truncate text-xs text-neutral-500 dark:text-neutral-400" title={ allocation.DesiredDescription }>{ allocation.DesiredDescription }</div>
+				<div class="max-w-[9rem] truncate text-xs text-neutral-500 dark:text-neutral-400" title={ allocation.DesiredDescription }>{ allocation.DesiredDescription }</div>
 			}
 		}
 		@components.TableCell("right", "") {
-			<span class="text-neutral-600 dark:text-neutral-400">
+			<span class="block whitespace-normal text-neutral-600 dark:text-neutral-400">
 				{ formatTimeAgo(allocation.Created) }
 			</span>
 		}
 		@components.TableCell("right", "") {
-			<a href={ templ.SafeURL(allocation.LogsURL) } hx-get={ allocation.LogsURL } hx-target="#main-content" hx-push-url="true" @click.stop class="text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">View Logs</a>
+			<a href={ templ.SafeURL(allocation.LogsURL) } hx-get={ allocation.LogsURL } hx-target="#main-content" hx-push-url="true" @click.stop class="inline-block whitespace-normal text-sm font-medium text-primary-600 hover:text-primary-500 dark:text-primary-400">View Logs</a>
 		}
 	</tr>
 }

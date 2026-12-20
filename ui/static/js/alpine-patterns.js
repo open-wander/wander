@@ -402,8 +402,10 @@ function enhanceFileTree(root = document) {
 
 document.addEventListener('DOMContentLoaded', () => enhanceFileTree());
 // Enhance after settle, once htmx has attached its handlers to the new rows, so a
-// row is never announced as a button before it can load its contents.
-document.addEventListener('htmx:afterSettle', event => enhanceFileTree(event.detail.target));
+// row is never announced as a button before it can load its contents. The event
+// fires on the swapped-in content: after an outerHTML swap detail.target is the
+// element that was replaced and is no longer in the document.
+document.addEventListener('htmx:afterSettle', event => enhanceFileTree(event.target));
 document.addEventListener('keydown', event => {
     const fileRow = event.target instanceof Element ? event.target.closest('[data-file-name], .file-tree-node > [role="button"]') : null;
     if (fileRow && (event.key === 'Enter' || event.key === ' ')) {
