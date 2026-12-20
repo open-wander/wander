@@ -24,6 +24,21 @@ type DeploymentDetail struct {
 	ModifyTime        time.Time
 	ModifyTimeAgo     string
 	TaskGroups        []TaskGroupStatus
+	// HealthEventsAvailable is false when the allocation read failed, so the
+	// page can say so instead of claiming there were no events.
+	HealthEventsAvailable bool
+	HealthEvents          []AllocHealthEvent
+}
+
+// AllocHealthEvent is one allocation's recorded health change in a deployment.
+type AllocHealthEvent struct {
+	AllocID   string
+	ShortID   string
+	Name      string
+	TaskGroup string
+	Canary    bool
+	Healthy   bool
+	Timestamp time.Time
 }
 
 // TaskGroupStatus represents the deployment status of a task group
@@ -233,6 +248,62 @@ templ DetailContent(deploy DeploymentDetail) {
 				</div>
 			</div>
 		}
+
+		<!-- Allocation Health Events -->
+		<section aria-labelledby="health-events-heading" class="bg-white dark:bg-neutral-800 shadow-sm rounded-lg p-6 mb-6">
+			<h2 id="health-events-heading" class="text-lg font-semibold text-neutral-900 dark:text-neutral-100 mb-4">Allocation Health</h2>
+			if !deploy.HealthEventsAvailable {
+				<p class="text-sm text-neutral-500 dark:text-neutral-400">Allocation health events are unavailable</p>
+			} else if len(deploy.HealthEvents) == 0 {
+				<p class="text-sm text-neutral-500 dark:text-neutral-400">No allocation health events have been recorded yet</p>
+			} else {
+				<div class="overflow-x-auto">
+					<table class="min-w-full divide-y divide-neutral-200 dark:divide-neutral-700">
+						<thead>
+							<tr>
+								<th class="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Time</th>
+								<th class="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Allocation</th>
+								<th class="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Task Group</th>
+								<th class="px-6 py-3 text-left text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Health</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-neutral-200 dark:divide-neutral-700">
+							for _, event := range deploy.HealthEvents {
+								<tr data-health-event>
+									<td class="px-6 py-4 whitespace-nowrap text-sm text-neutral-900 dark:text-neutral-100">
+										if event.Timestamp.IsZero() {
+											-
+										} else {
+											{ event.Timestamp.Format("2006-01-02 15:04:05 MST") }
+										}
+									</td>
+									<td class="px-6 py-4 whitespace-nowrap text-sm">
+										<a
+											href={ templ.SafeURL(deploymentScopedURL("/ui/allocations/" + url.PathEscape(event.AllocID), deploy)) }
+											class="text-primary-600 hover:text-primary-700 font-medium"
+										>
+											{ event.Name }
+										</a>
+										<span class="ml-1 font-mono text-xs text-neutral-500 dark:text-neutral-400">{ event.ShortID }</span>
+									</td>
+									<td class="px-6 py-4 whitespace-nowrap text-sm text-neutral-900 dark:text-neutral-100">{ event.TaskGroup }</td>
+									<td class="px-6 py-4 whitespace-nowrap text-sm">
+										if event.Healthy {
+											<span class="text-success-600 font-medium">Healthy</span>
+										} else {
+											<span class="text-error-600 font-medium">Unhealthy</span>
+										}
+										if event.Canary {
+											<span class="ml-2 text-xs text-neutral-500 dark:text-neutral-400">Canary</span>
+										}
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</section>
 
 		<!-- Full ID Section -->
 		<div class="bg-white dark:bg-neutral-800 shadow-sm rounded-lg p-6">

@@ -899,9 +899,10 @@ func (h *JobsHandler) getJobDetail(r *http.Request, jobID, namespace, token stri
 		}
 
 		taskGroupSummary := jobspartials.TaskGroupSummary{
-			Name:  safeString(tg.Name),
-			Count: safeInt(tg.Count),
-			Tasks: taskNames,
+			Name:   safeString(tg.Name),
+			Count:  safeInt(tg.Count),
+			Tasks:  taskNames,
+			Update: projectUpdateStrategy(tg.Update),
 		}
 
 		jobDetail.TaskGroups = append(jobDetail.TaskGroups, taskGroupSummary)
@@ -957,6 +958,14 @@ func (h *JobsHandler) getJobOverview(r *http.Request, jobID, namespace, token st
 		}
 	}
 
+	deployment, _, deploymentErr := client.Jobs().LatestDeployment(jobID, queryOpts)
+	if deploymentErr != nil {
+		h.handler.logger.Warn("failed to fetch latest job deployment", "jobID", jobID, "namespace", namespace, "error", deploymentErr)
+	} else if deployment != nil && isActiveDeploymentStatus(deployment.Status) {
+		jobDetail.ActiveDeploymentID = deployment.ID
+		jobDetail.ActiveDeploymentStatus = deployment.Status
+	}
+
 	evaluations, evaluationsErr := h.fetchJobEvaluations(r, jobID, namespace, token)
 	if evaluationsErr != nil {
 		h.handler.logger.Warn("failed to fetch job placement status", "jobID", jobID, "namespace", namespace, "error", evaluationsErr)
@@ -982,6 +991,46 @@ func (h *JobsHandler) getJobOverview(r *http.Request, jobID, namespace, token st
 	}
 	jobDetail.RecentAllocations = projected
 	return jobDetail, nil
+}
+
+// isActiveDeploymentStatus mirrors the server's notion of a deployment that
+// can still change, so the job page only links to ones worth acting on.
+func isActiveDeploymentStatus(status string) bool {
+	switch status {
+	case "running", "paused", "pending", "blocked", "unblocking", "initializing":
+		return true
+	}
+	return false
+}
+
+// projectUpdateStrategy copies an update block into a pointer-free view. A
+// max parallel of zero means the server skips rolling updates for the group.
+func projectUpdateStrategy(update *api.UpdateStrategy) components.UpdateStrategyView {
+	if update == nil {
+		return components.UpdateStrategyView{}
+	}
+	view := components.UpdateStrategyView{
+		Set:         true,
+		MaxParallel: safeInt(update.MaxParallel),
+		HealthCheck: safeString(update.HealthCheck),
+		Canary:      safeInt(update.Canary),
+		AutoRevert:  safeBool(update.AutoRevert),
+		AutoPromote: safeBool(update.AutoPromote),
+	}
+	view.Disabled = update.MaxParallel != nil && *update.MaxParallel == 0
+	for _, field := range []struct {
+		src *time.Duration
+		dst *string
+	}{
+		{update.MinHealthyTime, &view.MinHealthyTime},
+		{update.HealthyDeadline, &view.HealthyDeadline},
+		{update.ProgressDeadline, &view.ProgressDeadline},
+	} {
+		if field.src != nil {
+			*field.dst = field.src.String()
+		}
+	}
+	return view
 }
 
 // safeString safely dereferences a string pointer, returning empty string if nil
@@ -1679,6 +1728,7 @@ func (h *JobsHandler) getLiveTaskGroupDetail(r *http.Request, jobID, taskGroupNa
 			Count:   safeInt(group.Count),
 			Tasks:   make([]taskgrouppartials.TaskDetail, 0, len(group.Tasks)),
 			Volumes: make([]taskgrouppartials.VolumeDetail, 0, len(group.Volumes)),
+			Update:  projectUpdateStrategy(group.Update),
 		}
 		volumeNames := make([]string, 0, len(group.Volumes))
 		for name := range group.Volumes {

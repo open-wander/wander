@@ -1,0 +1,60 @@
+package components
+
+import "fmt"
+
+// UpdateStrategyView is a pointer-free projection of a task group's update
+// block so templates never dereference API pointers.
+type UpdateStrategyView struct {
+	Set              bool
+	Disabled         bool
+	MaxParallel      int
+	HealthCheck      string
+	MinHealthyTime   string
+	HealthyDeadline  string
+	ProgressDeadline string
+	Canary           int
+	AutoRevert       bool
+	AutoPromote      bool
+}
+
+// UpdateStrategy renders one group's update settings, or a clear not-set or
+// disabled state.
+templ UpdateStrategy(view UpdateStrategyView) {
+	if !view.Set {
+		<p class="text-sm text-neutral-500 dark:text-neutral-400">Not set</p>
+	} else if view.Disabled {
+		<p class="text-sm text-neutral-500 dark:text-neutral-400">Updates disabled (max parallel 0)</p>
+	} else {
+		<dl class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3 text-sm">
+			@updateStrategyItem("Max parallel", fmt.Sprintf("%d", view.MaxParallel))
+			@updateStrategyItem("Health check", updateValueOrDash(view.HealthCheck))
+			@updateStrategyItem("Min healthy time", updateValueOrDash(view.MinHealthyTime))
+			@updateStrategyItem("Healthy deadline", updateValueOrDash(view.HealthyDeadline))
+			@updateStrategyItem("Progress deadline", updateValueOrDash(view.ProgressDeadline))
+			@updateStrategyItem("Canary", fmt.Sprintf("%d", view.Canary))
+			@updateStrategyItem("Auto revert", updateYesNo(view.AutoRevert))
+			@updateStrategyItem("Auto promote", updateYesNo(view.AutoPromote))
+		</dl>
+	}
+}
+
+templ updateStrategyItem(label, value string) {
+	<div>
+		<dt class="font-medium text-neutral-500 dark:text-neutral-400">{ label }</dt>
+		<dd class="mt-1 text-neutral-900 dark:text-neutral-100">{ value }</dd>
+	</div>
+}
+
+func updateValueOrDash(value string) string {
+	if value == "" {
+		return "-"
+	}
+	return value
+}
+
+func updateYesNo(value bool) string {
+	if value {
+		return "Yes"
+	}
+	return "No"
+}

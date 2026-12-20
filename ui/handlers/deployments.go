@@ -424,22 +424,64 @@ func (h *DeploymentsHandler) getDeploymentDetail(r *http.Request, deploymentID, 
 		return taskGroups[i].Name < taskGroups[j].Name
 	})
 
+	healthEvents, healthErr := h.fetchHealthEvents(client, deploy.ID, queryOpts)
+	if healthErr != nil {
+		h.handler.logger.Warn("failed to fetch deployment allocations", "deploymentID", deploy.ID, "error", healthErr)
+	}
+
 	return deploymentspartials.DeploymentDetail{
-		ID:                deploy.ID,
-		ShortID:           shortID,
-		JobID:             deploy.JobID,
-		JobVersion:        deploy.JobVersion,
-		Namespace:         deploy.Namespace,
-		Region:            GetRegionFromRequest(r),
-		Status:            deploy.Status,
-		StatusDescription: deploy.StatusDescription,
-		IsMultiregion:     deploy.IsMultiregion,
-		CreateTime:        createTime,
-		CreateTimeAgo:     createTimeAgo,
-		ModifyTime:        modifyTime,
-		ModifyTimeAgo:     modifyTimeAgo,
-		TaskGroups:        taskGroups,
+		HealthEventsAvailable: healthErr == nil,
+		HealthEvents:          healthEvents,
+		ID:                    deploy.ID,
+		ShortID:               shortID,
+		JobID:                 deploy.JobID,
+		JobVersion:            deploy.JobVersion,
+		Namespace:             deploy.Namespace,
+		Region:                GetRegionFromRequest(r),
+		Status:                deploy.Status,
+		StatusDescription:     deploy.StatusDescription,
+		IsMultiregion:         deploy.IsMultiregion,
+		CreateTime:            createTime,
+		CreateTimeAgo:         createTimeAgo,
+		ModifyTime:            modifyTime,
+		ModifyTimeAgo:         modifyTimeAgo,
+		TaskGroups:            taskGroups,
 	}, nil
+}
+
+// fetchHealthEvents lists the deployment's allocations that have a recorded
+// health change, newest first. A nil Healthy means none has happened yet.
+func (h *DeploymentsHandler) fetchHealthEvents(client *api.Client, deploymentID string, queryOpts *api.QueryOptions) ([]deploymentspartials.AllocHealthEvent, error) {
+	allocs, _, err := client.Deployments().Allocations(deploymentID, queryOpts)
+	if err != nil {
+		return nil, err
+	}
+	events := make([]deploymentspartials.AllocHealthEvent, 0, len(allocs))
+	for _, alloc := range allocs {
+		if alloc == nil || alloc.DeploymentStatus == nil || alloc.DeploymentStatus.Healthy == nil {
+			continue
+		}
+		shortID := alloc.ID
+		if len(shortID) > 8 {
+			shortID = shortID[:8]
+		}
+		events = append(events, deploymentspartials.AllocHealthEvent{
+			AllocID:   alloc.ID,
+			ShortID:   shortID,
+			Name:      alloc.Name,
+			TaskGroup: alloc.TaskGroup,
+			Canary:    alloc.DeploymentStatus.Canary,
+			Healthy:   *alloc.DeploymentStatus.Healthy,
+			Timestamp: alloc.DeploymentStatus.Timestamp,
+		})
+	}
+	sort.Slice(events, func(i, j int) bool {
+		if !events[i].Timestamp.Equal(events[j].Timestamp) {
+			return events[i].Timestamp.After(events[j].Timestamp)
+		}
+		return events[i].AllocID < events[j].AllocID
+	})
+	return events, nil
 }
 
 func (h *DeploymentsHandler) renderDeploymentsError(w http.ResponseWriter, r *http.Request, namespace, action string, err error) {
