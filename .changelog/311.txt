@@ -1,0 +1,3 @@
+```release-note:security
+ui: The allocation logs tab and log stream check the read-logs capability. Before, a token that could read a job but not its logs could open the log viewer, although the API still refused the log data.
+```

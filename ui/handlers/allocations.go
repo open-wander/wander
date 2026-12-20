@@ -663,7 +663,7 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if !h.authorizeAllocationTab(w, r, tabName) {
+	if !h.handler.authorizeAllocationTab(w, r, tabName) {
 		return
 	}
 	if tabName == "stats" {
@@ -1253,7 +1253,10 @@ func (h *AllocationsHandler) renderAllocationTabError(w http.ResponseWriter, r *
 	http.Error(w, "Failed to fetch allocation", http.StatusBadGateway)
 }
 
-func (h *AllocationsHandler) authorizeAllocationTab(w http.ResponseWriter, r *http.Request, tabName string) bool {
+// authorizeAllocationTab refuses the request with the forbidden page when the
+// token lacks the capability behind the named tab. It is shared so the tab
+// router and the logs handler apply the same check.
+func (h *Handler) authorizeAllocationTab(w http.ResponseWriter, r *http.Request, tabName string) bool {
 	perms := GetPermissionsFromRequest(r)
 	if perms == nil {
 		return true
@@ -1274,7 +1277,7 @@ func (h *AllocationsHandler) authorizeAllocationTab(w http.ResponseWriter, r *ht
 	}
 
 	forbidden.Suggestions = []template.HTML{"Contact your administrator to request the required capability", "You may still be able to view other allocation details"}
-	h.handler.RenderForbidden(w, r, *forbidden)
+	h.RenderForbidden(w, r, *forbidden)
 	return false
 }
 

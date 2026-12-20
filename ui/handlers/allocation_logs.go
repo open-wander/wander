@@ -65,6 +65,11 @@ func (h *AllocationLogsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 		http.NotFound(w, r)
 		return
 	}
+	// Checked before the selection and SSE setup so a refused stream never
+	// writes event-stream headers or opens the upstream log stream.
+	if !h.handler.authorizeAllocationTab(w, r, "logs") {
+		return
+	}
 	if logsPath.stream {
 		h.StreamLogs(w, r, logsPath.allocID)
 		return
