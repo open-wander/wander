@@ -1,0 +1,165 @@
+// Copyright (c) Open Wander contributors.
+// SPDX-License-Identifier: MPL-2.0
+
+// -------------------------------------------------------------------------------
+// Job Version Gates
+//
+// Project: Wander
+//
+// Holds back what older servers cannot handle until every server of the region
+// runs a Wander version that can: named workload identities, which need the
+// renewal Raft command, and sticky volumes, the job ui block, Consul identities
+// and task secrets, which are job fields. A server that does not know a Raft
+// command would stop when it applied one, and one that does not know a field
+// drops it from its copy of the job.
+// -------------------------------------------------------------------------------
+
+package nomad
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"github.com/hashicorp/go-version"
+	"github.com/open-wander/wander/nomad/structs"
+)
+
+// -------------------------------------------------------------------------
+// VARIABLES
+// -------------------------------------------------------------------------
+
+// minWanderVersionWorkloadIdentity is the first Wander version that knows named
+// workload identities and the Raft command that stores their renewals.
+var minWanderVersionWorkloadIdentity = version.Must(version.NewVersion("0.2.0"))
+
+// minWanderVersionConsulIdentity is the first Wander version that keeps task
+// consul blocks, service identities and service tokens.
+var minWanderVersionConsulIdentity = version.Must(version.NewVersion("0.3.0"))
+
+// minWanderVersionSecrets is the first Wander version that keeps task secrets.
+var minWanderVersionSecrets = version.Must(version.NewVersion("0.3.0"))
+
+// ErrWorkloadIdentityVersion is returned while a server of the region cannot
+// handle named workload identities yet.
+var ErrWorkloadIdentityVersion = errors.New("named workload identities refused")
+
+// ErrConsulIdentityVersion is returned while a server of the region cannot
+// keep Consul identities yet.
+var ErrConsulIdentityVersion = errors.New("workload identities for Consul refused")
+
+// ErrSecretsVersion is returned while a server of the region cannot keep task
+// secrets yet.
+var ErrSecretsVersion = errors.New("job secrets refused")
+
+// ErrStickyVolumesVersion is returned while a server of the region cannot keep
+// the sticky field of a volume request yet.
+var ErrStickyVolumesVersion = errors.New("sticky volumes refused")
+
+// ErrJobUIVersion is returned while a server of the region cannot keep the job
+// ui block yet.
+var ErrJobUIVersion = errors.New("job ui block refused")
+
+// versionGate refuses a job with refused while it uses something that a server
+// older than minimum drops or cannot handle.
+type versionGate struct {
+	uses    func(*structs.Job) bool
+	refused error
+	minimum *version.Version
+}
+
+// versionGates are checked in order, highest minimum first, so a job that uses
+// several gated things is refused with the version it needs.
+var versionGates = []versionGate{
+	{anyGroup(usesConsulIdentities), ErrConsulIdentityVersion, minWanderVersionConsulIdentity},
+	{anyGroup(usesSecrets), ErrSecretsVersion, minWanderVersionSecrets},
+	{jobUsesUI, ErrJobUIVersion, minWanderVersionJobUI},
+	{anyGroup(usesNamedIdentities), ErrWorkloadIdentityVersion, minWanderVersionWorkloadIdentity},
+	{jobUsesStickyVolumes, ErrStickyVolumesVersion, minWanderVersionDynamicHostVolumes},
+}
+
+// -------------------------------------------------------------------------
+// GATE
+// -------------------------------------------------------------------------
+
+// checkWorkloadIdentityVersion returns ErrWorkloadIdentityVersion, naming the
+// region and version, unless every server advertises Wander 0.2.0 or later.
+func (s *Server) checkWorkloadIdentityVersion() error {
+	return s.checkMinimumVersion(ErrWorkloadIdentityVersion, minWanderVersionWorkloadIdentity)
+}
+
+// checkMinimumVersion returns refused, naming the region and minimum, unless
+// every server of the region advertises minimum or later.
+func (s *Server) checkMinimumVersion(refused error, minimum *version.Version) error {
+	if !ServersMeetMinimumWanderVersion(s.serf.Members(), s.Region(), minimum) {
+		return fmt.Errorf("%w: all servers in region %q must be running Wander %s or later",
+			refused, s.Region(), minimum)
+	}
+	return nil
+}
+
+// checkJobVersion returns the error of the first gate the job uses while a
+// server of the region is older than its minimum. Job validation reports it
+// as a validation error.
+func (s *Server) checkJobVersion(job *structs.Job) error {
+	for _, g := range versionGates {
+		if g.uses(job) {
+			if err := s.checkMinimumVersion(g.refused, g.minimum); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// refuseJobVersion is checkJobVersion as an RPC error with status 503, which
+// tells the caller to retry once the region is upgraded. Register, plan,
+// scaling and dispatch check it before they write or plan the job.
+func (s *Server) refuseJobVersion(job *structs.Job) error {
+	if err := s.checkJobVersion(job); err != nil {
+		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, err.Error())
+	}
+	return nil
+}
+
+// -------------------------------------------------------------------------
+// USES
+// -------------------------------------------------------------------------
+
+// anyGroup turns a check of one task group into a check of the whole job, true
+// when any group passes it.
+func anyGroup(uses func(*structs.TaskGroup) bool) func(*structs.Job) bool {
+	return func(job *structs.Job) bool {
+		return slices.ContainsFunc(job.TaskGroups, uses)
+	}
+}
+
+// usesConsulIdentities reports whether a group holds anything for Consul logins
+// that servers older than 0.3.0 drop or ignore: a task consul block, a service
+// identity, or a task's consul_default identity.
+func usesConsulIdentities(tg *structs.TaskGroup) bool {
+	for _, service := range tg.AllServices() {
+		if service.Identity != nil {
+			return true
+		}
+	}
+	for _, task := range tg.Tasks {
+		if task != nil && (task.Consul != nil || task.GetIdentity(structs.ConsulTaskIdentityName) != nil) {
+			return true
+		}
+	}
+	return false
+}
+
+// usesNamedIdentities reports whether a group has a named identity to sign and
+// renew, which servers older than 0.2.0 cannot do.
+func usesNamedIdentities(tg *structs.TaskGroup) bool {
+	return len(tg.NamedIdentities()) > 0
+}
+
+// usesSecrets reports whether a group's tasks declare secrets, which servers
+// older than 0.3.0 drop from the job.
+func usesSecrets(tg *structs.TaskGroup) bool {
+	return len(tg.SecretProviders()) > 0
+}

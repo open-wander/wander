@@ -54,10 +54,6 @@ func (s *Server) dynamicHostVolumeRaftApply(t structs.MessageType, msg any) (any
 	return s.raftApply(t, msg)
 }
 
-// jobErrStickyVersionGate refuses a job with a sticky volume request while a
-// server of the region is older than minWanderVersionDynamicHostVolumes.
-const jobErrStickyVersionGate = "sticky volumes need every server to run Wander 0.1.2 or later"
-
 // jobUsesStickyVolumes reports whether a task group of the job has a sticky
 // volume request.
 func jobUsesStickyVolumes(job *structs.Job) bool {

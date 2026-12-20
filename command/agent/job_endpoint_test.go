@@ -3683,6 +3683,35 @@ func TestConversion_ConsulIdentityFields(t *testing.T) {
 	must.Nil(t, task.Services[1].Identity)
 }
 
+// TestConversion_Secrets converts a task's secrets, a null entry among them,
+// and expects every field kept, nested config included, and the null dropped.
+func TestConversion_Secrets(t *testing.T) {
+	ci.Parallel(t)
+
+	apiJob := &api.Job{
+		ID: new("j"),
+		TaskGroups: []*api.TaskGroup{{
+			Name: new("g"),
+			Tasks: []*api.Task{{
+				Name:   "t",
+				Driver: "raw_exec",
+				Secrets: []*api.Secret{
+					{Name: "a", Provider: "keystore", Path: "x", Env: map[string]string{"ADDR": "y"}},
+					nil,
+					{Name: "n", Provider: "nomad", Path: "nomad/jobs/web", Config: map[string]any{"opts": map[string]any{"k": []any{1}}}},
+				},
+			}},
+		}},
+	}
+	apiJob.Canonicalize()
+	task := ApiJobToStructJob(apiJob).TaskGroups[0].Tasks[0]
+
+	must.Eq(t, []*structs.Secret{
+		{Name: "a", Provider: "keystore", Path: "x", Env: map[string]string{"ADDR": "y"}},
+		{Name: "n", Provider: "nomad", Path: "nomad/jobs/web", Config: map[string]any{"opts": map[string]any{"k": []any{1}}}},
+	}, task.Secrets)
+}
+
 func TestConversion_apiResourcesToStructs(t *testing.T) {
 	ci.Parallel(t)
 

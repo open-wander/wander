@@ -272,46 +272,36 @@ func decodeTaskGroup(body hcl.Body, ctx *hcl.EvalContext, val any) hcl.Diagnosti
 	metaAttr, body, moreDiags := decodeAsAttribute(body, ctx, "meta")
 	diags = append(diags, moreDiags...)
 
-	tgExtra := struct {
-		Vault *api.Vault `hcl:"vault,block"`
+	// Blocks the group hands down to its tasks; the last vault block wins
+	inherited := struct {
+		Vaults  []*api.Vault  `hcl:"vault,block"`
+		Secrets []*api.Secret `hcl:"secret,block"`
+		Remain  hcl.Body      `hcl:",remain"`
 	}{}
-
-	extra, _ := gohcl.ImpliedBodySchema(tgExtra)
-	content, tgBody, moreDiags := body.PartialContent(extra)
-	diags = append(diags, moreDiags...)
-	if len(diags) != 0 {
+	diags = append(diags, hclDecoder.DecodeBody(body, ctx, &inherited)...)
+	if diags.HasErrors() {
 		return diags
-	}
-
-	for _, b := range content.Blocks {
-		if b.Type == "vault" {
-			v := &api.Vault{}
-			diags = append(diags, hclDecoder.DecodeBody(b.Body, ctx, v)...)
-			tgExtra.Vault = v
-		}
 	}
 
 	d := newHCLDecoder()
 	d.RegisterBlockDecoder(reflect.TypeFor[api.Task](), decodeTask)
-	diags = d.DecodeBody(tgBody, ctx, tg)
+	diags = append(diags, d.DecodeBody(inherited.Remain, ctx, tg)...)
 
 	if metaAttr != nil {
 		tg.Meta = metaAttr
 	}
 
-	if tgExtra.Vault != nil {
-		for _, t := range tg.Tasks {
-			if t.Vault == nil {
-				t.Vault = tgExtra.Vault
-			}
-		}
+	var vault *api.Vault
+	if len(inherited.Vaults) > 0 {
+		vault = inherited.Vaults[len(inherited.Vaults)-1]
 	}
+	inheritBlocks(tg.Tasks, vault, inherited.Secrets)
 
 	if tg.Scaling != nil {
 		if tg.Scaling.Type == "" {
 			tg.Scaling.Type = "horizontal"
 		}
-		diags = append(diags, validateGroupScalingPolicy(tg.Scaling, tgBody)...)
+		diags = append(diags, validateGroupScalingPolicy(tg.Scaling, inherited.Remain)...)
 	}
 	return diags
 

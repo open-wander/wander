@@ -15,9 +15,20 @@ import (
 	"strings"
 
 	"github.com/hashicorp/go-set"
+	"github.com/mitchellh/copystructure"
 	"github.com/open-wander/wander/acl"
 	"golang.org/x/crypto/blake2b"
 )
+
+// copyConfig deep-copies a free-form config block, such as a driver's config,
+// whose values may hold nested maps and lists.
+func copyConfig(config map[string]any) map[string]any {
+	c, err := copystructure.Copy(config)
+	if err != nil {
+		panic(err.Error())
+	}
+	return c.(map[string]any)
+}
 
 // RemoveAllocs is used to remove any allocs with the given IDs
 // from the list of allocations

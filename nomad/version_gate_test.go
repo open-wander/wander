@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // -------------------------------------------------------------------------------
-// Workload Identity Version Gate Tests
+// Job Version Gate Tests
 //
 // Project: Wander
 //
-// Covers the gate that holds named workload identities back until every server
-// of the region runs a Wander version that can sign and renew them.
+// Covers the gates that hold named workload identities, Consul identities and
+// task secrets back until every server of the region runs a Wander version that
+// can handle them, on every RPC that writes a job.
 // -------------------------------------------------------------------------------
 
 package nomad
@@ -179,5 +180,94 @@ func TestServer_WorkloadIdentityVersionGate(t *testing.T) {
 				must.ErrorContains(t, err, tc.err)
 			})
 		}
+	})
+}
+
+// TestServer_SecretsVersionGate runs a current server beside a 0.2.3 server and
+// expects a job with secrets refused by every RPC that writes or checks a job:
+// register, plan, validate, revert, scale and dispatch. Jobs that already hold
+// secrets are written straight to the state store, as an upgrade would leave them.
+func TestServer_SecretsVersionGate(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanup1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup1()
+	s2, cleanup2 := TestServer(t, func(c *Config) {
+		c.BootstrapExpect = 0
+		c.NumSchedulers = 0
+		c.WanderVersion = "0.2.3"
+	})
+	defer cleanup2()
+	TestJoin(t, s1, s2)
+	testutil.WaitForLeader(t, s1.RPC)
+	testutil.WaitForResult(func() (bool, error) {
+		return len(s1.serf.Members()) == 2, fmt.Errorf("members: %d", len(s1.serf.Members()))
+	}, func(err error) { must.NoError(t, err) })
+	codec := rpcClient(t, s1)
+	state := s1.fsm.State()
+
+	refused := `job secrets refused: all servers in region "global" must be running Wander 0.3.0 or later`
+	withSecrets := func(job *structs.Job) *structs.Job {
+		job.TaskGroups[0].Tasks[0].Secrets = []*structs.Secret{{Name: "s", Provider: "nomad", Path: "nomad/jobs/web"}}
+		return job
+	}
+
+	t.Run("register", func(t *testing.T) {
+		job := withSecrets(mock.Job())
+		req := &structs.JobRegisterRequest{Job: job, Region: "global", Namespace: job.Namespace}
+		var resp structs.JobRegisterResponse
+		mustCoded(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp), 503, refused)
+	})
+
+	t.Run("plan", func(t *testing.T) {
+		job := withSecrets(mock.Job())
+		req := &structs.JobPlanRequest{Job: job, Diff: true, Region: "global", Namespace: job.Namespace}
+		var resp structs.JobPlanResponse
+		mustCoded(t, msgpackrpc.CallWithCodec(codec, "Job.Plan", req, &resp), 503, refused)
+	})
+
+	t.Run("validate", func(t *testing.T) {
+		job := withSecrets(mock.Job())
+		req := &structs.JobValidateRequest{Job: job, Region: "global", Namespace: job.Namespace}
+		var resp structs.JobValidateResponse
+		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Validate", req, &resp))
+		must.StrContains(t, resp.Error, refused)
+	})
+
+	t.Run("revert", func(t *testing.T) {
+		job := withSecrets(mock.Job())
+		must.NoError(t, state.UpsertJob(structs.MsgTypeTestSetup, 1000, nil, job))
+		plain := job.Copy()
+		plain.TaskGroups[0].Tasks[0].Secrets = nil
+		must.NoError(t, state.UpsertJob(structs.MsgTypeTestSetup, 1001, nil, plain))
+
+		req := &structs.JobRevertRequest{JobID: job.ID, JobVersion: 0, Region: "global", Namespace: job.Namespace}
+		var resp structs.JobRegisterResponse
+		mustCoded(t, msgpackrpc.CallWithCodec(codec, "Job.Revert", req, &resp), 503, refused)
+	})
+
+	t.Run("scale", func(t *testing.T) {
+		job := withSecrets(mock.Job())
+		must.NoError(t, state.UpsertJob(structs.MsgTypeTestSetup, 1010, nil, job))
+
+		req := &structs.JobScaleRequest{
+			JobID:     job.ID,
+			Target:    map[string]string{structs.ScalingTargetGroup: job.TaskGroups[0].Name},
+			Count:     new(int64(2)),
+			Region:    "global",
+			Namespace: job.Namespace,
+		}
+		var resp structs.JobRegisterResponse
+		mustCoded(t, msgpackrpc.CallWithCodec(codec, "Job.Scale", req, &resp), 503, refused)
+	})
+
+	t.Run("dispatch", func(t *testing.T) {
+		job := withSecrets(mock.BatchJob())
+		job.ParameterizedJob = &structs.ParameterizedJobConfig{Payload: structs.DispatchPayloadOptional}
+		must.NoError(t, state.UpsertJob(structs.MsgTypeTestSetup, 1020, nil, job))
+
+		req := &structs.JobDispatchRequest{JobID: job.ID, Region: "global", Namespace: job.Namespace}
+		var resp structs.JobDispatchResponse
+		mustCoded(t, msgpackrpc.CallWithCodec(codec, "Job.Dispatch", req, &resp), 503, refused)
 	})
 }

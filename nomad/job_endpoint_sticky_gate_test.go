@@ -49,7 +49,7 @@ func TestJobEndpoint_Register_StickyVersionGate(t *testing.T) {
 
 	advertiseWanderVersion(t, s1, "0.1.1")
 	err := register(stickyJob("sticky-old"))
-	mustCoded(t, err, 503, "sticky volumes need every server to run Wander 0.1.2 or later")
+	mustCoded(t, err, 503, `sticky volumes refused: all servers in region "global" must be running Wander 0.1.2 or later`)
 	must.Nil(t, stored("sticky-old"))
 
 	plain := hostVolumeMountJob("data-a", false, false, structs.VolumeMountPropagationPrivate)

@@ -8573,6 +8573,83 @@ func TestTaskDiff(t *testing.T) {
 				}},
 			},
 		},
+		{
+			Name: "Secret added",
+			Old:  &Task{},
+			New:  &Task{Secrets: []*Secret{{Name: "b", Provider: "kv", Path: "z"}}},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{{
+					Type: DiffTypeAdded,
+					Name: "Secret",
+					Fields: []*FieldDiff{
+						{Type: DiffTypeAdded, Name: "Name", Old: "", New: "b"},
+						{Type: DiffTypeAdded, Name: "Path", Old: "", New: "z"},
+						{Type: DiffTypeAdded, Name: "Provider", Old: "", New: "kv"},
+					},
+				}},
+			},
+		},
+		{
+			Name: "Secret removed",
+			Old:  &Task{Secrets: []*Secret{{Name: "a", Provider: "kv", Path: "x", Env: map[string]string{"E": "1"}}}},
+			New:  &Task{},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{{
+					Type: DiffTypeDeleted,
+					Name: "Secret",
+					Fields: []*FieldDiff{
+						{Type: DiffTypeDeleted, Name: "Env[E]", Old: "1", New: ""},
+						{Type: DiffTypeDeleted, Name: "Name", Old: "a", New: ""},
+						{Type: DiffTypeDeleted, Name: "Path", Old: "x", New: ""},
+						{Type: DiffTypeDeleted, Name: "Provider", Old: "kv", New: ""},
+					},
+				}},
+			},
+		},
+		{
+			// Env and Config show as flat fields of the secret they belong to
+			Name: "Secret env and config edited",
+			Old: &Task{Secrets: []*Secret{
+				{Name: "a", Provider: "kv", Path: "x", Env: map[string]string{"E": "1"}},
+				{Name: "n", Provider: "nomad", Path: "nomad/jobs/web"},
+			}},
+			New: &Task{Secrets: []*Secret{
+				{Name: "a", Provider: "kv", Path: "x", Env: map[string]string{"E": "2"}},
+				{Name: "n", Provider: "nomad", Path: "nomad/jobs/web", Config: map[string]any{"namespace": "default"}},
+			}},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+				Objects: []*ObjectDiff{
+					{
+						Type:   DiffTypeEdited,
+						Name:   "Secret",
+						Fields: []*FieldDiff{{Type: DiffTypeEdited, Name: "Env[E]", Old: "1", New: "2"}},
+					},
+					{
+						Type:   DiffTypeEdited,
+						Name:   "Secret",
+						Fields: []*FieldDiff{{Type: DiffTypeAdded, Name: "Config[namespace]", Old: "", New: "default"}},
+					},
+				},
+			},
+		},
+		{
+			// Secrets match by name, so a reorder diffs no secret
+			Name: "Secrets reordered",
+			Old: &Task{Secrets: []*Secret{
+				{Name: "a", Provider: "kv", Path: "x"},
+				{Name: "b", Provider: "kv", Path: "y"},
+			}},
+			New: &Task{Secrets: []*Secret{
+				{Name: "b", Provider: "kv", Path: "y"},
+				{Name: "a", Provider: "kv", Path: "x"},
+			}},
+			Expected: &TaskDiff{
+				Type: DiffTypeEdited,
+			},
+		},
 	}
 
 	for _, c := range cases {

@@ -23,7 +23,6 @@ import (
 	"github.com/hashicorp/consul/api"
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
-	"github.com/mitchellh/copystructure"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/args"
 	"github.com/open-wander/wander/helper/pointer"
@@ -1319,11 +1318,7 @@ func (t *SidecarTask) Copy() *SidecarTask {
 	nt.LogConfig = nt.LogConfig.Copy()
 	nt.Meta = maps.Clone(nt.Meta)
 
-	if i, err := copystructure.Copy(nt.Config); err != nil {
-		panic(err.Error())
-	} else {
-		nt.Config = i.(map[string]any)
-	}
+	nt.Config = copyConfig(nt.Config)
 
 	if t.KillTimeout != nil {
 		nt.KillTimeout = new(*t.KillTimeout)

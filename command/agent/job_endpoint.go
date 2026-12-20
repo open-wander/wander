@@ -1243,6 +1243,17 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 		structsTask.Identities = append(structsTask.Identities, apiWorkloadIdentityToStructs(id))
 	}
 	structsTask.Consul = apiConsulToStructs(apiTask.Consul)
+	for _, s := range apiTask.Secrets {
+		if s != nil {
+			structsTask.Secrets = append(structsTask.Secrets, &structs.Secret{
+				Name:     s.Name,
+				Provider: s.Provider,
+				Path:     s.Path,
+				Config:   s.Config,
+				Env:      s.Env,
+			})
+		}
+	}
 
 	if apiTask.RestartPolicy != nil {
 		structsTask.RestartPolicy = &structs.RestartPolicy{

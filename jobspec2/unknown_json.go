@@ -23,11 +23,13 @@ var (
 	taskGroupType       = reflect.TypeFor[api.TaskGroup]()
 	taskType            = reflect.TypeFor[api.Task]()
 
-	// serverOnlyJSONFields are keys the servers write into a job they return,
-	// such as from GET /v1/job/:id, that the api types do not carry. A job
-	// read from the API and submitted again must not warn about them.
-	serverOnlyJSONFields = map[reflect.Type][]string{
+	// quietJSONFields are keys the api types do not carry that must not warn:
+	// keys the servers write into a job they return, such as from
+	// GET /v1/job/:id, and job and group Secrets, which Nomad drops too.
+	quietJSONFields = map[reflect.Type][]string{
 		reflect.TypeFor[api.Service](): {"Namespace"},
+		reflect.TypeFor[api.Job]():     {"Secrets"},
+		taskGroupType:                  {"Secrets"},
 	}
 )
 
@@ -98,7 +100,7 @@ func walkJSON(v any, t reflect.Type, path []string, sink *unknownFields) {
 		for key, value := range obj {
 			field, ok := matchJSONField(fields, key)
 			if !ok {
-				if !slices.ContainsFunc(serverOnlyJSONFields[t], func(name string) bool {
+				if !slices.ContainsFunc(quietJSONFields[t], func(name string) bool {
 					return strings.EqualFold(name, key)
 				}) {
 					sink.add(path, key)

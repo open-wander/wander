@@ -1259,6 +1259,49 @@ func TestTasksUpdated_NamedIdentities(t *testing.T) {
 	}
 }
 
+// TestTasksUpdated_Secrets compares a job that has secrets with copies changed
+// one way each. An unchanged or reordered copy must not count as an update, and
+// every secret change must, as in Nomad 2.1.1.
+func TestTasksUpdated_Secrets(t *testing.T) {
+	ci.Parallel(t)
+
+	base := mock.Job()
+	name := base.TaskGroups[0].Name
+	base.TaskGroups[0].Tasks[0].Secrets = []*structs.Secret{
+		{Name: "a", Provider: "keystore", Path: "x", Env: map[string]string{"E": "1"}},
+		{Name: "n", Provider: "nomad", Path: "nomad/jobs/web"},
+	}
+
+	cases := []struct {
+		name   string
+		change func(*structs.Task)
+		want   bool
+	}{
+		{name: "unchanged", change: func(*structs.Task) {}},
+		{name: "reordered", change: func(t *structs.Task) { slices.Reverse(t.Secrets) }},
+		{name: "path", change: func(t *structs.Task) { t.Secrets[0].Path = "y" }, want: true},
+		{name: "env", change: func(t *structs.Task) { t.Secrets[0].Env["E"] = "2" }, want: true},
+		{name: "config", change: func(t *structs.Task) { t.Secrets[1].Config = map[string]any{"namespace": "default"} }, want: true},
+		{name: "provider", change: func(t *structs.Task) { t.Secrets[1].Provider = "keystore" }, want: true},
+		{
+			name: "added",
+			change: func(t *structs.Task) {
+				t.Secrets = append(t.Secrets, &structs.Secret{Name: "b", Provider: "keystore", Path: "z"})
+			},
+			want: true,
+		},
+		{name: "removed", change: func(t *structs.Task) { t.Secrets = t.Secrets[1:] }, want: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			changed := base.Copy()
+			tc.change(changed.TaskGroups[0].Tasks[0])
+			must.Eq(t, tc.want, tasksUpdated(base, changed, name).modified)
+		})
+	}
+}
+
 func TestTaskGroupConstraints(t *testing.T) {
 	ci.Parallel(t)
 

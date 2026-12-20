@@ -712,6 +712,53 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 			expectedOutputError:    nil,
 			name:                   "task group with empty provider",
 		},
+		{
+			// One constraint per provider, sorted, and an existing one with the
+			// same attribute is kept.
+			inputJob: &structs.Job{
+				Name: "example",
+				TaskGroups: []*structs.TaskGroup{
+					{
+						Name: "example-group-1",
+						Tasks: []*structs.Task{
+							{Secrets: []*structs.Secret{{Provider: "vault"}, {Provider: "keystore"}}},
+							{Secrets: []*structs.Secret{{Provider: "vault"}, {Provider: "nomad"}}},
+						},
+						Constraints: []*structs.Constraint{
+							{LTarget: "${attr.plugins.secrets.nomad.version}", RTarget: ">= 1.0.0", Operand: structs.ConstraintSemver},
+						},
+					},
+					{
+						Name:  "example-group-2",
+						Tasks: []*structs.Task{{}},
+					},
+				},
+			},
+			expectedOutputJob: &structs.Job{
+				Name: "example",
+				TaskGroups: []*structs.TaskGroup{
+					{
+						Name: "example-group-1",
+						Tasks: []*structs.Task{
+							{Secrets: []*structs.Secret{{Provider: "vault"}, {Provider: "keystore"}}},
+							{Secrets: []*structs.Secret{{Provider: "vault"}, {Provider: "nomad"}}},
+						},
+						Constraints: []*structs.Constraint{
+							{LTarget: "${attr.plugins.secrets.nomad.version}", RTarget: ">= 1.0.0", Operand: structs.ConstraintSemver},
+							{LTarget: "${attr.plugins.secrets.keystore.version}", Operand: structs.ConstraintAttributeIsSet},
+							{LTarget: "${attr.plugins.secrets.vault.version}", Operand: structs.ConstraintAttributeIsSet},
+						},
+					},
+					{
+						Name:  "example-group-2",
+						Tasks: []*structs.Task{{}},
+					},
+				},
+			},
+			expectedOutputWarnings: nil,
+			expectedOutputError:    nil,
+			name:                   "task group with secrets",
+		},
 	}
 
 	for _, tc := range testCases {

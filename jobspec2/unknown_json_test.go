@@ -102,6 +102,16 @@ func TestUnknownJSONJobFields(t *testing.T) {
 			name: "wrong type is left to the decoder",
 			job:  `{"ID": "example", "TaskGroups": {"Name": "web"}}`,
 		},
+		{
+			name: "secrets at job, group and task level",
+			job: `{"ID": "example", "Secrets": [{"Name": "j"}], "TaskGroups": [{"Name": "web", "Secrets": [{"Name": "g"}],
+  "Tasks": [{"Name": "app", "Secrets": [{"Name": "t", "Provider": "nomad", "Path": "a", "Config": {"any": {"thing": 1}}, "Env": {"K": "v"}}]}]}]}`,
+		},
+		{
+			name:     "unknown field in a task secret",
+			job:      `{"ID": "example", "TaskGroups": [{"Name": "web", "Tasks": [{"Name": "app", "Secrets": [{"Name": "t", "Foo": 1}]}]}]}`,
+			warnings: []string{`group "web" -> task "app" -> Secrets[0]: unknown field "Foo"`},
+		},
 	}
 
 	for _, tc := range cases {
