@@ -8,3 +8,7 @@ import (
 templ Overview(props layouts.PageLayoutProps, counts accesscontrolpartials.Counts) {
 	@layouts.PageLayout(props, accesscontrolpartials.Overview(counts))
 }
+
+templ Disabled(props layouts.PageLayoutProps) {
+	@layouts.PageLayout(props, accesscontrolpartials.Disabled())
+}

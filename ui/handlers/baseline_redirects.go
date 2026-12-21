@@ -54,6 +54,16 @@ func serveCSIIndex(w http.ResponseWriter, r *http.Request) {
 	redirectToUIPath(w, r, "/ui/csi/volumes", nil)
 }
 
+// serveOptimizeIndex answers /ui/optimize. The baseline OSS UI sent it to the
+// job list because the optimisation pages are Enterprise-only.
+func serveOptimizeIndex(w http.ResponseWriter, r *http.Request) {
+	if !isReadMethod(r.Method) {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	redirectToUIPath(w, r, "/ui/jobs", nil)
+}
+
 // parseBaselineJobPath splits a baseline job URL of the form
 // /ui/jobs/{id}@{namespace}/{segment}. It works on the escaped path so that a
 // segment holding an escaped slash stays one segment, while a child job ID may

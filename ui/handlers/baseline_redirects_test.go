@@ -38,6 +38,9 @@ func TestBaselineURLRedirects(t *testing.T) {
 		{name: "csi index", path: "/ui/csi", location: "/ui/csi/volumes"},
 		{name: "csi index keeps region", path: "/ui/csi?region=eu", location: "/ui/csi/volumes?region=eu"},
 		{name: "csi index head", method: http.MethodHead, path: "/ui/csi", location: "/ui/csi/volumes"},
+		{name: "optimize", path: "/ui/optimize", location: "/ui/jobs"},
+		{name: "optimize keeps scope", path: "/ui/optimize?namespace=x&region=y", location: "/ui/jobs?namespace=x&region=y"},
+		{name: "optimize head", method: http.MethodHead, path: "/ui/optimize", location: "/ui/jobs"},
 
 		{name: "task group", path: "/ui/jobs/web@default/cache", location: "/ui/jobs/web/taskgroups/cache?namespace=default"},
 		{name: "task group head", method: http.MethodHead, path: "/ui/jobs/web@default/cache", location: "/ui/jobs/web/taskgroups/cache?namespace=default"},
@@ -129,6 +132,8 @@ func TestBaselineURLRedirectsLeaveWanderRoutesAlone(t *testing.T) {
 		{name: "csi volumes", path: "/ui/csi/volumes", status: http.StatusOK},
 		{name: "csi trailing slash", path: "/ui/csi/", status: http.StatusNotFound},
 		{name: "csi post", method: http.MethodPost, path: "/ui/csi", status: http.StatusMethodNotAllowed},
+		{name: "optimize post", method: http.MethodPost, path: "/ui/optimize", status: http.StatusMethodNotAllowed},
+		{name: "optimize trailing slash", path: "/ui/optimize/", status: http.StatusNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			method := tc.method

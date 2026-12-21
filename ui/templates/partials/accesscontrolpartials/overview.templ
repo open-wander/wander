@@ -1,6 +1,10 @@
 package accesscontrolpartials
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/open-wander/wander/ui/templates/components"
+)
 
 type Counts struct {
 	Policies int
@@ -36,4 +40,12 @@ templ resourceCard(title, description string, count int, path, createPath, creat
 			<a href={ templ.SafeURL(createPath) } hx-get={ createPath } hx-target="#main-content" hx-push-url="true" class="rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">{ createLabel }</a>
 		</div>
 	</section>
+}
+
+// Disabled is shown on every access control page when the cluster has no ACLs.
+templ Disabled() {
+	<div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+		<h1 class="mb-6 text-2xl font-semibold text-gray-900 dark:text-white">Access Control</h1>
+		@components.ACLDisabledNotice()
+	</div>
 }
