@@ -2074,3 +2074,15 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 ## 2026-12-21 — 23.6 Redirect /ui/optimize to /ui/jobs as Nomad 1.6.5 OSS does, and make the access-control pages say ACLs are disabled instead of asking for a management token when ACLs are off — DONE
 
 - PR #317. /ui/optimize 302 to /ui/jobs with ns/region; access control shows ACL-disabled notice (200, writes 409).
+
+## 2026-12-21 — 23.2 Missing resources render the styled not-found page: unknown /ui/ paths, server detail, variable detail, an allocation with a short or invalid ID, and an unknown task group; convert the remaining plain http.NotFound navigation sites — DONE
+
+- PR #320. Styled 404 for unknown paths, servers, variables, allocations (non-UUID IDs), task groups; real upstream failures render cluster-unavailable. 46 subtests fail on main. Review MINOR: malformed alloc ID detected by matching the server's error text.
+
+## 2026-12-21 — 23.4 Back after reloading the standalone not-found page must restore the previous page instead of leaving the 404 on screen — DONE
+
+- PR #321. Standalone error pages have no htmx; popstate reload script. Reproduced in a browser on main and fixed on the branch; release smoke test added. Review MINOR.
+
+## 2026-12-21 — 23.7 Cosmetic: service tags overflow on services pages and job Services tab, deployment Progress column clipped, allocation live services address clipped, long file names in the files tree indistinguishable, log footer line count wrong, two clear icons in the search box, no padding on the in-shell error panel — DONE
+
+- PR #322. Items a-g; log line count test fails on main (3). Tags use wrap-anywhere after review. (b),(c) visual only. Review MINOR.
