@@ -153,7 +153,7 @@ templ ListContent(serviceList []ServiceSummary) {
 									>{ service.Name }</a>
 								}
 								@components.TableCell("left", "w-40") { { service.Namespace } }
-								@components.TableCell("left", "") { { displayTags(service.Tags) } }
+								@components.TableCell("left", "max-w-xs") { @tagsText(service.Tags) }
 								@components.TableCell("left", "w-48") {
 									<span
 										data-service-health-pending
@@ -219,7 +219,7 @@ templ RegistrationTable(rows []RegistrationRow) {
 								<a href={ templ.SafeURL("/ui/clients/" + registration.NodeID) } class="font-mono text-primary-600 hover:underline">{ shortID(registration.NodeID) }</a>
 							}
 							@components.TableCell("left", "w-32") { { registration.Datacenter } }
-							@components.TableCell("left", "") { { displayTags(registration.Tags) } }
+							@components.TableCell("left", "max-w-xs") { @tagsText(registration.Tags) }
 							@components.TableCell("left", "") {
 								@InstanceHealthCell(registration.AllocID, row.Namespace, row.Region, row.Health)
 							}
@@ -275,6 +275,12 @@ templ ServiceHealthSummary(health ServiceHealth) {
 			<span class="text-neutral-500 dark:text-neutral-400">{ fmt.Sprintf("%d unreadable", health.Unreadable) }</span>
 		}
 	</span>
+}
+
+// tagsText wraps long tag lists inside their cell and keeps the full list in
+// the title.
+templ tagsText(tags []string) {
+	<span class="block min-w-0 whitespace-normal wrap-anywhere" title={ displayTags(tags) }>{ displayTags(tags) }</span>
 }
 
 func displayTags(tags []string) string {

@@ -228,7 +228,7 @@ templ DetailContent(deploy DeploymentDetail) {
 									</td>
 									<td class="px-6 py-4 whitespace-nowrap">
 										<div class="flex items-center space-x-2">
-											<div class="flex-1 bg-neutral-200 rounded-full h-2 w-24">
+											<div class="flex-1 shrink-0 min-w-24 bg-neutral-200 dark:bg-neutral-700 rounded-full h-2 w-24">
 												if tg.DesiredTotal > 0 {
 													<div
 														class={ "h-2 rounded-full", progressBarColor(tg.HealthyAllocs, tg.DesiredTotal, tg.UnhealthyAllocs) }

@@ -195,7 +195,7 @@ templ directoryNode(entry FileEntry, allocID, task string, depth int) {
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
 				</svg>
 				<!-- Directory Name -->
-				<span class="text-sm font-medium text-neutral-900 dark:text-neutral-100 truncate">{ entry.Name }</span>
+				<span class="text-sm font-medium text-neutral-900 dark:text-neutral-100 min-w-0 break-all" title={ entry.Name }>{ entry.Name }</span>
 			</div>
 			<div class="flex items-center space-x-8 text-xs text-neutral-500 dark:text-neutral-400">
 				<span class="w-20 text-right">--</span>
@@ -240,7 +240,7 @@ templ fileNode(entry FileEntry, allocID, task string, depth int) {
 			<!-- File Icon -->
 			@fileIcon(entry.Name)
 			<!-- File Name -->
-			<span class="text-sm text-neutral-700 dark:text-neutral-300 truncate group-hover:text-neutral-900">{ entry.Name }</span>
+			<span class="text-sm text-neutral-700 dark:text-neutral-300 min-w-0 break-all group-hover:text-neutral-900" title={ entry.Name }>{ entry.Name }</span>
 		</div>
 		<div class="flex items-center space-x-8 text-xs text-neutral-500 dark:text-neutral-400">
 			<span class="w-20 text-right">{ formatFileSize(entry.Size) }</span>

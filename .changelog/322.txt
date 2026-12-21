@@ -1,0 +1,7 @@
+```release-note:bug
+ui: The log viewer's line count now counts displayed lines rather than received stream frames.
+```
+
+```release-note:improvement
+ui: Long service tags, deployment progress, allocation service addresses and long file names no longer overflow or clip, the search box shows one clear button, and the in-page error panel has padding.
+```

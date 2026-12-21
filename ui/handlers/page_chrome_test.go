@@ -309,6 +309,9 @@ func TestNavigationErrorsRefreshPageChromeOnlyForNavigation(t *testing.T) {
 					}
 					// The sidebar update also links to /ui/jobs, so look only
 					// inside the breadcrumb trail for the section crumb.
+					if !strings.Contains(body, `<div class="`+navigationErrorContainerClass+`">`) {
+						t.Errorf("error panel lacks the padded container:\n%s", body)
+					}
 					crumbs := breadcrumbFragment(t, body)
 					for _, want := range []string{`href="/ui/jobs"`, ">Jobs<", rc.label} {
 						if !strings.Contains(crumbs, want) {
