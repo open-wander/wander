@@ -32,3 +32,23 @@ func TestFilesTabControlsReplaceTheWholeTab(t *testing.T) {
 		}
 	}
 }
+
+func TestFileNamesWrapAndKeepFullNameInTitle(t *testing.T) {
+	name := "application-server-2026-01-01.very-long-name.log"
+	for label, entry := range map[string]FileEntry{
+		"file": {Name: name},
+		"dir":  {Name: name, IsDir: true},
+	} {
+		var out strings.Builder
+		if err := DirectoryListing([]FileEntry{entry}, "alloc-a", "web", 0).Render(context.Background(), &out); err != nil {
+			t.Fatalf("%s: render: %v", label, err)
+		}
+		html := out.String()
+		if !strings.Contains(html, `title="`+name+`"`) {
+			t.Errorf("%s: name lacks a title attribute", label)
+		}
+		if !strings.Contains(html, "break-all") {
+			t.Errorf("%s: name does not wrap", label)
+		}
+	}
+}

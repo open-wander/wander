@@ -25,3 +25,13 @@ func TestSearchBarSupportsIndependentNameAndID(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchBarHidesNativeCancelButton(t *testing.T) {
+	var output bytes.Buffer
+	if err := SearchBar(SearchBarProps{Name: "q", SearchURL: "/ui/search"}).Render(context.Background(), &output); err != nil {
+		t.Fatalf("render search bar: %v", err)
+	}
+	if !strings.Contains(output.String(), "[&::-webkit-search-cancel-button]:appearance-none") {
+		t.Fatalf("search input keeps the native cancel button: %s", output.String())
+	}
+}

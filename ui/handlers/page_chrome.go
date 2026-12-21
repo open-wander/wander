@@ -87,6 +87,9 @@ func navigationErrorProps(r *http.Request, title, label string) layouts.PageLayo
 	return props
 }
 
+// navigationErrorContainerClass matches the container in components/main.templ.
+const navigationErrorContainerClass = "container mx-auto px-4 py-6 lg:px-6 lg:py-8 max-w-7xl"
+
 // writeNavigationError answers an htmx navigation that ended on an error: the
 // error partial plus the refreshed chrome, marked so the client swaps it, and
 // the pushed URL so the address bar and Back match what is shown.
@@ -95,7 +98,10 @@ func writeNavigationError(w http.ResponseWriter, r *http.Request, status int, ti
 		return false
 	}
 	var buf bytes.Buffer
+	// The swap replaces the padded container that Main renders, so restore it.
+	buf.WriteString(`<div class="` + navigationErrorContainerClass + `">`)
 	buf.WriteString(partial)
+	buf.WriteString("</div>")
 	if err := layouts.PageChromeUpdate(navigationErrorProps(r, title, label)).Render(r.Context(), &buf); err != nil {
 		return false
 	}

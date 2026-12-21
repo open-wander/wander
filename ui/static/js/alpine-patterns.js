@@ -863,6 +863,13 @@ document.addEventListener('htmx:afterRequest', (event) => {
  * </div>
  * ```
  */
+// A trailing newline adds no visible row; an empty message still renders one.
+function countDisplayedLines(message) {
+    const parts = String(message).split(/\r?\n/);
+    if (parts.length > 1 && parts[parts.length - 1] === '') parts.pop();
+    return parts.length;
+}
+
 function logViewer(allocId, initialTask, initialLogType) {
     const wrapPreferenceKey = 'wanderShouldWrapCode';
 
@@ -876,6 +883,8 @@ function logViewer(allocId, initialTask, initialLogType) {
 
         // State
         logs: [],
+        // Displayed lines across logs[]; entries are stream frames holding many lines.
+        lineTotal: 0,
         bufferedLogs: [],
         sseClient: null,
         connectionState: 'disconnected', // disconnected, connecting, connected, error
@@ -1051,6 +1060,10 @@ function logViewer(allocId, initialTask, initialLogType) {
             this.connectionState = 'disconnected';
         },
 
+        get lineCount() {
+            return this.lineTotal;
+        },
+
         // Handle incoming log line
         handleLogLine(data) {
             const rawMessage = String(data.message || data);
@@ -1066,6 +1079,7 @@ function logViewer(allocId, initialTask, initialLogType) {
                 message: displayMessage,
                 segments,
                 rawMessage: rawMessage, // Keep raw for downloading
+                lineCount: countDisplayedLines(displayMessage),
                 level: data.level || null
             };
 
@@ -1081,10 +1095,12 @@ function logViewer(allocId, initialTask, initialLogType) {
         // Append line to logs
         appendLine(line) {
             this.logs.push(line);
+            this.lineTotal += line.lineCount || 0;
 
             // Trim old logs if exceeding max
             if (this.logs.length > this.maxLines) {
-                this.logs.splice(0, this.logs.length - this.maxLines);
+                const removed = this.logs.splice(0, this.logs.length - this.maxLines);
+                this.lineTotal -= removed.reduce((sum, entry) => sum + (entry.lineCount || 0), 0);
             }
 
             // Auto-scroll if at bottom
@@ -1141,6 +1157,7 @@ function logViewer(allocId, initialTask, initialLogType) {
         // Clear all logs
         clearLogs() {
             this.logs = [];
+            this.lineTotal = 0;
             this.bufferedLogs = [];
         },
 

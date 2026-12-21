@@ -165,3 +165,38 @@ test('file preview streaming decodes chunks and keeps only the latest 50 KB', ()
     assert.equal(preview.streamURL, '/ui/allocations/alloc-1/files/stream');
     assert.equal(preview.content, 'defgh');
 });
+
+test('the lines count follows displayed lines, not stream frames', () => {
+    const { viewer } = loadLogViewer();
+    viewer.$nextTick = () => {};
+    viewer.handleLogLine({ message: 'a\nb\nc\n' });
+    assert.equal(viewer.logs[0].lineCount, 3);
+    assert.equal(viewer.lineCount, 3);
+    viewer.handleLogLine({ message: 'x\r\ny' });
+    assert.equal(viewer.lineCount, 5);
+    viewer.handleLogLine({ message: '' });
+    assert.equal(viewer.lineCount, 6);
+});
+
+test('the lines count ignores buffered lines until resumed and resets on clear', () => {
+    const { viewer } = loadLogViewer();
+    viewer.$nextTick = () => {};
+    viewer.isPaused = true;
+    viewer.handleLogLine({ message: 'a\nb\n' });
+    assert.equal(viewer.lineCount, 0);
+    viewer.togglePause();
+    assert.equal(viewer.lineCount, 2);
+    viewer.clearLogs();
+    assert.equal(viewer.lineCount, 0);
+});
+
+test('the lines count stays in step with the maxLines trim', () => {
+    const { viewer } = loadLogViewer();
+    viewer.$nextTick = () => {};
+    viewer.maxLines = 2;
+    viewer.handleLogLine({ message: 'a\nb\nc\n' });
+    viewer.handleLogLine({ message: 'd\n' });
+    viewer.handleLogLine({ message: 'e\nf\n' });
+    assert.equal(viewer.logs.length, 2);
+    assert.equal(viewer.lineCount, 3);
+});
