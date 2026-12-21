@@ -87,7 +87,7 @@ func TestSearchHandlerUsesLiveScopedFuzzySearch(t *testing.T) {
 		writeJSON(t, w, &api.FuzzySearchResponse{
 			Matches: map[contexts.Context][]api.FuzzyMatch{
 				contexts.Nodes:    {{ID: "node-1"}},
-				contexts.Allocs:   {{ID: "alloc/id", Scope: []string{"team-a", "smoke"}}},
+				contexts.Allocs:   {{ID: "web.app[0]", Scope: []string{"team-a", "8337b7d8-54e5-196d-9d3d-15c7818ae195"}}},
 				contexts.Jobs:     {{ID: "z-job", Scope: []string{"team-a"}}, {ID: "a/job", Scope: []string{"team-a"}}},
 				contexts.Commands: {{ID: "unsupported"}},
 			},
@@ -109,13 +109,16 @@ func TestSearchHandlerUsesLiveScopedFuzzySearch(t *testing.T) {
 	assertTextOrder(t, body, "a/job", "z-job")
 	for _, expected := range []string{
 		`/ui/jobs/a%2Fjob?namespace=team-a&amp;region=west`,
-		`/ui/allocations/alloc%2Fid?namespace=team-a&amp;region=west`,
+		`/ui/allocations/8337b7d8-54e5-196d-9d3d-15c7818ae195?namespace=team-a&amp;region=west`,
 		`/ui/clients/node-1?region=west`,
 		`showing first 2`,
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("search response missing %q: %s", expected, body)
 		}
+	}
+	if strings.Contains(body, "/ui/allocations/web.app") {
+		t.Fatalf("search response linked an allocation by name: %s", body)
 	}
 	if strings.Contains(body, "unsupported") {
 		t.Fatalf("search response exposed unsupported result: %s", body)
@@ -157,6 +160,11 @@ func TestBuildSearchResultURL(t *testing.T) {
 		{name: "service", ctx: contexts.Services, match: api.FuzzyMatch{ID: "web api", Scope: []string{"team-a"}}, want: "/ui/services/web%20api?namespace=team-a&region=west"},
 		{name: "node pool", ctx: contexts.NodePools, match: api.FuzzyMatch{ID: "gpu/pool"}, want: "/ui/clients?node_pool=gpu%2Fpool&region=west"},
 		{name: "malformed group", ctx: contexts.Groups, match: api.FuzzyMatch{ID: "web", Scope: []string{"team-a"}}, want: ""},
+		{name: "allocation by id", ctx: contexts.Allocs, match: api.FuzzyMatch{ID: "web.app[0]", Scope: []string{"team-a", "8337b7d8-54e5-196d-9d3d-15c7818ae195"}}, want: "/ui/allocations/8337b7d8-54e5-196d-9d3d-15c7818ae195?namespace=team-a&region=west"},
+		{name: "allocation without id in scope", ctx: contexts.Allocs, match: api.FuzzyMatch{ID: "web.app[0]", Scope: []string{"team-a"}}, want: ""},
+		{name: "allocation with empty id in scope", ctx: contexts.Allocs, match: api.FuzzyMatch{ID: "web.app[0]", Scope: []string{"team-a", ""}}, want: ""},
+		{name: "allocation without scope", ctx: contexts.Allocs, match: api.FuzzyMatch{ID: "web.app[0]"}, want: ""},
+		{name: "task links to its group", ctx: contexts.Tasks, match: api.FuzzyMatch{ID: "server", Scope: []string{"team-a", "web", "app"}}, want: "/ui/jobs/web/taskgroups/app?namespace=team-a&region=west"},
 		{name: "unsupported", ctx: contexts.Commands, match: api.FuzzyMatch{ID: "run"}, want: ""},
 	} {
 		t.Run(test.name, func(t *testing.T) {
