@@ -153,6 +153,33 @@ existing state and configuration.
 
 Do not run Nomad and Wander concurrently against the same local data directory.
 
+### Agent shutdown limit
+
+After a shutdown signal the agent stops the client, then the server, then the
+remaining components. If that does not finish within `shutdown_timeout`, the
+agent logs an error (`agent shutdown did not finish within limit; writing
+goroutine dump to stderr`, with the limit), writes a dump of every goroutine to
+stderr and exits with a non-zero status. Under systemd the dump is in the
+journal (`journalctl -u wander`); with `log_file` set the dump still goes to
+stderr, not to the log file. A second signal during shutdown is ignored, as
+before.
+
+```hcl
+shutdown_timeout = "60s"
+```
+
+- The default is `60s`. The value is a duration and must be greater than zero.
+- The packaged unit sets no `TimeoutStopSec`, so systemd uses its default of
+  90 seconds and then sends SIGKILL. Keep `shutdown_timeout` below that, or
+  raise `TimeoutStopSec` to match with a drop-in
+  (`systemctl edit wander`); otherwise systemd kills the agent before the dump
+  is written.
+- The limit covers `Agent.Shutdown`, not the graceful leave on
+  `leave_on_interrupt` or `leave_on_terminate`, which stays bounded at five
+  seconds, and not `drain_on_shutdown`.
+- In `-dev` mode the client destroys all allocations on shutdown, so slow
+  container stops can hit the limit and produce a non-zero exit.
+
 ## Upgrade Wander
 
 Use the same rolling procedure for every Wander upgrade:

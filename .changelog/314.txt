@@ -1,0 +1,3 @@
+```release-note:improvement
+agent: Shutdown after a signal is bounded by the new `shutdown_timeout` option (default 60s). When it expires, the agent logs an error, writes a goroutine dump to stderr and exits with a non-zero status instead of waiting for the service manager to kill it.
+```
