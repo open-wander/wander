@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -60,7 +61,7 @@ func (h *ServersHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.NotFound(w, r)
+	h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 }
 
 // List handles the servers list page
@@ -176,9 +177,13 @@ func (h *ServersHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	h.handler.logger.Debug("server detail request", "serverName", serverName, "htmx", IsHTMXFromRequest(r))
 
 	// Get server detail data from Nomad API
-	serverDetail, found := h.getServerDetail(r, serverName)
+	serverDetail, found, err := h.getServerDetail(r, serverName)
+	if err != nil {
+		h.renderServerLookupError(w, r, err)
+		return
+	}
 	if !found {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The requested server was not found.")
 		return
 	}
 
@@ -195,7 +200,7 @@ func (h *ServersHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	)
 
 	// Render full page or partial based on HTMX request
-	err := Render(w, r,
+	err = Render(w, r,
 		servers.Detail(layoutProps, serverDetail),   // Full page with layout
 		serverspartials.DetailContent(serverDetail), // Partial content for HTMX requests
 	)
@@ -209,18 +214,19 @@ func (h *ServersHandler) Detail(w http.ResponseWriter, r *http.Request) {
 
 // getServerDetail fetches detailed information for a specific server by name.
 // It uses both Members() to get the server info and Self() if it's the connected server.
-func (h *ServersHandler) getServerDetail(r *http.Request, serverName string) (serverspartials.ServerDetail, bool) {
+// found is false only when the cluster answered and has no such member; a
+// failed lookup is reported through err so it is not shown as a missing server.
+func (h *ServersHandler) getServerDetail(r *http.Request, serverName string) (detail serverspartials.ServerDetail, found bool, err error) {
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
-		h.handler.logger.Warn("no Nomad client available, returning empty server detail")
-		return serverspartials.ServerDetail{}, false
+		return serverspartials.ServerDetail{}, false, errors.New("wander API client is unavailable")
 	}
 
 	// Fetch server members from the API
 	serverMembers, err := client.Agent().Members()
 	if err != nil {
 		h.handler.logger.Error("failed to fetch server members from Nomad API", "error", err)
-		return serverspartials.ServerDetail{}, false
+		return serverspartials.ServerDetail{}, false, err
 	}
 
 	// Find the requested server in the members list
@@ -234,7 +240,7 @@ func (h *ServersHandler) getServerDetail(r *http.Request, serverName string) (se
 
 	if targetMember == nil {
 		h.handler.logger.Debug("server not found in members list", "serverName", serverName)
-		return serverspartials.ServerDetail{}, false
+		return serverspartials.ServerDetail{}, false, nil
 	}
 
 	// Get the current leader to check if this server is the leader
@@ -290,7 +296,16 @@ func (h *ServersHandler) getServerDetail(r *http.Request, serverName string) (se
 		Tags:            targetMember.Tags,
 		SortedTags:      sortedServerTags(targetMember.Tags),
 		Stats:           stats,
-	}, true
+	}, true, nil
+}
+
+// renderServerLookupError shows a failed member lookup as an error page. It
+// is never a 404: the server may well exist.
+func (h *ServersHandler) renderServerLookupError(w http.ResponseWriter, r *http.Request, err error) {
+	if h.handler.CheckClusterError(w, r, err) {
+		return
+	}
+	h.handler.renderScopedReadError(w, r, GetNamespaceFromRequest(r), "read server details", "server", "agent:read", false, err)
 }
 
 func serverSortOptions(query url.Values) (string, string) {

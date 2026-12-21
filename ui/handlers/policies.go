@@ -61,7 +61,7 @@ func (h *PoliciesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.NotFound(w, r)
+	h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 }
 
 func (h *PoliciesHandler) showNew(w http.ResponseWriter, r *http.Request, form policiespartials.NewPolicyForm) {
@@ -251,7 +251,7 @@ func (h *PoliciesHandler) showDetail(w http.ResponseWriter, r *http.Request, pol
 	policy, err := h.getPolicyFromAPI(r, policyName, token)
 	if err != nil {
 		if apiResponseHasStatus(err, http.StatusNotFound) {
-			http.NotFound(w, r)
+			h.handler.renderPageNotFound(w, r, "The requested policy was not found.")
 			return
 		}
 		h.handler.logger.Warn("failed to load ACL policy detail", "policy", policyName, "error", err)

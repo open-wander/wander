@@ -89,7 +89,7 @@ func (h *VariablesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	http.NotFound(w, r)
+	h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 }
 
 // List handles the variables list page
@@ -493,9 +493,8 @@ func (h *VariablesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	token := GetTokenFromRequest(r)
 
 	// Get variable detail from the API.
-	variableDetail, notFound := h.getVariableDetail(r, variablePath, namespace, token)
+	variableDetail, notFound, fetchErr := h.getVariableDetail(r, variablePath, namespace, token)
 
-	// If not found, return 404
 	if variableDetail == nil {
 		if notFound {
 			if target, query, ok := baselineVariableFallback(variablePath); ok {
@@ -503,7 +502,8 @@ func (h *VariablesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		http.NotFound(w, r)
+		// A failed read is not a missing variable, so it must not render as 404.
+		h.handler.renderScopedReadError(w, r, namespace, "read the variable", "variable", "variables: read", notFound, fetchErr)
 		return
 	}
 
@@ -722,11 +722,11 @@ func (h *VariablesHandler) variableItemsWriteContext(
 // getVariableDetail fetches a variable by path from the Nomad API. The second
 // result reports that the server answered with no variable, as opposed to a
 // failed read, so callers can tell a missing path from a transient error.
-func (h *VariablesHandler) getVariableDetail(r *http.Request, path, namespace, token string) (*variablespartials.VariableDetail, bool) {
+func (h *VariablesHandler) getVariableDetail(r *http.Request, path, namespace, token string) (detail *variablespartials.VariableDetail, notFound bool, err error) {
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
 		h.handler.logger.Warn("no Nomad client available")
-		return nil, false
+		return nil, false, errors.New("wander API client is unavailable")
 	}
 
 	// Build query options with namespace and token
@@ -747,13 +747,12 @@ func (h *VariablesHandler) getVariableDetail(r *http.Request, path, namespace, t
 	// Fetch the variable from the API
 	variable, _, err := client.Variables().Read(path, queryOpts)
 	if err != nil {
-		// Check if it's a 404 (not found) error
-		if strings.Contains(err.Error(), "404") || strings.Contains(err.Error(), "not found") {
+		if errors.Is(err, api.ErrVariablePathNotFound) || apiResponseHasStatus(err, http.StatusNotFound) {
 			h.handler.logger.Debug("variable not found", "path", path, "namespace", namespace)
-			return nil, true
+			return nil, true, nil
 		}
 		h.handler.logger.Warn("failed to fetch variable from API", "error", err, "path", path)
-		return nil, false
+		return nil, false, err
 	}
 
 	h.handler.logger.Debug("fetched variable from API", "path", path, "itemCount", len(variable.Items))
@@ -771,7 +770,7 @@ func (h *VariablesHandler) getVariableDetail(r *http.Request, path, namespace, t
 		Items:       variable.Items,
 		Region:      GetRegionFromRequest(r),
 		JobID:       variableJobID(variable.Path),
-	}, false
+	}, false, nil
 }
 
 func variableJobID(path string) string {

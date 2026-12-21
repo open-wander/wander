@@ -62,7 +62,7 @@ func (h *SettingsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.NotFound(w, r)
+	h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 }
 
 // Show handles the settings page

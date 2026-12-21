@@ -21,7 +21,7 @@ func NewHomeHandler(h *Handler) *HomeHandler {
 func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Only handle exact /ui/ path - other paths are handled by other handlers
 	if r.URL.Path != "/ui/" && r.URL.Path != "/ui" {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 		return
 	}
 

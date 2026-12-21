@@ -67,7 +67,7 @@ func (h *ACLManagementHandler) serveResource(
 	case strings.HasPrefix(path, basePath+"/"):
 		identifier, err := url.PathUnescape(strings.TrimPrefix(path, basePath+"/"))
 		if err != nil || identifier == "" || strings.Contains(identifier, "/") {
-			http.NotFound(w, r)
+			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodPost && r.Method != http.MethodDelete {
@@ -79,7 +79,7 @@ func (h *ACLManagementHandler) serveResource(
 		}
 		detail(w, r, identifier)
 	default:
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 	}
 }
 

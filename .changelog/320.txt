@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Unknown `/ui/` paths and missing servers, variables, allocations and task groups now show the styled not-found page instead of a plain 404 or 502 response. A malformed or short allocation ID is reported as not found.
+```

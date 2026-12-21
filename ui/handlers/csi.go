@@ -61,7 +61,7 @@ func (h *CSIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		segments := strings.Split(remainder, "/")
 		pluginID, err := url.PathUnescape(segments[0])
 		if err != nil || pluginID == "" || len(segments) > 2 || (len(segments) == 2 && segments[1] != "allocations") {
-			http.NotFound(w, r)
+			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}
 		if len(segments) == 2 {
@@ -90,14 +90,14 @@ func (h *CSIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		volumeID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(path, "/ui/csi/volumes/"), "/"))
 		if err != nil || volumeID == "" || strings.Contains(volumeID, "/") {
-			http.NotFound(w, r)
+			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}
 		h.VolumeDetail(w, r, volumeID)
 		return
 	}
 
-	http.NotFound(w, r)
+	h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 }
 
 var errNomadClientUnavailable = errors.New("Nomad client unavailable")

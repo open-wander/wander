@@ -49,7 +49,7 @@ func NewHostVolumesHandler(h *Handler) *HostVolumesHandler {
 func (h *HostVolumesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	if path != hostVolumesPath && !strings.HasPrefix(path, hostVolumesPath+"/") {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 		return
 	}
 	route, found := h.route(strings.Trim(strings.TrimPrefix(path, hostVolumesPath), "/"))
@@ -58,7 +58,7 @@ func (h *HostVolumesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 		return
 	}
 	if !route.allows(r.Method) {

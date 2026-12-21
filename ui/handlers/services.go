@@ -35,14 +35,14 @@ func (h *ServicesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(r.URL.Path, "/ui/services/"):
 		h.Detail(w, r)
 	default:
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 	}
 }
 
 func (h *ServicesHandler) serveHealth(w http.ResponseWriter, r *http.Request, rawName string) {
 	serviceName, err := url.PathUnescape(rawName)
 	if err != nil || serviceName == "" || strings.Contains(rawName, "/") {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 		return
 	}
 	h.Health(w, r, serviceName)
@@ -105,12 +105,12 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	rawName := strings.TrimPrefix(r.URL.Path, "/ui/services/")
 	if rawName == "" || strings.Contains(rawName, "/") {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 		return
 	}
 	serviceName, err := url.PathUnescape(rawName)
 	if err != nil || serviceName == "" {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 		return
 	}
 
