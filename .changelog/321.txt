@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Going Back after reloading a not-found, forbidden or cluster-unavailable page now shows the previous page instead of leaving the error on screen.
+```

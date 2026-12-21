@@ -33,6 +33,24 @@ async function openResource(
   await expect(page.locator('body')).not.toContainText(/\bNomad\b/);
 }
 
+// Follows a link to a job that does not exist, the way a page link is
+// followed: an htmx navigation that pushes the URL.
+async function followMissingJobLink(page: Page) {
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.id = 'missing-job-link';
+    link.href = '/ui/jobs/no-such-job-here?namespace=default';
+    link.setAttribute('hx-get', link.href);
+    link.setAttribute('hx-target', '#main-content');
+    link.setAttribute('hx-push-url', 'true');
+    link.textContent = 'missing job';
+    document.querySelector('#main-content')!.prepend(link);
+    (window as any).htmx.process(link);
+  });
+  await page.locator('#missing-job-link').click();
+  await expect(page).toHaveURL(/\/ui\/jobs\/no-such-job-here/);
+}
+
 async function openAllocationView(page: Page, allocationHref: string, view: 'logs' | 'exec' | 'files', content: RegExp) {
   const target = new URL(allocationHref, 'http://wander.test');
   target.pathname = `${target.pathname}/${view}`;
@@ -1642,19 +1660,7 @@ test.describe('Wander release smoke', () => {
     const crumbs = page.locator('#page-breadcrumbs');
     await expect(crumbs).toContainText('wander-ui-smoke');
 
-    // A link to a job that does not exist, followed the way a page link is.
-    await page.evaluate(() => {
-      const link = document.createElement('a');
-      link.id = 'missing-job-link';
-      link.href = '/ui/jobs/no-such-job-here?namespace=default';
-      link.setAttribute('hx-get', link.href);
-      link.setAttribute('hx-target', '#main-content');
-      link.setAttribute('hx-push-url', 'true');
-      link.textContent = 'missing job';
-      document.querySelector('#main-content')!.prepend(link);
-      (window as any).htmx.process(link);
-    });
-    await page.locator('#missing-job-link').click();
+    await followMissingJobLink(page);
 
     await expect(page).toHaveURL(/\/ui\/jobs\/no-such-job-here/);
     await expect(crumbs).toContainText('Not found');
@@ -1666,6 +1672,19 @@ test.describe('Wander release smoke', () => {
     await expect(page).toHaveURL(/\/ui\/jobs\/wander-ui-smoke/);
     await expect(crumbs).toContainText('wander-ui-smoke');
     expect(browserErrors.filter(error => !/404/.test(error))).toEqual([]);
+  });
+
+  test('restores the previous page on Back after reloading a not-found page', async ({ page }) => {
+    await page.goto('/ui/jobs');
+    await followMissingJobLink(page);
+
+    // The reload serves the standalone 404 page, which has no htmx.
+    await page.reload();
+    await expect(page).toHaveTitle('404 Not Found - Wander');
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/ui\/jobs$/);
+    await expect(page).toHaveTitle(/^Jobs/);
   });
 
   test('loads the files tree after the exec tab was open', async ({ page }) => {
