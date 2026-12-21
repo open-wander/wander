@@ -90,3 +90,16 @@ only): the public `ui` job specification and JSON jobs pages.
 ## Phase 21: Server shutdown hang after losing leadership (0.3.0) — 2 tasks completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 22: Reproduce the ex-leader shutdown hang (0.3.0) — 1 task completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
+
+## Phase 23: UI fixes from the live cluster check (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 23.1 | Global search: link allocation results by allocation ID (the fuzzy match ID is the allocation name; the ID is in Scope[1]) and link task results to the task page, not the task group page |  | TODO | Live check: /ui/allocations/loki-stack.grafana%5B0%5D gave 502. ui/handlers/search.go buildResultURL. |
+| 23.2 | Missing resources render the styled not-found page: unknown /ui/ paths, server detail, variable detail, an allocation with a short or invalid ID, and an unknown task group; convert the remaining plain http.NotFound navigation sites |  | TODO | Live check: plain Go 404 on /ui/foo, /ui/servers/nosuch.global, /ui/variables/nosuch; plain 502 on /ui/allocations/nosuch, a short alloc ID, /ui/jobs/{id}/taskgroups/nosuch. Phase 19 noted 41 plain http.NotFound sites. |
+| 23.3 | Show allocation and task times in one time zone: the task card shows UTC while Recent Events and the events list show local time, so events look out of order |  | TODO | Live check, browser in Europe/Berlin: task STARTED 19:50:09 vs Recent Events 20:50:09. |
+| 23.4 | Back after reloading the standalone not-found page must restore the previous page instead of leaving the 404 on screen |  | TODO | Steps: /ui/jobs, in-UI link to a missing job, reload, Back. |
+| 23.5 | Show service health-check status on the services list, service detail and the job Services tab (allocation page already has it) |  | TODO | Parity gap, issue #266. |
+| 23.6 | Redirect /ui/optimize to /ui/jobs as Nomad 1.6.5 OSS does, and make the access-control pages say ACLs are disabled instead of asking for a management token when ACLs are off |  | TODO | Parity matrix records the optimize redirect. |
+| 23.7 | Cosmetic: service tags overflow on services pages and job Services tab, deployment Progress column clipped, allocation live services address clipped, long file names in the files tree indistinguishable, log footer line count wrong, two clear icons in the search box, no padding on the in-shell error panel |  | TODO | Screenshots from the live check. |
+| 23.8 | Update docs/plans/ui-route-parity-matrix.md and docs/plans/ui-feature-status.md for the phase 15 to 23 work |  | TODO | needs: all other tasks in this phase. Orchestrator task. |
