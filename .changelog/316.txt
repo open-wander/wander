@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Global search allocation results now link to the allocation by its ID instead of its name, which returned an error page.
+```

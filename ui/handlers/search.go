@@ -201,7 +201,12 @@ func buildResultURL(ctx contexts.Context, match api.FuzzyMatch, requestNamespace
 	case contexts.Jobs:
 		return scopedSearchResultURL("/ui/jobs/"+escapedID, namespace, region, "", "")
 	case contexts.Allocs:
-		return scopedSearchResultURL("/ui/allocations/"+escapedID, namespace, region, "", "")
+		// The fuzzy API reports the allocation name as the ID; the real
+		// allocation ID is the second scope entry.
+		if len(match.Scope) >= 2 && match.Scope[1] != "" {
+			return scopedSearchResultURL("/ui/allocations/"+url.PathEscape(match.Scope[1]), namespace, region, "", "")
+		}
+		return ""
 	case contexts.Nodes:
 		return scopedSearchResultURL("/ui/clients/"+escapedID, "", region, "", "")
 	case contexts.Evals:
