@@ -1,0 +1,7 @@
+```release-note:bug
+server: Stopping a server no longer waits on the background Consul service identity token revocation. Before, shutdown could block indefinitely when a revocation pass was in progress or waiting for the same lock.
+```
+
+```release-note:bug
+server: Stopping a server closes its in-flight Raft connections, so a peer that accepts a connection but never answers can no longer hold up shutdown. The TLS handshake on outgoing Raft connections is now bounded by the dial timeout.
+```

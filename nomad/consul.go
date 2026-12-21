@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -148,7 +149,10 @@ type consulACLsAPI struct {
 	// Track whether the background revocations have been stopped, to avoid
 	// creating tokens we would no longer be able to revoke. Expected to be used
 	// on a Server shutdown.
-	bgRevokeStopped bool
+	bgRevokeStopped atomic.Bool
+
+	// stopOnce makes Stop idempotent.
+	stopOnce sync.Once
 
 	// purgeFunc is the Nomad Server function that removes the reference to the
 	// SI token accessor from the persistent raft store
@@ -157,6 +161,10 @@ type consulACLsAPI struct {
 	// stopC is used to signal the client is shutting down and token revocation
 	// background goroutine should stop
 	stopC chan struct{}
+
+	// revokeInterval is how often the background daemon retries revocations;
+	// tests shorten it.
+	revokeInterval time.Duration
 
 	// logger is used to log messages
 	logger hclog.Logger
@@ -168,11 +176,12 @@ func NewConsulACLsAPI(aclClient consul.ACLsAPI, logger hclog.Logger, purgeFunc P
 	}
 
 	c := &consulACLsAPI{
-		aclClient: aclClient,
-		limiter:   rate.NewLimiter(siTokenRequestRateLimit, int(siTokenRequestRateLimit)),
-		stopC:     make(chan struct{}),
-		purgeFunc: purgeFunc,
-		logger:    logger.Named("consul_acl"),
+		aclClient:      aclClient,
+		limiter:        rate.NewLimiter(siTokenRequestRateLimit, int(siTokenRequestRateLimit)),
+		stopC:          make(chan struct{}),
+		purgeFunc:      purgeFunc,
+		revokeInterval: siTokenRevocationInterval,
+		logger:         logger.Named("consul_acl"),
 	}
 
 	go c.bgRetryRevokeDaemon()
@@ -183,11 +192,17 @@ func NewConsulACLsAPI(aclClient consul.ACLsAPI, logger hclog.Logger, purgeFunc P
 // Stop stops background token revocations from happening. Once stopped, tokens
 // may no longer be created.
 func (c *consulACLsAPI) Stop() {
-	c.bgRevokeLock.Lock()
-	defer c.bgRevokeLock.Unlock()
-
-	c.stopC <- struct{}{}
-	c.bgRevokeStopped = true
+	// Stop must not take the revocation lock or send on the channel: the
+	// daemon can hold the lock for as long as a Consul call or Raft apply
+	// takes, and may never come back to receive. Closing the channel and
+	// flipping an atomic keeps Stop from waiting on either, and makes it
+	// idempotent. The daemon is deliberately not awaited: if it is still in
+	// purgeFunc while the server goes on to close Raft, the apply returns a
+	// shutdown error and the accessors stay in Raft for the next leader.
+	c.stopOnce.Do(func() {
+		c.bgRevokeStopped.Store(true)
+		close(c.stopC)
+	})
 }
 
 func (c *consulACLsAPI) readToken(ctx context.Context, secretID string) (*api.ACLToken, error) {
@@ -263,11 +278,7 @@ func (c *consulACLsAPI) CreateToken(ctx context.Context, sir ServiceIdentityRequ
 	defer metrics.MeasureSince([]string{"nomad", "consul", "create_token"}, time.Now())
 
 	// make sure the background token revocations have not been stopped
-	c.bgRevokeLock.Lock()
-	stopped := c.bgRevokeStopped
-	c.bgRevokeLock.Unlock()
-
-	if stopped {
+	if c.bgRevokeStopped.Load() {
 		return nil, errors.New("client stopped and may no longer create tokens")
 	}
 
@@ -424,7 +435,7 @@ func (c *consulACLsAPI) singleRevoke(ctx context.Context, accessor *structs.SITo
 }
 
 func (c *consulACLsAPI) bgRetryRevokeDaemon() {
-	ticker := time.NewTicker(siTokenRevocationInterval)
+	ticker := time.NewTicker(c.revokeInterval)
 	defer ticker.Stop()
 
 	for {
@@ -456,7 +467,20 @@ func (c *consulACLsAPI) bgRetryRevoke() {
 	toPurge := make([]*structs.SITokenAccessor, toRevoke)
 	copy(toPurge, c.bgRetryRevocation)
 
-	if err := c.parallelRevoke(context.Background(), toPurge); err != nil {
+	// Stop cancels the context so a shutdown does not wait on the rate limiter
+	// or the remaining revocations; the accessors stay in Raft for the next
+	// leader to retry.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-c.stopC:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+
+	if err := c.parallelRevoke(ctx, toPurge); err != nil {
 		c.logger.Warn("background SI token revocation failed", "error", err)
 		return
 	}

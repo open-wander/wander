@@ -347,3 +347,51 @@ func TestConsulACLsAPI_Stop(t *testing.T) {
 	})
 	require.Error(t, err)
 }
+
+// TestConsulACLsAPI_Stop_NotBlockedByRevocation checks that Stop returns while
+// the background daemon is busy with, or about to start, a revocation, and
+// that stopping twice is safe.
+func TestConsulACLsAPI_Stop_NotBlockedByRevocation(t *testing.T) {
+	ci.Parallel(t)
+
+	logger := testlog.HCLogger(t)
+	release := make(chan struct{})
+	entered := make(chan struct{}, 1)
+	purge := func([]*structs.SITokenAccessor) error {
+		select {
+		case entered <- struct{}{}:
+		default:
+		}
+		<-release
+		return nil
+	}
+	t.Cleanup(func() { close(release) })
+
+	c := &consulACLsAPI{
+		aclClient:      consul.NewMockACLsAPI(logger),
+		purgeFunc:      purge,
+		limiter:        rate.NewLimiter(rate.Inf, 1),
+		stopC:          make(chan struct{}),
+		revokeInterval: time.Millisecond,
+		logger:         logger,
+	}
+	c.MarkForRevocation([]*structs.SITokenAccessor{{
+		AccessorID: uuid.Generate(), AllocID: uuid.Generate(), NodeID: uuid.Generate(), TaskName: "web",
+	}})
+	go c.bgRetryRevokeDaemon()
+
+	// The daemon is now inside bgRetryRevoke holding the revocation lock.
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("daemon never started a revocation")
+	}
+
+	shutdownWithin(t, 10*time.Second, func() {
+		c.Stop()
+		c.Stop()
+	})
+
+	_, err := c.CreateToken(context.Background(), ServiceIdentityRequest{})
+	require.ErrorContains(t, err, "may no longer create tokens")
+}
