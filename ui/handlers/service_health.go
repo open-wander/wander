@@ -66,14 +66,14 @@ func (h *Handler) registrationRows(r *http.Request, registrations []*api.Service
 		default:
 			wg.Add(1)
 			slots <- struct{}{}
-			go func() {
+			go func(i int, scope allocationScope) {
 				defer wg.Done()
 				defer func() { <-slots }()
 				ctx, cancel := context.WithTimeout(r.Context(), serviceHealthReadTimeout)
 				defer cancel()
 				query := serviceQueryOptions(r, scope.namespace).WithContext(ctx)
 				results[i].state, results[i].services = h.fetchAllocationChecks(client, scope.allocID, query)
-			}()
+			}(i, scope)
 		}
 	}
 	wg.Wait()
