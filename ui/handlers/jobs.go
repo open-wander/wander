@@ -1094,7 +1094,7 @@ func (h *JobsHandler) renderTabContent(w http.ResponseWriter, r *http.Request, j
 	}
 
 	if jobDetail == nil {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The requested job was not found.")
 		return
 	}
 
@@ -1487,7 +1487,7 @@ func (h *JobsHandler) VersionDiff(w http.ResponseWriter, r *http.Request) {
 	// Split by /versions/
 	parts := strings.Split(path, "/versions/")
 	if len(parts) != 2 {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The version comparison you requested could not be found.")
 		return
 	}
 
@@ -1497,7 +1497,7 @@ func (h *JobsHandler) VersionDiff(w http.ResponseWriter, r *http.Request) {
 	// Split by /diff/
 	versionParts := strings.Split(versionPart, "/diff/")
 	if len(versionParts) != 2 {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The version comparison you requested could not be found.")
 		return
 	}
 
@@ -1550,7 +1550,7 @@ func (h *JobsHandler) VersionDiff(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if diff == nil {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The version comparison you requested could not be found.")
 		return
 	}
 
@@ -1679,7 +1679,7 @@ func (h *JobsHandler) TaskGroup(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/ui/jobs/")
 	parts := strings.Split(path, "/taskgroups/")
 	if len(parts) != 2 {
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The task group you requested could not be found.")
 		return
 	}
 
@@ -1691,8 +1691,8 @@ func (h *JobsHandler) TaskGroup(w http.ResponseWriter, r *http.Request) {
 
 	taskGroup, err := h.getLiveTaskGroupDetail(r, jobID, tgName)
 	if err != nil {
-		h.handler.logger.Error("failed to fetch task group", "error", err, "jobID", jobID, "taskGroup", tgName)
-		http.Error(w, "Failed to fetch task group", http.StatusBadGateway)
+		notFound := errors.Is(err, errTaskGroupNotFound) || apiResponseHasStatus(err, http.StatusNotFound)
+		h.handler.renderJobScopedReadError(w, r, GetNamespaceFromRequest(r), "read the task group", "task group", notFound, err)
 		return
 	}
 	layoutProps := h.handler.BaseLayoutProps(r,
@@ -1719,6 +1719,9 @@ func (h *JobsHandler) TaskGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 }
+
+// errTaskGroupNotFound marks a job that exists but has no group of that name.
+var errTaskGroupNotFound = errors.New("task group not found")
 
 func (h *JobsHandler) getLiveTaskGroupDetail(r *http.Request, jobID, taskGroupName string) (taskgrouppartials.TaskGroupDetail, error) {
 	client, job, queryOpts, err := h.fetchLiveJob(r, jobID)
@@ -1798,7 +1801,7 @@ func (h *JobsHandler) getLiveTaskGroupDetail(r *http.Request, jobID, taskGroupNa
 		return detail, nil
 	}
 
-	return taskgrouppartials.TaskGroupDetail{}, fmt.Errorf("task group %q not found", taskGroupName)
+	return taskgrouppartials.TaskGroupDetail{}, fmt.Errorf("task group %q: %w", taskGroupName, errTaskGroupNotFound)
 }
 
 func intValue64(value *int64) int {

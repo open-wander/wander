@@ -51,7 +51,7 @@ func (h *AccessControlHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	case path == aclRolesPath || strings.HasPrefix(path, aclRolesPath+"/"):
 		h.management.ServeRolesHTTP(w, r)
 	default:
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 	}
 }
 

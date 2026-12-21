@@ -14,6 +14,13 @@ func apiResponseHasStatus(err error, status int) bool {
 	return errors.As(err, &responseErr) && responseErr.StatusCode() == status
 }
 
+// renderPageNotFound renders the styled not-found page for a route that has no
+// page behind it. The message is escaped by the template, so it must not carry
+// anything the page could not show verbatim.
+func (h *Handler) renderPageNotFound(w http.ResponseWriter, r *http.Request, message string) {
+	h.RenderNotFound(w, r, NotFoundError{Message: message, RequestPath: r.URL.Path})
+}
+
 func (h *Handler) renderJobScopedReadError(w http.ResponseWriter, r *http.Request, namespace, action, resource string, notFound bool, err error) {
 	h.renderScopedReadError(w, r, namespace, action, resource, "read-job", notFound, err)
 }

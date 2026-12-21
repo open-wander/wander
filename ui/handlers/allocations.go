@@ -1177,8 +1177,23 @@ func allocationTaskLifecycles(specs map[string]*api.Task) map[string]api.TaskLif
 	return lifecycles
 }
 
+// isMalformedAllocationIDError reports whether the API refused the ID itself.
+// The allocation lookup is by exact UUID and answers 500 with a message about
+// the ID's shape when it is short or not a UUID. Only those messages are
+// treated as a missing allocation; any other 500 is a real failure.
+func isMalformedAllocationIDError(err error) bool {
+	var responseErr api.UnexpectedResponseError
+	if !errors.As(err, &responseErr) || responseErr.StatusCode() != http.StatusInternalServerError {
+		return false
+	}
+	body := responseErr.Body()
+	return strings.Contains(body, "UUID must be 36 characters") ||
+		strings.Contains(body, "invalid UUID") ||
+		strings.Contains(body, "not even length")
+}
+
 func (h *AllocationsHandler) renderAllocationFetchError(w http.ResponseWriter, r *http.Request, allocID string, err error) {
-	if apiResponseHasStatus(err, http.StatusNotFound) {
+	if apiResponseHasStatus(err, http.StatusNotFound) || isMalformedAllocationIDError(err) {
 		h.handler.RenderNotFound(w, r, NotFoundError{
 			Message:     fmt.Sprintf("Allocation %q was not found.", allocID),
 			RequestPath: r.URL.Path,
@@ -1190,7 +1205,9 @@ func (h *AllocationsHandler) renderAllocationFetchError(w http.ResponseWriter, r
 		return
 	}
 	h.handler.logger.Error("failed to fetch allocation from Wander API", "allocID", allocID, "error", err)
-	http.Error(w, "Failed to fetch allocation from Wander API", http.StatusBadGateway)
+	h.handler.RenderClusterUnavailable(w, r, ClusterUnavailableError{
+		Message: "Wander could not read the allocation from the cluster.",
+	})
 }
 
 // renderTabContent handles rendering individual tab content
@@ -1231,7 +1248,7 @@ func (h *AllocationsHandler) renderTabContent(w http.ResponseWriter, r *http.Req
 		}
 		err = RenderPartial(w, r, content)
 	default:
-		http.NotFound(w, r)
+		h.handler.renderPageNotFound(w, r, "The allocation tab you requested could not be found.")
 		return
 	}
 
@@ -1250,7 +1267,9 @@ func (h *AllocationsHandler) renderAllocationTabError(w http.ResponseWriter, r *
 		return
 	}
 	h.handler.logger.Error("failed to build allocation tab", "allocID", allocID, "tab", tabName, "error", err)
-	http.Error(w, "Failed to fetch allocation", http.StatusBadGateway)
+	h.handler.RenderClusterUnavailable(w, r, ClusterUnavailableError{
+		Message: "Wander could not read the allocation from the cluster.",
+	})
 }
 
 // authorizeAllocationTab refuses the request with the forbidden page when the

@@ -49,14 +49,14 @@ func (h *EvaluationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		evalID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(path, "/ui/evaluations/"), "/"))
 		if err != nil || evalID == "" || strings.Contains(evalID, "/") {
-			http.NotFound(w, r)
+			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}
 		h.Detail(w, r, evalID)
 		return
 	}
 
-	http.NotFound(w, r)
+	h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 }
 
 // EvaluationSummary represents a summary view of an evaluation for processing.

@@ -21,7 +21,11 @@ func (h *ServersHandler) serverMonitorPage(w http.ResponseWriter, r *http.Reques
 	if !h.handler.canReadAgentMonitor(w, r) {
 		return
 	}
-	server, found := h.getServerDetail(r, serverName)
+	server, found, err := h.getServerDetail(r, serverName)
+	if err != nil {
+		h.renderServerLookupError(w, r, err)
+		return
+	}
 	if !found {
 		h.handler.RenderNotFound(w, r, NotFoundError{Message: "The requested server was not found.", RequestPath: r.URL.Path})
 		return
