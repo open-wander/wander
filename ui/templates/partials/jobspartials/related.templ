@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ui/templates/components"
 	"github.com/open-wander/wander/ui/templates/partials/servicespartials"
 )
@@ -32,14 +31,14 @@ type JobVariable struct {
 	Modified     time.Time
 }
 
-templ ServicesTab(registrations []*api.ServiceRegistration) {
+templ ServicesTab(rows []servicespartials.RegistrationRow) {
 	<div class="p-6">
 		<div class="mb-4">
 			<h3 class="text-lg font-medium text-neutral-900 dark:text-neutral-100">Services</h3>
 			<p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Nomad-native service registrations created by this job</p>
 		</div>
 		<div class="border border-neutral-200 dark:border-neutral-700 rounded-lg overflow-hidden">
-			@servicespartials.RegistrationTable(registrations)
+			@servicespartials.RegistrationTable(rows)
 		</div>
 	</div>
 }
