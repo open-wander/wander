@@ -2058,3 +2058,19 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 ## 2026-12-20 — 22.1 Reproduce the agent hanging in shutdown after the server stepped down as leader, through Agent.Shutdown with a co-located client and a running template that reads a Nomad variable; check vault.Stop (tomb.Wait) and raft.Shutdown waiting on runFSM with an FSM apply blocked; capture the stuck stack and fix the cause — DONE
 
 - Added to PR #313. Reproduced a real unbounded wait: raft.Shutdown waits on a leader replication goroutine blocked reading from a peer that accepted and never answered; RaftLayer.Dial TLS handshake had no deadline. RaftLayer now tracks and closes all Raft conns on Close; handshake bounded by dial timeout. Forced-condition reproduction; field cause plausible (peer was restarting) but unconfirmed. Review MINOR.
+
+## 2026-12-21 — 23.1 Global search: link allocation results by allocation ID (the fuzzy match ID is the allocation name; the ID is in Scope[1]) and link task results to the task page, not the task group page — DONE
+
+- PR #316. Alloc results link by Scope[1]; tasks keep group link (no alloc in scope; 1.6.5 shows no task results). Review MINOR.
+
+## 2026-12-21 — 23.3 Show allocation and task times in one time zone: the task card shows UTC while Recent Events and the events list show local time, so events look out of order — DONE
+
+- PR #318. Task StartedAt/FinishedAt and file ModTime converted to local like all other server-formatted times. Follow-ups: host volume detail (UTC with MST suffix) and deployments.go JSON timestamp.
+
+## 2026-12-21 — 23.5 Show service health-check status on the services list, service detail and the job Services tab (allocation page already has it) — DONE
+
+- PR #319. Health roll-up on service detail and job Services tab; per-row htmx fragment on list; shared fetchAllocationChecks and badge; fragment answers 200 on errors. Registration table alloc/job/client links still unscoped (pre-existing).
+
+## 2026-12-21 — 23.6 Redirect /ui/optimize to /ui/jobs as Nomad 1.6.5 OSS does, and make the access-control pages say ACLs are disabled instead of asking for a management token when ACLs are off — DONE
+
+- PR #317. /ui/optimize 302 to /ui/jobs with ns/region; access control shows ACL-disabled notice (200, writes 409).
