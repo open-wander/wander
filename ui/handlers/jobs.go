@@ -1144,7 +1144,7 @@ func (h *JobsHandler) jobTabContent(r *http.Request, jobID, tabName string, jobD
 		if err != nil {
 			return nil, err
 		}
-		return jobspartials.ServicesTab(services), nil
+		return jobspartials.ServicesTab(h.handler.registrationRows(r, services)), nil
 	case "deployments":
 		deployments, err := h.getJobDeployments(r, jobID)
 		if err != nil {

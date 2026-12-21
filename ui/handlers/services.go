@@ -26,14 +26,26 @@ func (h *ServicesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	rawName := strings.TrimPrefix(r.URL.Path, "/ui/services/")
 	switch {
 	case r.URL.Path == "/ui/services":
 		h.List(w, r)
+	case strings.HasPrefix(r.URL.Path, "/ui/services/") && strings.HasSuffix(rawName, "/health"):
+		h.serveHealth(w, r, strings.TrimSuffix(rawName, "/health"))
 	case strings.HasPrefix(r.URL.Path, "/ui/services/"):
 		h.Detail(w, r)
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func (h *ServicesHandler) serveHealth(w http.ResponseWriter, r *http.Request, rawName string) {
+	serviceName, err := url.PathUnescape(rawName)
+	if err != nil || serviceName == "" || strings.Contains(rawName, "/") {
+		http.NotFound(w, r)
+		return
+	}
+	h.Health(w, r, serviceName)
 }
 
 func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +65,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	region := GetRegionFromRequest(r)
 	serviceList := make([]servicespartials.ServiceSummary, 0)
 	for _, group := range response {
 		if group == nil {
@@ -66,6 +79,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 				Name:      service.ServiceName,
 				Namespace: group.Namespace,
 				Tags:      service.Tags,
+				HealthURL: components.ScopedURL("/ui/services/"+url.PathEscape(service.ServiceName)+"/health", group.Namespace, region),
 			})
 		}
 	}
@@ -123,7 +137,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	detail := servicespartials.ServiceDetail{Name: serviceName, Registrations: registrations}
+	detail := servicespartials.ServiceDetail{Name: serviceName, Rows: h.handler.registrationRows(r, registrations)}
 	layoutProps := h.handler.BaseLayoutProps(r,
 		serviceName+" - Service - Wander",
 		"Service registrations for "+serviceName,
@@ -171,9 +185,13 @@ func (h *ServicesHandler) renderPage(w http.ResponseWriter, r *http.Request, ful
 	}
 }
 
-func (h *ServicesHandler) canReadServices(w http.ResponseWriter, r *http.Request, namespace string) bool {
+func servicesReadable(r *http.Request, namespace string) bool {
 	permissions := GetPermissionsFromRequest(r)
-	if permissions == nil || permissions.CanReadJob(namespace) {
+	return permissions == nil || permissions.CanReadJob(namespace)
+}
+
+func (h *ServicesHandler) canReadServices(w http.ResponseWriter, r *http.Request, namespace string) bool {
+	if servicesReadable(r, namespace) {
 		return true
 	}
 	h.handler.RenderForbidden(w, r, ForbiddenError{

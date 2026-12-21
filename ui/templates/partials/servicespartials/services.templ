@@ -13,11 +13,112 @@ type ServiceSummary struct {
 	Name      string
 	Namespace string
 	Tags      []string
+	// HealthURL is the fragment that loads this service's aggregate health.
+	// The list does not read check results itself: each one is forwarded to a
+	// client node, so they load per row after the page is shown.
+	HealthURL string
+}
+
+// Health states of one registration or one service. Failure wins over pending,
+// which wins over a state where the result could not be read.
+const (
+	HealthSuccess     = "success"
+	HealthFailure     = "failure"
+	HealthPending     = "pending"
+	HealthNone        = "none"
+	HealthUnavailable = "unavailable"
+	HealthDenied      = "denied"
+	HealthUnknown     = "unknown"
+)
+
+// ServiceHealth is the roll-up of check results for one registration or for
+// all registrations of one service.
+type ServiceHealth struct {
+	State   string
+	Healthy int
+	Total   int
+	// Unreadable counts registrations whose results could not be read.
+	Unreadable int
+}
+
+// RegistrationRow is one service instance with its check roll-up.
+type RegistrationRow struct {
+	Registration *api.ServiceRegistration
+	Health       ServiceHealth
+	// Namespace and Region scope the link to the allocation, which would
+	// otherwise resolve in the browser's current namespace and region.
+	Namespace string
+	Region    string
 }
 
 type ServiceDetail struct {
-	Name          string
-	Registrations []*api.ServiceRegistration
+	Name string
+	Rows []RegistrationRow
+}
+
+// healthRank orders states from most to least urgent for aggregation.
+var healthRank = map[string]int{
+	HealthFailure: 0, HealthPending: 1, HealthDenied: 2, HealthUnavailable: 3,
+	HealthUnknown: 4, HealthSuccess: 5, HealthNone: 6,
+}
+
+// WorstHealthState returns whichever state is more urgent.
+func WorstHealthState(left, right string) string {
+	if left == "" {
+		return right
+	}
+	if healthRank[right] < healthRank[left] {
+		return right
+	}
+	return left
+}
+
+// AggregateHealth rolls instance health up into one service-level value.
+func AggregateHealth(instances []ServiceHealth) ServiceHealth {
+	var total ServiceHealth
+	for _, instance := range instances {
+		total.State = WorstHealthState(total.State, instance.State)
+		total.Healthy += instance.Healthy
+		total.Total += instance.Total
+		switch instance.State {
+		case HealthDenied, HealthUnavailable, HealthUnknown:
+			total.Unreadable++
+		}
+	}
+	if total.State == "" {
+		total.State = HealthNone
+	}
+	return total
+}
+
+func healthLabel(state string) string {
+	switch state {
+	case HealthNone:
+		return "No checks"
+	case HealthUnavailable:
+		return "Unavailable"
+	case HealthDenied:
+		return "Denied"
+	case HealthUnknown:
+		return "Unknown"
+	default:
+		return components.CheckStatusLabel(state)
+	}
+}
+
+func healthVariant(state string) string {
+	switch state {
+	case HealthDenied, HealthUnavailable:
+		return "warning"
+	case HealthNone, HealthUnknown:
+		return "neutral"
+	default:
+		return components.CheckStatusVariant(state)
+	}
+}
+
+func healthCount(health ServiceHealth) string {
+	return fmt.Sprintf("%d/%d healthy", health.Healthy, health.Total)
 }
 
 templ ListContent(serviceList []ServiceSummary) {
@@ -32,6 +133,7 @@ templ ListContent(serviceList []ServiceSummary) {
 					{Key: "name", Label: "Name", Align: "left"},
 					{Key: "namespace", Label: "Namespace", Align: "left", Width: "w-40"},
 					{Key: "tags", Label: "Tags", Align: "left"},
+					{Key: "health", Label: "Health", Align: "left", Width: "w-48"},
 				},
 				Hover: true,
 			}) {
@@ -52,6 +154,15 @@ templ ListContent(serviceList []ServiceSummary) {
 								}
 								@components.TableCell("left", "w-40") { { service.Namespace } }
 								@components.TableCell("left", "") { { displayTags(service.Tags) } }
+								@components.TableCell("left", "w-48") {
+									<span
+										data-service-health-pending
+										hx-get={ service.HealthURL }
+										hx-trigger="load"
+										hx-swap="outerHTML"
+										class="text-sm text-neutral-500 dark:text-neutral-400"
+									>Checking...</span>
+								}
 							</tr>
 						}
 					}
@@ -65,15 +176,15 @@ templ DetailContent(service ServiceDetail) {
 	<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 		<div class="mb-6">
 			<h1 class="text-2xl font-bold text-neutral-900 dark:text-neutral-100">{ service.Name }</h1>
-			<p class="mt-2 text-sm text-neutral-700 dark:text-neutral-300">{ fmt.Sprintf("%d live registration(s)", len(service.Registrations)) }</p>
+			<p class="mt-2 text-sm text-neutral-700 dark:text-neutral-300">{ fmt.Sprintf("%d live registration(s)", len(service.Rows)) }</p>
 		</div>
 		<div class="bg-white dark:bg-neutral-800 shadow-sm rounded-lg overflow-hidden">
-			@RegistrationTable(service.Registrations)
+			@RegistrationTable(service.Rows)
 		</div>
 	</div>
 }
 
-templ RegistrationTable(registrations []*api.ServiceRegistration) {
+templ RegistrationTable(rows []RegistrationRow) {
 	@components.Table(components.TableProps{
 		Columns: []components.Column{
 			{Key: "service", Label: "Service", Align: "left"},
@@ -83,15 +194,16 @@ templ RegistrationTable(registrations []*api.ServiceRegistration) {
 			{Key: "client", Label: "Client", Align: "left"},
 			{Key: "datacenter", Label: "Datacenter", Align: "left", Width: "w-32"},
 			{Key: "tags", Label: "Tags", Align: "left"},
+			{Key: "health", Label: "Health", Align: "left"},
 		},
 		Hover: true,
 	}) {
 		@components.TableBody() {
-			if len(registrations) == 0 {
+			if len(rows) == 0 {
 				@components.TableEmptyState("No registrations found", "This service currently has no registrations")
 			} else {
-				for _, registration := range registrations {
-					if registration != nil {
+				for _, row := range rows {
+					if registration := row.Registration; registration != nil {
 						<tr class="hover:bg-neutral-50 dark:hover:bg-neutral-800">
 							@components.TableCell("left", "") { { registration.ServiceName } }
 							@components.TableCell("left", "") {
@@ -108,12 +220,61 @@ templ RegistrationTable(registrations []*api.ServiceRegistration) {
 							}
 							@components.TableCell("left", "w-32") { { registration.Datacenter } }
 							@components.TableCell("left", "") { { displayTags(registration.Tags) } }
+							@components.TableCell("left", "") {
+								@InstanceHealthCell(registration.AllocID, row.Namespace, row.Region, row.Health)
+							}
 						</tr>
 					}
 				}
 			}
 		}
 	}
+}
+
+// InstanceHealthCell is the compact check roll-up for one registration. The
+// per-check table and any check output stay on the allocation page, which the
+// cell links to. A registration without an allocation has nowhere to link.
+templ InstanceHealthCell(allocID, namespace, region string, health ServiceHealth) {
+	if allocID == "" {
+		<span data-check-alloc="" data-check-summary={ health.State } class="inline-flex items-center gap-2 text-sm">
+			@healthBadge(health.State)
+		</span>
+	} else {
+		<a
+			href={ templ.SafeURL(components.ScopedURL("/ui/allocations/"+url.PathEscape(allocID), namespace, region)) }
+			data-check-alloc={ allocID }
+			data-check-summary={ health.State }
+			class="inline-flex items-center gap-2 text-sm hover:underline"
+		>
+			@healthBadge(health.State)
+			switch health.State {
+				case HealthSuccess, HealthFailure, HealthPending:
+					<span class="text-neutral-500 dark:text-neutral-400">{ healthCount(health) }</span>
+				case HealthUnknown:
+					<span class="text-neutral-500 dark:text-neutral-400">Open allocation for health</span>
+			}
+		</a>
+	}
+}
+
+templ healthBadge(state string) {
+	@components.Badge(components.BadgeProps{Variant: healthVariant(state), Dot: true, Size: "sm"}) {
+		{ healthLabel(state) }
+	}
+}
+
+// ServiceHealthSummary replaces the list's placeholder cell with the
+// per-service aggregate.
+templ ServiceHealthSummary(health ServiceHealth) {
+	<span data-service-health={ health.State } class="inline-flex items-center gap-2 text-sm">
+		@healthBadge(health.State)
+		if health.Total > 0 {
+			<span class="text-neutral-500 dark:text-neutral-400">{ healthCount(health) }</span>
+		}
+		if health.Unreadable > 0 {
+			<span class="text-neutral-500 dark:text-neutral-400">{ fmt.Sprintf("%d unreadable", health.Unreadable) }</span>
+		}
+	</span>
 }
 
 func displayTags(tags []string) string {

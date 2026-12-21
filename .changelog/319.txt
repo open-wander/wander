@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: The services list, service detail page and job Services tab show the health-check status of each service registration, as the allocation page does.
+```

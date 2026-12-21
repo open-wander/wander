@@ -65,17 +65,23 @@ func (h *AllocationsHandler) enrichAllocationChecks(client *api.Client, alloc *a
 		return
 	}
 
-	results, err := client.Allocations().Checks(alloc.ID, queryOpts)
+	detail.ChecksState, detail.ServiceChecks = h.handler.fetchAllocationChecks(client, alloc.ID, queryOpts)
+}
+
+// fetchAllocationChecks reads one allocation's check results and classifies a
+// failed read, so the allocation page and the service pages degrade the same
+// way: denied and unavailable are states, not errors.
+func (h *Handler) fetchAllocationChecks(client *api.Client, allocID string, queryOpts *api.QueryOptions) (string, []allocationspartials.AllocationServiceChecks) {
+	results, err := client.Allocations().Checks(allocID, queryOpts)
 	switch {
 	case apiResponseHasStatus(err, http.StatusForbidden):
-		detail.ChecksState = allocationspartials.CheckStateDenied
-		h.handler.logger.Warn("allocation checks read denied", "allocID", alloc.ID, "error", err)
+		h.logger.Warn("allocation checks read denied", "allocID", allocID, "error", err)
+		return allocationspartials.CheckStateDenied, nil
 	case err != nil:
-		detail.ChecksState = allocationspartials.CheckStateUnavailable
-		h.handler.logger.Warn("failed to fetch allocation checks", "allocID", alloc.ID, "error", err)
+		h.logger.Warn("failed to fetch allocation checks", "allocID", allocID, "error", err)
+		return allocationspartials.CheckStateUnavailable, nil
 	default:
-		detail.ChecksState = allocationspartials.CheckStateReady
-		detail.ServiceChecks = projectAllocationChecks(results)
+		return allocationspartials.CheckStateReady, projectAllocationChecks(results)
 	}
 }
 

@@ -85,8 +85,8 @@ templ serviceCheckGroup(service AllocationServiceChecks) {
 								}
 							</td>
 							<td class="py-2 pr-4 align-top whitespace-nowrap">
-								@components.Badge(components.BadgeProps{Variant: checkStatusVariant(check.Status), Dot: true, Size: "sm"}) {
-									{ checkStatusLabel(check.Status) }
+								@components.Badge(components.BadgeProps{Variant: components.CheckStatusVariant(check.Status), Dot: true, Size: "sm"}) {
+									{ components.CheckStatusLabel(check.Status) }
 								}
 							</td>
 							<td class="py-2 pr-4 align-top">
@@ -110,32 +110,4 @@ templ serviceCheckGroup(service AllocationServiceChecks) {
 			</table>
 		</div>
 	</div>
-}
-
-// checkStatusLabel words the status so it is readable without the badge
-// colour. Unknown statuses are shown as reported rather than mapped.
-func checkStatusLabel(status string) string {
-	switch status {
-	case "success":
-		return "Healthy"
-	case "failure":
-		return "Unhealthy"
-	case "pending":
-		return "Pending"
-	default:
-		return status
-	}
-}
-
-func checkStatusVariant(status string) string {
-	switch status {
-	case "success":
-		return "success"
-	case "failure":
-		return "error"
-	case "pending":
-		return "warning"
-	default:
-		return "neutral"
-	}
 }
