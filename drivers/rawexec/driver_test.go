@@ -4,6 +4,7 @@
 package rawexec
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client/lib/cgutil"
 	ctestutil "github.com/open-wander/wander/client/testutil"
@@ -27,6 +29,7 @@ import (
 	dtestutil "github.com/open-wander/wander/plugins/drivers/testutils"
 	pstructs "github.com/open-wander/wander/plugins/shared/structs"
 	"github.com/open-wander/wander/testutil"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -205,6 +208,59 @@ func TestRawExecDriver_StartWait(t *testing.T) {
 	require.False(result.OOMKilled)
 	require.NoError(result.Err)
 	require.NoError(harness.DestroyTask(task.ID, true))
+}
+
+// lockedBuffer collects log output that several goroutines write.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// A task's args can hold secret values, so starting it logs the command and
+// not the args.
+func TestRawExecDriver_Start_LogsCommandOnly(t *testing.T) {
+	ci.Parallel(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	var out lockedBuffer
+	d := NewRawExecDriver(ctx, hclog.New(&hclog.LoggerOptions{Output: &out, Level: hclog.Info})).(*Driver)
+	d.config.Enabled = true
+	harness := dtestutil.NewDriverHarness(t, d)
+	defer harness.Kill()
+
+	task := &drivers.TaskConfig{
+		AllocID: uuid.Generate(),
+		ID:      uuid.Generate(),
+		Name:    "test",
+		Env:     defaultEnv(),
+	}
+	tc := &TaskConfig{
+		Command: testtask.Path(),
+		Args:    []string{"sleep", "10ms"},
+	}
+	must.NoError(t, task.EncodeConcreteDriverConfig(&tc))
+	testtask.SetTaskConfigEnv(task)
+	cleanup := harness.MkAllocDir(task, false)
+	defer cleanup()
+
+	_, _, err := harness.StartTask(task)
+	must.NoError(t, err)
+	t.Cleanup(func() { _ = harness.DestroyTask(task.ID, true) })
+
+	must.StrContains(t, out.String(), "starting task: command="+testtask.Path())
+	must.StrNotContains(t, out.String(), "10ms")
 }
 
 func TestRawExecDriver_StartWaitRecoverWaitStop(t *testing.T) {

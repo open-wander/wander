@@ -11,7 +11,7 @@ import (
 	"github.com/open-wander/wander/helper/escapingfs"
 )
 
-// noopReplacer is a noop version of taskenv.TaskEnv.ReplaceEnv.
+// noopReplacer is a noop version of taskenv.TaskEnv.ReplaceEnvAndSecrets.
 type noopReplacer struct {
 	taskDir string
 }
@@ -21,16 +21,39 @@ func noopTaskEnv(taskDir string) interfaces.EnvReplacer {
 	return &noopReplacer{taskDir: taskDir}
 }
 
-func (*noopReplacer) ReplaceEnv(s string) string {
+func (*noopReplacer) ReplaceEnvAndSecrets(s string) string {
 	return s
 }
 
 func (r *noopReplacer) ClientPath(p string, join bool) (string, bool) {
-	path, escapes := clientPath(r.taskDir, r.ReplaceEnv(p), join)
+	path, escapes := clientPath(r.taskDir, r.ReplaceEnvAndSecrets(p), join)
 	return path, escapes
 }
 
-// type upReplacer is a version of taskenv.TaskEnv.ReplaceEnv
+func (*noopReplacer) SecretValues() []string {
+	return nil
+}
+
+// secretReplacer is a noopReplacer for a task with secrets. It replaces
+// ${<name>} with vars[name].
+type secretReplacer struct {
+	noopReplacer
+	secrets []string
+	vars    map[string]string
+}
+
+func (r *secretReplacer) ReplaceEnvAndSecrets(s string) string {
+	for name, value := range r.vars {
+		s = strings.ReplaceAll(s, "${"+name+"}", value)
+	}
+	return s
+}
+
+func (r *secretReplacer) SecretValues() []string {
+	return r.secrets
+}
+
+// type upReplacer is a version of taskenv.TaskEnv.ReplaceEnvAndSecrets
 // that uppercases all the things.
 type upReplacer struct {
 	taskDir string
@@ -41,13 +64,17 @@ func upTaskEnv(taskDir string) interfaces.EnvReplacer {
 	return &upReplacer{taskDir: taskDir}
 }
 
-func (*upReplacer) ReplaceEnv(s string) string {
+func (*upReplacer) ReplaceEnvAndSecrets(s string) string {
 	return strings.ToUpper(s)
 }
 
 func (r *upReplacer) ClientPath(p string, join bool) (string, bool) {
-	path, escapes := clientPath(r.taskDir, r.ReplaceEnv(p), join)
+	path, escapes := clientPath(r.taskDir, r.ReplaceEnvAndSecrets(p), join)
 	return path, escapes
+}
+
+func (*upReplacer) SecretValues() []string {
+	return nil
 }
 
 func clientPath(taskDir, path string, join bool) (string, bool) {

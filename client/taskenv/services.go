@@ -53,14 +53,28 @@ func InterpolateService(taskEnv *TaskEnv, origService *structs.Service) *structs
 	service.Name = taskEnv.ReplaceEnv(service.Name)
 	service.PortLabel = taskEnv.ReplaceEnv(service.PortLabel)
 	service.Address = taskEnv.ReplaceEnv(service.Address)
-	service.Tags = taskEnv.ParseAndReplace(service.Tags)
-	service.CanaryTags = taskEnv.ParseAndReplace(service.CanaryTags)
+	service.Tags = interpolateTags(taskEnv, service.Tags)
+	service.CanaryTags = interpolateTags(taskEnv, service.CanaryTags)
 	service.Meta = interpolateMapStringString(taskEnv, service.Meta)
 	service.CanaryMeta = interpolateMapStringString(taskEnv, service.CanaryMeta)
 	service.TaggedAddresses = interpolateMapStringString(taskEnv, service.TaggedAddresses)
 	interpolateConnect(taskEnv, service.Connect)
 
 	return service
+}
+
+// interpolateTags replaces variables and secrets in service tags. Nomad 2.1.1
+// replaces secrets in tags but leaves them literal in check paths, so the other
+// service fields do not use them.
+func interpolateTags(taskEnv *TaskEnv, tags []string) []string {
+	if tags == nil {
+		return nil
+	}
+	out := make([]string, len(tags))
+	for i, tag := range tags {
+		out[i] = taskEnv.ReplaceEnvAndSecrets(tag)
+	}
+	return out
 }
 
 func interpolateMapStringSliceString(taskEnv *TaskEnv, orig map[string][]string) map[string][]string {

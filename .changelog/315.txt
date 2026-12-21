@@ -1,0 +1,19 @@
+```release-note:feature
+client: Tasks fetch secrets from the built-in `nomad` and `vault` providers when they start, and `${secret.<name>.<key>}` is replaced in task `env`, driver `config`, artifact `source`, `options` and `headers`, task service `tags` and `canary_tags`, and `volume_mount` `destination`. A missing or denied secret leaves the task pending with a `Missing` event until it can be read. Secret values are redacted from artifact download errors, including their URL-encoded forms.
+```
+
+```release-note:feature
+client: The leases of dynamic `vault` secrets are renewed while the task runs and revoked when it stops. A lease that can no longer be renewed gives the task an event, and the next task start fetches the secret again.
+```
+
+```release-note:note
+client: In a task with both an `artifact` and a `vault` block, artifacts now download after the Vault login.
+```
+
+```release-note:improvement
+drivers: The `exec`, `raw_exec` and `java` drivers no longer log a task's arguments when it starts.
+```
+
+```release-note:improvement
+migrate: `migrate push` errors also redact the escaped forms of a secret, such as its JSON-escaped text.
+```

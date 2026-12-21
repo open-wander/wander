@@ -451,7 +451,8 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 
 	args := javaCmdArgs(driverConfig)
 
-	d.logger.Info("starting java task", "driver_cfg", hclog.Fmt("%+v", driverConfig), "args", args)
+	// The options and args can hold secret values, so only the entry point is logged
+	d.logger.Info("starting java task", "jar_path", driverConfig.JarPath, "class", driverConfig.Class)
 
 	handle := drivers.NewTaskHandle(taskHandleVersion)
 	handle.Config = cfg

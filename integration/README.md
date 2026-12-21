@@ -87,6 +87,7 @@ each client, which the entrypoint writes inside the container.
 | `TestVault_ClientsFingerprint` | every client reports `vault.accessible = true`, client 3 against OpenBao |
 | `TestVault_TaskToken` | on a Vault client, a task renders a KV v2 secret with the token the servers derive for it; the token has the job's policy, the `wander-cluster` role and a TTL, and is revoked when the alloc stops |
 | `TestVaultLogin` | for Vault at the default `jwt-nomad` mount and OpenBao at `jwt-openbao`, a task with a `vault_default` identity and `vault { role }` logs in, renders a KV v2 secret with the token, which carries the role's policy and the alloc's ID, and logs in again with its renewed identity once the token reaches the role's 100s max TTL |
+| `TestSecrets_DynamicLease` | a task reads Wander ACL credentials from Vault's nomad secrets engine through a `secret` block; the client renews the 20s lease past its TTL while the task runs, and revokes it when the job stops, which deletes the credentials |
 | `TestWorkloadIdentity_VaultLogin` | Vault's JWT auth, reading the servers' JWKS, logs in a task's named identity (`aud = vault.io`, 1m TTL) with the role's policy, and logs in again with the token the client renews it to |
 | `TestWorkloadIdentity_Discovery` | a server serves the OIDC discovery document for its `oidc_issuer`, naming the issuer, its JWKS URL and `EdDSA` |
 | `TestHostVolumes_PluginCreateDelete` | the mkdir plugin creates the directory on the chosen client, the node advertises it, and delete removes directory, record and advertisement |

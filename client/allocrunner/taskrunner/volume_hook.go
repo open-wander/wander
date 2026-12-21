@@ -326,7 +326,7 @@ func (h *volumeHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartR
 func interpolateVolumeMounts(mounts []*structs.VolumeMount, taskEnv *taskenv.TaskEnv) {
 	for _, mount := range mounts {
 		mount.Volume = taskEnv.ReplaceEnv(mount.Volume)
-		mount.Destination = taskEnv.ReplaceEnv(mount.Destination)
+		mount.Destination = taskEnv.ReplaceEnvAndSecrets(mount.Destination) // Nomad 2.1.1 allows secrets here
 		mount.PropagationMode = taskEnv.ReplaceEnv(mount.PropagationMode)
 	}
 }

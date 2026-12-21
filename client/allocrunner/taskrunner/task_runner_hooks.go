@@ -67,8 +67,6 @@ func (tr *TaskRunner) initHooks() {
 		newIdentityHook(tr, hookLogger),
 		newLogMonHook(tr, hookLogger),
 		newDispatchHook(alloc, hookLogger),
-		newVolumeHook(tr, hookLogger),
-		newArtifactHook(tr, tr.getter, hookLogger),
 		newStatsHook(tr, tr.clientConfig.StatsCollectionInterval, hookLogger),
 		newDeviceHook(tr.devicemanager, hookLogger),
 		newAPIHook(tr.shutdownCtx, tr.clientConfig.APIListenerRegistrar, hookLogger),
@@ -113,6 +111,15 @@ func (tr *TaskRunner) initHooks() {
 	if task.GetIdentity(structs.ConsulTaskIdentityName) != nil {
 		tr.runnerHooks = append(tr.runnerHooks, newConsulHook(task, tr.allocHookResources))
 	}
+
+	// Secrets are fetched with the Vault token, and volume mounts and artifacts can use them
+	if len(task.Secrets) != 0 {
+		tr.runnerHooks = append(tr.runnerHooks, newSecretsHook(tr))
+	}
+	tr.runnerHooks = append(tr.runnerHooks,
+		newVolumeHook(tr, hookLogger),
+		newArtifactHook(tr, tr.getter, hookLogger),
+	)
 
 	// Get the consul namespace for the TG of the allocation.
 	consulNamespace := tr.alloc.ConsulNamespace()

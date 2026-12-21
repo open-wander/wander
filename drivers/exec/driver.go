@@ -438,7 +438,8 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 		return nil, nil, fmt.Errorf("failed driver config validation: %v", err)
 	}
 
-	d.logger.Info("starting task", "driver_cfg", hclog.Fmt("%+v", driverConfig))
+	// The args can hold secret values, so only the command is logged
+	d.logger.Info("starting task", "command", driverConfig.Command)
 	handle := drivers.NewTaskHandle(taskHandleVersion)
 	handle.Config = cfg
 

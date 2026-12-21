@@ -18,6 +18,7 @@ import (
 
 	"github.com/hashicorp/hcl"
 	"github.com/open-wander/wander/api"
+	"github.com/open-wander/wander/helper/redact"
 	"github.com/open-wander/wander/jobspec2"
 )
 
@@ -226,7 +227,7 @@ func (r *pushRun) classify(err error, withBody bool, secrets ...string) error {
 	if ure, ok := errors.AsType[api.UnexpectedResponseError](err); ok && ure.HasStatusCode() {
 		reason := statusReason(ure.StatusCode())
 		if withBody && ure.HasBody() {
-			reason = fmt.Sprintf("%s: %s", reason, redact(ure.Body(), secrets))
+			reason = fmt.Sprintf("%s: %s", reason, boundMessage(ure.Body(), secrets))
 		}
 		return &pushError{reason: reason}
 	}
@@ -236,14 +237,10 @@ func (r *pushRun) classify(err error, withBody bool, secrets ...string) error {
 	return fmt.Errorf("the target cannot be reached: %w", err)
 }
 
-// redact removes the secret values from a message and limits its length.
-func redact(msg string, secrets []string) string {
-	for _, s := range secrets {
-		if s != "" {
-			msg = strings.ReplaceAll(msg, s, "[redacted]")
-		}
-	}
-	msg = strings.TrimSpace(msg)
+// boundMessage removes the secret values from a message and limits its
+// length. The values go first, so a cut cannot leave part of one behind.
+func boundMessage(msg string, secrets []string) string {
+	msg = strings.TrimSpace(redact.String(msg, secrets))
 	const limit = 400
 	if len(msg) > limit {
 		msg = msg[:limit] + "..."
@@ -794,7 +791,7 @@ func ParseSubmission(job *Job) (*api.Job, *api.JobSubmission, string) {
 	if err != nil {
 		// A diagnostic may quote a variable the job was submitted with.
 		values := slices.Collect(maps.Values(sub.VariableFlags))
-		return nil, nil, "the job file does not parse with Wander's parser: " + redact(err.Error(), values)
+		return nil, nil, "the job file does not parse with Wander's parser: " + boundMessage(err.Error(), values)
 	}
 	ns := job.Namespace
 	parsed.Namespace = &ns

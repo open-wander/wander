@@ -17,6 +17,7 @@ import (
 
 	"github.com/hashicorp/go-getter"
 	"github.com/open-wander/wander/client/interfaces"
+	"github.com/open-wander/wander/helper/redact"
 	"github.com/open-wander/wander/helper/subproc"
 	"github.com/open-wander/wander/nomad/structs"
 )
@@ -27,7 +28,7 @@ const (
 )
 
 func getURL(taskEnv interfaces.EnvReplacer, artifact *structs.TaskArtifact) (string, error) {
-	source := taskEnv.ReplaceEnv(artifact.GetterSource)
+	source := taskEnv.ReplaceEnvAndSecrets(artifact.GetterSource)
 
 	// fixup GitHub SSH URL such as git@github.com:hashicorp/nomad.git
 	gitSSH := false
@@ -38,9 +39,14 @@ func getURL(taskEnv interfaces.EnvReplacer, artifact *structs.TaskArtifact) (str
 
 	u, err := url.Parse(source)
 	if err != nil {
+		// The parse error can quote a piece of a secret, which redaction cannot match
+		detail := ": " + err.Error()
+		if redact.String(source, taskEnv.SecretValues()) != source {
+			detail = ""
+		}
 		return "", &Error{
 			URL:         artifact.GetterSource,
-			Err:         fmt.Errorf("failed to parse source URL %q: %v", artifact.GetterSource, err),
+			Err:         fmt.Errorf("failed to parse source URL %q%s", artifact.GetterSource, detail),
 			Recoverable: false,
 		}
 	}
@@ -48,7 +54,7 @@ func getURL(taskEnv interfaces.EnvReplacer, artifact *structs.TaskArtifact) (str
 	// build the URL by substituting as necessary
 	q := u.Query()
 	for k, v := range artifact.GetterOptions {
-		q.Set(k, taskEnv.ReplaceEnv(v))
+		q.Set(k, taskEnv.ReplaceEnvAndSecrets(v))
 	}
 	u.RawQuery = q.Encode()
 
@@ -91,7 +97,7 @@ func getHeaders(env interfaces.EnvReplacer, artifact *structs.TaskArtifact) map[
 	}
 	headers := make(http.Header, len(m))
 	for k, v := range m {
-		headers.Set(k, env.ReplaceEnv(v))
+		headers.Set(k, env.ReplaceEnvAndSecrets(v))
 	}
 	return headers
 }
@@ -125,7 +131,7 @@ func environment(taskDir string, inherit string) []string {
 	return result
 }
 
-func (s *Sandbox) runCmd(env *parameters) error {
+func (s *Sandbox) runCmd(env *parameters, secrets []string) error {
 	// find the nomad process
 	bin := subproc.Self()
 
@@ -142,15 +148,19 @@ func (s *Sandbox) runCmd(env *parameters) error {
 	cmd.Stderr = output
 
 	// start & wait for the subprocess to terminate
-	if err := cmd.Run(); err != nil {
-		msg := subproc.Log(output, s.logger.Error)
+	runErr := cmd.Run()
+
+	// The output can quote the URL or headers, which may hold secret values
+	clean := strings.NewReader(redact.String(output.String(), secrets))
+	if runErr != nil {
+		msg := subproc.Log(clean, s.logger.Error)
 
 		return &Error{
-			URL:         env.Source,
-			Err:         fmt.Errorf("getter subprocess failed: %v: %v", err, msg),
+			URL:         redact.String(env.Source, secrets),
+			Err:         fmt.Errorf("getter subprocess failed: %v: %v", runErr, msg),
 			Recoverable: true,
 		}
 	}
-	subproc.Log(output, s.logger.Debug)
+	subproc.Log(clean, s.logger.Debug)
 	return nil
 }
