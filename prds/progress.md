@@ -2086,3 +2086,7 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 ## 2026-12-21 — 23.7 Cosmetic: service tags overflow on services pages and job Services tab, deployment Progress column clipped, allocation live services address clipped, long file names in the files tree indistinguishable, log footer line count wrong, two clear icons in the search box, no padding on the in-shell error panel — DONE
 
 - PR #322. Items a-g; log line count test fails on main (3). Tags use wrap-anywhere after review. (b),(c) visual only. Review MINOR.
+
+## 2026-12-21 — 23.8 Update docs/plans/ui-route-parity-matrix.md and docs/plans/ui-feature-status.md for the phase 15 to 23 work — DONE
+
+- PR #323. Matrix rows moved to Ready: job overview, deployment status, task detail, job/task-group exec. Open gaps listed: host volume UTC times, unscoped registration links, search parity doc.
