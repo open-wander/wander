@@ -30,6 +30,11 @@ scope and parity work list is the
   reports added/edited/deleted change counts, and shows structured field,
   object, task-group, and task changes with available old/new values and
   annotations.
+  Periodic and parameterized parents list their child jobs in a Job Launches
+  section, and a child job links to its parent (#277). Service and system job
+  pages offer Exec into a running task when the token has `alloc-exec` (#278).
+  The job page shows each task group's update settings and links to the active
+  deployment (#306).
 - Allocations: live detail, files, logs, raw API data, restart/stop actions,
   and same-origin WebSocket exec. Aggregate and per-task resource samples
   refresh every three seconds while an allocation is running, preserve scope,
@@ -41,11 +46,19 @@ scope and parity work list is the
   Since #262 the UI agent keeps a capped in-memory buffer of the samples it
   fetches for a watched allocation, and the page charts CPU and memory usage
   over time from it.
+  Task URLs `/ui/allocations/{id}/{task}` and `/{task}/logs` are served; the
+  task page shows the task's volume mounts, and the logs URL selects the task
+  named in the path (#281). The logs tab and stream are refused without
+  `read-logs` (#311). Task start and finish times and file modification times
+  use local time (#318). A malformed or short allocation ID renders the styled
+  not-found page (#320).
 - Task groups: live scaling controls and task resources plus deterministically
   ordered volume requests and explicit normal/prestart/poststart/poststop and
   sidecar lifecycle states. Exact-group allocation history, validated status
   filters and sorting, scheduler health counts, and deterministic scaling-event
   history preserve namespace, region, and ACL scope and expose partial failures.
+  The task-group page offers Exec into a running task (#278) and shows the
+  group's update settings (#306).
 - Clients: live list and detail data, drain, cancel drain, active allocation
   counts, allocation reservations against schedulable node capacity, scoped
   allocation filtering, host-volume detail, complete driver attributes, and
@@ -57,15 +70,19 @@ scope and parity work list is the
   time from it, stating that the chart covers only the time the page was open;
   no history is invented. Drain controls cover default, custom,
   unlimited, and immediate strategies plus system-job, message, and
-  cancellation-eligibility choices.
+  cancellation-eligibility choices. The list and detail show the Wander
+  version from the `wander.version` attribute (#301, #303).
 - Services: live namespace-scoped list and registration detail routes, with
   links to their jobs, allocations, and clients. Job detail includes separate
   service and allocation-observed client tabs without implying scheduler
-  eligibility.
+  eligibility. The services list, service detail, and job Services tab show
+  the health-check status of each registration (#319).
 - Search: live fuzzy-search results retain ACL token, namespace, and region
   scope; supported result groups and items are deterministic; links escape
   identifiers and retain applicable scope; and short, empty, no-match, and
   unavailable states remain distinct without exposing backend errors.
+  Allocation results link by allocation ID (#316); task results link to the
+  task group, because the fuzzy search API returns no allocation for a task.
 - ACL settings: token validation, secure browser cookie handling, sign-in, and
   sign-out.
 - Namespaces: live cluster reads and UI namespace selection. Namespace creation,
@@ -73,6 +90,8 @@ scope and parity work list is the
 - Access control: the Nomad 1.6.5-compatible `/ui/access-control` overview and
   policy, token, and role routes provide live counts and complete clean-room
   CRUD/binding workflows. Earlier Wander top-level ACL paths remain aliases.
+  With ACLs disabled these pages show an ACL-disabled notice (200) and refuse
+  writes with 409 (#317).
 - Variables: live reads plus create, update, and delete actions; cluster
   failures do not fall back to fabricated records or secrets. A live browser
   test covers the complete create/read/update/delete workflow across isolated
@@ -99,6 +118,9 @@ scope and parity work list is the
   job, task-group, status, and reservation detail. CPU and memory capacity
   tracks map visible allocation reservations proportionally against each
   client's full schedulable capacity without presenting reservations as load.
+  The deployment page lists the health changes of its allocations, newest
+  first (#306). Servers and the topology Version control show the Wander
+  version of each node, sorted in version order (#303, #309).
 - Host volumes (Wander extension, not in the Nomad 1.6.5 baseline): list and
   detail pages at `/ui/host-volumes` and `/ui/host-volumes/{id}` (#113), plus
   create, register, edit, delete or deregister, and claim deletion (#115).
@@ -115,17 +137,31 @@ each one against its row:
 
 - Allocation task routes: `/ui/allocations/{id}/{task}` returns 404, and
   `/ui/allocations/{id}/{task}/logs` ignores the task in the path (issue #268).
+  Closed by #281.
 - Exec is reachable only from the allocation page, not from service or system
-  job pages or the task-group page (issue #267).
+  job pages or the task-group page (issue #267). Closed by #278.
 - Service and allocation pages do not show service health-check status
-  (issue #266).
+  (issue #266). The allocation page shows Nomad-provider checks, and #319
+  added them to the services list, service detail, and job Services tab.
 - Job overview shows child-job totals but not the Job Launches list of child
-  jobs, and a child job's parent is not linked (issue #269).
+  jobs, and a child job's parent is not linked (issue #269). Closed by #277.
 - No page shows a deployment's history log or the job's update-strategy
   settings; promote and fail exist on `/ui/deployments/{id}` (issue #270).
+  Closed by #306.
 - Baseline URLs `/ui/jobs/{id}@{namespace}/{group}`,
   `/ui/jobs/{id}@{namespace}/dispatch`, `/ui/csi`, `/ui/variables/var/*` and
   `/ui/variables/path/*` redirect to the matching Wander pages (#275).
+  `/ui/optimize` redirects to `/ui/jobs` (#317).
+
+### Open gaps after #322
+
+- Host volume detail shows its created and modified times in UTC; the rest of
+  the UI uses local time.
+- The job, allocation, and client links in the service registration table on
+  `/ui/services/{name}` do not carry namespace or region scope.
+- [Global search parity](global-search-parity.md) has drifted on task
+  results: it does not record that they link to the task group, or the
+  allocation-ID links from #316.
 
 ## Required before the 0.1.0 release
 
