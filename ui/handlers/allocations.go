@@ -909,8 +909,8 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 			Name:             taskName,
 			State:            taskState.State,
 			Failed:           taskState.Failed,
-			StartedAt:        taskState.StartedAt,
-			FinishedAt:       taskState.FinishedAt,
+			StartedAt:        taskState.StartedAt.Local(),
+			FinishedAt:       taskState.FinishedAt.Local(),
 			Restarts:         taskState.Restarts,
 			Resources:        taskResources,
 			Events:           events,
@@ -1773,7 +1773,7 @@ func (h *AllocationsHandler) getFiles(r *http.Request, allocID, task, path, toke
 			Path:    fullPath,
 			IsDir:   file.IsDir,
 			Size:    file.Size,
-			ModTime: file.ModTime,
+			ModTime: file.ModTime.Local(),
 		})
 	}
 

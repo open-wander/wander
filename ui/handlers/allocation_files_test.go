@@ -236,7 +236,7 @@ func newAllocationFileConfiguredBackend(t *testing.T, config allocationFileBacke
 			writeJSON(t, w, json.RawMessage(`{"ID":"alloc-1"}`))
 		case "/v1/client/fs/ls/alloc-1":
 			assertAllocationFileTestPathValue(t, r, "fixture/local")
-			writeJSON(t, w, json.RawMessage(`[{"Name":"file #1.txt","Size":5,"ContentType":"text/plain"}]`))
+			writeJSON(t, w, json.RawMessage(`[{"Name":"file #1.txt","Size":5,"ContentType":"text/plain","ModTime":"2024-12-20T19:50:09Z"}]`))
 		case "/v1/client/fs/stat/alloc-1":
 			assertAllocationFileTestPath(t, r)
 			if writeAllocationFileTestError(w, config.statStatus) {

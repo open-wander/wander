@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Task start and finish times and file modification times on the allocation and task pages use the same local time as the rest of the page. Before, they showed UTC, so events could appear out of order.
+```

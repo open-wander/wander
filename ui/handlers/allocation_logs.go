@@ -493,7 +493,7 @@ func (h *AllocationLogsHandler) getAllocationDetailForLogs(r *http.Request, allo
 			Name:      taskName,
 			State:     taskState.State,
 			Failed:    taskState.Failed,
-			StartedAt: taskState.StartedAt,
+			StartedAt: taskState.StartedAt.Local(),
 			Restarts:  taskState.Restarts,
 		})
 	}
