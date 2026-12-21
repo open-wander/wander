@@ -1,0 +1,7 @@
+```release-note:bug
+ui: The access control pages show that ACLs are disabled when they are, instead of asking for a management token.
+```
+
+```release-note:improvement
+ui: /ui/optimize redirects to the jobs list, as Nomad 1.6.5 does.
+```

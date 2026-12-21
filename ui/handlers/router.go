@@ -203,6 +203,7 @@ func (r *Router) registerCSIRoutes() {
 	csiHandler := NewCSIHandler(r.handler)
 
 	r.mux.Handle("/ui/csi", r.wrapMiddleware(http.HandlerFunc(serveCSIIndex)))
+	r.mux.Handle("/ui/optimize", r.wrapMiddleware(http.HandlerFunc(serveOptimizeIndex)))
 
 	// CSI handler handles plugin and volume list/detail pages.
 	r.mux.Handle("/ui/csi/plugins", r.wrapMiddleware(csiHandler))

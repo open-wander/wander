@@ -38,6 +38,9 @@ func NewAccessControlHandler(handler *Handler) *AccessControlHandler {
 
 func (h *AccessControlHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSuffix(r.URL.Path, "/")
+	if h.isKnownRoute(path) && h.serveACLDisabled(w, r) {
+		return
+	}
 	switch {
 	case path == aclBasePath:
 		h.serveOverview(w, r)
@@ -50,6 +53,46 @@ func (h *AccessControlHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func (h *AccessControlHandler) isKnownRoute(path string) bool {
+	for _, base := range []string{aclPoliciesPath, aclTokensPath, aclRolesPath} {
+		if path == base || strings.HasPrefix(path, base+"/") {
+			return true
+		}
+	}
+	return path == aclBasePath
+}
+
+// serveACLDisabled answers when the server-validated token state in the
+// request context says the cluster has no ACLs, and reports whether it did.
+// An absent or unknown state is treated as enabled, so the management check
+// still refuses the request.
+func (h *AccessControlHandler) serveACLDisabled(w http.ResponseWriter, r *http.Request) bool {
+	perms := GetPermissionsFromRequest(r)
+	if perms == nil || perms.ACLEnabled() {
+		return false
+	}
+	switch r.Method {
+	case http.MethodGet, http.MethodHead:
+	case http.MethodPost, http.MethodPut, http.MethodDelete:
+		// Nothing can be written to a cluster without ACLs, so the request
+		// never reaches the ACL write handlers.
+		w.Header().Set("Allow", "GET, HEAD")
+		w.WriteHeader(http.StatusConflict)
+		_, _ = w.Write([]byte("ACL is disabled: this cluster does not have Access Control Lists enabled.\n"))
+		return true
+	default:
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return true
+	}
+	props := h.handler.BaseLayoutProps(r, "Access Control - Wander", "Manage Wander access control", aclBasePath, []components.Breadcrumb{
+		{Label: "Home", URL: "/ui/"},
+		{Label: "Access Control"},
+	})
+	h.management.renderComponents(w, r, accesscontrol.Disabled(props), accesscontrolpartials.Disabled(), "render access control disabled state")
+	return true
 }
 
 func (h *AccessControlHandler) serveOverview(w http.ResponseWriter, r *http.Request) {

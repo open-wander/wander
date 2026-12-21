@@ -49,7 +49,9 @@ func TestTopLevelPageRouteContracts(t *testing.T) {
 	for _, path := range topLevelPageContracts {
 		path := path
 		t.Run(path, func(t *testing.T) {
-			wantStatus := topLevelPageStatus(path)
+			// The route-contract backend runs without ACLs, so the
+			// access-control pages show the ACL-disabled state with 200 too.
+			wantStatus := http.StatusOK
 			for _, htmx := range []bool{false, true} {
 				mode := "full page"
 				if htmx {
@@ -298,7 +300,6 @@ func TestUnknownRoutesReturnNotFound(t *testing.T) {
 func TestEditionOnlyRoutesRemainAbsent(t *testing.T) {
 	router := NewRouter(NewHandler(nil))
 	assertRoutesHaveStatus(t, router, http.MethodGet, http.StatusNotFound, []string{
-		"/ui/optimize",
 		"/ui/recommendations",
 		"/ui/namespaces/new",
 		"/ui/namespaces/default/edit",
@@ -319,12 +320,12 @@ func TestMissingDynamicResourcesHaveTruthfulStatus(t *testing.T) {
 		{path: "/ui/servers/missing", wantStatus: http.StatusNotFound},
 		{path: "/ui/services/missing", wantStatus: http.StatusNotFound},
 		{path: "/ui/variables/missing", wantStatus: http.StatusNotFound},
-		{path: "/ui/access-control/policies/missing", wantStatus: http.StatusForbidden},
-		{path: "/ui/access-control/tokens/missing", wantStatus: http.StatusForbidden},
-		{path: "/ui/access-control/roles/missing", wantStatus: http.StatusForbidden},
-		{path: "/ui/policies/missing", wantStatus: http.StatusForbidden},
-		{path: "/ui/tokens/missing", wantStatus: http.StatusForbidden},
-		{path: "/ui/roles/missing", wantStatus: http.StatusForbidden},
+		{path: "/ui/access-control/policies/missing", wantStatus: http.StatusOK},
+		{path: "/ui/access-control/tokens/missing", wantStatus: http.StatusOK},
+		{path: "/ui/access-control/roles/missing", wantStatus: http.StatusOK},
+		{path: "/ui/policies/missing", wantStatus: http.StatusOK},
+		{path: "/ui/tokens/missing", wantStatus: http.StatusOK},
+		{path: "/ui/roles/missing", wantStatus: http.StatusOK},
 		{path: "/ui/csi/volumes/missing", wantStatus: http.StatusNotFound},
 		{path: "/ui/csi/plugins/missing", wantStatus: http.StatusNotFound},
 		{path: "/ui/host-volumes/missing", wantStatus: http.StatusNotFound},
@@ -337,13 +338,6 @@ func TestMissingDynamicResourcesHaveTruthfulStatus(t *testing.T) {
 			assertRouteStatus(t, response, http.MethodGet, contract.path, contract.wantStatus)
 		})
 	}
-}
-
-func topLevelPageStatus(path string) int {
-	if strings.HasPrefix(path, aclBasePath) || path == legacyPoliciesPath || strings.HasPrefix(path, legacyTokensPath) || strings.HasPrefix(path, legacyRolesPath) {
-		return http.StatusForbidden
-	}
-	return http.StatusOK
 }
 
 func newRouteContractRouter(t *testing.T) (*Router, func()) {
