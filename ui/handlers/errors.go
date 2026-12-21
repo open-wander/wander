@@ -114,6 +114,13 @@ func renderForbiddenPartial(err ForbiddenError) string {
 	return html
 }
 
+// errorPageAssets are the head assets shared by the standalone error pages.
+// The history script is a file because the UI Content-Security-Policy blocks
+// inline scripts.
+const errorPageAssets = `<script src="/ui/static/js/theme.js"></script>
+	<script src="/ui/static/js/error-page-history.js"></script>
+	<link rel="stylesheet" href="/ui/static/css/output.css">`
+
 // renderForbiddenPage returns HTML for a full error page
 func renderForbiddenPage(err ForbiddenError) string {
 	message := err.Message
@@ -128,8 +135,7 @@ func renderForbiddenPage(err ForbiddenError) string {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>403 Forbidden - Wander</title>
 	<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">
-	<script src="/ui/static/js/theme.js"></script>
-	<link rel="stylesheet" href="/ui/static/css/output.css">
+	` + errorPageAssets + `
 </head>
 <body class="bg-gray-50 dark:bg-neutral-950">
 	<div class="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8">
@@ -281,8 +287,7 @@ func renderNotFoundPage(err NotFoundError) string {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>404 Not Found - Wander</title>
 	<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">
-	<script src="/ui/static/js/theme.js"></script>
-	<link rel="stylesheet" href="/ui/static/css/output.css">
+	` + errorPageAssets + `
 </head>
 <body class="bg-gray-50 dark:bg-neutral-950">
 	<div class="min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8">
@@ -423,8 +428,7 @@ func renderClusterUnavailablePage(err ClusterUnavailableError) string {
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Cluster Unavailable - Wander</title>
 	<link rel="icon" type="image/svg+xml" href="/ui/static/favicon.svg">
-	<script src="/ui/static/js/theme.js"></script>
-	<link rel="stylesheet" href="/ui/static/css/output.css">
+	` + errorPageAssets + `
 	<meta http-equiv="refresh" content="10">
 </head>
 <body class="bg-gray-50 dark:bg-neutral-950">

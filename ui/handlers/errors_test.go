@@ -237,3 +237,22 @@ func TestErrorPages_EscapeRequestData(t *testing.T) {
 		}
 	}
 }
+
+func TestStandaloneErrorPagesLoadHistoryScript(t *testing.T) {
+	const script = `<script src="/ui/static/js/error-page-history.js"></script>`
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"not found", renderNotFoundPage(NotFoundError{})},
+		{"forbidden", renderForbiddenPage(ForbiddenError{})},
+		{"cluster unavailable", renderClusterUnavailablePage(ClusterUnavailableError{})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := strings.Count(tt.body, script); got != 1 {
+				t.Fatalf("expected the history script tag once, found %d", got)
+			}
+		})
+	}
+}
