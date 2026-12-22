@@ -16,6 +16,15 @@ its TTL. A lease that can no longer be renewed gives the task an event, and the
 next task start fetches that secret again. Nomad 2.1.1 does neither (follow-up
 of 2026-12-21 in `docs/plans/secret-block.md`).
 
+**Decision (owner, 2026-12-22):** a plugin runs as the agent's user, so the
+client drops from a secret's `env` the variables that could make the plugin
+load the job author's code, with a task event naming them, and runs a secrets
+plugin only when the file and its directory are owned by root or the agent's
+user and the directory is not writable by group or others. A secrets plugin
+directory nested with a host volume directory is not refused: a new volume's
+directory is named after its generated ID, so no job can create a plugin
+there.
+
 ## 1. Introduction
 
 Today a Wander task gets a secret only through a `template` block, which
@@ -265,8 +274,30 @@ Wander does not support, through a plugin I install on each client.
 - [ ] **Wander decision:** a `fetch` that prints more than 1 MiB fails the task
   as unrecoverable. Nomad documents no limit.
 - [ ] **Wander decision:** the fingerprinter skips a plugin that users other
-  than its owner can write, so it is never listed or run. Nomad documents no
-  such check.
+  than its owner can write, so it is never listed or run. Nomad 2.1.1 lists
+  and runs it. It also skips a plugin owned by anyone but root or the agent's
+  user, and every plugin of a `secrets` directory owned by another user or
+  writable by group or others.
+- [ ] **Wander decision:** a secret's `env` never gives a plugin a variable
+  that could make it, or a program it runs, load other code: loader, shell,
+  language runtime and tool configuration variables. The task gets an event
+  naming those dropped. Nomad documents no such filter.
+- [ ] **Wander decision:** plugins are found as host volume plugins are, so
+  symlinks and names starting with a dot are skipped, which Nomad 2.1.1 runs.
+  Plugins named `nomad` or `vault` are never run; 2.1.1 runs them at
+  fingerprint time but keeps its built-in providers.
+- [ ] A secret's `env` is interpolated with the task environment, the
+  built-in secrets and the plugin secrets before it. `CPI_OPERATION`,
+  `NOMAD_JOB_ID` and `NOMAD_NAMESPACE` cannot be replaced by it.
+- [ ] The built-in secrets are fetched first, then each plugin secret one at a
+  time in the task's order.
+- [ ] **Wander decision:** a plugin's `error` text has the secret's `env`
+  values and the task's secret values redacted, and is cut to 256 bytes.
+  2.1.1 shows it as printed.
+- [ ] **Wander decision:** standard error is discarded unread. A plugin that
+  wrote to it crashed the 2.1.1 client.
+- [ ] **Wander decision:** the agent refuses to start when the secrets plugin
+  directory is `host_volume_plugin_dir` or `host_volumes_dir`.
 
 ### US-009: Documentation and tests
 **Description:** As an operator, I want to know how to use the block and how
@@ -380,29 +411,38 @@ Wander differs from Nomad.
   - Wander's Vault client gains no read method, and the identity login backoff
     is not reused.
 - **Plugin runner:**
-  - Before this work, a change with no behaviour change moves the dynamic
-    host volume plugin runner and fingerprinter
-    (`client/hostvolume/plugin.go`,
-    `client/fingerprint/plugins_host_volume.go`) into a shared package.
-    Existing tests pin the host volume behaviour.
+  - Discovery, lookup, running and version parsing of the dynamic host volume
+    plugins move into `client/execplugin`, with no behaviour change. The
+    fingerprinters share their logging and attribute cleanup in
+    `client/fingerprint`. Existing tests pin the host volume behaviour.
   - Secrets plugins differ from host volume plugins in:
     - the working directory, `/` instead of the plugin directory;
-    - the timeout signal, SIGTERM instead of SIGKILL;
+    - the timeout signal, SIGTERM instead of SIGKILL, with SIGKILL a second
+      later;
     - no `PATH` in the environment;
-    - standard error never shown;
+    - standard error discarded;
+    - files others can write and the names `nomad` and `vault` skipped;
     - the attribute key, `plugins.secrets.<name>.version` instead of
       `plugins.host_volume.version.<id>`;
     - the fingerprint output, which must also carry `"type": "secrets"`.
-  - The protocols stay separate.
+  - The protocols stay separate: the secrets protocol is in
+    `client/secretsplugin`.
+  - The fingerprint runs up to 4 plugins at a time, so 32 slow plugins do not
+    hold up a client start for half an hour.
 - **Security review:** before merge, this needs `norman secure` and a threat
   model covering:
   - secret values in logs, events, the API and client state;
   - a secret in an artifact URL reaching client logs and task events through
     a download error;
-  - whether a plugin's `error` text is redacted of the secret's `env` values;
+  - a plugin's `error` text, which is redacted of the secret's `env` values
+    and the task's secret values;
   - plugins running as the agent's user;
-  - `host_volume_plugin_dir` set to `common_plugin_dir/secrets`, which runs
-    the same files under both protocols;
+  - a secret's `env` that makes a plugin load the job author's code, which is
+    filtered;
+  - plugin files or their directory that someone other than root or the
+    agent's user can replace, which are skipped;
+  - `host_volume_plugin_dir` set to `common_plugin_dir/secrets`, which would
+    run the same files under both protocols and is refused;
   - one job reading another job's variables or Vault paths;
   - secrets in service tags, which reach the service catalogue.
 
@@ -417,11 +457,11 @@ Wander differs from Nomad.
 
 ## 9. Open questions
 
-The black-box runs of 2026-12-19 and 2026-12-20 answered the earlier
-questions: client restarts, job updates, interpolation in `volume_mount`,
-`user`, template `source` and `identity`, lifecycle tasks, the plugin
-directory and fingerprinting, and HCL1. The results are in
-`docs/plans/secret-block.md`. Still not observed:
+The black-box runs of 2026-12-19, 2026-12-20 and 2026-12-21 answered the
+earlier questions: client restarts, job updates, interpolation in
+`volume_mount`, `user`, template `source` and `identity`, lifecycle tasks, the
+plugin directory, fingerprinting and the plugin protocol, and HCL1. The
+results are in `docs/plans/secret-block.md`. Still not observed:
 
 - Secrets in Connect sidecar tasks.
 - The built-in `vault` provider against OpenBao.

@@ -266,7 +266,7 @@ func TestPluginsHostVolumeFingerprint_ReloadForgetsDiagnostics(t *testing.T) {
 	hvPlugin(t, dir, "failing", "exit 1", 0o755)
 	f := newHVFingerprinter(t)
 	runHV(t, f, dir, nil)
-	must.MapLen(t, 1, f.lastDiag)
+	must.MapLen(t, 1, f.diagnostics.last)
 	f.Reload()
-	must.MapLen(t, 0, f.lastDiag)
+	must.MapLen(t, 0, f.diagnostics.last)
 }

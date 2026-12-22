@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"net"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -105,6 +106,11 @@ type Config struct {
 	// HostVolumesDir is the directory under which dynamic host volumes are
 	// stored. Empty means unavailable, as for HostVolumePluginDir.
 	HostVolumesDir string
+
+	// CommonPluginDir is the directory that holds plugin executables, one
+	// subdirectory per kind. Empty means no such plugins are run (no
+	// data_dir and no explicit setting). Changes need an agent restart.
+	CommonPluginDir string
 
 	// Logger provides a logger to the client
 	Logger log.InterceptLogger
@@ -472,6 +478,12 @@ func (c *ClientTemplateConfig) Merge(b *ClientTemplateConfig) *ClientTemplateCon
 		result.FunctionDenylist = slices.Clone(c.FunctionDenylist)
 	}
 	return result
+}
+
+// SecretsPluginDir returns the directory secrets plugins are run from, the
+// secrets directory of the common plugin directory.
+func SecretsPluginDir(commonPluginDir string) string {
+	return filepath.Join(commonPluginDir, "secrets")
 }
 
 // Copy returns a deep copy of a ClientTemplateConfig

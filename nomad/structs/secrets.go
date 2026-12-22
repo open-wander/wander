@@ -80,9 +80,9 @@ func (s *Secret) Validate() error {
 	return nil
 }
 
-// builtIn reports whether the secret uses a provider built into the client,
+// BuiltIn reports whether the secret uses a provider built into the client,
 // rather than a secrets provider plugin.
-func (s *Secret) builtIn() bool {
+func (s *Secret) BuiltIn() bool {
 	return s.Provider == SecretProviderNomad || s.Provider == SecretProviderVault
 }
 
@@ -107,9 +107,9 @@ func (t *Task) secretErrors() []error {
 		}
 		switch {
 		case s.Provider == "":
-		case !s.builtIn() && len(s.Config) > 0:
+		case !s.BuiltIn() && len(s.Config) > 0:
 			errs = append(errs, fmt.Errorf("custom plugin provider %s cannot use the config block", s.Provider))
-		case s.builtIn() && len(s.Env) > 0:
+		case s.BuiltIn() && len(s.Env) > 0:
 			errs = append(errs, fmt.Errorf("%s provider cannot use the env block", s.Provider))
 		}
 		if s.Provider == SecretProviderVault && t.Vault == nil {

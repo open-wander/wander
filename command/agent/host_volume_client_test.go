@@ -199,7 +199,7 @@ func TestAgent_ClientConfig_StaticVolumeNames(t *testing.T) {
 			conf.Client.HostVolumePluginDir = tc.pluginDir
 			conf.Client.HostVolumesDir = tc.vols
 			conf.Client.HostVolumes = []*structs.ClientHostVolumeConfig{{Name: tc.staticNameInConf, Path: dataDir}}
-			must.NoError(t, conf.Client.validateHostVolumeDirs())
+			must.NoError(t, conf.Client.validateClientDirs())
 			c, err := convertClientConfig(conf)
 			must.NoError(t, err)
 			must.MapContainsKey(t, c.HostVolumes, tc.staticNameInConf)

@@ -137,6 +137,7 @@
       "state_dir": "/tmp/client-state",
       "host_volume_plugin_dir": "/tmp/host-volume-plugins",
       "host_volumes_dir": "/tmp/host-volumes",
+      "common_plugin_dir": "/tmp/common-plugins",
       "stats": [
         {
           "collection_interval": "5s",

@@ -44,4 +44,7 @@ COPY --from=consul /bin/consul /usr/local/bin/consul
 COPY entrypoint.sh             /usr/local/sbin/node-entrypoint
 COPY agentctl                  /usr/local/sbin/agentctl
 
+# --- client.hcl points common_plugin_dir at the parent of secrets/ ---
+COPY secrets-plugin            /usr/local/lib/wander/plugins/secrets/wander-it
+
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/sbin/node-entrypoint"]

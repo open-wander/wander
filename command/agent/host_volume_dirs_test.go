@@ -46,10 +46,16 @@ func TestClientConfig_validateHostVolumeDirs(t *testing.T) {
 		{"equal dirs", ClientConfig{HostVolumePluginDir: "/opt/x", HostVolumesDir: "/opt/x"}, "must be different directories"},
 		{"equal after clean", ClientConfig{HostVolumePluginDir: "/opt/x/", HostVolumesDir: "/opt/y/../x"}, "must be different directories"},
 		{"only one set", ClientConfig{HostVolumesDir: "/opt/x"}, ""},
+		{"relative common plugin dir", ClientConfig{CommonPluginDir: "plugins"}, "client.common_plugin_dir must be given as an absolute path"},
+		{"common plugin dir equals host volume plugin dir", ClientConfig{HostVolumePluginDir: "/opt/x", CommonPluginDir: "/opt/x"}, ""},
+		{"secrets plugins in host volume plugin dir", ClientConfig{HostVolumePluginDir: "/opt/x/secrets", CommonPluginDir: "/opt/x"},
+			"client.host_volume_plugin_dir and client.common_plugin_dir/secrets must be different directories: both are /opt/x/secrets"},
+		{"secrets plugins in volumes dir", ClientConfig{HostVolumesDir: "/opt/x/secrets/", CommonPluginDir: "/opt/y/../x"},
+			"client.host_volumes_dir and client.common_plugin_dir/secrets must be different directories"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := tc.cfg.validateHostVolumeDirs()
+			err := tc.cfg.validateClientDirs()
 			if tc.wantErr == "" {
 				must.NoError(t, err)
 				return
