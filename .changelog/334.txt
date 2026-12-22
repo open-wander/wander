@@ -1,0 +1,7 @@
+```release-note:security
+keyring: With ACLs enabled, listing root keys (`GET /v1/operator/keyring/keys`, `wander operator root keyring list`) now always requires a management token. Before, a request without a token was answered when it reached a server through the HTTP API, over a connection without TLS, or with `tls.verify_server_hostname` off. Scripts that list keys without a management token receive a permission denied error. A server that has not been upgraded keeps the earlier behaviour for the requests it answers.
+```
+
+```release-note:improvement
+server: A server with ACLs enabled logs a warning at start-up when servers are not verified by certificate (`tls.rpc` and `tls.verify_server_hostname` on, `tls.rpc_upgrade_mode` off), and a further line when no gossip encryption key is set. The operations runbook has a new section "Protect the server ports".
+```

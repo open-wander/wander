@@ -17,6 +17,7 @@ import (
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
+	"github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/testutil"
 )
 
@@ -52,7 +53,7 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, uint64(0), updateResp.Index)
 
-	// Get and List don't need a token here because they rely on mTLS role verification
+	// Get needs no token here because it relies on mTLS role verification
 	getReq := &structs.KeyringGetRootKeyRequest{
 		KeyID:  id,
 		Region: "global",
@@ -79,6 +80,7 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 			Region:        "global",
 			MinQueryIndex: getResp.Index,
 		}
+		listReq.AuthToken = rootToken.SecretID
 		err = msgpackrpc.CallWithCodec(codec, "Keyring.List", listReq, &listResp)
 		require.NoError(t, err)
 	}()
@@ -120,10 +122,138 @@ func TestKeyringEndpoint_CRUD(t *testing.T) {
 	listReq := &structs.KeyringListRootKeyMetaRequest{
 		Region: "global",
 	}
+	listReq.AuthToken = rootToken.SecretID
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.List", listReq, &listResp)
 	require.NoError(t, err)
 	require.Greater(t, listResp.Index, getResp.Index)
 	require.Len(t, listResp.Keys, 1) // just the bootstrap key
+}
+
+// TestKeyringEndpoint_List_ACL checks that key metadata is listed only for a
+// management token once ACLs are enabled, whichever server answers.
+func TestKeyringEndpoint_List_ACL(t *testing.T) {
+	ci.Parallel(t)
+	srv, rootToken, shutdown := TestACLServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+	codec := rpcClient(t, srv)
+	store := srv.fsm.State()
+	// The leader creates the first key after it wins the election
+	testActiveRootKey(t, store)
+
+	writer := mock.ACLToken()
+	writer.Policies = []string{"operator-write"}
+	must.NoError(t, store.UpsertACLPolicies(structs.MsgTypeTestSetup, 1000, []*structs.ACLPolicy{
+		{Name: "operator-write", Rules: `operator { policy = "write" }`},
+	}))
+	must.NoError(t, store.UpsertACLTokens(structs.MsgTypeTestSetup, 1001, []*structs.ACLToken{writer}))
+
+	node := mock.Node()
+	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1002, node))
+
+	list := func(token string, stale bool) (*structs.KeyringListRootKeyMetaResponse, error) {
+		req := &structs.KeyringListRootKeyMetaRequest{
+			Region: "global", AuthToken: token, AllowStale: stale,
+		}
+		resp := &structs.KeyringListRootKeyMetaResponse{}
+		return resp, msgpackrpc.CallWithCodec(codec, "Keyring.List", req, resp)
+	}
+
+	testCases := []struct {
+		name  string
+		token string
+		// anonymousPolicy grants operator write to requests without a token
+		anonymousPolicy bool
+		allowed         bool
+	}{
+		{name: "no token"},
+		{name: "no token with anonymous operator write", anonymousPolicy: true},
+		{name: "client token with operator write", token: writer.SecretID},
+		{name: "node secret", token: node.SecretID},
+		{name: "management token", token: rootToken.SecretID, allowed: true},
+	}
+
+	// Rows share the server, so they run in order and each sets the anonymous
+	// policy it needs.
+	index := uint64(1003)
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			index++
+			if tc.anonymousPolicy {
+				must.NoError(t, store.UpsertACLPolicies(structs.MsgTypeTestSetup, index, []*structs.ACLPolicy{
+					{Name: "anonymous", Rules: `operator { policy = "write" }`},
+				}))
+				defer func() {
+					index++
+					must.NoError(t, store.DeleteACLPolicies(structs.MsgTypeTestSetup, index, []string{"anonymous"}))
+				}()
+			}
+
+			for _, stale := range []bool{false, true} {
+				resp, err := list(tc.token, stale)
+				if tc.allowed {
+					must.NoError(t, err, must.Sprintf("stale=%t", stale))
+					must.SliceNotEmpty(t, resp.Keys)
+					continue
+				}
+				must.EqError(t, err, structs.ErrPermissionDenied.Error(), must.Sprintf("stale=%t", stale))
+				must.SliceEmpty(t, resp.Keys)
+			}
+		})
+	}
+}
+
+func TestKeyringEndpoint_List_ACLDisabled(t *testing.T) {
+	ci.Parallel(t)
+	srv, shutdown := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+	codec := rpcClient(t, srv)
+
+	req := &structs.KeyringListRootKeyMetaRequest{
+		Region: "global",
+	}
+	var resp structs.KeyringListRootKeyMetaResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.List", req, &resp))
+}
+
+// A server certificate identifies a peer, not the caller whose request it may
+// be forwarding, so it does not stand in for a token.
+func TestKeyringEndpoint_List_ServerCertificate(t *testing.T) {
+	ci.Parallel(t)
+
+	tlsCfg := &config.TLSConfig{
+		EnableRPC:            true,
+		VerifyServerHostname: true,
+		CAFile:               "../helper/tlsutil/testdata/nomad-agent-ca.pem",
+		CertFile:             "../helper/tlsutil/testdata/regionFoo-server-nomad.pem",
+		KeyFile:              "../helper/tlsutil/testdata/regionFoo-server-nomad-key.pem",
+	}
+	srv, rootToken, shutdown := TestACLServer(t, func(c *Config) {
+		c.Region = "regionFoo"
+		c.AuthoritativeRegion = "regionFoo"
+		c.NumSchedulers = 0
+		c.TLSConfig = tlsCfg
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+	codec := rpcClientWithTLS(t, srv, tlsCfg)
+
+	req := &structs.KeyringListRootKeyMetaRequest{
+		Region: "regionFoo",
+	}
+	var resp structs.KeyringListRootKeyMetaResponse
+	err := msgpackrpc.CallWithCodec(codec, "Keyring.List", req, &resp)
+	must.EqError(t, err, structs.ErrPermissionDenied.Error())
+
+	// The same connection with a management token shows the refusal is not a
+	// failure of the TLS set-up.
+	req.AuthToken = rootToken.SecretID
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Keyring.List", req, &resp))
 }
 
 // TestKeyringEndpoint_Delete_InUse stores a variable encrypted with an inactive
@@ -297,6 +427,7 @@ func TestKeyringEndpoint_Rotate(t *testing.T) {
 	listReq := &structs.KeyringListRootKeyMetaRequest{
 		Region: "global",
 	}
+	listReq.AuthToken = rootToken.SecretID
 	var listResp structs.KeyringListRootKeyMetaResponse
 	err = msgpackrpc.CallWithCodec(codec, "Keyring.List", listReq, &listResp)
 	require.NoError(t, err)
