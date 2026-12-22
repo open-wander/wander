@@ -23,6 +23,10 @@ type ACLTokenInfo struct {
 	IsValid    bool
 	ACLEnabled bool
 	Error      error
+
+	// Unverified is set when the cluster could not check the token, so nothing
+	// is known about what it permits.
+	Unverified bool
 }
 
 // TokenCache provides simple in-memory caching for validated tokens
@@ -222,6 +226,7 @@ func (h *Handler) ValidateToken(ctx context.Context, token string) *ACLTokenInfo
 			IsValid:    false,
 			ACLEnabled: true,
 			Error:      fmt.Errorf("token validation failed: %w", err),
+			Unverified: isClusterFailure(err),
 		}
 	}
 
