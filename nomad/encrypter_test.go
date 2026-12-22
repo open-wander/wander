@@ -88,6 +88,7 @@ func TestEncrypter_Restore(t *testing.T) {
 	listReq := &structs.KeyringListRootKeyMetaRequest{
 		Region: "global",
 	}
+	listReq.AuthToken = rootToken.SecretID
 	var listResp structs.KeyringListRootKeyMetaResponse
 
 	require.Eventually(t, func() bool {
@@ -119,6 +120,7 @@ func TestEncrypter_Restore(t *testing.T) {
 	defer shutdown2()
 	testutil.WaitForLeader(t, srv2.RPC)
 	codec = rpcClient(t, srv2)
+	listReq.AuthToken = rootToken.SecretID
 
 	// Verify we've restored all the keys from the old keystore
 
@@ -334,6 +336,54 @@ func TestEncrypter_KeyringReplication(t *testing.T) {
 		testutil.Timeout(5*time.Second), time.Second,
 		"expected new servers to get replicated keys after snapshot restore")
 
+}
+
+// TestEncrypter_KeyringReplication_ACL checks that followers still fetch new
+// keys when ACLs are enabled: replication uses no token.
+func TestEncrypter_KeyringReplication_ACL(t *testing.T) {
+	ci.Parallel(t)
+
+	cfg := func(c *Config) {
+		c.ACLEnabled = true
+		c.BootstrapExpect = 2
+		c.NumSchedulers = 0
+	}
+	srv1, cleanupSRV1 := TestServer(t, cfg)
+	defer cleanupSRV1()
+	srv2, cleanupSRV2 := TestServer(t, cfg)
+	defer cleanupSRV2()
+
+	TestJoin(t, srv1, srv2)
+	testutil.WaitForLeader(t, srv1.RPC)
+	testutil.WaitForLeader(t, srv2.RPC)
+
+	leader, follower := srv1, srv2
+	if ok, _ := srv2.getLeader(); ok {
+		leader, follower = srv2, srv1
+	}
+	codec := rpcClient(t, leader)
+
+	var bootstrapResp structs.ACLTokenUpsertResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "ACL.Bootstrap",
+		&structs.ACLTokenBootstrapRequest{Region: "global"}, &bootstrapResp))
+	must.Len(t, 1, bootstrapResp.Tokens)
+
+	rotateReq := &structs.KeyringRotateRootKeyRequest{
+		Region:    "global",
+		AuthToken: bootstrapResp.Tokens[0].SecretID,
+	}
+	var rotateResp structs.KeyringRotateRootKeyResponse
+	require.Eventually(t, func() bool {
+		return msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", rotateReq, &rotateResp) == nil
+	}, testutil.Timeout(5*time.Second), 100*time.Millisecond, "expected key rotation to succeed")
+
+	keyPath := filepath.Join(follower.GetConfig().DataDir, "keystore",
+		rotateResp.Key.KeyID+nomadKeystoreExtension)
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(keyPath)
+		return err == nil
+	}, testutil.Timeout(5*time.Second), 100*time.Millisecond,
+		"expected the rotated key to be replicated to the follower")
 }
 
 func TestEncrypter_EncryptDecrypt(t *testing.T) {

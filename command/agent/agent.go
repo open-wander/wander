@@ -146,6 +146,7 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 	a.logger = logger
 	a.httpLogger = a.logger.ResetNamed("http")
 	warnIgnoredConfig(a.logger, config)
+	warnUnverifiedServers(a.logger, config)
 	if uiEnabled && config.UI != nil && config.UI.Enabled && config.TLSConfig != nil && config.TLSConfig.EnableHTTP {
 		warnUIClientTLS(a.logger, config, wanderapi.DefaultConfig())
 	}
@@ -192,6 +193,34 @@ func warnIgnoredConfig(logger log.Logger, config *Config) {
 		(audit.Enabled != nil || len(audit.Sinks) > 0 || len(audit.Filters) > 0) {
 		logger.Warn("the audit block has no effect: no audit events are written to its sinks")
 	}
+}
+
+// warnUnverifiedServers warns when ACLs are enabled but servers cannot tell each
+// other apart from other hosts. ACL tokens do not protect the calls servers make
+// to one another.
+func warnUnverifiedServers(logger log.Logger, config *Config) {
+	if config.ACL == nil || !config.ACL.Enabled || config.Server == nil || !config.Server.Enabled || config.DevMode {
+		return
+	}
+	// With TLS enforced the listener already demands a certificate from the
+	// cluster CA, so only the check of the name in it can be missing.
+	if t := config.TLSConfig; t != nil && t.EnableRPC && !t.RPCUpgradeMode {
+		if t.VerifyServerHostname {
+			return
+		}
+		logger.Warn("ACLs are enabled but server certificates are not checked by name: any host with a certificate from the cluster CA, including a client, is treated as a server without an ACL token; set tls.verify_server_hostname to true")
+	} else {
+		logger.Warn("ACLs are enabled but servers are not verified by certificate: a host that reaches the server RPC port is treated as a server without an ACL token; set tls.rpc and tls.verify_server_hostname to true, and turn tls.rpc_upgrade_mode off")
+	}
+
+	// A keyring left by an earlier run is loaded even without an encrypt key.
+	if config.Server.EncryptKey != "" {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(config.DataDir, serfKeyring)); err == nil {
+		return
+	}
+	logger.Warn("no gossip encryption key is set either, so a host that also reaches the serf port can join as a server")
 }
 
 // renamedClientOptions are the client options still read under their legacy
