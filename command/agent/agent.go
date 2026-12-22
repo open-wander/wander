@@ -5,11 +5,15 @@ package agent
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	golog "log"
 	"maps"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -24,6 +28,7 @@ import (
 	log "github.com/hashicorp/go-hclog"
 	uuidparse "github.com/hashicorp/go-uuid"
 	"github.com/hashicorp/raft"
+	wanderapi "github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/client"
 	clientconfig "github.com/open-wander/wander/client/config"
 	"github.com/open-wander/wander/client/lib/cgutil"
@@ -141,6 +146,9 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 	a.logger = logger
 	a.httpLogger = a.logger.ResetNamed("http")
 	warnIgnoredConfig(a.logger, config)
+	if uiEnabled && config.UI != nil && config.UI.Enabled && config.TLSConfig != nil && config.TLSConfig.EnableHTTP {
+		warnUIClientTLS(a.logger, config, wanderapi.DefaultConfig())
+	}
 
 	// Global logger should match internal logger as much as possible
 	golog.SetFlags(golog.LstdFlags | golog.Lmicroseconds)
@@ -175,6 +183,143 @@ func warnIgnoredConfig(logger log.Logger, config *Config) {
 	if config.TLSConfig != nil && config.TLSConfig.TLSPreferServerCipherSuites {
 		logger.Warn("tls_prefer_server_cipher_suites has no effect, because Go chooses the TLS cipher suite itself")
 	}
+	if config.Client != nil && config.Client.Enabled {
+		warnShadowedClientOptions(logger, config)
+	}
+	// The default configuration always carries an empty block, so only one that
+	// asks for something is worth a warning.
+	if audit := config.Audit; audit != nil && (audit.Enabled == nil || *audit.Enabled) &&
+		(audit.Enabled != nil || len(audit.Sinks) > 0 || len(audit.Filters) > 0) {
+		logger.Warn("the audit block has no effect: no audit events are written to its sinks")
+	}
+}
+
+// renamedClientOptions are the client options still read under their legacy
+// name, but only while the current name is absent.
+var renamedClientOptions = []struct{ current, legacy string }{
+	{"driver.denylist", "driver.blacklist"},
+	{"driver.allowlist", "driver.whitelist"},
+	{"user.denylist", "user.blacklist"},
+	{"env.denylist", "env.blacklist"},
+	{"fingerprint.denylist", "fingerprint.blacklist"},
+	{"fingerprint.allowlist", "fingerprint.whitelist"},
+	{"docker.caps.allowlist", "docker.caps.whitelist"},
+}
+
+// warnShadowedClientOptions warns about each option set under both names, since
+// the legacy value is otherwise dropped without a trace. The values are not
+// logged.
+func warnShadowedClientOptions(logger log.Logger, c *Config) {
+	// A docker plugin block with its own config replaces the one built from the
+	// client options, so neither docker.caps name is read. As in the plugin
+	// loader, the last block of a name is the one that counts.
+	dockerPluginConfig := false
+	for _, p := range c.Plugins {
+		if p.Name == "docker" {
+			dockerPluginConfig = p.Config != nil
+		}
+	}
+
+	for _, o := range renamedClientOptions {
+		if o.current == "docker.caps.allowlist" && dockerPluginConfig {
+			continue
+		}
+		// Presence, not value: an empty current value still hides the legacy one.
+		_, hasCurrent := c.Client.Options[o.current]
+		_, hasLegacy := c.Client.Options[o.legacy]
+		if hasCurrent && hasLegacy {
+			logger.Warn("both names of a client option are set; the current one is used and the legacy one is ignored, whichever file each came from",
+				"used", o.current, "ignored", o.legacy)
+		}
+	}
+}
+
+// warnUIClientTLS warns when the web UI's requests to the agent's own HTTPS
+// listener look bound to fail. The UI's API client is configured from the
+// environment alone, not from the agent's tls block. It runs only at start-up,
+// so a TLS change applied by reload gives no new warning until a restart.
+func warnUIClientTLS(logger log.Logger, c *Config, apiConfig *wanderapi.Config) {
+	if c.TLSConfig == nil || c.AdvertiseAddrs == nil {
+		return
+	}
+	address := c.AdvertiseAddrs.HTTP
+	clientTLS := apiConfig.TLSConfig
+	if clientTLS == nil {
+		clientTLS = &wanderapi.TLSConfig{}
+	}
+
+	// Half a pair already makes the API client fail, which the UI reports.
+	if c.TLSConfig.VerifyHTTPSClient && clientTLS.ClientCert == "" && clientTLS.ClientKey == "" {
+		logger.Warn("the web UI's own requests to the advertised HTTP address present no client certificate, which tls.verify_https_client requires; "+
+			"they will fail unless advertise.http points at a proxy that handles TLS. "+
+			"The UI does not use tls.ca_file, tls.cert_file or tls.key_file: set WANDER_CLIENT_CERT and WANDER_CLIENT_KEY",
+			"advertise_http", address)
+	}
+
+	if clientTLS.Insecure {
+		return
+	}
+	if err := verifyAsUIClient(c.TLSConfig, clientTLS, address); err != nil {
+		logger.Warn("the web UI's own requests to the advertised HTTP address do not trust the agent's certificate; "+
+			"they will fail unless advertise.http points at a proxy that handles TLS. "+
+			"The UI does not use tls.ca_file, tls.cert_file or tls.key_file: if the error is about trust, set WANDER_CACERT or WANDER_CAPATH; "+
+			"if it is about the name, set WANDER_TLS_SERVER_NAME",
+			"advertise_http", address, "error", err)
+	}
+}
+
+// verifyAsUIClient returns the error the UI's API client would get verifying
+// the certificate the listener presents. Files or settings that cannot be
+// loaded give nil, because they are reported where they are used.
+func verifyAsUIClient(agentTLS *config.TLSConfig, clientTLS *wanderapi.TLSConfig, address string) error {
+	// Building the client through the api package gives the same roots and
+	// server name as the real one.
+	transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}}
+	if err := wanderapi.ConfigureTLS(&http.Client{Transport: transport}, clientTLS); err != nil {
+		return nil
+	}
+	pair, err := tls.LoadX509KeyPair(agentTLS.CertFile, agentTLS.KeyFile)
+	if err != nil {
+		return nil
+	}
+
+	name := transport.TLSClientConfig.ServerName
+	if name == "" {
+		if name, _, err = net.SplitHostPort(address); err != nil {
+			return nil
+		}
+	}
+	// Verify would skip the host check for an empty name, but the real client
+	// refuses to connect without one.
+	if name == "" {
+		return errors.New("the advertised HTTP address has no host")
+	}
+	// With no roots of its own, Windows verifies through the platform, which
+	// may go to the network and block start-up on an isolated one.
+	if runtime.GOOS == "windows" && transport.TLSClientConfig.RootCAs == nil {
+		return nil
+	}
+
+	var leaf *x509.Certificate
+	intermediates := x509.NewCertPool()
+	for i, der := range pair.Certificate {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			return nil
+		}
+		if i == 0 {
+			leaf = cert
+		} else {
+			intermediates.AddCert(cert)
+		}
+	}
+
+	_, err = leaf.Verify(x509.VerifyOptions{
+		DNSName:       name,
+		Roots:         transport.TLSClientConfig.RootCAs,
+		Intermediates: intermediates,
+	})
+	return err
 }
 
 // validateOIDCIssuer accepts an http or https URL with a host and no query or
