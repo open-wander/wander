@@ -61,6 +61,11 @@ A pull request whose provenance cannot be established is not merged. The
 affected code is rewritten independently or the change is dropped, as described
 in [`docs/licenses/release-review.md`](docs/licenses/release-review.md).
 
+## Code of conduct
+
+The [code of conduct](.github/CODE_OF_CONDUCT.md) applies to everyone who takes
+part in the project.
+
 ## Developer documentation
 
 Build, test and architecture notes are in the [`contributing`](contributing/)
