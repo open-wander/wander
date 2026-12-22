@@ -28,7 +28,7 @@ their part in the project.
 
 ## Reporting
 
-Report a problem by email to <hello@tydewhatmay.eu>. On Discord you can also
+Report a problem by email to <conduct@openwander.org>. On Discord you can also
 message a moderator. Include links or screenshots where you have them. Do not
 open a public issue.
 
