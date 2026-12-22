@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -171,6 +172,11 @@ type TaskEnv struct {
 	// clientSharedAllocDir is the path to shared alloc directory on the host
 	// <alloc_dir>/alloc/
 	clientSharedAllocDir string
+
+	// secretVars are the values ${secret.<name>.<key>} refers to, keyed by
+	// what is inside the braces. Only ReplaceEnvAndSecrets and AllValues use
+	// them, so a secret is not an environment variable of its own.
+	secretVars map[string]string
 }
 
 // NewTaskEnv creates a new task environment with the given environment, device
@@ -267,6 +273,13 @@ func (t *TaskEnv) AllValues() (map[string]cty.Value, map[string]error, error) {
 		}
 	}
 
+	// Secrets nest like the rest, so a key such as tls.crt is secret.<name>.tls.crt
+	for k, v := range t.secretVars {
+		if err := addNestedKey(allMap, k, v); err != nil {
+			errs[k] = err
+		}
+	}
+
 	// Add flat envMap as a Map to allMap so users can access any key via
 	// HCL2's indexing syntax: ${env["foo...bar"]}
 	allMap["env"] = cty.MapVal(envMap)
@@ -319,6 +332,18 @@ func (t *TaskEnv) ParseAndReplace(args []string) []string {
 // replaced, otherwise the original string is returned.
 func (t *TaskEnv) ReplaceEnv(arg string) string {
 	return hargs.ReplaceEnv(arg, t.EnvMap, t.NodeAttrs)
+}
+
+// ReplaceEnvAndSecrets is ReplaceEnv that also replaces ${secret.<name>.<key>}.
+// Only the fields Nomad 2.1.1 replaces secrets in use it.
+func (t *TaskEnv) ReplaceEnvAndSecrets(arg string) string {
+	return hargs.ReplaceEnv(arg, t.EnvMap, t.NodeAttrs, t.secretVars)
+}
+
+// SecretValues returns the values of the task's secrets, so that output
+// quoting an interpolated value, such as a download error, can omit them.
+func (t *TaskEnv) SecretValues() []string {
+	return slices.Collect(maps.Values(t.secretVars))
 }
 
 // replaceEnvClient takes an arg and replaces all occurrences of client-specific
@@ -374,6 +399,9 @@ type Builder struct {
 
 	// templateEnv are env vars set from templates
 	templateEnv map[string]string
+
+	// secretVars are the fetched secrets, keyed as secret.<name>.<key>
+	secretVars map[string]string
 
 	// hostEnv are environment variables filtered from the host
 	hostEnv map[string]string
@@ -586,9 +614,10 @@ func (b *Builder) buildEnv(allocDir, localDir, secretsDir string,
 		}
 	}
 
-	// Copy interpolated task env vars second as they override host env vars
+	// Copy interpolated task env vars second as they override host env vars;
+	// they are the only env vars that may use secrets
 	for k, v := range b.envvars {
-		envMap[k] = hargs.ReplaceEnv(v, nodeAttrs, envMap)
+		envMap[k] = hargs.ReplaceEnv(v, nodeAttrs, envMap, b.secretVars)
 	}
 
 	// Copy hook env vars in the order the hooks were run
@@ -643,7 +672,9 @@ func (b *Builder) Build() *TaskEnv {
 	envMap, deviceEnvs := b.buildEnv(b.allocDir, b.localDir, b.secretsDir, nodeAttrs)
 	envMapClient, _ := b.buildEnv(b.clientSharedAllocDir, b.clientTaskLocalDir, b.clientTaskSecretsDir, nodeAttrs)
 
-	return NewTaskEnv(envMap, envMapClient, deviceEnvs, nodeAttrs, b.clientTaskRoot, b.clientSharedAllocDir)
+	env := NewTaskEnv(envMap, envMapClient, deviceEnvs, nodeAttrs, b.clientTaskRoot, b.clientSharedAllocDir)
+	env.secretVars = b.secretVars
+	return env
 }
 
 // UpdateTask updates the environment based on a new alloc and task.
@@ -1003,6 +1034,22 @@ func (b *Builder) SetHostEnvvars(filter []string) *Builder {
 func (b *Builder) SetTemplateEnv(m map[string]string) *Builder {
 	b.mu.Lock()
 	b.templateEnv = m
+	b.mu.Unlock()
+	return b
+}
+
+// SetSecrets sets the fetched secrets, by secret name and then key. They are
+// flattened once here, since every interpolation looks a value up by
+// secret.<name>.<key>.
+func (b *Builder) SetSecrets(secrets map[string]map[string]string) *Builder {
+	vars := make(map[string]string)
+	for name, keys := range secrets {
+		for k, v := range keys {
+			vars["secret."+name+"."+k] = v
+		}
+	}
+	b.mu.Lock()
+	b.secretVars = vars
 	b.mu.Unlock()
 	return b
 }

@@ -68,6 +68,28 @@ func TestUtil_getURL(t *testing.T) {
 	}
 }
 
+// A source that fails to parse once a secret is in it names only the source
+// as written. The parser's error can quote a piece of the secret, such as the
+// part of a password it took for a port, which redaction cannot match.
+func TestUtil_getURL_RedactsSecrets(t *testing.T) {
+	ci.Parallel(t)
+	cases := []struct {
+		name   string
+		secret string
+		source string
+	}{
+		{name: "whole secret", secret: "s3cr3t", source: "::${secret.s.t}"},
+		{name: "piece of a password", secret: "ab+cd/ef=gh jk", source: "https://user:${secret.s.t}@example.com/x"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			env := &secretReplacer{secrets: []string{tc.secret}, vars: map[string]string{"secret.s.t": tc.secret}}
+			_, err := getURL(env, &structs.TaskArtifact{GetterSource: tc.source})
+			must.EqError(t, err, fmt.Sprintf("failed to parse source URL %q", tc.source))
+		})
+	}
+}
+
 func TestUtil_getDestination(t *testing.T) {
 	ci.Parallel(t)
 

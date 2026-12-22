@@ -29,10 +29,13 @@ type DeviceStatsReporter interface {
 }
 
 // EnvReplacer is an interface which can interpolate environment variables and
-// is usually satisfied by taskenv.TaskEnv.
+// secrets, and is usually satisfied by taskenv.TaskEnv. SecretValues returns
+// the values of the task's secrets, so that output quoting an interpolated
+// value can have them removed.
 type EnvReplacer interface {
-	ReplaceEnv(string) string
+	ReplaceEnvAndSecrets(string) string
 	ClientPath(string, bool) (string, bool)
+	SecretValues() []string
 }
 
 // ArtifactGetter is an interface satisfied by the getter package.

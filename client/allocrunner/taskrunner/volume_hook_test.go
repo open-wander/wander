@@ -178,7 +178,7 @@ func TestVolumeHook_Interpolation(t *testing.T) {
 			"PROPAGATION_MODE": "private",
 			"VOLUME_ID":        "my-other-volume",
 		},
-	).Build()
+	).SetSecrets(map[string]map[string]string{"s": {"dir": "sdir"}}).Build()
 
 	mounts := []*structs.VolumeMount{
 		{
@@ -204,6 +204,12 @@ func TestVolumeHook_Interpolation(t *testing.T) {
 			Destination:     "/quux",
 			ReadOnly:        false,
 			PropagationMode: "${PROPAGATION_MODE}",
+		},
+		{
+			Volume:          "foo",
+			Destination:     "/${secret.s.dir}",
+			ReadOnly:        false,
+			PropagationMode: "bidirectional",
 		},
 	}
 
@@ -231,6 +237,12 @@ func TestVolumeHook_Interpolation(t *testing.T) {
 			Destination:     "/quux",
 			ReadOnly:        false,
 			PropagationMode: "private",
+		},
+		{
+			Volume:          "foo",
+			Destination:     "/sdir",
+			ReadOnly:        false,
+			PropagationMode: "bidirectional",
 		},
 	}
 

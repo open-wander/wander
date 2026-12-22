@@ -17,6 +17,7 @@ import (
 
 	hclog "github.com/hashicorp/go-hclog"
 	hvstate "github.com/open-wander/wander/client/hostvolume/state"
+	"github.com/open-wander/wander/helper/redact"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -613,7 +614,7 @@ func (f *createFailure) result(params map[string]string) result {
 // boundMessage replaces parameter values and then bounds the text. The order
 // matters: a cut value must not leave a prefix behind.
 func boundMessage(msg string, params map[string]string) string {
-	return sanitize([]byte(redact(msg, params)))
+	return sanitize([]byte(redact.String(msg, slices.Collect(maps.Values(params)))))
 }
 
 func requestOf(rec *hvstate.Record) OpRequest {

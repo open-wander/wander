@@ -53,9 +53,9 @@ The operator documentation is maintained in this repository, starting with the
 [Wander operator runbook](docs/operations/runbook.md). Operators preparing an
 installation, a Nomad 1.6.5 migration, or an upgrade from 0.1.x to 0.2.0
 should read it first. The
-[dynamic host volumes](docs/operations/dynamic-host-volumes.md) and
-[workload identity](docs/operations/workload-identity.md) guides cover those
-features. The [cluster migration guide](docs/operations/migrate-a-cluster.md)
+[dynamic host volumes](docs/operations/dynamic-host-volumes.md),
+[workload identity](docs/operations/workload-identity.md) and
+[secret block](docs/operations/secrets.md) guides cover those features. The [cluster migration guide](docs/operations/migrate-a-cluster.md)
 covers moving a cluster that cannot be upgraded in place. The Wander website
 is built from [`site/`](site/README.md) and published at
 <https://openwander.org/wander/>.

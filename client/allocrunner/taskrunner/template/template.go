@@ -11,7 +11,6 @@ import (
 	"math/rand"
 	"os"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -358,23 +357,21 @@ WAIT:
 
 			// Clear the outstanding event
 			outstandingEvent = false
-
-			// Build the missing set
-			missingSlice := make([]string, 0, len(missingDependencies))
-			for k := range missingDependencies {
-				missingSlice = append(missingSlice, k)
-			}
-			sort.Strings(missingSlice)
-
-			if l := len(missingSlice); l > missingDepEventLimit {
-				missingSlice[missingDepEventLimit] = fmt.Sprintf("and %d more", l-missingDepEventLimit)
-				missingSlice = missingSlice[:missingDepEventLimit+1]
-			}
-
-			missingStr := strings.Join(missingSlice, ", ")
-			tm.config.Events.EmitEvent(structs.NewTaskEvent(consulTemplateSourceName).SetDisplayMessage(fmt.Sprintf("Missing: %s", missingStr)))
+			tm.config.Events.EmitEvent(MissingEvent(slices.Collect(maps.Keys(missingDependencies))))
 		}
 	}
+}
+
+// MissingEvent is the task event that names the dependencies a render is
+// waiting for, sorted and cut to missingDepEventLimit names. The secrets hook
+// emits the same event while a secret is missing.
+func MissingEvent(missing []string) *structs.TaskEvent {
+	missing = slices.Sorted(slices.Values(missing))
+	if l := len(missing); l > missingDepEventLimit {
+		missing = append(missing[:missingDepEventLimit], fmt.Sprintf("and %d more", l-missingDepEventLimit))
+	}
+	return structs.NewTaskEvent(consulTemplateSourceName).
+		SetDisplayMessage("Missing: " + strings.Join(missing, ", "))
 }
 
 // handleTemplateRerenders is used to handle template render events after they
@@ -855,79 +852,98 @@ func newRunnerConfig(config *TaskTemplateManagerConfig,
 		conf.Consul.Namespace = &config.ConsulNamespace
 	}
 
-	// Set up the Vault config
-	// Always set these to ensure nothing is picked up from the environment
-	emptyStr := ""
-	conf.Vault.RenewToken = new(false)
-	conf.Vault.Token = &emptyStr
-	if cc.VaultConfig != nil && cc.VaultConfig.IsEnabled() {
-		conf.Vault.Address = &cc.VaultConfig.Addr
-		conf.Vault.Token = &config.VaultToken
-
-		// Set the Vault Namespace. Passed in Task config has
-		// highest precedence.
-		if config.ClientConfig.VaultConfig.Namespace != "" {
-			conf.Vault.Namespace = &config.ClientConfig.VaultConfig.Namespace
-		}
-		if config.VaultNamespace != "" {
-			conf.Vault.Namespace = &config.VaultNamespace
-		}
-
-		if strings.HasPrefix(cc.VaultConfig.Addr, "https") || cc.VaultConfig.TLSCertFile != "" {
-			skipVerify := cc.VaultConfig.TLSSkipVerify != nil && *cc.VaultConfig.TLSSkipVerify
-			verify := !skipVerify
-			conf.Vault.SSL = &ctconf.SSLConfig{
-				Enabled:    new(true),
-				Verify:     &verify,
-				Cert:       &cc.VaultConfig.TLSCertFile,
-				Key:        &cc.VaultConfig.TLSKeyFile,
-				CaCert:     &cc.VaultConfig.TLSCaFile,
-				CaPath:     &cc.VaultConfig.TLSCaPath,
-				ServerName: &cc.VaultConfig.TLSServerName,
-			}
-		} else {
-			conf.Vault.SSL = &ctconf.SSLConfig{
-				Enabled:    new(false),
-				Verify:     new(false),
-				Cert:       &emptyStr,
-				Key:        &emptyStr,
-				CaCert:     &emptyStr,
-				CaPath:     &emptyStr,
-				ServerName: &emptyStr,
-			}
-		}
-
-		// Set the user-specified Vault RetryConfig
-		if cc.TemplateConfig.VaultRetry != nil {
-			var err error
-			if err = cc.TemplateConfig.VaultRetry.Validate(); err != nil {
-				return nil, err
-			}
-			conf.Vault.Retry, err = cc.TemplateConfig.VaultRetry.ToConsulTemplate()
-			if err != nil {
-				return nil, err
-			}
-		}
+	if err := SetVaultConfig(conf, cc, config.VaultToken, config.VaultNamespace); err != nil {
+		return nil, err
 	}
-
-	// Set up Nomad
-	conf.Nomad.Namespace = &config.NomadNamespace
-	conf.Nomad.Transport.CustomDialer = cc.TemplateDialer
-	conf.Nomad.Token = &config.NomadToken
-	if cc.TemplateConfig != nil && cc.TemplateConfig.NomadRetry != nil {
-		// Set the user-specified Nomad RetryConfig
-		var err error
-		if err = cc.TemplateConfig.NomadRetry.Validate(); err != nil {
-			return nil, err
-		}
-		conf.Nomad.Retry, err = cc.TemplateConfig.NomadRetry.ToConsulTemplate()
-		if err != nil {
-			return nil, err
-		}
+	if err := SetNomadConfig(conf, cc, config.NomadToken, config.NomadNamespace); err != nil {
+		return nil, err
 	}
 
 	conf.Finalize()
 	return conf, nil
+}
+
+// SetVaultConfig points a consul-template configuration at the client's Vault
+// cluster with a task's Vault token and namespace. The template runner and the
+// secrets hook share it, so both reach Vault with the same TLS and retry
+// settings.
+func SetVaultConfig(conf *ctconf.Config, cc *config.Config, token, namespace string) error {
+	// Set even without Vault, so nothing is picked up from the environment.
+	emptyStr := ""
+	conf.Vault.RenewToken = new(false)
+	conf.Vault.Token = &emptyStr
+	if cc.VaultConfig == nil || !cc.VaultConfig.IsEnabled() {
+		return nil
+	}
+
+	conf.Vault.Address = &cc.VaultConfig.Addr
+	conf.Vault.Token = &token
+
+	// The task's namespace takes precedence over the agent's.
+	if cc.VaultConfig.Namespace != "" {
+		conf.Vault.Namespace = &cc.VaultConfig.Namespace
+	}
+	if namespace != "" {
+		conf.Vault.Namespace = &namespace
+	}
+
+	if strings.HasPrefix(cc.VaultConfig.Addr, "https") || cc.VaultConfig.TLSCertFile != "" {
+		skipVerify := cc.VaultConfig.TLSSkipVerify != nil && *cc.VaultConfig.TLSSkipVerify
+		verify := !skipVerify
+		conf.Vault.SSL = &ctconf.SSLConfig{
+			Enabled:    new(true),
+			Verify:     &verify,
+			Cert:       &cc.VaultConfig.TLSCertFile,
+			Key:        &cc.VaultConfig.TLSKeyFile,
+			CaCert:     &cc.VaultConfig.TLSCaFile,
+			CaPath:     &cc.VaultConfig.TLSCaPath,
+			ServerName: &cc.VaultConfig.TLSServerName,
+		}
+	} else {
+		conf.Vault.SSL = &ctconf.SSLConfig{
+			Enabled:    new(false),
+			Verify:     new(false),
+			Cert:       &emptyStr,
+			Key:        &emptyStr,
+			CaCert:     &emptyStr,
+			CaPath:     &emptyStr,
+			ServerName: &emptyStr,
+		}
+	}
+
+	if cc.TemplateConfig.VaultRetry == nil {
+		return nil
+	}
+	if err := cc.TemplateConfig.VaultRetry.Validate(); err != nil {
+		return err
+	}
+	retry, err := cc.TemplateConfig.VaultRetry.ToConsulTemplate()
+	if err != nil {
+		return err
+	}
+	conf.Vault.Retry = retry
+	return nil
+}
+
+// SetNomadConfig points a consul-template configuration at the agent's own
+// API, through the in-memory dialer, with a task's Nomad token and namespace.
+// The template runner and the secrets hook share it.
+func SetNomadConfig(conf *ctconf.Config, cc *config.Config, token, namespace string) error {
+	conf.Nomad.Namespace = &namespace
+	conf.Nomad.Transport.CustomDialer = cc.TemplateDialer
+	conf.Nomad.Token = &token
+	if cc.TemplateConfig == nil || cc.TemplateConfig.NomadRetry == nil {
+		return nil
+	}
+	if err := cc.TemplateConfig.NomadRetry.Validate(); err != nil {
+		return err
+	}
+	retry, err := cc.TemplateConfig.NomadRetry.ToConsulTemplate()
+	if err != nil {
+		return err
+	}
+	conf.Nomad.Retry = retry
+	return nil
 }
 
 // loadTemplateEnv loads task environment variables from all templates.

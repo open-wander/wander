@@ -9,6 +9,13 @@ migration features, because a migrated job that uses it fails to parse today.
 `vault` providers and custom provider plugins, so every job Nomad 2.1.1 runs
 with a `secret` block runs on Wander.
 
+**Decision (owner, 2026-12-21):** the client renews the leases of dynamic
+`vault` secrets while the task runs, and revokes them with `sys/leases/revoke`
+when the task stops for good. A refused revoke is logged and the lease runs to
+its TTL. A lease that can no longer be renewed gives the task an event, and the
+next task start fetches that secret again. Nomad 2.1.1 does neither (follow-up
+of 2026-12-21 in `docs/plans/secret-block.md`).
+
 ## 1. Introduction
 
 Today a Wander task gets a secret only through a `template` block, which
@@ -176,12 +183,18 @@ settings so that the secret never has to be templated into a file first.
 
 **Acceptance Criteria:**
 - [ ] `${secret.<name>.<key>}` is replaced in task `env`, driver `config`,
-  `artifact` `source` and `headers`, and task-level `service` tags.
-- [ ] It stays literal in task `meta`, `template` `data` and `destination`,
-  and group-level `service` tags, as in Nomad.
+  `artifact` `source`, `options` and `headers`, task-level `service` `tags`
+  and `canary_tags`, and `volume_mount` `destination`.
+- [ ] It stays literal in task `meta`, `service` `meta` and checks, `template`
+  `data`, `source` and `destination`, `user`, identity `aud`, and group-level
+  `service` tags, as in Nomad.
+- [ ] A key with dots nests: the key `tls.crt` is `${secret.<name>.tls.crt}`.
+- [ ] A value that is not a string uses Go's default formatting, and `null` is
+  `<no value>`, as in Nomad.
 - [ ] A missing key or an undefined secret stays literal in `env`. In driver
   `config` it fails the task as unrecoverable with Nomad's `Unsupported
-  attribute` message.
+  attribute` message, and in a task with no secrets with Nomad's `Unknown
+  variable` message.
 - [ ] Secrets do not become environment variables of their own and are not
   written under the task directory.
 
@@ -191,12 +204,16 @@ starts, before anything that uses them.
 
 **Acceptance Criteria:**
 - [ ] Each task fetches each of its secrets when it starts, after the `vault`
-  block's login and before artifacts are downloaded. A job or group secret is
-  fetched once per task.
-- [ ] A task restart reuses the values it fetched. Nothing is watched or
-  fetched again while the task runs.
-- [ ] Values are held in memory only, and never reach client logs, task
-  events or the API.
+  block's login and before volume mounts and artifacts. A job or group secret
+  is fetched once per task. A task's `nomad` and `vault` secrets are fetched
+  at the same time.
+- [ ] A task restart reuses the values it fetched, except a dynamic secret
+  whose lease has ended, which it fetches again. Nothing is watched or fetched
+  again while the task runs.
+- [ ] The client keeps fetched values in memory. Values used in `env` or
+  driver `config` are saved in client state with the task's other settings.
+  Values never reach task events or the API, and reach the client log only in
+  service tags logged at `TRACE` level.
 
 ### US-006: `nomad` provider
 **Description:** As a job author, I want to read Nomad Variables with my
@@ -204,7 +221,7 @@ task's identity.
 
 **Acceptance Criteria:**
 - [ ] `path` is the full variable path, read in `config.namespace`, which
-  defaults to `default`, with the task's workload identity.
+  defaults to the job's namespace, with the task's workload identity.
 - [ ] The job's own variables are readable by default. Other paths need an ACL
   policy on the job.
 - [ ] A missing or denied variable leaves the task pending with the event
@@ -220,9 +237,12 @@ with my task's Vault token.
   its workload identity login.
 - [ ] `engine = "kv_v2"` reads both `<mount>/<path>` and
   `<mount>/data/<path>`; the default `kv` reads a version 1 mount.
-- [ ] A missing path leaves the task pending with the event
+- [ ] A missing or denied path leaves the task pending with the event
   `Template: Missing: vault.read(<path>)`. With the wrong engine, the task
-  runs and its references stay literal.
+  runs and references to the secret's keys stay literal; the default engine
+  on a version 2 mount gives one key, `data`, holding the whole secret.
+- [ ] A dynamic secret's lease is renewed while the task runs and revoked when
+  the task stops for good (Decision, 2026-12-21).
 - [ ] The same jobs work against OpenBao.
 
 ### US-008: Custom provider plugins
@@ -273,13 +293,15 @@ Wander differs from Nomad.
 - FR-3: Clients fingerprint the built-in providers and every plugin in
   `client.common_plugin_dir/secrets/`.
 - FR-4: A task fetches its secrets once at start, before artifacts, and
-  reuses them across restarts.
+  reuses them across task restarts, except a dynamic secret whose lease has
+  ended. Leases are renewed while the task runs and revoked when it stops.
 - FR-5: `${secret.<name>.<key>}` is replaced in task `env`, driver `config`,
-  `artifact` and task service tags only.
+  `artifact`, task service tags and `volume_mount` `destination` only.
 - FR-6: `nomad` and `vault` providers wait while a secret is missing; a failed
   plugin fails the task.
 - FR-7: Secret values never reach the job, the allocation API, the task
-  directory, logs or events.
+  directory or events, and reach the client log only in service tags logged at
+  `TRACE` level.
 
 ## 6. Non-goals
 
@@ -292,9 +314,8 @@ Wander differs from Nomad.
 ## 7. Technical considerations
 
 - **Dependency:** this work starts after the Consul login work
-  (`prds/backlog/prd-workload-identity-consul.md`) merges. It reuses that
-  work's login retry loop, and both change `Task`, its conversion and the job
-  diff.
+  (`prds/backlog/prd-workload-identity-consul.md`) merges. Both change `Task`,
+  its conversion and the job diff.
 - **Delivery:** three PRs, each with its own tests, matrix rows and changelog:
   1. the job specification, validation and the version gate: US-001, US-002,
      and US-003's submission constraint, so jobs with secrets stay blocked
@@ -319,39 +340,45 @@ Wander differs from Nomad.
     that compares HCL1 and HCL2 results.
   - The unknown-field warnings for JSON jobs (#286) must not flag `Secrets` on
     a job or group, which Nomad drops silently.
-- **Hook order:** the artifact hook runs before the vault hook today. Secrets
-  are fetched after the Vault login and before artifacts, so the prestart
-  order becomes vault, secrets, artifact, template. Artifacts stay before
-  templates, which an existing test relies on. This changes existing jobs with
-  both an `artifact` and a `vault` block: their artifacts now download only
-  after the Vault login. The changelog says so.
+- **Hook order:** the volume and artifact hooks run before the vault hook
+  today. Secrets are fetched after the Vault login and before volume mounts
+  and artifacts, so the prestart order becomes vault, consul, secrets, volume,
+  artifact, template. Artifacts stay before templates, which an existing test
+  relies on. This changes existing jobs with both an `artifact` and a `vault`
+  block: their artifacts now download only after the Vault login. The
+  changelog says so.
 - **Interpolation:**
   - Driver `config` treats `secret` as an object, so an unknown name is an
     error, while `env` and the other fields leave unknown references as text.
-    The object is always present, even when empty, so an undefined secret
-    gives `Unsupported attribute` rather than `Unknown variable`.
-  - Secret values are kept in a map of their own in the task environment
-    builder, used only for task `env`, driver `config`, artifact `source` and
-    `headers`, and task service tags. Adding them to the general environment
-    would leak them into task meta, template paths, volume mounts and script
-    checks.
+    A task with no secrets has no `secret` object, so a reference gives
+    `Unknown variable`, as in Nomad.
+  - Secret values are kept in a map of their own in the task environment,
+    used by task `env`, driver `config` and a separate replace method that
+    only the fields in US-004 call. The general replace method leaves them
+    literal, so task meta, service meta and checks, template paths and every
+    other field interpolated with the task environment never see them.
 - **Client restart:** the client evaluates driver `config` again before it
   reattaches to a restored task, so a restored task needs its secrets. Wander
-  fetches them again and never writes them to client state. If that fetch
-  fails, the task keeps running. The client reattaches to it, records a task
-  event naming the secret, and tries the fetch again before the task next
-  restarts. A restart that still can't fetch behaves like a first start: the
-  built-in providers wait, and a plugin failure fails the task. This stays a
-  design note until the black-box run in section 9 shows what Nomad does.
+  fetches them again, as Nomad does. If that fetch waits, the task keeps
+  running with a `Missing` event, and a task restart waits for the fetch.
+  Unlike Nomad, a fetch that fails leaves the running task running, with one
+  event, and is tried again with a backoff: every provider is handled the same
+  way. The running task keeps its old dynamic credentials, whose leases are
+  renewed until it exits and then revoked. The hook state holds lease IDs,
+  never values.
 - **Providers:**
-  - The `nomad` and `vault` providers read the Nomad Variables API, through
-    the client's in-memory task API connection that templates use, and Vault
-    directly. They emit the template's `Missing` event text.
-  - The template runner is not reused: it writes rendered files, keeps
-    watching, and has one Nomad namespace per runner, while each secret has
-    its own.
-  - The Vault client gains a read method. The waiting loop is shared with the
-    Vault and Consul logins.
+  - The `nomad` and `vault` providers use consul-template's Nomad Variables
+    and Vault lookups and client set, configured by the same helpers as
+    templates, so paths, KV v2 handling, retries (`vault_retry`,
+    `nomad_retry`) and the `Missing` event text are the template's. The
+    Nomad Variables API is reached through the client's in-memory task API
+    connection that templates use.
+  - All of a task's lookups run in one watcher, so they are fetched at the
+    same time, and secrets with the same lookup share it.
+  - The template runner is not reused: it renders files, keeps watching, and
+    has one Nomad namespace per runner, while each secret has its own.
+  - Wander's Vault client gains no read method, and the identity login backoff
+    is not reused.
 - **Plugin runner:**
   - Before this work, a change with no behaviour change moves the dynamic
     host volume plugin runner and fingerprinter
@@ -390,16 +417,11 @@ Wander differs from Nomad.
 
 ## 9. Open questions
 
-These need a further black-box run against Nomad 2.1.1 before implementation:
+The black-box runs of 2026-12-19 and 2026-12-20 answered the earlier
+questions: client restarts, job updates, interpolation in `volume_mount`,
+`user`, template `source` and `identity`, lifecycle tasks, the plugin
+directory and fingerprinting, and HCL1. The results are in
+`docs/plans/secret-block.md`. Still not observed:
 
-- Whether a client restart keeps a running task's fetched secrets, or fetches
-  them again (section 7 assumes a fetch).
-- Whether changing a task's secrets is an in-place or a destructive update.
-- Interpolation in `volume_mount`, `user`, template `source` and `identity`.
-- Secrets in prestart, poststart and sidecar lifecycle tasks.
-- The default of `client.common_plugin_dir`, and whether a reload fingerprints
-  plugins again.
-- Whether clients fingerprint secrets plugins again periodically, as they do
-  host volume plugins every minute, or only at start and reload.
-- Whether HCL1 job files accept the block. Nomad removed HCL1 before adding
-  it, and Wander still parses HCL1.
+- Secrets in Connect sidecar tasks.
+- The built-in `vault` provider against OpenBao.

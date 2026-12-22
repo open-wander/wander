@@ -65,7 +65,7 @@ func (s *Sandbox) Get(env interfaces.EnvReplacer, artifact *structs.TaskArtifact
 		TaskDir:  taskDir,
 	}
 
-	if err = s.runCmd(params); err != nil {
+	if err = s.runCmd(params, env.SecretValues()); err != nil {
 		return err
 	}
 	return nil

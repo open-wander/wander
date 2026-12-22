@@ -168,7 +168,9 @@ Accepted: an unknown provider name, an unknown `config` key for `nomad`, and
 
 - `engine = "kv_v2"` reads `secret/app` and `secret/data/app` alike.
 - The default `kv` engine reads a version 1 mount, such as `kv1/app`.
-- With the wrong engine, the task runs and every reference stays literal.
+- With the wrong engine, the task runs and references to the secret's keys
+  stay literal. The default engine on a version 2 mount does give one key,
+  `data` (follow-up of 2026-12-21).
 - A missing path leaves the task pending with the event
   `Template: Missing: vault.read(<path>)`.
 
@@ -234,9 +236,82 @@ could be restarted, and an `exec` driver for the `volume_mount` case.
     Later secrets of the task are not fetched until the variable exists again.
     The running task is then still untouched.
 
+### Follow-up, 2026-12-20
+
+Same binary and Vault image, with a file audit device on Vault, and a second
+client with no `vault` block.
+
+- **Fingerprint:** the client with no `vault` block also reports
+  `plugins.secrets.vault.version = 1.0.0`.
+- **Values that are not strings:** written with Go's default formatting, the
+  same for KV v1 and v2, in `env` and in driver `config`:
+
+  | Vault value | Interpolated text |
+  | --- | --- |
+  | a number or bool | as Vault returns it: `42`, `1.5`, `true` |
+  | `null` | `<no value>` |
+  | `{"a": "x", "n": 1}` | `map[a:x n:1]` |
+  | `[1, "two"]` | `[1 two]` |
+
+- **Nested keys:** `${secret.<s>.<key>.<field>}` stays literal in `env`. In
+  driver `config` it fails the task with `failed to parse config:
+  Unsupported attribute: Can't access attributes on a primitive-typed value
+  (string).`
+- **Denied path:** a path the task's Vault policy does not allow gives the same
+  event as a missing one, `Template: Missing: vault.read(<path>)`, on KV v1
+  and v2 mounts. The task stays pending.
+- **Interpolation:** artifact `options`, sent as URL query parameters, and
+  task-level service `canary_tags` are interpolated.
+- **Keys with dots:** a Vault key `tls.crt` is used as
+  `${secret.<s>.tls.crt}`, in `env` and in driver `config`. When a secret has
+  both `tls` and `tls.crt`, `${secret.<s>.tls}` in driver `config` fails the
+  task with `Invalid template interpolation value: Cannot include the given
+  value in a string template: string required, but have object.`
+- **No `secret` block:** in a task without secrets, `${secret.x.y}` stays
+  literal in `env`, and in driver `config` fails the task with `Unknown
+  variable: There is no variable named "secret".`
+- **Nomad namespace:** without `config.namespace`, the `nomad` provider reads
+  the job's own namespace. A job in the namespace `prod` read the `prod`
+  variable, not the one in `default`.
+- **Service meta and checks:** in a task-level `service`, `meta` stays literal
+  in the registration, and an `http` check's `path` stays literal: the check
+  requested `/chk-$%7Bsecret.s.pass%7D`.
+- **Fetching together:** a task's `nomad` and `vault` secrets are fetched at
+  the same time. Three Vault secrets were read within the same millisecond, and
+  a Vault secret was read while the task's Nomad variable was missing. Only the
+  missing secret is read again, after 0.25, 0.5, 1, 2, 4, 8 and 16 seconds, and
+  only it gets a `Missing` event.
+- **Client restart with the `vault` provider:** as with the other providers,
+  each secret is read again within seconds, the running task keeps its process
+  and gets no event, and a later task restart uses the new values. A secret
+  deleted while the client was down leaves the running task running with the
+  event `Template: Missing: vault.read(<path>)`. The read completes once the
+  secret exists again.
+- **Task restart while that read waits:** the restart is held until the read
+  completes. The task then restarts with the new values.
+
+### Follow-up, 2026-12-21
+
+Nomad 2.1.1 and Wander side by side, against Vault 2.2.2 in dev mode with
+Vault's `nomad` secrets engine as a dynamic engine: leases of 60 seconds,
+renewable up to 600, issuing tokens on a third Nomad server with ACLs on. Both
+behaved the same.
+
+- **Dynamic secrets:** the secret is read once, when the task starts, and its
+  lease is never renewed. At 60 seconds the lease ended, Vault deleted the
+  token it had issued, and the task kept running with it.
+- **Client restart:** each restart reads the secret again, which creates a new
+  lease and a new token that the running task never gets.
+- **Job stop:** no lease is revoked, and neither is the task's Vault token, so
+  the credentials last until their lease ends.
+- **Wrong engine on KV v2:** with the default `kv` engine on a version 2
+  mount, `${secret.<s>.data}` is the whole secret, `map[pass:vpass
+  user:vuser]`, and `${secret.<s>.user}` stays literal. `secret/app` and
+  `secret/data/app` behave the same.
+- **Vault's default policy** allows `sys/leases/renew` and
+  `sys/leases/lookup`, but not `sys/leases/revoke`.
+
 ### Not observed
 
-- The `vault` provider on a client restart.
 - Connect sidecar tasks.
-- A task restart while a client restart's fetch is still waiting.
 - OpenBao.
