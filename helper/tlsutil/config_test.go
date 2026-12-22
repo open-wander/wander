@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/yamux"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/nomad/structs/config"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -1061,4 +1062,50 @@ func TestConfig_ShouldReloadRPCConnections(t *testing.T) {
 		require.NoError(err)
 		require.Equal(shouldReload, testCase.shouldReload, testCase.errorStr)
 	}
+}
+
+func TestConfig_ShouldReloadServerRPCConnections(t *testing.T) {
+	ci.Parallel(t)
+
+	tlsConf := func(rpc, upgrade bool) *config.TLSConfig {
+		return &config.TLSConfig{
+			CAFile:         cacert,
+			CertFile:       fooclientcert,
+			KeyFile:        fooclientkey,
+			EnableRPC:      rpc,
+			RPCUpgradeMode: upgrade,
+		}
+	}
+
+	testCases := []struct {
+		name     string
+		old, new *config.TLSConfig
+		expected bool
+	}{
+		{name: "upgrade mode turned off", old: tlsConf(true, true), new: tlsConf(true, false), expected: true},
+		{name: "upgrade mode turned on", old: tlsConf(true, false), new: tlsConf(true, true), expected: true},
+		{name: "upgrade mode changed with RPC TLS off", old: tlsConf(false, true), new: tlsConf(false, false)},
+		{name: "identical with upgrade mode on", old: tlsConf(true, true), new: tlsConf(true, true)},
+		{name: "identical with upgrade mode off", old: tlsConf(true, false), new: tlsConf(true, false)},
+		{name: "RPC TLS turned off", old: tlsConf(true, false), new: tlsConf(false, false), expected: true},
+		{name: "both nil", expected: true},
+		{name: "old nil", new: tlsConf(true, false), expected: true},
+		{name: "new nil", old: tlsConf(true, false), expected: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ShouldReloadServerRPCConnections(tc.old, tc.new)
+			must.NoError(t, err)
+			must.Eq(t, tc.expected, got)
+		})
+	}
+
+	// Clients share this function and have no use for upgrade mode, so a
+	// change to it alone must not drop their connections.
+	t.Run("shared function ignores upgrade mode", func(t *testing.T) {
+		got, err := ShouldReloadRPCConnections(tlsConf(true, true), tlsConf(true, false))
+		must.NoError(t, err)
+		must.False(t, got)
+	})
 }

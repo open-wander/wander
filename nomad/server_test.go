@@ -852,3 +852,62 @@ func TestServer_PreventRaftDowngrade(t *testing.T) {
 	// Downgrading Raft should prevent the server from starting.
 	require.Error(t, err)
 }
+
+func TestServer_Reload_TLSUpgradeMode(t *testing.T) {
+	ci.Parallel(t)
+
+	const (
+		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+	)
+
+	testCases := []struct {
+		name            string
+		before, after   bool
+		plaintextServed bool
+		listenerKept    bool
+	}{
+		{name: "turned off", before: true, after: false},
+		{name: "turned on", before: false, after: true, plaintextServed: true},
+		{name: "unchanged", before: true, after: true, plaintextServed: true, listenerKept: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ci.Parallel(t)
+
+			s1, cleanupS1 := TestServer(t, func(c *Config) {
+				c.DataDir = path.Join(t.TempDir(), "node1")
+				c.TLSConfig = &config.TLSConfig{
+					EnableRPC:            true,
+					VerifyServerHostname: true,
+					CAFile:               cafile,
+					CertFile:             foocert,
+					KeyFile:              fookey,
+					RPCUpgradeMode:       tc.before,
+				}
+			})
+			defer cleanupS1()
+			testutil.WaitForLeader(t, s1.RPC)
+
+			listener := s1.rpcListener
+
+			newConfig := s1.GetConfig().Copy()
+			newConfig.TLSConfig = newConfig.TLSConfig.Copy()
+			newConfig.TLSConfig.RPCUpgradeMode = tc.after
+			must.NoError(t, s1.Reload(newConfig))
+
+			// A new connection, because one opened before the reload may be
+			// served once more
+			var resp struct{}
+			err := msgpackrpc.CallWithCodec(rpcClient(t, s1), "Status.Ping", struct{}{}, &resp)
+			if tc.plaintextServed {
+				must.NoError(t, err)
+			} else {
+				must.Error(t, err)
+			}
+			must.Eq(t, tc.listenerKept, listener == s1.rpcListener)
+		})
+	}
+}

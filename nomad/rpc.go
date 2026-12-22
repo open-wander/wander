@@ -277,6 +277,8 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 		metrics.IncrCounter([]string{"nomad", "rpc", "raft_handoff"}, 1)
 		// Ensure that when TLS is configured, only certificates from `server.<region>.nomad` are accepted for Raft connections.
 		if err := r.validateRaftTLS(rpcCtx); err != nil {
+			// Otherwise a peer locked out by turning upgrade mode off leaves no trace here
+			r.logger.Warn("refused raft connection", "remote_addr", conn.RemoteAddr(), "error", err)
 			_ = conn.Close()
 			return
 		}

@@ -1,0 +1,11 @@
+```release-note:security
+server: A reload (SIGHUP) that changes `tls.rpc_upgrade_mode` on a server with `tls.rpc` enabled now takes effect. Before, the agent reported the new value while the server kept accepting RPC connections without TLS and kept skipping the Raft peer certificate check. Turning upgrade mode off by reload now refuses peers that still connect without TLS; see "Change TLS settings on a running agent" in the operations runbook before doing so on a live cluster.
+```
+
+```release-note:improvement
+agent: A reload logs a warning for each of `tls.verify_server_hostname`, `tls.verify_https_client`, `tls.tls_min_version` and `tls.tls_cipher_suites` whose configured value is not in effect, because these options need an agent restart.
+```
+
+```release-note:improvement
+server: A Raft connection refused because the peer certificate does not carry the server name of the region is logged as a warning.
+```

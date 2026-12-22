@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"github.com/hashicorp/go-hclog"
 	"io"
 	"net"
 	"net/rpc"
@@ -1520,4 +1521,44 @@ func doRaftRPC(conn net.Conn, leader string) (*raft.AppendEntriesResponse, error
 	}
 
 	return &resp, nil
+}
+
+// Turning upgrade mode off can lock out a peer with the wrong certificate, so
+// the refusing server has to say so.
+func TestRPC_RaftRefusalIsLogged(t *testing.T) {
+	ci.Parallel(t)
+
+	// A client certificate, so it does not carry server.global.nomad
+	tlsConfig := &config.TLSConfig{
+		EnableRPC:            true,
+		VerifyServerHostname: true,
+		CAFile:               "../helper/tlsutil/testdata/nomad-agent-ca.pem",
+		CertFile:             "../helper/tlsutil/testdata/regionFoo-client-nomad.pem",
+		KeyFile:              "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem",
+	}
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+		c.TLSConfig = tlsConfig
+	})
+	defer cleanupS1()
+
+	logs := &testlog.Buffer{}
+	s1.logger.RegisterSink(hclog.NewSinkAdapter(&hclog.LoggerOptions{
+		Level:  hclog.Warn,
+		Output: logs,
+	}))
+
+	conn := tlsTestHelper{}.connect(t, s1, tlsConfig)
+	defer conn.Close()
+	_, err := conn.Write([]byte{byte(pool.RpcRaft)})
+	must.NoError(t, err)
+
+	// The server logs before it closes, so the line is there once the read ends
+	must.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	_, err = conn.Read(make([]byte, 1))
+	must.ErrorIs(t, err, io.EOF)
+
+	must.StrContains(t, logs.String(), "refused raft connection")
+	must.StrContains(t, logs.String(), "remote_addr="+conn.LocalAddr().String())
 }

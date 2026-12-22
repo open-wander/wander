@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"crypto/tls"
 	"flag"
 	"fmt"
 	"io"
@@ -34,6 +35,7 @@ import (
 	gatedwriter "github.com/open-wander/wander/helper/gated-writer"
 	"github.com/open-wander/wander/helper/logging"
 	"github.com/open-wander/wander/helper/sdnotify"
+	"github.com/open-wander/wander/helper/tlsutil"
 	"github.com/open-wander/wander/helper/winsvc"
 	"github.com/open-wander/wander/nomad"
 	"github.com/open-wander/wander/nomad/structs"
@@ -56,9 +58,12 @@ type Command struct {
 	Ui         cli.Ui
 	ShutdownCh <-chan struct{}
 
-	args           []string
-	agent          *Agent
-	httpServers    []*HTTPServer
+	args        []string
+	agent       *Agent
+	httpServers []*HTTPServer
+	// httpTLSConfig is what httpServers were built with. The agent's own
+	// configuration can run ahead of it after a reload.
+	httpTLSConfig  *config.TLSConfig
 	logFilter      *logutils.LevelFilter
 	logOutput      io.Writer
 	retryJoinErrCh chan struct{}
@@ -599,6 +604,7 @@ func (c *Command) setupAgent(config *Config, logger hclog.InterceptLogger, logOu
 		return err
 	}
 	c.httpServers = httpServers
+	c.httpTLSConfig = config.TLSConfig
 
 	// If DisableUpdateCheck is not enabled, set up update checking
 	// (DisableUpdateCheck is false by default)
@@ -1082,6 +1088,7 @@ func (c *Command) reloadHTTPServer() error {
 		return err
 	}
 	c.httpServers = httpServers
+	c.httpTLSConfig = c.agent.config.TLSConfig
 
 	return nil
 }
@@ -1164,9 +1171,74 @@ func (c *Command) handleReload() {
 		err := c.reloadHTTPServer()
 		if err != nil {
 			c.agent.httpLogger.Error("reloading config failed", "error", err)
-			return
 		}
 	}
+
+	c.warnUnappliedTLSOptions(newConf.TLSConfig)
+}
+
+// warnUnappliedTLSOptions tells the operator which TLS changes are still not in
+// effect, because a SIGHUP does not rebuild a listener for them.
+func (c *Command) warnUnappliedTLSOptions(requested *config.TLSConfig) {
+	var serverRPC, clientRPC *config.TLSConfig
+	if s := c.agent.Server(); s != nil {
+		serverRPC = s.GetConfig().TLSConfig
+	}
+	if client := c.agent.Client(); client != nil {
+		clientRPC = client.GetConfig().TLSConfig
+	}
+
+	for _, option := range unappliedTLSOptions(requested, c.httpTLSConfig, serverRPC, clientRPC) {
+		c.agent.logger.Warn("TLS option change was not applied by the reload; restart the agent to apply it",
+			"option", "tls."+option)
+	}
+}
+
+// unappliedTLSOptions names the options whose requested value differs from what
+// a listener or connection pool that uses the option is running with. A nil
+// configuration stands for a part of the agent that does not exist.
+func unappliedTLSOptions(requested, http, serverRPC, clientRPC *config.TLSConfig) []string {
+	if requested == nil {
+		return nil
+	}
+
+	// An unparsable version is compared as written, so that it is still reported
+	minVersion := func(c *config.TLSConfig) string {
+		v, err := tlsutil.ParseMinVersion(c.TLSMinVersion)
+		if err != nil {
+			return c.TLSMinVersion
+		}
+		return tls.VersionName(v)
+	}
+
+	options := []struct {
+		name      string
+		http, rpc bool
+		value     func(*config.TLSConfig) string
+	}{
+		{name: "verify_server_hostname", rpc: true, value: func(c *config.TLSConfig) string {
+			return strconv.FormatBool(c.VerifyServerHostname)
+		}},
+		{name: "verify_https_client", http: true, value: func(c *config.TLSConfig) string {
+			return strconv.FormatBool(c.VerifyHTTPSClient)
+		}},
+		{name: "tls_min_version", http: true, rpc: true, value: minVersion},
+		{name: "tls_cipher_suites", http: true, rpc: true, value: func(c *config.TLSConfig) string {
+			return strings.TrimSpace(c.TLSCipherSuites)
+		}},
+	}
+
+	var names []string
+	for _, option := range options {
+		differs := func(running *config.TLSConfig) bool {
+			return running != nil && option.value(running) != option.value(requested)
+		}
+		if (option.http && requested.EnableHTTP && differs(http)) ||
+			(option.rpc && requested.EnableRPC && (differs(serverRPC) || differs(clientRPC))) {
+			names = append(names, option.name)
+		}
+	}
+	return names
 }
 
 // setupTelemetry is used ot setup the telemetry sub-systems
