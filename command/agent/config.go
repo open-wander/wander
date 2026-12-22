@@ -180,6 +180,10 @@ type Config struct {
 	// client
 	TLSConfig *config.TLSConfig `hcl:"tls"`
 
+	// HTTPAPICORSAllowedOrigins lists the browser origins, besides the agent's
+	// own, that may change state through the HTTP API. "*" allows every origin.
+	HTTPAPICORSAllowedOrigins []string `hcl:"http_api_cors_allowed_origins"`
+
 	// HTTPAPIResponseHeaders allows users to configure the Nomad http agent to
 	// set arbitrary headers on API responses
 	HTTPAPIResponseHeaders map[string]string `hcl:"http_api_response_headers"`
@@ -1624,6 +1628,17 @@ func (c *Config) Merge(b *Config) *Config {
 	// Merge config files lists
 	result.Files = append(result.Files, b.Files...)
 
+	// Add the allowed origins, without writing into either source slice
+	if len(b.HTTPAPICORSAllowedOrigins) != 0 {
+		origins := slices.Clone(result.HTTPAPICORSAllowedOrigins)
+		for _, origin := range b.HTTPAPICORSAllowedOrigins {
+			if !slices.Contains(origins, origin) {
+				origins = append(origins, origin)
+			}
+		}
+		result.HTTPAPICORSAllowedOrigins = origins
+	}
+
 	// Add the http API response header map values
 	if result.HTTPAPIResponseHeaders == nil {
 		result.HTTPAPIResponseHeaders = make(map[string]string)
@@ -1661,6 +1676,7 @@ func (c *Config) Copy() *Config {
 	nc.Version = c.Version.Copy()
 	nc.Files = slices.Clone(c.Files)
 	nc.TLSConfig = c.TLSConfig.Copy()
+	nc.HTTPAPICORSAllowedOrigins = slices.Clone(c.HTTPAPICORSAllowedOrigins)
 	nc.HTTPAPIResponseHeaders = maps.Clone(c.HTTPAPIResponseHeaders)
 	nc.Autopilot = c.Autopilot.Copy()
 	nc.Plugins = helper.CopySlice(c.Plugins)

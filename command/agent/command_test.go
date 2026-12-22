@@ -297,6 +297,23 @@ func TestIsValidConfig(t *testing.T) {
 			err: "num_schedulers must be between 0 and 1024, got -1",
 		},
 		{
+			name: "CORSAllowedOrigins",
+			conf: Config{
+				DataDir:                   "/tmp",
+				Client:                    &ClientConfig{Enabled: true},
+				HTTPAPICORSAllowedOrigins: []string{"https://app.example.com", "*"},
+			},
+		},
+		{
+			name: "InvalidCORSAllowedOrigin",
+			conf: Config{
+				DataDir:                   "/tmp",
+				Client:                    &ClientConfig{Enabled: true},
+				HTTPAPICORSAllowedOrigins: []string{"https://app.example.com/"},
+			},
+			err: `invalid http_api_cors_allowed_origins value "https://app.example.com/"`,
+		},
+		{
 			name: "NoMode",
 			conf: Config{
 				Client: &ClientConfig{Enabled: false},

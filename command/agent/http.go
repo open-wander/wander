@@ -114,6 +114,8 @@ type HTTPServer struct {
 	Addr       string
 
 	wsUpgrader *websocket.Upgrader
+
+	crossSite *crossSiteGuard
 }
 
 // NewHTTPServers starts an HTTP server for every address.http configured in
@@ -142,6 +144,14 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 	tlsConf, err := tlsutil.NewTLSConfiguration(config.TLSConfig, config.TLSConfig.VerifyHTTPSClient, true)
 	if err != nil && config.TLSConfig.EnableHTTP {
 		return srvs, fmt.Errorf("failed to initialize HTTP server TLS configuration: %s", err)
+	}
+
+	crossSite, err := newCrossSiteGuard(config.HTTPAPICORSAllowedOrigins)
+	if err != nil {
+		return srvs, err
+	}
+	if crossSite.allowAll {
+		agent.httpLogger.Warn(`http_api_cors_allowed_origins contains "*": the cross-site write check is off, so any web page can change state through this agent`)
 	}
 
 	wsUpgrader := &websocket.Upgrader{
@@ -182,13 +192,14 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 			logger:       agent.httpLogger,
 			Addr:         ln.Addr().String(),
 			wsUpgrader:   wsUpgrader,
+			crossSite:    crossSite,
 		}
 		srv.registerHandlers(config.EnableDebug)
 
 		// Create HTTP server with timeouts
 		httpServer := http.Server{
 			Addr:              srv.Addr,
-			Handler:           handlers.CompressHandler(srv.mux),
+			Handler:           handlers.CompressHandler(srv.refuseCrossSiteWrites(srv.mux)),
 			ConnState:         makeConnState(config.TLSConfig.EnableHTTP, handshakeTimeout, maxConns, srv.logger),
 			ErrorLog:          newHTTPServerLogger(srv.logger),
 			ReadHeaderTimeout: readHeaderTimeout(config.TLSConfig.EnableHTTP, handshakeTimeout),
@@ -223,6 +234,7 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 			logger:       agent.httpLogger,
 			Addr:         "builtin",
 			wsUpgrader:   wsUpgrader,
+			crossSite:    crossSite,
 		}
 
 		srv.registerHandlers(config.EnableDebug)
@@ -230,7 +242,7 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 		// builtinServer adds a wrapper to always authenticate requests
 		httpServer := http.Server{ // #nosec G112 -- serves only the in-process task API listener, which is never reachable over the network
 			Addr:     srv.Addr,
-			Handler:  newAuthMiddleware(srv, srv.mux),
+			Handler:  newAuthMiddleware(srv, srv.refuseCrossSiteWrites(srv.mux)),
 			ErrorLog: newHTTPServerLogger(srv.logger),
 		}
 
@@ -528,7 +540,7 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.HandleFunc("/v1/namespace/", s.wrap(s.NamespaceSpecificRequest))
 
 	s.mux.Handle("/v1/vars", wrapCORS(s.wrap(s.VariablesListRequest)))
-	s.mux.Handle("/v1/var/", wrapCORSWithAllowedMethods(s.wrap(s.VariableSpecificRequest), "HEAD", "GET", "PUT", "DELETE"))
+	s.mux.Handle("/v1/var/", s.wrapVariableCORS(s.wrap(s.VariableSpecificRequest)))
 
 	agentConfig := s.agent.GetConfig()
 	uiConfigEnabled := agentConfig.UI != nil && agentConfig.UI.Enabled

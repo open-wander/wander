@@ -242,7 +242,17 @@ func (s *HTTPServer) ClientAllocRequest(resp http.ResponseWriter, req *http.Requ
 	return nil, CodedError(404, resourceNotFoundErr)
 }
 
+// isClientGCMethod reports whether a client garbage collection route accepts
+// the method. GET stays because released API clients use it. OPTIONS and HEAD
+// are refused so that a preflight or a probe cannot run a collection.
+func isClientGCMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodPut || method == http.MethodPost
+}
+
 func (s *HTTPServer) ClientGCRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
+	if !isClientGCMethod(req.Method) {
+		return nil, CodedError(405, ErrInvalidMethod)
+	}
 
 	// Build the request and get the requested Node ID
 	args := structs.NodeSpecificRequest{}
@@ -275,6 +285,10 @@ func (s *HTTPServer) ClientGCRequest(resp http.ResponseWriter, req *http.Request
 }
 
 func (s *HTTPServer) allocRestart(allocID string, resp http.ResponseWriter, req *http.Request) (any, error) {
+	if !(req.Method == http.MethodPost || req.Method == http.MethodPut) {
+		return nil, CodedError(405, ErrInvalidMethod)
+	}
+
 	// Build the request and parse the ACL token
 	args := structs.AllocRestartRequest{
 		AllocID:  allocID,
@@ -324,6 +338,10 @@ func (s *HTTPServer) allocRestart(allocID string, resp http.ResponseWriter, req 
 }
 
 func (s *HTTPServer) allocGC(allocID string, resp http.ResponseWriter, req *http.Request) (any, error) {
+	if !isClientGCMethod(req.Method) {
+		return nil, CodedError(405, ErrInvalidMethod)
+	}
+
 	// Build the request and parse the ACL token
 	args := structs.AllocSpecificRequest{
 		AllocID: allocID,

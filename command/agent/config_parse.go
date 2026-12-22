@@ -220,6 +220,10 @@ func extraKeys(c *Config) error {
 	// are kept on the top level, taken from slices or the keys of
 	// structs contained in slices. Clean up before looking for
 	// extra keys.
+	for range c.HTTPAPICORSAllowedOrigins {
+		helper.RemoveEqualFold(&c.ExtraKeysHCL, "http_api_cors_allowed_origins")
+	}
+
 	for range c.HTTPAPIResponseHeaders {
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, "http_api_response_headers")
 	}

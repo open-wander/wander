@@ -225,6 +225,8 @@ disable_anonymous_signature = true
 
 reject_unknown_job_fields = true
 
+http_api_cors_allowed_origins = ["https://app.example.com", "http://localhost:3000"]
+
 http_api_response_headers {
   Access-Control-Allow-Origin = "*"
 }

@@ -336,6 +336,13 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		return false
 	}
 
+	// Checked here as well as when the HTTP server is built, so that
+	// config validate and a reload agree with start-up.
+	if err := validateCORSAllowedOrigins(config.HTTPAPICORSAllowedOrigins); err != nil {
+		c.Ui.Error(err.Error())
+		return false
+	}
+
 	// Set up the TLS configuration properly if we have one.
 	// XXX chelseakomlo: set up a TLSConfig New method which would wrap
 	// constructor-type actions like this.

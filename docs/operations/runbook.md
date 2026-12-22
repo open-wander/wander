@@ -286,8 +286,9 @@ well.
    has no effect, and the agent logs a warning at start.
 5. Check tools that write to the web UI. The UI refuses POST, PUT and DELETE
    requests that a browser marks as cross-site, or that carry an `Origin`
-   naming another host without the htmx request header. The HTTP API is not
-   affected.
+   naming another host without the htmx request header. Wander 0.2.x does not
+   apply this rule to the HTTP API. Wander 0.3.0 does apply a
+   [cross-site rule to the HTTP API](#upgrade-from-02x-to-030).
 6. Check tools that read task files. The file system endpoints, which
    `wander alloc fs` and the UI file browser use, now refuse files in a task's
    `secrets/` and `private/` directories reached through a symlink, and refuse
@@ -326,6 +327,75 @@ The [rollback](#roll-back) steps apply until the first job with a named
 workload identity runs. When a server renews such an identity it writes a Raft
 entry that a 0.1.x server cannot apply, and a 0.1.x server stops when it reads
 one. After that point, recover with a snapshot taken before the upgrade.
+
+## Upgrade from 0.2.x to 0.3.0
+
+### Cross-site writes through the HTTP API
+
+The HTTP API now refuses a request that changes state when a browser sends it
+from another origin. The agent answers `403`. It logs a warning for the first
+refusals and then at most one per second, and logs further ones at debug level.
+The rule applies to every method except `GET`, `HEAD` and `OPTIONS`, and also to `GET`
+on the two client garbage collection routes, `/v1/client/gc` and
+`/v1/client/allocation/<id>/gc`. A request is refused when its `Sec-Fetch-Site`
+header is `cross-site` or `same-site`, or, without that header, when its
+`Origin` header names a host other than the one in `Host`. The web UI keeps its
+own rule.
+
+The check on `GET` does not cover every browser. A browser sends neither header
+with a simple `GET`, such as an image load, to an agent that it reaches over
+plain HTTP at an address other than `localhost`. A page can still start a
+garbage collection that way. The effect is limited to the garbage collection of
+terminal allocations.
+
+Clients that send neither header are not affected. These include the `wander`
+CLI, the Go `api` package and `curl`.
+
+The rule affects the following:
+
+- A web page on another origin that writes through the API, including variable
+  writes through `/v1/var/`. This includes requests that only read but use
+  `POST`, such as search, job parse, job validate and job plan. Cross-origin
+  `GET` requests behave as before.
+- A browser that reaches the agent over plain HTTP through a proxy that
+  rewrites `Host`. List the origin that the browser uses.
+- Local development of a web application on another `localhost` port. List
+  that origin.
+
+To allow an origin, list it in the agent configuration and restart the agent.
+A reload does not apply the change. Set the option only after the agent runs
+0.3.0, and remove it before a rollback, because 0.2.x refuses to start with a
+configuration key that it does not know.
+
+```hcl
+http_api_cors_allowed_origins = [
+  "https://dashboard.example.com",
+  "http://localhost:3000",
+]
+```
+
+Write each value as a browser sends it, `scheme://host[:port]`, in lower case,
+with no path and no default port. Write a non-ASCII host in its punycode
+(`xn--`) form. The agent refuses to start with any other value, and
+`wander config validate` reports it.
+
+The option lifts the refusal for the listed origins. It does not widen the CORS
+response headers, except that a preflight for `PUT` or `DELETE` on `/v1/var/`
+is now granted only to a listed origin. The option does not cover the
+`alloc exec` WebSocket, which keeps accepting same-origin connections only.
+
+`http_api_cors_allowed_origins = ["*"]` turns the check off, so that any web
+page can change state through the agent. The agent logs a warning at start.
+
+### Request methods
+
+- Allocation restart, `/v1/client/allocation/<id>/restart`, accepts `PUT` and
+  `POST` only and answers `GET` with `405`.
+- The two client garbage collection routes accept `GET`, `PUT` and `POST` and
+  answer other methods with `405`, with two exceptions. A cross-site request
+  with a method other than `HEAD` or `OPTIONS` is refused with `403` first, and
+  a CORS preflight on the allocation route is answered by the CORS layer
+  without running anything. The `api` package now sends `PUT`.
 
 ## Roll back
 

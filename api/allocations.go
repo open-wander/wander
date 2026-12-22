@@ -141,8 +141,7 @@ func (a *Allocations) Checks(allocID string, q *QueryOptions) (AllocCheckStatuse
 // Nomad clients, set api.ClientConnTimeout to a small value (ex 1ms) to avoid
 // long pauses on this API call.
 func (a *Allocations) GC(alloc *Allocation, q *QueryOptions) error {
-	var resp struct{}
-	_, err := a.client.query("/v1/client/allocation/"+alloc.ID+"/gc", &resp, nil)
+	_, err := a.client.putQuery("/v1/client/allocation/"+alloc.ID+"/gc", nil, nil, nil)
 	return err
 }
 

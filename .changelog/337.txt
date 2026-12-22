@@ -1,0 +1,19 @@
+```release-note:security
+api: The agent refuses requests that change state (methods other than `GET`, `HEAD` and `OPTIONS`) when a browser sends them from another origin, with status 403 and a warning in the agent log. Clients that send no `Origin` header, such as the CLI, the `api` package and curl, are not affected. On `/v1/client/gc` and `/v1/client/allocation/<id>/gc` the check also applies to `GET`, and `OPTIONS` and `HEAD` no longer run a garbage collection.
+```
+
+```release-note:breaking-change
+api: A web page on another origin that writes through the HTTP API, including variable writes through `/v1/var/` and `POST` requests to search, job parse, validate and plan, receives 403 unless its origin is listed in the new agent option `http_api_cors_allowed_origins`. See "Upgrade from 0.2.x to 0.3.0" in the operations runbook before upgrading.
+```
+
+```release-note:breaking-change
+api: `/v1/client/allocation/<id>/restart` accepts `PUT` and `POST` only. Other methods receive 405.
+```
+
+```release-note:improvement
+config: The agent option `http_api_cors_allowed_origins` lists the origins whose browser requests may change state through the HTTP API. `"*"` turns the check off and logs a warning at start-up.
+```
+
+```release-note:bug
+api: `Nodes().GC`, `Nodes().GcAlloc` and `Allocations().GC` return nil on success. They returned `EOF` because the empty response was decoded. They now use `PUT`.
+```
