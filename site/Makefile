@@ -18,6 +18,7 @@ render:
 
 test: generate
 	@go test ./cmd/site-build ./templates
+	@node --test tests/*.test.js
 
 check: build test
 

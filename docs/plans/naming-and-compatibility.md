@@ -19,7 +19,7 @@ The authoritative release and UI work lists are:
 - [x] The rewritten UI uses Wander titles and user-facing branding.
 - [x] Finish the release documentation, download links, signing identity, and
       Wander-owned support/security contacts before 0.1.0. GitHub Releases,
-      GHCR, GitHub/Sigstore attestations, Issues/Discussions, and private
+      GHCR, GitHub/Sigstore attestations, Issues, Discord, and private
       vulnerability reporting are the approved 0.1.0 channels.
 - [x] Review current user-facing help and error text for accidental Nomad
       product branding. Historical attribution and compatibility terminology

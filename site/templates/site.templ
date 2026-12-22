@@ -38,7 +38,7 @@ templ Layout(title string, description string) {
 			<title>{ title }</title>
 			<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"/>
 			<link rel="stylesheet" href="/assets/css/output.css"/>
-			<script src="/assets/js/site.js"></script>
+			<script src="/assets/js/main.js"></script>
 		</head>
 		<body class="min-h-full bg-white text-neutral-900 dark:bg-neutral-950 dark:text-neutral-100">
 			<a href="#main" class="sr-only z-50 rounded-lg bg-white p-3 text-primary-700 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
@@ -57,7 +57,7 @@ templ Layout(title string, description string) {
 						<a href="/wander/tutorials/" class="block py-2 font-medium text-neutral-700 no-underline hover:text-primary-600 hover:no-underline dark:text-neutral-200">Tutorials</a>
 						<a href="https://github.com/open-wander/wander/releases" class="block py-2 font-medium text-neutral-700 no-underline hover:text-primary-600 hover:no-underline dark:text-neutral-200">Releases</a>
 						<a href="https://github.com/open-wander/wander" class="block py-2 font-medium text-neutral-700 no-underline hover:text-primary-600 hover:no-underline dark:text-neutral-200">GitHub</a>
-						<button data-theme type="button" class="mt-2 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 md:mt-0 dark:border-neutral-700 dark:text-neutral-200">
+						<button data-theme-toggle type="button" class="mt-2 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-300 text-neutral-700 md:mt-0 dark:border-neutral-700 dark:text-neutral-200">
 							<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42M7.06 16.94l-1.42 1.42" stroke-width="1.8" stroke-linecap="round"></path><circle cx="12" cy="12" r="4" stroke-width="1.8"></circle></svg>
 						</button>
 					</nav>
@@ -70,7 +70,7 @@ templ Layout(title string, description string) {
 						<div class="flex items-center gap-2 font-bold">@BrandMark("h-7 w-7") Wander</div>
 						<p class="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">An open-source workload orchestrator, continued from Nomad 1.6.5.</p>
 					</div>
-					<div><h2 class="font-semibold">Project</h2><ul class="mt-3 space-y-2 text-sm text-neutral-600 dark:text-neutral-400"><li><a href="https://github.com/open-wander/wander">Source</a></li><li><a href="https://github.com/open-wander/wander/releases">Releases</a></li><li><a href="https://github.com/open-wander/wander/discussions">Discussions</a></li></ul></div>
+					<div><h2 class="font-semibold">Project</h2><ul class="mt-3 space-y-2 text-sm text-neutral-600 dark:text-neutral-400"><li><a href="https://github.com/open-wander/wander">Source</a></li><li><a href="https://github.com/open-wander/wander/releases">Releases</a></li><li><a href="https://discord.gg/PAptvZJdk3">Discord</a></li></ul></div>
 					<div><h2 class="font-semibold">Help</h2><ul class="mt-3 space-y-2 text-sm text-neutral-600 dark:text-neutral-400"><li><a href="/wander/docs/">Documentation</a></li><li><a href="https://github.com/open-wander/wander/security">Security</a></li><li><a href="https://github.com/open-wander/wander/issues">Issues</a></li></ul></div>
 				</div>
 			</footer>

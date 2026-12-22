@@ -1,7 +1,7 @@
 # Wander
 
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](LICENSE)
-[![Discuss](https://img.shields.io/badge/discuss-wander-2563EB?style=flat)](https://github.com/open-wander/wander/discussions)
+[![Discord](https://img.shields.io/badge/chat-discord-2563EB?style=flat)](https://discord.gg/PAptvZJdk3)
 
 Wander is a simple and flexible workload orchestrator to deploy and manage containers (Docker and Podman), non-containerized applications (executables and Java), and virtual machines (QEMU) across on-prem and clouds at scale.
 
@@ -17,7 +17,7 @@ Wander servers run on Linux. Wander clients run on Linux, macOS and Windows. The
 
 * Website: https://openwander.org
 * Getting started, migration and upgrades: [Wander operator runbook](docs/operations/runbook.md)
-* Forum: [GitHub Discussions](https://github.com/open-wander/wander/discussions)
+* Chat: [Discord](https://discord.gg/PAptvZJdk3)
 * Downloads and native packages: [GitHub Releases](https://github.com/open-wander/wander/releases)
 * Container images: [`ghcr.io/open-wander/wander`](https://github.com/open-wander/wander/pkgs/container/wander)
 
