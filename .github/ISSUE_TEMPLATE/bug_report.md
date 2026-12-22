@@ -9,7 +9,7 @@ Hi there,
 
 Thank you for opening an issue. Please note that we try to keep the Wander issue
 tracker reserved for bug reports and feature requests. For general usage
-questions, please see: https://github.com/open-wander/wander/discussions
+questions, please see: https://discord.gg/PAptvZJdk3
 
 -->
 

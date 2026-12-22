@@ -4,8 +4,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Ask a Question
-    url: https://github.com/open-wander/wander/discussions
-    about: If you have a question, or are looking for advice, please post on our GitHub Discussions.
+    url: https://discord.gg/PAptvZJdk3
+    about: If you have a question, or are looking for advice, please ask on our Discord server.
   - name: Wander Documentation
     url: https://openwander.org/wander/docs
     about: Please check out our documentation for guides and reference material.

@@ -23,7 +23,7 @@
       })
     }
 
-    document.querySelectorAll('[data-theme]').forEach(function (button) {
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (button) {
       button.addEventListener('click', function () {
         const next = root.dataset.theme === 'system' ? 'light' : root.dataset.theme === 'light' ? 'dark' : 'system'
         localStorage.setItem('wander-site-theme', next)

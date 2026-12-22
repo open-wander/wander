@@ -58,7 +58,7 @@ and compatibility testing without presenting them as the stable 0.1.0 release.
   [GitHub Releases](https://github.com/open-wander/wander/releases).
 - Container images are published as `ghcr.io/open-wander/wander`.
 - GitHub's keyless Sigstore attestations are the 0.1.0 signing identity.
-- GitHub Issues and Discussions are the public support channels.
+- GitHub Issues and the Discord server are the public support channels.
 - GitHub private vulnerability reporting is the confidential security channel.
 - Dedicated APT/YUM repositories and Apple Developer ID signing/notarization
   are distribution improvements planned after 0.1.0.
