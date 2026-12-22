@@ -490,3 +490,18 @@ func ShouldReloadRPCConnections(old, new *config.TLSConfig) (bool, error) {
 
 	return (!rpcInfoEqual || !certificateInfoEqual), nil
 }
+
+// ShouldReloadServerRPCConnections is ShouldReloadRPCConnections for a server,
+// which also has to rebuild its listener when rpc_upgrade_mode changes. Clients
+// do not use the option, and rebuilding their connections would cut in-flight
+// requests for nothing.
+func ShouldReloadServerRPCConnections(old, new *config.TLSConfig) (bool, error) {
+	reload, err := ShouldReloadRPCConnections(old, new)
+	if err != nil || reload {
+		return reload, err
+	}
+
+	// Without TLS on RPC, upgrade mode has nothing to relax
+	return old != nil && new != nil && old.EnableRPC && new.EnableRPC &&
+		old.RPCUpgradeMode != new.RPCUpgradeMode, nil
+}

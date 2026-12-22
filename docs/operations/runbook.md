@@ -125,6 +125,64 @@ An agent with this option answers those requests with HTTP 400 and lists the
 same paths. The option applies to the agent that receives the HTTP request, so
 set it on every agent that serves the API. It defaults to `false`.
 
+## Change TLS settings on a running agent
+
+Send `SIGHUP` to the agent process to reload its configuration.
+
+A reload applies these changes to the `tls` block:
+
+- The certificate files (`ca_file`, `cert_file` and `key_file`), including a
+  change to their contents.
+- `http` and `rpc`.
+- `rpc_upgrade_mode`, on servers.
+
+These options need a restart of the agent:
+
+- `verify_server_hostname`
+- `verify_https_client`
+- `tls_min_version`
+- `tls_cipher_suites`
+
+The agent logs a warning for each of these that has been changed but is not in
+effect, and repeats it on every reload until the agent is restarted.
+
+A reload that rebuilds a listener for another reason also applies the pending
+changes to restart-only options that the listener uses:
+
+- A change to the certificate files, `rpc` or, on servers, `rpc_upgrade_mode`
+  rebuilds RPC, which applies `verify_server_hostname`, `tls_min_version` and
+  `tls_cipher_suites`.
+- A change to the certificate files or `http` rebuilds the HTTP listener, which
+  applies `verify_https_client`, `tls_min_version` and `tls_cipher_suites`.
+
+Resolve pending edits to restart-only options, by restarting the agent or
+reverting them, before a certificate rotation and before turning upgrade mode
+off. For example, a pending `verify_https_client = true` becomes active at the
+next certificate reload, and the HTTP listener then refuses API and UI users who
+have no client certificate.
+
+A later configuration file cannot override `true` with `false`. To turn upgrade
+mode off, remove or change `rpc_upgrade_mode = true` in the file where it is
+set.
+
+When the RPC settings of a server are reloaded, its RPC port closes and reopens.
+RPC connections are re-established. An interrupted `exec` session has to be
+started again. An existing inbound session can stay open until its next stream
+arrives.
+
+### Turn RPC upgrade mode off
+
+1. Confirm that `tls.rpc` is `true` on every server and client, and that every
+   server certificate carries the name `server.<region>.nomad`.
+2. Set `rpc_upgrade_mode` to `false` and send `SIGHUP`, one server at a time.
+   Change the followers first and the leader last. Between steps, wait until the
+   cluster has a leader and every peer is healthy.
+3. Watch the server logs for both kinds of refusal: `non-TLS connection
+   attempted with RequireTLS set`, and `refused raft connection`, which means
+   that a peer's certificate does not carry `server.<region>.nomad`. Check that
+   every Raft peer is healthy before moving to the next server.
+4. To roll back, set `rpc_upgrade_mode` to `true` again and send `SIGHUP`.
+
 ## Migrate from Nomad 1.6.5
 
 The tested migration is a rolling binary replacement that preserves the

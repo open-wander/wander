@@ -858,7 +858,7 @@ func (s *Server) Reload(newConfig *Config) error {
 		s.consulConfig.Store(newConfig.ConsulConfig)
 	}
 
-	shouldReloadTLS, err := tlsutil.ShouldReloadRPCConnections(s.config.TLSConfig, newConfig.TLSConfig)
+	shouldReloadTLS, err := tlsutil.ShouldReloadServerRPCConnections(s.config.TLSConfig, newConfig.TLSConfig)
 	if err != nil {
 		s.logger.Error("error checking whether to reload TLS configuration", "error", err)
 	}
