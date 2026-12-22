@@ -415,6 +415,7 @@ func TestHostVolumeListBackendErrorsAreTruthful(t *testing.T) {
 }
 
 func TestHostVolumeDetailRendersEverySection(t *testing.T) {
+	useFixedLocalZone(t)
 	backend := &hvBackend{info: map[string]*api.HostVolume{hvVolA: hvInfo()}, claims: hvClaims()}
 	handler := hvTestHandler(t, backend)
 
@@ -431,7 +432,7 @@ func TestHostVolumeDetailRendersEverySection(t *testing.T) {
 		`href="/ui/allocations/`+hvAlloc+`"`,
 		"claim-1", "claim-2",
 		`href="/ui/jobs/web?namespace=team"`, "app",
-		"4 Mar 2026 05:06:07 UTC", "4 Mar 2026 06:06:07 UTC", ">42<", ">57<",
+		"4 Mar 2026 06:06:07 CET", "4 Mar 2026 07:06:07 CET", ">42<", ">57<",
 		"ready",
 	)
 	// Claims of a different volume with the same name or a different

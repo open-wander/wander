@@ -210,13 +210,13 @@ templ RegistrationTable(rows []RegistrationRow) {
 								<span class="font-mono text-sm">{ fmt.Sprintf("%s:%d", registration.Address, registration.Port) }</span>
 							}
 							@components.TableCell("left", "") {
-								<a href={ templ.SafeURL("/ui/jobs/" + registration.JobID) } class="text-primary-600 hover:underline">{ registration.JobID }</a>
+								<a href={ templ.SafeURL(components.ScopedURL("/ui/jobs/"+url.PathEscape(registration.JobID), row.Namespace, row.Region)) } class="text-primary-600 hover:underline">{ registration.JobID }</a>
 							}
 							@components.TableCell("left", "") {
-								<a href={ templ.SafeURL("/ui/allocations/" + registration.AllocID) } class="font-mono text-primary-600 hover:underline">{ shortID(registration.AllocID) }</a>
+								<a href={ templ.SafeURL(components.ScopedURL("/ui/allocations/"+url.PathEscape(registration.AllocID), row.Namespace, row.Region)) } class="font-mono text-primary-600 hover:underline">{ shortID(registration.AllocID) }</a>
 							}
 							@components.TableCell("left", "") {
-								<a href={ templ.SafeURL("/ui/clients/" + registration.NodeID) } class="font-mono text-primary-600 hover:underline">{ shortID(registration.NodeID) }</a>
+								<a href={ templ.SafeURL(components.ScopedURL("/ui/clients/"+url.PathEscape(registration.NodeID), row.Namespace, row.Region)) } class="font-mono text-primary-600 hover:underline">{ shortID(registration.NodeID) }</a>
 							}
 							@components.TableCell("left", "w-32") { { registration.Datacenter } }
 							@components.TableCell("left", "max-w-xs") { @tagsText(registration.Tags) }

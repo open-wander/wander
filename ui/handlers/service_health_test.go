@@ -143,6 +143,36 @@ func TestServiceDetailShowsCheckHealthPerRegistration(t *testing.T) {
 	}
 }
 
+func TestServiceRegistrationLinksKeepScope(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.EscapedPath() != "/v1/service/web" {
+			http.NotFound(w, r)
+			return
+		}
+		writeJSON(t, w, []map[string]any{
+			{"ID": "r1", "ServiceName": "web", "Namespace": "team-b", "NodeID": "node-1", "JobID": "parent/dispatch-1", "AllocID": "alloc-1"},
+			// Without a namespace of its own a row falls back to the request's.
+			{"ID": "r2", "ServiceName": "web", "NodeID": "node-2", "JobID": "plain", "AllocID": "alloc-2"},
+		})
+	}))
+	t.Cleanup(backend.Close)
+
+	request := httptest.NewRequest(http.MethodGet, "/ui/services/web?namespace=team-a&region=eu", nil)
+	response := httptest.NewRecorder()
+	(&ServicesHandler{handler: newJobsTestHandler(t, backend.URL)}).ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.Code)
+	}
+	assertContainsAll(t, response.Body.String(),
+		`href="/ui/jobs/parent%2Fdispatch-1?namespace=team-b&amp;region=eu"`,
+		`href="/ui/allocations/alloc-1?namespace=team-b&amp;region=eu" class="font-mono`,
+		`href="/ui/clients/node-1?namespace=team-b&amp;region=eu"`,
+		`href="/ui/jobs/plain?namespace=team-a&amp;region=eu"`,
+		`href="/ui/allocations/alloc-2?namespace=team-a&amp;region=eu" class="font-mono`,
+		`href="/ui/clients/node-2?namespace=team-a&amp;region=eu"`,
+	)
+}
+
 func TestJobServicesTabShowsCheckHealth(t *testing.T) {
 	backend := newServiceHealthBackend(t)
 	handler := NewJobsHandler(newJobsTestHandler(t, backend.server.URL))

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	uuidparse "github.com/hashicorp/go-uuid"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ui/templates/components"
 	"github.com/open-wander/wander/ui/templates/pages/allocations"
@@ -1178,22 +1179,19 @@ func allocationTaskLifecycles(specs map[string]*api.Task) map[string]api.TaskLif
 }
 
 // isMalformedAllocationIDError reports whether the API refused the ID itself.
-// The allocation lookup is by exact UUID and answers 500 with a message about
-// the ID's shape when it is short or not a UUID. Only those messages are
-// treated as a missing allocation; any other 500 is a real failure.
-func isMalformedAllocationIDError(err error) bool {
-	var responseErr api.UnexpectedResponseError
-	if !errors.As(err, &responseErr) || responseErr.StatusCode() != http.StatusInternalServerError {
+// The allocation lookup is by exact UUID and answers 500 for any other ID, so
+// a 500 for an ID that is not a UUID means there is no such allocation. A 500
+// for a well-formed ID is a real failure.
+func isMalformedAllocationIDError(allocID string, err error) bool {
+	if !apiResponseHasStatus(err, http.StatusInternalServerError) {
 		return false
 	}
-	body := responseErr.Body()
-	return strings.Contains(body, "UUID must be 36 characters") ||
-		strings.Contains(body, "invalid UUID") ||
-		strings.Contains(body, "not even length")
+	_, parseErr := uuidparse.ParseUUID(allocID)
+	return parseErr != nil
 }
 
 func (h *AllocationsHandler) renderAllocationFetchError(w http.ResponseWriter, r *http.Request, allocID string, err error) {
-	if apiResponseHasStatus(err, http.StatusNotFound) || isMalformedAllocationIDError(err) {
+	if apiResponseHasStatus(err, http.StatusNotFound) || isMalformedAllocationIDError(allocID, err) {
 		h.handler.RenderNotFound(w, r, NotFoundError{
 			Message:     fmt.Sprintf("Allocation %q was not found.", allocID),
 			RequestPath: r.URL.Path,

@@ -1,0 +1,7 @@
+```release-note:bug
+ui: Job, allocation and client links in service registration tables now keep the namespace and region of the registration.
+```
+
+```release-note:improvement
+ui: The dynamic host volume page shows created and modified times in the server's local time, like the other pages.
+```

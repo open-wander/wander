@@ -27,7 +27,9 @@ func newNotFoundBackend(t *testing.T) *httptest.Server {
 		case strings.HasPrefix(r.URL.Path, "/v1/allocation/"):
 			id := strings.TrimPrefix(r.URL.Path, "/v1/allocation/")
 			if len(id) != 36 {
-				http.Error(w, "UUID must be 36 characters", http.StatusInternalServerError)
+				// The wording is deliberately not the server's: the UI must
+				// not depend on it.
+				http.Error(w, "bad allocation reference", http.StatusInternalServerError)
 				return
 			}
 			http.Error(w, "alloc not found", http.StatusNotFound)

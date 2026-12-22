@@ -91,7 +91,7 @@ test.describe('dynamic host volumes', () => {
     await expect(page.locator(`a[href^="/ui/clients/${nodeA}"]`).first()).toBeVisible();
     await expect(page.getByText('claim-1')).toBeVisible();
     await expect(page.getByText('claim-3')).toHaveCount(0);
-    await expect(page.getByText('4 Mar 2026 05:06:07 UTC')).toBeVisible();
+    await expect(page.getByText(process.env.HOST_VOLUME_CREATED_TEXT!)).toBeVisible();
 
     // Host path and parameters appear literally; nothing was injected.
     await expect(page.getByText('/srv/<script>window.__pwned = true</script>')).toBeVisible();

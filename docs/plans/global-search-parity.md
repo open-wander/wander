@@ -37,6 +37,10 @@ Nomad 1.6.5 UI without adding fabricated results.
       cannot map to a supported Wander route.
 - [x] Result URLs escape identifiers and retain applicable namespace/region
       scope.
+- [x] Allocation results link by the allocation ID in the match scope, because
+      the API returns the allocation name as the match ID (#316).
+- [x] Task results link to their task group. The API returns no allocation for
+      a task, so there is no task page to link to.
 - [x] Empty, one-character, no-match, and backend-unavailable states are
       distinct, accessible, and contain no fabricated records or raw errors.
 - [x] Handler, template/component, and embedded Chromium tests cover the live

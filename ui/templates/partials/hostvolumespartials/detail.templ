@@ -386,10 +386,11 @@ func requestedBytes(bytes int64) string {
 	return FormatBytes(bytes)
 }
 
-// formatTime prints UTC so the same record reads identically for every viewer.
+// formatTime prints the server's local time, like every other page, and names
+// the zone.
 func formatTime(t time.Time) string {
 	if t.IsZero() {
 		return "Not reported"
 	}
-	return t.UTC().Format("2 Jan 2006 15:04:05 MST")
+	return t.Local().Format("2 Jan 2006 15:04:05 MST")
 }
