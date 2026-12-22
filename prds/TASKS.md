@@ -92,3 +92,37 @@ only): the public `ui` job specification and JSON jobs pages.
 ## Phase 22: Reproduce the ex-leader shutdown hang (0.3.0) — 1 task completed 2026-12-20 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 23: UI fixes from the live cluster check (0.3.0) — 8 tasks completed 2026-12-21 (see [TASKS-archive.md](TASKS-archive.md))
+
+## Phase 24: Security fixes: HIGH findings and ready patches (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 24.1 | Client template block keeps the function denylist: honour function_blacklist, apply wait_bounds set alone |  | DONE (2026-12-22) | PR #329. Unset function_denylist inherited from the earlier source; function_blacklist translated per file; bounds-only block changes only the bounds; invalid bounds warned and dropped. Ready patch rewritten after plan review (three faults). Review MINOR, one fix round. |
+| 24.2 | Reload applies rpc_upgrade_mode; reload logs the TLS options it did not apply; docs say those need a restart |  | DONE (2026-12-22) | PR #330. Servers rebuild the RPC listener for an rpc_upgrade_mode change when tls.rpc is on; clients do not. Reload warns about restart-only TLS options not in effect; refused Raft peer certificate is logged; runbook section added. Ready patch not used (would drop client connections). Review MINOR, one fix round. |
+| 24.3 | Start-up warnings: both names of a client option set (warn, never refuse), web UI under required client certificates, ignored audit block |  | DONE (2026-12-22) | PR #333. Start-up warnings from NewAgent only: both names of a client option, web UI client TLS under tls.http (environment-supplied settings checked, certificate verified locally), ignored audit block. Refusing patch not used. Review MINOR, one fix round (Windows network lookup, empty advertise host, last docker plugin block). |
+| 24.4 | Keyring.List always requires a management token; start-up warning and operator docs for ACLs without a gossip key or server certificate checks |  | ACTIVE | Started 2026-12-22; A F202, S F56. No Keyring.Get enforcement in this phase: backlog PRD for 1.0 |
+| 24.5 | /v1 refuses cross-site state-changing requests; restart and garbage-collect check the HTTP method; runbook corrected |  | TODO | S F1/F67, A F104. Non-browser API clients must keep working |
+| 24.6 | Optional Host header allowlist for the agent HTTP listener |  | TODO | S F7. Enforced only when the option is set |
+| 24.7 | List filters evaluate against redacted objects: nodes, allocations, jobs, CSI volumes |  | TODO | S F5/F9/F47/F48 |
+| 24.8 | Wildcard namespace authorisation in the event stream and search |  | TODO | S F6/F18/F73 |
+| 24.9 | Namespace checks in CSI register and create, scaling policy read, service registration read |  | TODO | S F15/F16/F50/F76 |
+| 24.10 | /v1/jobs/parse bounds nesting depth and input size |  | TODO | S F4 |
+| 24.11 | Node.UpdateStatus checks the node secret; no node connection without a session; recover on the streaming RPC path; three handlers return after failed authentication |  | TODO | A F201/F203/F205. Confirm first that Nomad 1.6.5 clients and every Wander release send the secret, otherwise warn only |
+
+## Phase 25: Security fixes: MEDIUM and LOW findings (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 25.1 | Escape IDs in htmx URLs, response headers and the exec WebSocket URL |  | TODO | S F21/F27/F30/F39/F46/F49/F51/F54/F83 |
+| 25.2 | UI validates and escapes IDs before building internal API URLs |  | TODO | S F32/F61/F64/F68/F70/F81 |
+| 25.3 | Task-written files and API errors are served with safe content types |  | TODO | S F22/F23/F44/F84/F85 |
+| 25.4 | UI stream and exec WebSocket: goroutine and connection leaks, write lock, frame limits |  | TODO | S F19/F28/F29/F34/F41/F63/F66/F79 |
+| 25.5 | Size and resource limits: request bodies, pre-auth exec handshake, group count, file preview, task API server, trace profile, UI token cache, UI connection quota |  | TODO | S F10/F11/F36/F37/F38/F62/F65/F72/F77, A F105. Limits must sit above every legitimate use |
+| 25.6 | Secrets and internals in agent responses and logs |  | TODO | S F12/F14/F31/F57/F71/F78/F82/F86/F87 |
+| 25.7 | Allocation directory: symlink races and case folding |  | TODO | S F35/F45/F53/F58 |
+| 25.8 | Consul service client: one bad ID no longer stops sync, path escaping, sidecar-suffix deregistration |  | TODO | S F40/F52/F74 |
+| 25.9 | ACL state: workload-identity policy match, auth-method updates, event subscriptions on role or token change, ACL check before admission validators |  | TODO | S F13/F33/F55/F59/F80 |
+| 25.10 | Smaller items: host volume register path, nil gateway bind address, -dev-connect bind, token cookie scope, policy edit with empty rules, preview highlighter, htmx history cache |  | TODO | S F24/F26/F42/F43/F60/F69/F75 |
+| 25.11 | Opt-in cross-origin allowlist http_api_cors_allowed_origins; today's grant stays the default |  | TODO | S F25, A F102. Owner decision: something needs cross-origin access |
+| 25.12 | Legacy RPC connection modes off by default behind limits.rpc_legacy_modes, after the regression suite runs with and without the patch on a local dev agent |  | TODO | A F101. Last task of the phase |
+| 25.13 | Docs only: bind-address help text and comment, join without a token, boolean merge across configuration sources, packaged default as a documented risk |  | TODO | S F8/F17, A F106/F204/F308. All intended behaviour by owner decision |

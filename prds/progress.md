@@ -2090,3 +2090,24 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 ## 2026-12-21 — 23.8 Update docs/plans/ui-route-parity-matrix.md and docs/plans/ui-feature-status.md for the phase 15 to 23 work — DONE
 
 - PR #323. Matrix rows moved to Ready: job overview, deployment status, task detail, job/task-group exec. Open gaps listed: host volume UTC times, unscoped registration links, search parity doc.
+
+## 2026-12-22 — 24.1 Client template block keeps the function denylist: honour function_blacklist, apply wait_bounds set alone — DONE
+
+- PR #329. Unset function_denylist inherited from the earlier source; function_blacklist translated per file; bounds-only block changes only the bounds; invalid bounds warned and dropped. Ready patch rewritten after plan review (three faults). Review MINOR, one fix round.
+- PATTERN: config merge - a nested block that replaces the built-in one whole drops security defaults; inherit unset security fields in the merge and translate legacy keys per file before merging
+- PATTERN: tests - must.Eq does not tell a nil slice from an empty one; assert nil-ness separately where unset and empty differ
+- PATTERN: tests - when a block that used to be ignored starts to take effect, test it on top of an earlier valid block as well as on the defaults
+
+## 2026-12-22 — 24.2 Reload applies rpc_upgrade_mode; reload logs the TLS options it did not apply; docs say those need a restart — DONE
+
+- PR #330. Servers rebuild the RPC listener for an rpc_upgrade_mode change when tls.rpc is on; clients do not. Reload warns about restart-only TLS options not in effect; refused Raft peer certificate is logged; runbook section added. Ready patch not used (would drop client connections). Review MINOR, one fix round.
+- PATTERN: config reload - compare a requested setting with the configuration each listener was built from, not the stored agent configuration, which can run ahead of what is in effect
+- PATTERN: tests - a test that builds the struct under test by hand does not cover the production wiring of a new field; add one check through the real constructor
+- PATTERN: tests - tests that close and rebind a listener on the same port must not run in parallel with other agents
+
+## 2026-12-22 — 24.3 Start-up warnings: both names of a client option set (warn, never refuse), web UI under required client certificates, ignored audit block — DONE
+
+- PR #333. Start-up warnings from NewAgent only: both names of a client option, web UI client TLS under tls.http (environment-supplied settings checked, certificate verified locally), ignored audit block. Refusing patch not used. Review MINOR, one fix round (Windows network lookup, empty advertise host, last docker plugin block).
+- PATTERN: tls - x509.Verify with an empty DNSName skips the host check while a TLS client refuses an empty ServerName; code that simulates a client handshake must handle the empty name itself
+- PATTERN: tls - x509.Verify with nil Roots is not network-free on Windows; do not call it at start-up there
+- PATTERN: tests - helper/testlog.Buffer is the existing thread-safe log sink
