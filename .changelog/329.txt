@@ -1,0 +1,15 @@
+```release-note:security
+client: A client `template` block that does not set `function_denylist` now keeps the default denylist (`plugin`, `writeToFile`) instead of allowing every template function. Jobs whose templates call those functions fail to render on such clients after the upgrade; set `function_denylist = []` in the client `template` block before upgrading to keep allowing them.
+```
+
+```release-note:security
+client: The legacy `function_blacklist` option of the client `template` block is enforced again when `function_denylist` is not set.
+```
+
+```release-note:bug
+client: A client `template` block that sets only `wait_bounds` is now applied. A later configuration file that sets only `wait_bounds` changes the bounds and keeps the other template settings of earlier files; a later block with other settings and no `wait_bounds` still replaces the earlier block, including its bounds.
+```
+
+```release-note:bug
+client: Invalid `wait_bounds` (minimum above maximum) are ignored with a warning in the agent log instead of failing every task that has a template.
+```

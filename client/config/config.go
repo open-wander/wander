@@ -399,6 +399,11 @@ type ClientTemplateConfig struct {
 	// out of bounds configuration.
 	WaitBounds *WaitConfig `hcl:"wait_bounds,optional" json:"-"`
 
+	// IgnoredWaitBounds records why Merge refused the bounds of a later
+	// source. Merge has no logger, so the agent reports it when it builds the
+	// client configuration.
+	IgnoredWaitBounds error `hcl:"-" json:"-"`
+
 	// This controls the retry behavior when an error is returned from Consul.
 	// Consul Template is highly fault tolerant, meaning it does not exit in the
 	// face of failure. Instead, it uses exponential back-off and retry functions
@@ -419,6 +424,54 @@ type ClientTemplateConfig struct {
 	// to wait for the cluster to become available, as is customary in distributed
 	// systems.
 	NomadRetry *RetryConfig `hcl:"nomad_retry,optional"`
+}
+
+// Merge lays the template block of a later configuration source over the
+// receiver and returns the result, leaving both unchanged.
+//
+// The later block replaces the earlier one whole, with two exceptions that
+// would otherwise loosen the client without the operator asking: an unset
+// function denylist is inherited, and a block holding only wait_bounds changes
+// nothing but the bounds.
+//
+// Replacing whole resets a boolean to false only when the later block also sets
+// something else to a non-zero value. An explicit false cannot be told from an
+// unset one, so a block with disable_file_sandbox = false and wait_bounds
+// counts as holding only wait_bounds and resets nothing.
+//
+// Bounds from a bounds-only block are laid over the earlier ones field by field,
+// and are ignored if that would turn a valid pair into an invalid one.
+func (c *ClientTemplateConfig) Merge(b *ClientTemplateConfig) *ClientTemplateConfig {
+	if c == nil {
+		return b.Copy()
+	}
+	if b == nil {
+		return c.Copy()
+	}
+
+	others := *b
+	others.WaitBounds = nil
+	if !b.WaitBounds.IsEmpty() && others.IsEmpty() {
+		result := c.Copy()
+		if b.IgnoredWaitBounds != nil {
+			result.IgnoredWaitBounds = b.IgnoredWaitBounds
+		}
+
+		bounds := c.WaitBounds.Merge(b.WaitBounds)
+		if err := bounds.Validate(); err != nil && c.WaitBounds.Validate() == nil {
+			result.IgnoredWaitBounds = err
+			return result
+		}
+		result.WaitBounds = bounds
+		return result
+	}
+
+	result := b.Copy()
+	if result.FunctionDenylist == nil {
+		// Clone keeps an explicit empty list distinct from an unset one.
+		result.FunctionDenylist = slices.Clone(c.FunctionDenylist)
+	}
+	return result
 }
 
 // Copy returns a deep copy of a ClientTemplateConfig
@@ -478,6 +531,7 @@ func (c *ClientTemplateConfig) IsEmpty() bool {
 		c.MaxStale == nil &&
 		c.MaxStaleHCL == "" &&
 		c.Wait.IsEmpty() &&
+		c.WaitBounds.IsEmpty() &&
 		c.ConsulRetry.IsEmpty() &&
 		c.VaultRetry.IsEmpty() &&
 		c.NomadRetry.IsEmpty()
@@ -543,7 +597,7 @@ func (wc *WaitConfig) Validate() error {
 	// If min isn't nil, make sure Max is less than Min.
 	if wc.Max != nil {
 		if *wc.Min > *wc.Max {
-			return fmt.Errorf("wait config min %d is greater than max %d", *wc.Min, *wc.Max)
+			return fmt.Errorf("wait config min %s is greater than max %s", *wc.Min, *wc.Max)
 		}
 	}
 
