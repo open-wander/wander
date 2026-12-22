@@ -701,6 +701,20 @@ func (a *Agent) finalizeClientConfig(c *clientconfig.Config) error {
 	c.PluginLoader = a.pluginLoader
 	c.PluginSingletonLoader = a.pluginSingletonLoader
 
+	if tc := c.TemplateConfig; tc != nil {
+		if tc.IgnoredWaitBounds != nil {
+			a.logger.Warn("ignoring client.template.wait_bounds from a later configuration source, keeping the earlier bounds",
+				"error", tc.IgnoredWaitBounds)
+		}
+		// Invalid bounds would fail every template task, so drop them and say so.
+		if tc.WaitBounds != nil {
+			if err := tc.WaitBounds.Validate(); err != nil {
+				a.logger.Warn("ignoring invalid client.template.wait_bounds", "error", err)
+				tc.WaitBounds = nil
+			}
+		}
+	}
+
 	// Log deprecation messages about Consul related configuration in client
 	// options
 	var invalidConsulKeys []string

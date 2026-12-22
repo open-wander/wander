@@ -364,6 +364,12 @@ func finalizeClientTemplateConfig(config *Config) {
 		config.Client.TemplateConfig.NomadRetry = nil
 	}
 
+	// The legacy key is translated per file, before files are merged, so that
+	// a list written under either name takes part in the merge in the same way.
+	if tc := config.Client.TemplateConfig; tc.FunctionDenylist == nil && tc.FunctionBlacklist != nil {
+		tc.FunctionDenylist = slices.Clone(tc.FunctionBlacklist)
+	}
+
 	if config.Client.TemplateConfig.IsEmpty() {
 		config.Client.TemplateConfig = nil
 	}
