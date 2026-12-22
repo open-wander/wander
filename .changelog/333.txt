@@ -1,0 +1,11 @@
+```release-note:improvement
+client: The agent logs a warning at start-up when both the current and the legacy name of a client option are set (for example `driver.denylist` and `driver.blacklist`). The current name is used and the legacy one is ignored.
+```
+
+```release-note:improvement
+ui: The agent logs a warning at start-up when `tls.http` is enabled and the web UI's own requests to the advertised HTTP address would fail: no client certificate in the environment while `tls.verify_https_client` is set, or an agent certificate that the UI's client does not trust. The UI reads its TLS settings from the `WANDER_*` environment variables, not from the `tls` block.
+```
+
+```release-note:improvement
+agent: The agent logs a warning at start-up when an `audit` block is configured. The block has no effect: no audit events are written to its sinks.
+```
