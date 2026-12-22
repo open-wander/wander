@@ -153,16 +153,6 @@ each one against its row:
   `/ui/variables/path/*` redirect to the matching Wander pages (#275).
   `/ui/optimize` redirects to `/ui/jobs` (#317).
 
-### Open gaps after #322
-
-- Host volume detail shows its created and modified times in UTC; the rest of
-  the UI uses local time.
-- The job, allocation, and client links in the service registration table on
-  `/ui/services/{name}` do not carry namespace or region scope.
-- [Global search parity](global-search-parity.md) has drifted on task
-  results: it does not record that they link to the task group, or the
-  allocation-ID links from #316.
-
 ## Required before the 0.1.0 release
 
 This section records completed UI infrastructure gates. It does not establish

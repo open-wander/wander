@@ -40,6 +40,9 @@ const (
 	browserCreatorToken = "synthetic-creator"
 )
 
+// browserVolumeCreated is the create time of the volume with a detail page.
+var browserVolumeCreated = time.Date(2026, time.March, 4, 5, 6, 7, 0, time.UTC)
+
 // browserCall is one write that reached the fake API; the specification reads
 // them back through GET /__calls.
 type browserCall struct {
@@ -70,6 +73,8 @@ func TestHostVolumeBrowserStates(t *testing.T) {
 	defer backend.Close()
 	// The specification reads the recorded writes from the fake directly.
 	t.Setenv("HOST_VOLUME_FAKE_API", backend.URL)
+	// The page shows the server's local time, which the browser cannot know.
+	t.Setenv("HOST_VOLUME_CREATED_TEXT", browserVolumeCreated.Local().Format("2 Jan 2006 15:04:05 MST"))
 	t.Setenv("WANDER_ADDR", backend.URL)
 	t.Setenv("NOMAD_ADDR", backend.URL)
 
@@ -107,7 +112,7 @@ func serveSyntheticHostVolumeAPI() http.HandlerFunc {
 		{ID: "claim-2", Namespace: "team", VolumeID: browserVolumeA, VolumeName: "data-a", JobID: "web", TaskGroupName: "app", AllocID: "eeeeeeee-1111"},
 		{ID: "claim-3", Namespace: "team", VolumeID: browserVolumeB, VolumeName: "data-a", JobID: "batch", TaskGroupName: "other", AllocID: "ffffffff-1111"},
 	}
-	created := time.Date(2026, time.March, 4, 5, 6, 7, 0, time.UTC).UnixNano()
+	created := browserVolumeCreated.UnixNano()
 	detail := &api.HostVolume{
 		ID: browserVolumeA, Name: "data-a", Namespace: "team", Type: "host", NodeID: browserNodeA, NodePool: "pool-a",
 		HostPath: `/srv/<script>window.__pwned = true</script>`, PluginID: "mkdir", CapacityBytes: 1 << 30,
