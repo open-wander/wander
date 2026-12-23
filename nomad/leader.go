@@ -454,7 +454,44 @@ func (s *Server) establishLeadership(stopCh chan struct{}) error {
 		return err
 	}
 
+	// Last, because the worker acknowledges evaluations through endpoints that
+	// read leader state set up above
+	return s.startCoreWorker()
+}
+
+// startCoreWorker starts the worker for core evaluations, if it is not already
+// running. It runs however many scheduling workers are configured, since no
+// other server can be given these evaluations.
+func (s *Server) startCoreWorker() error {
+	s.coreWorkerLock.Lock()
+	defer s.coreWorkerLock.Unlock()
+
+	if s.coreWorker != nil {
+		return nil
+	}
+
+	w, err := NewWorker(s.shutdownCtx, s, SchedulerWorkerPoolArgs{
+		NumSchedulers:     1,
+		EnabledSchedulers: []string{structs.JobTypeCore},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to start core worker: %w", err)
+	}
+	s.coreWorker = w
 	return nil
+}
+
+// stopCoreWorker stops the worker for core evaluations. It is safe to call when
+// none is running.
+func (s *Server) stopCoreWorker() {
+	s.coreWorkerLock.Lock()
+	defer s.coreWorkerLock.Unlock()
+
+	if s.coreWorker == nil {
+		return
+	}
+	s.coreWorker.Stop()
+	s.coreWorker = nil
 }
 
 // replicateNamespaces is used to replicate namespaces from the authoritative
@@ -1427,6 +1464,10 @@ func (s *Server) revokeLeadership() error {
 	defer metrics.MeasureSince([]string{"nomad", "leader", "revoke_leadership"}, time.Now())
 
 	s.resetConsistentReadReady()
+
+	// Stop before any step that can fail, so that a server that has stepped
+	// down takes no further core evaluations. One already running may finish.
+	s.stopCoreWorker()
 
 	// Clear the leader token since we are no longer the leader.
 	s.setLeaderAcl("")

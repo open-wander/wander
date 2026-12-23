@@ -129,6 +129,15 @@ with `rpc = true` and upgrade mode off closes every connection without TLS.
 Follow [Enable RPC TLS on a running cluster](#enable-rpc-tls-on-a-running-cluster)
 and [Introduce a gossip key](#introduce-a-gossip-key).
 
+#### Garbage collection runs on the leader
+
+Garbage collection, including the rekeying of variables, runs on the leader and
+uses the leader's garbage collection thresholds. This also holds for a leader
+with `num_schedulers = 0`. The leader does not hand this work, or the token it
+runs with, to a caller of the scheduling RPCs. Earlier releases did. The
+exposure is closed once every server is upgraded, because an older server that
+becomes leader still sends both.
+
 #### Allowed Host names
 
 A web page on an attacker's domain can make that domain resolve to the agent's

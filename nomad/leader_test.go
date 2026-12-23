@@ -4,6 +4,7 @@
 package nomad
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sort"
@@ -14,6 +15,7 @@ import (
 	"github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-version"
+	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/shoenig/test"
 	"github.com/shoenig/test/must"
 	"github.com/shoenig/test/wait"
@@ -24,6 +26,7 @@ import (
 	"github.com/hashicorp/serf/serf"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper"
+	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
@@ -653,6 +656,8 @@ func TestLeader_PeriodicDispatch(t *testing.T) {
 		c.EvalGCInterval = 5 * time.Millisecond
 	})
 	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+	stopCoreWorker(t, s1)
 
 	// Wait for a periodic dispatch
 	testutil.WaitForResult(func() (bool, error) {
@@ -2042,4 +2047,233 @@ func TestServer_handleEvalBrokerStateChange(t *testing.T) {
 			require.Equal(t, expectedEnabledVal, testServer.blockedEvals.Enabled())
 		})
 	}
+}
+
+// aclLeaderAndFollower starts a joined two-server cluster with ACLs enabled,
+// in which the leader has no scheduling workers. Leadership is kept steady,
+// since losing it would flush the broker and restart the core worker.
+func aclLeaderAndFollower(t *testing.T, leaderCfg, followerCfg func(*Config)) (
+	*Server, *Server, *structs.ACLToken) {
+	t.Helper()
+
+	// the default test timings are too tight for a two-server quorum on a
+	// loaded machine
+	steady := func(c *Config) {
+		c.RaftConfig.LeaderLeaseTimeout = 500 * time.Millisecond
+		c.RaftConfig.HeartbeatTimeout = time.Second
+		c.RaftConfig.ElectionTimeout = time.Second
+	}
+
+	leader, root, cleanupLeader := TestACLServer(t, func(c *Config) {
+		steady(c)
+		c.NumSchedulers = 0
+		leaderCfg(c)
+	})
+	t.Cleanup(cleanupLeader)
+	follower, cleanupFollower := TestServer(t, func(c *Config) {
+		steady(c)
+		c.ACLEnabled = true
+		c.BootstrapExpect = 0
+		followerCfg(c)
+	})
+	t.Cleanup(cleanupFollower)
+
+	TestJoin(t, leader, follower)
+	testutil.WaitForLeader(t, leader.RPC)
+	testutil.WaitForLeader(t, follower.RPC)
+	return leader, follower, root
+}
+
+// stopCoreWorker stops the leader's core worker and waits for it to exit, so
+// that core evaluations stay in the broker for the test to inspect.
+func stopCoreWorker(t *testing.T, s *Server) {
+	t.Helper()
+
+	w := waitForCoreWorker(t, s)
+	s.stopCoreWorker()
+	waitForWorkerStopped(t, w)
+}
+
+// waitForCoreWorker returns the core worker once leadership has started it
+func waitForCoreWorker(t *testing.T, s *Server) *Worker {
+	t.Helper()
+
+	var w *Worker
+	testutil.WaitForResult(func() (bool, error) {
+		w = currentCoreWorker(s)
+		return w != nil, errors.New("core worker has not started")
+	}, func(err error) {
+		must.NoError(t, err)
+	})
+	return w
+}
+
+func currentCoreWorker(s *Server) *Worker {
+	s.coreWorkerLock.Lock()
+	defer s.coreWorkerLock.Unlock()
+	return s.coreWorker
+}
+
+func waitForWorkerStopped(t *testing.T, w *Worker) {
+	t.Helper()
+	testutil.WaitForResult(func() (bool, error) {
+		return w.IsStopped(), fmt.Errorf("worker status %s", w.GetStatus())
+	}, func(err error) {
+		must.NoError(t, err)
+	})
+}
+
+// stopFailedEvalReaper makes the leader's reaper of the failed queue exit, so
+// that an evaluation can be observed there.
+func stopFailedEvalReaper(t *testing.T, s *Server) {
+	t.Helper()
+
+	// the reaper returns when its next dequeue, at most a second away, finds
+	// the broker disabled
+	s.evalBroker.SetEnabled(false)
+	time.Sleep(2 * time.Second)
+	s.evalBroker.SetEnabled(true)
+}
+
+func TestLeader_CoreWorker_FollowsLeadership(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+
+	previous := waitForCoreWorker(t, s1)
+	must.SliceEmpty(t, s1.GetSchedulerWorkersInfo())
+
+	for range 3 {
+		s1.stopCoreWorker()
+		waitForWorkerStopped(t, previous)
+		must.NoError(t, s1.startCoreWorker())
+
+		next := currentCoreWorker(s1)
+		must.NotNil(t, next)
+		must.True(t, previous != next, must.Sprint("core worker was not replaced"))
+		previous = next
+	}
+
+	must.NoError(t, s1.startCoreWorker())
+	must.True(t, previous == currentCoreWorker(s1), must.Sprint("start is not idempotent"))
+
+	must.NoError(t, s1.revokeLeadership())
+	must.Nil(t, currentCoreWorker(s1))
+	waitForWorkerStopped(t, previous)
+	s1.stopCoreWorker()
+}
+
+// upsertCollectableJob writes a stopped job with a finished eval, which a
+// forced garbage collection removes, to each server's state.
+func upsertCollectableJob(t *testing.T, index uint64, servers ...*Server) *structs.Job {
+	t.Helper()
+
+	job := mock.Job()
+	job.Type = structs.JobTypeBatch
+	job.Stop = true
+	eval := mock.Eval()
+	eval.Status = structs.EvalStatusComplete
+	eval.JobID = job.ID
+
+	for _, s := range servers {
+		must.NoError(t, s.State().UpsertJob(structs.MsgTypeTestSetup, index, nil, job.Copy()))
+		must.NoError(t, s.State().UpsertEvals(structs.MsgTypeTestSetup, index+1,
+			[]*structs.Evaluation{eval.Copy()}))
+	}
+	return job
+}
+
+func waitForJobCollected(t *testing.T, s *Server, job *structs.Job) {
+	t.Helper()
+	testutil.WaitForResult(func() (bool, error) {
+		out, err := s.State().JobByID(nil, job.Namespace, job.ID)
+		if err != nil {
+			return false, err
+		}
+		return out == nil, fmt.Errorf("job %q was not garbage collected", job.ID)
+	}, func(err error) {
+		must.NoError(t, err)
+	})
+}
+
+func forceGarbageCollect(t *testing.T, s *Server, token string) {
+	t.Helper()
+	req := &structs.GenericRequest{
+		Region: "global", AuthToken: token,
+	}
+	var resp structs.GenericResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(rpcClient(t, s), "System.GarbageCollect", req, &resp))
+}
+
+func TestLeader_GarbageCollectsWithoutSchedulingWorkers(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, root, cleanupS1 := TestACLServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+
+	collect := func(t *testing.T, index uint64) {
+		t.Helper()
+		job := upsertCollectableJob(t, index, s1)
+		forceGarbageCollect(t, s1, root.SecretID)
+		waitForJobCollected(t, s1, job)
+	}
+
+	collect(t, 1000)
+
+	for i, num := range []int{2, 0} {
+		args := s1.GetSchedulerWorkerConfig()
+		args.NumSchedulers = num
+		must.Eq(t, num, s1.SetSchedulerWorkerConfig(args).NumSchedulers)
+		collect(t, uint64(2000+1000*i))
+	}
+}
+
+// A server that advertises no Wander version must still be able to schedule, and
+// must still run a core eval that an older leader hands to it.
+func TestLeader_CoreEvals_MixedVersionFollower(t *testing.T) {
+	ci.Parallel(t)
+
+	leader, follower, root := aclLeaderAndFollower(t,
+		func(*Config) {},
+		func(c *Config) { c.WanderVersion = "" })
+
+	// only the follower has scheduling workers, so a finished eval is its work
+	job := mock.Job()
+	req := &structs.JobRegisterRequest{
+		Job:    job,
+		Region: "global", Namespace: job.Namespace, AuthToken: root.SecretID,
+	}
+	var resp structs.JobRegisterResponse
+	must.NoError(t, leader.RPC("Job.Register", req, &resp))
+	testutil.WaitForResult(func() (bool, error) {
+		out, err := leader.State().EvalByID(nil, resp.EvalID)
+		if err != nil || out == nil {
+			return false, fmt.Errorf("eval %q: %v", resp.EvalID, err)
+		}
+		return out.Status == structs.EvalStatusComplete, fmt.Errorf("eval status %q", out.Status)
+	}, func(err error) {
+		must.NoError(t, err)
+	})
+
+	dead := upsertCollectableJob(t, 1000, leader, follower)
+	forceGarbageCollect(t, leader, root.SecretID)
+	waitForJobCollected(t, leader, dead)
+
+	// an older leader serves the follower a core eval carrying its token
+	old := upsertCollectableJob(t, 2000, leader, follower)
+	worker := newWorker(context.Background(), follower, SchedulerWorkerPoolArgs{
+		EnabledSchedulers: []string{structs.JobTypeCore},
+	})
+	snap, err := follower.State().Snapshot()
+	must.NoError(t, err)
+	eval := leader.coreJobEval(structs.CoreJobForceGC, 2001)
+	must.NoError(t, worker.invokeScheduler(snap, eval, uuid.Generate()))
+	waitForJobCollected(t, leader, old)
 }
