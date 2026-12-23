@@ -1,0 +1,3 @@
+```release-note:bug
+server: Fixed a server that could not stop cleanly after a follower rejected replicated entries or reported a newer term. A deadlock in pipelined Raft replication left a goroutine that Raft shutdown waited for, so the stop ran into `shutdown_timeout` or the service manager's limit. Servers now replicate without pipelining.
+```

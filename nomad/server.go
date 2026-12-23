@@ -1354,8 +1354,24 @@ func (s *Server) setupRaft() error {
 	}
 
 	// Create a transport layer
-	trans := raft.NewNetworkTransport(s.raftLayer, 3, s.config.RaftTimeout,
-		s.config.LogOutput)
+	// Pipelining is off because a deadlock in the library's pipelined
+	// replication leaves a replication goroutine that never exits, and Raft
+	// shutdown waits for it. One RPC in flight disables pipelining.
+	logOutput := s.config.LogOutput
+	if logOutput == nil {
+		logOutput = os.Stderr
+	}
+	trans := raft.NewNetworkTransportWithConfig(&raft.NetworkTransportConfig{
+		Stream:  s.raftLayer,
+		MaxPool: 3,
+		Timeout: s.config.RaftTimeout,
+		Logger: log.New(&log.LoggerOptions{
+			Name:   "raft-net",
+			Output: logOutput,
+			Level:  log.DefaultLevel,
+		}),
+		MaxRPCsInFlight: 1,
+	})
 	s.raftTransport = trans
 
 	// Make sure we set the Logger.
