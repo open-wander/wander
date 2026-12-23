@@ -101,8 +101,8 @@ func mustExec(t *testing.T, svc string, argv ...string) string {
 	return out
 }
 
-// agentctl runs agentctl with verb in svc, which stops, starts or restarts the
-// supervised agent without taking the container down.
+// agentctl runs agentctl with verb in svc, which stops, starts, restarts or
+// reloads the supervised agent without taking the container down.
 func agentctl(t *testing.T, svc, verb string) {
 	t.Helper()
 	mustExec(t, svc, "agentctl", verb)
