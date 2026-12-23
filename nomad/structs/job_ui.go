@@ -29,7 +29,7 @@ type JobUIConfig struct {
 // JobUILink is a labelled link shown with a job.
 type JobUILink struct {
 	Label string
-	URL   string `codec:"Url" json:"Url"`
+	URL   string `codec:"Url" json:"Url" filter_list:"-"`
 }
 
 // Copy returns a deep copy of the config.

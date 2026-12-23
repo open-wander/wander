@@ -365,6 +365,7 @@ func redactionJob(id, namespace, value string) *structs.Job {
 	job.NomadTokenID = value
 	job.VaultToken = value
 	job.ConsulToken = value
+	job.UI = &structs.JobUIConfig{Links: []*structs.JobUILink{{Label: "docs", URL: value}}}
 
 	kv := map[string]string{"KEY": value}
 	cfg := map[string]any{"KEY": value}
@@ -385,7 +386,7 @@ func redactionJob(id, namespace, value string) *structs.Job {
 	// addressed returns a service carrying the value in its tags, addresses and
 	// check targets.
 	addressed := func(name string, check structs.ServiceCheck) *structs.Service {
-		check.Path, check.GRPCService = value, value
+		check.Path, check.GRPCService, check.TLSServerName = value, value, value
 		return &structs.Service{
 			Name:            name,
 			Address:         value,
@@ -409,12 +410,22 @@ func redactionJob(id, namespace, value string) *structs.Job {
 			},
 		},
 		SidecarTask: &structs.SidecarTask{Config: cfg, Env: kv, Meta: kv},
-		Gateway: &structs.ConsulGateway{Proxy: &structs.ConsulGatewayProxy{
-			Config: cfg,
-			EnvoyGatewayBindAddresses: map[string]*structs.ConsulGatewayBindAddress{
-				"KEY": {Address: value},
+		Gateway: &structs.ConsulGateway{
+			Proxy: &structs.ConsulGatewayProxy{
+				Config: cfg,
+				EnvoyGatewayBindAddresses: map[string]*structs.ConsulGatewayBindAddress{
+					"KEY": {Address: value},
+				},
 			},
-		}},
+			Ingress: &structs.ConsulIngressConfigEntry{
+				Listeners: []*structs.ConsulIngressListener{{
+					Services: []*structs.ConsulIngressService{{Name: "web", Hosts: []string{value}}},
+				}},
+			},
+			Terminating: &structs.ConsulTerminatingConfigEntry{
+				Services: []*structs.ConsulLinkedService{{Name: "db", SNI: value}},
+			},
+		},
 	}
 	tg.Services = []*structs.Service{groupService}
 
@@ -448,8 +459,8 @@ func valueProbe(field, format string) filterProbe {
 	return filterProbe{field, fmt.Sprintf(format, "s3cret"), fmt.Sprintf(format, "nope")}
 }
 
-// addressingProbes are expressions over the service and gateway fields of
-// redactionJob, each matching a job holding "s3cret" and none holding "other".
+// addressingProbes are expressions over the service, gateway and link fields
+// of redactionJob, each matching a job holding "s3cret" and none holding "other".
 func addressingProbes() []filterProbe {
 	var probes []filterProbe
 	for _, services := range []string{
@@ -466,6 +477,7 @@ func addressingProbes() []filterProbe {
 			service("Address", `s.Address == %q`),
 			service("Path", `any s.Checks as c { c.Path == %q }`),
 			service("GRPCService", `any s.Checks as c { c.GRPCService == %q }`),
+			service("TLSServerName", `any s.Checks as c { c.TLSServerName == %q }`),
 		)
 	}
 	sidecar := `any TaskGroups as g { any g.Services as s { %s } }`
@@ -474,6 +486,11 @@ func addressingProbes() []filterProbe {
 		valueProbe("Path", fmt.Sprintf(sidecar, `any s.Connect.SidecarService.Proxy.Expose.Paths as p { p.Path == %q }`)),
 		valueProbe("Address", fmt.Sprintf(sidecar,
 			`s.Connect.Gateway.Proxy.EnvoyGatewayBindAddresses.KEY.Address == %q`)),
+		valueProbe("Hosts", fmt.Sprintf(sidecar,
+			`any s.Connect.Gateway.Ingress.Listeners as l { any l.Services as i { %q in i.Hosts } }`)),
+		valueProbe("SNI", fmt.Sprintf(sidecar,
+			`any s.Connect.Gateway.Terminating.Services as l { l.SNI == %q }`)),
+		valueProbe("URL", `any UI.Links as l { l.URL == %q }`),
 	)
 }
 

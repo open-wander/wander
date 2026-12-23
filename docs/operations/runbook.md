@@ -587,6 +587,31 @@ page can change state through the agent. The agent logs a warning at start.
   a CORS preflight on the allocation route is answered by the CORS layer
   without running anything. The `api` package now sends `PUT`.
 
+### List filters for tokens that cannot read the object
+
+A `filter` expression on a list request is evaluated only on fields the token
+may read. For jobs, a token with `list-jobs` but not `read-job` in the job's
+namespace cannot filter on:
+
+- task configuration, environment and metadata, group metadata, scaling
+  policies, volume mount flags, templates, artifacts, secrets and the dispatch
+  payload
+- a service's address, tags, canary tags, tagged addresses and metadata
+- a check's path, headers, body, command, arguments, gRPC service name and TLS
+  server name
+- Connect sidecar tags and metadata, proxy configuration, expose paths, gateway
+  bind addresses, ingress host names and the SNI name of a linked service
+- the URLs of links in the job's `ui` block
+
+A filter that names one of these fields fails with `400` and names the field.
+Grant `read-job`, or filter on a field the list response returns. Tokens that
+may read the job, management tokens and clusters without ACLs are not affected.
+
+Known limit: port labels stay filterable. The port label generated for an
+exposed check is `svc_<service>_ck_<hash>`, where the hash covers the check's
+definition, so a token with `list-jobs` can test a guess of a check's path by
+filtering on the label that guess would produce. It cannot read the path.
+
 ## Roll back
 
 If a binary replacement fails before incompatible state has been written:
