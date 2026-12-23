@@ -226,6 +226,12 @@ type ClientConfig struct {
 	// A change requires an agent restart: reload does not re-read it.
 	HostVolumesDir string `hcl:"host_volumes_dir"`
 
+	// CommonPluginDir is the absolute directory that holds plugin
+	// executables, one subdirectory per kind: secrets plugins are in its
+	// secrets directory. When empty the client uses data_dir/common_plugins.
+	// A change requires an agent restart: reload does not re-read it.
+	CommonPluginDir string `hcl:"common_plugin_dir"`
+
 	// Servers is a list of known server addresses. These are as "host:port"
 	Servers []string `hcl:"servers"`
 
@@ -2128,27 +2134,53 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	return &result
 }
 
-// validateHostVolumeDirs checks the dynamic host volume directory settings
-// without touching the filesystem. Empty values are valid and mean "derive
-// from data_dir". Only explicit values are compared: an explicit directory that
-// equals the other setting's derived default is not detected here. Rejecting
-// equal plugin and volume directories is Wander policy so volume data never
-// sits where plugin executables are looked up.
-func (a *ClientConfig) validateHostVolumeDirs() error {
+// validateClientDirs checks the plugin and volume directory settings without
+// touching the filesystem. Empty values are valid and mean "derive from
+// data_dir". Only explicit values are compared: an explicit directory that
+// equals another setting's derived default is not detected here. Requiring
+// different directories is Wander policy, so that volume data is never looked
+// up as a plugin and no file runs under two plugin protocols.
+func (a *ClientConfig) validateClientDirs() error {
 	dirs := []struct{ key, val string }{
 		{"client.host_volume_plugin_dir", a.HostVolumePluginDir},
 		{"client.host_volumes_dir", a.HostVolumesDir},
+		{"client.common_plugin_dir", a.CommonPluginDir},
 	}
 	for _, d := range dirs {
 		if d.val != "" && !filepath.IsAbs(d.val) {
 			return fmt.Errorf("%s must be given as an absolute path: got %v", d.key, d.val)
 		}
 	}
-	if a.HostVolumePluginDir != "" && a.HostVolumesDir != "" &&
-		filepath.Clean(a.HostVolumePluginDir) == filepath.Clean(a.HostVolumesDir) {
-		return fmt.Errorf("client.host_volume_plugin_dir and client.host_volumes_dir must be different directories: both are %v", a.HostVolumesDir)
+	dir, a1, a2 := sameClientDir(a.HostVolumePluginDir, a.HostVolumesDir, a.CommonPluginDir)
+	if dir != "" {
+		return fmt.Errorf("client.%s and client.%s must be different directories: both are %v", a1, a2, dir)
 	}
 	return nil
+}
+
+// sameClientDir finds two of the plugin and volume directories that are the
+// same path once cleaned, skipping unset ones. It returns the path and the
+// names of both settings, or an empty path when every directory differs.
+// Secrets plugins are compared by their directory under the common plugin
+// directory, the only one that is ever listed.
+func sameClientDir(hostVolumePluginDir, hostVolumesDir, commonPluginDir string) (string, string, string) {
+	secretsDir := ""
+	if commonPluginDir != "" {
+		secretsDir = client.SecretsPluginDir(commonPluginDir)
+	}
+	dirs := []struct{ name, path string }{
+		{"host_volume_plugin_dir", hostVolumePluginDir},
+		{"host_volumes_dir", hostVolumesDir},
+		{"common_plugin_dir/secrets", secretsDir},
+	}
+	for i, d := range dirs {
+		for _, other := range dirs[i+1:] {
+			if d.path != "" && other.path != "" && filepath.Clean(d.path) == filepath.Clean(other.path) {
+				return filepath.Clean(d.path), d.name, other.name
+			}
+		}
+	}
+	return "", "", ""
 }
 
 // Merge is used to merge two client configs together
@@ -2169,6 +2201,9 @@ func (a *ClientConfig) Merge(b *ClientConfig) *ClientConfig {
 	}
 	if b.HostVolumesDir != "" {
 		result.HostVolumesDir = b.HostVolumesDir
+	}
+	if b.CommonPluginDir != "" {
+		result.CommonPluginDir = b.CommonPluginDir
 	}
 	if b.NodeClass != "" {
 		result.NodeClass = b.NodeClass

@@ -90,6 +90,9 @@ each client, which the entrypoint writes inside the container.
 | `TestSecrets_DynamicLease` | a task reads Wander ACL credentials from Vault's nomad secrets engine through a `secret` block; the client renews the 20s lease past its TTL while the task runs, and revokes it when the job stops, which deletes the credentials |
 | `TestWorkloadIdentity_VaultLogin` | Vault's JWT auth, reading the servers' JWKS, logs in a task's named identity (`aud = vault.io`, 1m TTL) with the role's policy, and logs in again with the token the client renews it to |
 | `TestWorkloadIdentity_Discovery` | a server serves the OIDC discovery document for its `oidc_issuer`, naming the issuer, its JWKS URL and `EdDSA` |
+| `TestSecrets_Providers` | on a Vault client, a task gets a Nomad Variable, a KV v2 secret and a secret from the `wander-it` plugin in its `env` and driver `config`; the plugin's `env` holds a Vault token from the variable, which the plugin hands back for an artifact header that reads the KV v2 secret |
+| `TestSecrets_PluginReload` | a plugin copied into a client's secrets plugin directory is advertised after `agentctl reload`, and its attribute is gone after it is removed and the client reloads again |
+| `TestSecrets_ClientRestartKeepsTask` | a client restarted while a running task's plugin is missing keeps the task running with a `plugin not found` event; once the plugin is back, a task restart gets a variable value changed meanwhile |
 | `TestHostVolumes_PluginCreateDelete` | the mkdir plugin creates the directory on the chosen client, the node advertises it, and delete removes directory, record and advertisement |
 | `TestHostVolumes_Register` | a hand-made directory is registered, becomes ready and keeps its marker |
 | `TestHostVolumes_JobWritesThenReads` | an exec task writes through the mount, the data outlives it, and a later read-only job reads it and cannot write |
@@ -213,7 +216,13 @@ needs network access to github.com for the release, and about 15 minutes at most
   so the same suite runs on amd64 and arm64.
 - **The agent is supervised, not PID 1**, so later failure tests can
   `agentctl stop|kill|start|restart` it without taking the container (and its
-  Consul agent and dockerd) with it.
+  Consul agent and dockerd) with it. `agentctl reload` sends SIGHUP, which
+  fingerprints the plugins again.
+- **The node image installs the `wander-it` secrets plugin**
+  (`node/secrets-plugin`) in `/usr/local/lib/wander/plugins/secrets`, the
+  secrets directory of the clients' `common_plugin_dir`. It is outside
+  `/var/lib/wander`, so it stays root-owned and not writable by others, which
+  the client requires.
 - **Clients run their own dockerd.** A shared host socket breaks alloc-dir bind
   mounts and bridge-mode netns paths, and each client's dangling-container
   reconciler kills the other clients' containers.

@@ -39,6 +39,9 @@ client {
   host_volumes_dir       = "/var/lib/wander/host_volumes"
   host_volume_plugin_dir = "/var/lib/wander/host_volume_plugins"
 
+  # --- the node image installs the wander-it secrets plugin under it ---
+  common_plugin_dir = "/usr/local/lib/wander/plugins"
+
   # --- client-openbao.hcl overrides this on client 3 ---
   meta {
     vault_backend = "vault"

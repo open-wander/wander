@@ -311,6 +311,77 @@ behaved the same.
 - **Vault's default policy** allows `sys/leases/renew` and
   `sys/leases/lookup`, but not `sys/leases/revoke`.
 
+### Follow-up, 2026-12-21, plugins
+
+Same binary, with the server and client agents in one container and
+`common_plugin_dir` set. One test plugin, copied under many names, logged each
+call with its arguments, environment, working directory and user.
+
+- **Fingerprint calls:** each plugin is run once, one after another, with
+  `fingerprint` as the only argument, `CPI_OPERATION=fingerprint` as the only
+  variable, the working directory `/` and the agent's user. The client
+  registers only after every plugin has answered: with a plugin that never
+  answered, it registered after 64 seconds.
+- **Fingerprint output:**
+
+  | Plugin prints | Result |
+  | --- | --- |
+  | `{"type": "secrets", "version": "1.2.3"}` | listed as `1.2.3` |
+  | an extra field | listed |
+  | version `v1.0.0` or `1.0.0-beta.1+meta` | listed, with the version as printed |
+  | no `type`, another `type`, or version `null` | not listed, nothing logged |
+  | version `abc` | not listed; `secrets plugin failed fingerprint: plugin=<p> error="malformed version: abc"` |
+  | version `1` (a number) | not listed; error `json: cannot unmarshal number into Go struct field .version of type version.Version: JSON value must be string type` |
+  | a second object after the first | not listed; error `invalid character '{' after top-level value` |
+  | nothing | not listed; error `unexpected end of JSON input` |
+  | valid output, exit 1 | not listed; error `exit status 1` |
+  | nothing for over a minute | not listed after about 62 seconds; error `signal: terminated` |
+
+- **Plugin files:** a symlink, a name with an upper-case letter, a name with a
+  dot, a name starting with a dot and a file anyone can write are all run and
+  listed. A file without the execute bit and a file in a subdirectory are never
+  run. A plugin named `nomad` or `vault` is run and logged as detected, but the
+  attribute stays `1.0.0` and the job's secrets use the built-in provider.
+- **Fetch environment:** `env` values are interpolated with the task's
+  environment: `${NOMAD_JOB_ID}`, `${NOMAD_ALLOC_ID}`, `${NOMAD_TASK_NAME}`,
+  `${node.unique.name}`, `${meta.<key>}` and `${attr.<key>}` all resolved, and
+  `${NOMAD_SECRETS_DIR}` gave the directory's path on the host. A
+  `${secret.<s>.<key>}` reference resolves to a built-in provider's secret or
+  a plugin secret listed earlier in the task; a plugin secret listed later
+  stays literal, and so does `${env.<task env var>}`.
+- **Fetch output:**
+
+  | Plugin prints | Result |
+  | --- | --- |
+  | string values | used |
+  | a `null` value | an empty string, in `env` and driver `config` |
+  | a number, bool, object or list value | task fails: `failed executing plugin "<p>" for secret "<s>": json: cannot unmarshal <number, bool, object or array> into Go struct field .result.<key> of type string` |
+  | `"result": "x"` | task fails: `... json: cannot unmarshal string into Go struct field .result of type map[string]string` |
+  | `{}` or `"result": null` | the task runs; references stay literal |
+  | `"error": ""` | task fails: `provider "<p>" for secret "<s>" response contained error: ""` |
+  | `"error": null` | no error |
+  | `"error": 5` | task fails: `... json: cannot unmarshal number into Go struct field .error of type string` |
+  | `result` and a non-empty `error` | task fails with the error |
+  | a second object after the first | task fails: `... invalid character '{' after top-level value` |
+  | 2 MiB of output | accepted |
+
+- **Keys with dots:** nest as for the built-in providers. With both `tls` and
+  `tls.crt`, both resolve in `env`; `${secret.<s>.tls}` in driver `config`
+  fails with `string required, but have object`.
+- **Error text:** the plugin's `error` is shown as printed. An `env` value it
+  contains is not redacted.
+- **Standard error:** a plugin that exits 0 after writing to standard error,
+  100 bytes or 2 MiB, crashed the client with a nil pointer panic in the
+  secrets plugin fetch.
+- **Order:** the built-in providers' secrets are fetched first. Plugin
+  secrets are fetched only after all of them have arrived, one at a time, in
+  the task's order: the first plugin secret, listed before a missing
+  variable, was fetched only once the variable existed. Two secrets with the
+  same plugin and path ran the plugin twice.
+- **Removed plugin:** a job placed while a plugin was listed, run after the
+  file was deleted, failed with `secrets: 1 error occurred: * plugin not
+  found: "<p>"`.
+
 ### Not observed
 
 - Connect sidecar tasks.

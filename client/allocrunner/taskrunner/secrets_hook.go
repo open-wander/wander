@@ -29,7 +29,9 @@ import (
 	ti "github.com/open-wander/wander/client/allocrunner/taskrunner/interfaces"
 	"github.com/open-wander/wander/client/allocrunner/taskrunner/secrets"
 	"github.com/open-wander/wander/client/config"
+	"github.com/open-wander/wander/client/execplugin"
 	"github.com/open-wander/wander/client/identitytoken"
+	"github.com/open-wander/wander/client/secretsplugin"
 	"github.com/open-wander/wander/client/taskenv"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/nomad/structs"
@@ -57,6 +59,7 @@ type secretsHook struct {
 	events         ti.EventEmitter
 	envBuilder     *taskenv.Builder
 	logger         hclog.Logger
+	jobID          string
 	nomadNamespace string
 	vaultNamespace string
 	running        func() bool
@@ -70,6 +73,7 @@ type secretsHook struct {
 	current    map[string]secrets.Lease
 	held       []string
 	expired    map[string]bool
+	restored   bool
 }
 
 // secretsFetch is a fetch in progress: the tokens it reads with, and how to
@@ -86,6 +90,7 @@ func newSecretsHook(tr *TaskRunner) *secretsHook {
 		events:         tr,
 		envBuilder:     tr.envBuilder,
 		logger:         tr.logger.Named("secrets"),
+		jobID:          tr.alloc.Job.ID,
 		nomadNamespace: tr.alloc.Job.Namespace,
 		running:        func() bool { return tr.getDriverHandle() != nil },
 	}
@@ -99,39 +104,35 @@ func (*secretsHook) Name() string {
 	return "secrets"
 }
 
-// Prestart fetches the secrets on the task's first start and waits while any
-// is missing. On a later start it fetches again only the secrets whose lease
-// has run out. A task restored while running keeps running when the fetch
-// fails, and the fetch is retried. When the task is stopped during the wait it
-// returns without an error, as the vault and template hooks do.
+// Prestart fetches the secrets the task does not hold yet, and those whose
+// lease has run out: all of them on the task's first start, and on a later
+// start only those. A task restored while running keeps running when the
+// fetch fails, and the fetch is retried. When the task is stopped during the
+// wait it returns without an error, as the vault and template hooks do.
 func (h *secretsHook) Prestart(ctx context.Context, req *interfaces.TaskPrestartRequest, resp *interfaces.TaskPrestartResponse) error {
 	h.mu.Lock()
 	if h.vaultToken == "" && h.nomadToken == "" {
 		h.vaultToken, h.nomadToken = req.VaultToken, req.NomadToken
 	}
-	first := h.values == nil
-	list := req.Task.Secrets
-	if !first {
-		list = slices.DeleteFunc(slices.Clone(list), func(s *structs.Secret) bool { return !h.expired[s.Name] })
-	}
+	list := slices.DeleteFunc(slices.Clone(req.Task.Secrets), func(s *structs.Secret) bool {
+		_, held := h.values[s.Name]
+		return held && !h.expired[s.Name]
+	})
 	h.mu.Unlock()
 
 	if len(list) > 0 {
 		running := h.running != nil && h.running()
-		var values map[string]map[string]string
-		var leases []secrets.Lease
-		err := h.attempt(ctx, running, func() (err error) {
-			values, leases, err = h.fetch(ctx, list)
-			return err
-		})
-		if err != nil {
+		if err := h.fetchAll(ctx, running, list); err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
 			return err
 		}
-		h.store(values, leases)
-		if first {
+		h.mu.Lock()
+		restore := !h.restored
+		h.restored = true
+		h.mu.Unlock()
+		if restore {
 			h.restore(ctx, running, req.PreviousState)
 		}
 	}
@@ -139,11 +140,77 @@ func (h *secretsHook) Prestart(ctx context.Context, req *interfaces.TaskPrestart
 	return nil
 }
 
+// fetchAll fetches the secrets in list. It looks up their plugins, then
+// fetches the built-in providers' secrets, waiting while any is missing, and
+// then each plugin secret in the task's order, as Nomad 2.1.1 does. A plugin
+// secret's env can therefore use the built-in secrets and the plugin secrets
+// before it. Each step keeps what it fetched, so a task that fails part of
+// the way fetches only the rest on its next start.
+func (h *secretsHook) fetchAll(ctx context.Context, running bool, list []*structs.Secret) error {
+	builtIn, plugin := secrets.Split(list)
+
+	var plugins map[string]execplugin.Candidate
+	if len(plugin) > 0 {
+		dir := ""
+		if h.clientConfig.CommonPluginDir != "" {
+			dir = config.SecretsPluginDir(h.clientConfig.CommonPluginDir)
+		}
+		err := h.attempt(ctx, running, func() (err error) {
+			plugins, err = secrets.LookupPlugins(dir, plugin)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	if len(builtIn) > 0 {
+		var values map[string]map[string]string
+		var leases []secrets.Lease
+		err := h.attempt(ctx, running, func() (err error) {
+			values, leases, err = h.fetch(ctx, builtIn)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		h.store(values, leases)
+	}
+
+	for _, s := range plugin {
+		env, dropped := secretsplugin.SafeEnv(h.interpolate(s.Env))
+		if len(dropped) > 0 {
+			msg := fmt.Sprintf("secrets: secret %q: env %s not given to the plugin", s.Name, strings.Join(dropped, ", "))
+			h.events.EmitEvent(structs.NewTaskEvent(structs.TaskHookMessage).SetMessage(msg))
+			h.logger.Warn("dropped plugin env that could run other code", "secret", s.Name, "env", dropped)
+		}
+		fr := secretsplugin.FetchRequest{
+			Path:      s.Path,
+			JobID:     h.jobID,
+			Namespace: h.nomadNamespace,
+			Env:       env,
+		}
+		h.mu.Lock()
+		known := knownValues(h.values, fr.Env)
+		h.mu.Unlock()
+		var v map[string]string
+		err := h.attempt(ctx, running, func() (err error) {
+			v, err = secrets.FetchPlugin(ctx, plugins[s.Provider], s, fr, known)
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		h.store(map[string]map[string]string{s.Name: v}, nil)
+	}
+	return nil
+}
+
 // attempt runs fn once for a task that is starting, whose failure fails the
 // task. For a task restored while running it retries fn with a backoff until
-// it succeeds or the task stops, so that a secret that cannot be read for a
-// while does not kill a task that is already running. The first failure in a
-// run of failures is a task event.
+// it succeeds or the task stops, so that a secret that cannot be read or a
+// plugin that is down for a while does not kill a task that is already
+// running. The first failure in a run of failures is a task event.
 func (h *secretsHook) attempt(ctx context.Context, running bool, fn func() error) error {
 	for i := 0; ; i++ {
 		err := fn()
@@ -160,10 +227,10 @@ func (h *secretsHook) attempt(ctx context.Context, running bool, fn func() error
 	}
 }
 
-// fetch reads secrets with the task's latest tokens. A new token cancels a
-// fetch that is still waiting, which then starts again with it, so a secret
-// that appears after the old token expired can still be read. The leases
-// taken by a fetch that does not finish are revoked.
+// fetch reads the built-in providers' secrets with the task's latest tokens.
+// A new token cancels a fetch that is still waiting, which then starts again
+// with it, so a secret that appears after the old token expired can still be
+// read. The leases taken by a fetch that does not finish are revoked.
 func (h *secretsHook) fetch(ctx context.Context, list []*structs.Secret) (map[string]map[string]string, []secrets.Lease, error) {
 	for {
 		fctx, cancel := context.WithCancel(ctx)
@@ -202,7 +269,11 @@ func (h *secretsHook) store(values map[string]map[string]string, leases []secret
 	h.mu.Lock()
 	if h.values == nil {
 		h.values = make(map[string]map[string]string, len(values))
+	}
+	if h.current == nil {
 		h.current = make(map[string]secrets.Lease)
+	}
+	if h.expired == nil {
 		h.expired = make(map[string]bool)
 	}
 	for name, v := range values {
@@ -304,21 +375,21 @@ func (h *secretsHook) Exited(ctx context.Context, _ *interfaces.TaskExitedReques
 	return nil
 }
 
-// Stop revokes every lease the task holds, since it will not run again. For
-// a task that a client restart found already stopped, the leases come from
-// the saved hook state.
+// Stop revokes every lease the task holds, since it will not run again. Until
+// the saved hook state has been restored, its leases are revoked too, which
+// covers a task that a client restart found already stopped.
 func (h *secretsHook) Stop(ctx context.Context, req *interfaces.TaskStopRequest, _ *interfaces.TaskStopResponse) error {
 	h.mu.Lock()
-	var ids []string
-	if h.values == nil {
-		ids = append(splitLeases(req.ExistingState[secretsStateLeases]), splitLeases(req.ExistingState[secretsStateHeld])...)
-	} else {
-		ids = append(slices.Collect(maps.Keys(h.current)), h.held...)
+	ids := append(slices.Collect(maps.Keys(h.current)), h.held...)
+	if !h.restored {
+		ids = append(ids, splitLeases(req.ExistingState[secretsStateLeases])...)
+		ids = append(ids, splitLeases(req.ExistingState[secretsStateHeld])...)
 	}
 	h.current, h.held = nil, nil
 	h.mu.Unlock()
 
-	h.revoke(ctx, ids)
+	slices.Sort(ids)
+	h.revoke(ctx, slices.Compact(ids))
 	h.Shutdown()
 	return nil
 }
@@ -382,6 +453,31 @@ func (h *secretsHook) revoke(ctx context.Context, ids []string) {
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revokeTimeout)
 	defer cancel()
 	mgr.Revoke(rctx, ids)
+}
+
+// interpolate resolves a plugin secret's env with the task environment and
+// the secrets fetched so far. References to secrets not yet fetched stay
+// literal.
+func (h *secretsHook) interpolate(env map[string]string) map[string]string {
+	if len(env) == 0 {
+		return nil
+	}
+	taskEnv := h.envBuilder.Build()
+	out := make(map[string]string, len(env))
+	for k, v := range env {
+		out[k] = taskEnv.ReplaceEnvAndSecrets(v)
+	}
+	return out
+}
+
+// knownValues returns every secret value fetched so far and the values of a
+// plugin secret's env, which can hold secrets of their own.
+func knownValues(values map[string]map[string]string, env map[string]string) []string {
+	known := slices.Collect(maps.Values(env))
+	for _, v := range values {
+		known = slices.AppendSeq(known, maps.Values(v))
+	}
+	return known
 }
 
 // leaseIDs returns the IDs of leases.

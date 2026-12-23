@@ -168,3 +168,11 @@ modules to the release binary, recorded in the same files:
 v0.4.0 (BSD-3-Clause). Both licences were read from the downloaded modules.
 BSD-3-Clause is compatible with MPL-2.0; the notices are retained with the
 other Go module notices.
+
+The job file parser moved from HashiCorp's 2022 HCL commit to
+`github.com/open-wander/hcl/v2` v2.26.0-wander.2, upstream HCL v2.26.0 with the
+patches the parser relies on (MPL-2.0). The upgrade replaced four modules with
+new major versions under the same licences: `go-textseg` v13 became v15.0.0
+and v17.0.1 (MIT), `vmihailenco/msgpack` v4 became v5.3.5 and
+`vmihailenco/tagparser` became v2.0.0 (both BSD-2-Clause), and `go-cty` moved
+to v1.19.0 (MIT). The licences were read from the downloaded modules.
