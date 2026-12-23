@@ -1,0 +1,3 @@
+```release-note:improvement
+jobspec: Variable types accept `optional()` object attributes with defaults, and the `any` type. Values given with `-var` or `NOMAD_VAR_` for an `any` variable are read as expressions, so strings need quotes
+```
