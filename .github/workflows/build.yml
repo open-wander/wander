@@ -289,6 +289,10 @@ jobs:
           path: out/${{ env.DEB_PACKAGE }}
 
   build-darwin:
+    # The macOS archives are only needed for a release. On a push GitHub often
+    # cancels these jobs for want of a runner, which marks the run as failed.
+    # Pull requests compile on macOS in the core tests.
+    if: github.event_name != 'push'
     needs: [get-go-version, get-product-version]
     runs-on: macos-latest
     strategy:
