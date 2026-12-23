@@ -33,7 +33,8 @@ github.com/Microsoft/go-winio,https://github.com/endocrimes/go-winio/blob/fb47a8
 github.com/a-h/templ,https://github.com/a-h/templ/blob/v0.3.977/LICENSE,MIT,linux|windows|darwin
 github.com/agext/levenshtein,https://github.com/agext/levenshtein/blob/v1.2.3/LICENSE,Apache-2.0,linux|windows|darwin
 github.com/apparentlymart/go-cidr/cidr,https://github.com/apparentlymart/go-cidr/blob/v1.0.1/LICENSE,MIT,linux|windows|darwin
-github.com/apparentlymart/go-textseg/v13/textseg,https://github.com/apparentlymart/go-textseg/blob/v13.0.0/LICENSE,MIT,linux|windows|darwin
+github.com/apparentlymart/go-textseg/v15/textseg,https://github.com/apparentlymart/go-textseg/blob/v15.0.0/LICENSE,MIT,linux|windows|darwin
+github.com/apparentlymart/go-textseg/v17/textseg,https://github.com/apparentlymart/go-textseg/blob/v17.0.1/LICENSE,MIT,linux|windows|darwin
 github.com/armon/circbuf,https://github.com/armon/circbuf/blob/5111143e8da2/LICENSE,MIT,linux|windows|darwin
 github.com/armon/go-metrics,https://github.com/armon/go-metrics/blob/d9ca9af9f1f9/LICENSE,MIT,linux|windows|darwin
 github.com/armon/go-radix,https://github.com/armon/go-radix/blob/v1.0.0/LICENSE,MIT,linux|windows|darwin
@@ -165,7 +166,7 @@ github.com/hashicorp/golang-lru/simplelru,https://github.com/hashicorp/golang-lr
 github.com/hashicorp/golang-lru/v2,https://github.com/hashicorp/golang-lru/blob/v2.0.7/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/golang-lru/v2/simplelru,https://github.com/hashicorp/golang-lru/blob/v2.0.7/simplelru/LICENSE_list,BSD-3-Clause,linux|windows|darwin
 github.com/hashicorp/hcl,https://github.com/hashicorp/hcl/blob/a07e7d50bbee/LICENSE,MPL-2.0,linux|windows|darwin
-github.com/hashicorp/hcl/v2,https://github.com/hashicorp/hcl/blob/ab3cae0737bc/LICENSE,MPL-2.0,linux|windows|darwin
+github.com/hashicorp/hcl/v2,https://github.com/open-wander/hcl/blob/v2.26.0-wander.2/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/hil,https://github.com/hashicorp/hil/blob/27a72121fd40/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/logutils,https://github.com/hashicorp/logutils/blob/v1.0.0/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/mdns,https://github.com/hashicorp/mdns/blob/v1.0.4/LICENSE,MIT,linux|windows|darwin
@@ -268,8 +269,8 @@ github.com/tv42/httpunix,https://github.com/tv42/httpunix/blob/b75d8614f926/LICE
 github.com/ulikunitz/xz,https://github.com/ulikunitz/xz/blob/v0.5.15/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/vishvananda/netlink,https://github.com/vishvananda/netlink/blob/v1.3.1/LICENSE,Apache-2.0,linux
 github.com/vishvananda/netns,https://github.com/vishvananda/netns/blob/v0.0.5/LICENSE,Apache-2.0,linux
-github.com/vmihailenco/msgpack/v4,https://github.com/vmihailenco/msgpack/blob/v4.3.12/LICENSE,BSD-2-Clause,linux|windows|darwin
-github.com/vmihailenco/tagparser,https://github.com/vmihailenco/tagparser/blob/v0.1.1/LICENSE,BSD-2-Clause,linux|windows|darwin
+github.com/vmihailenco/msgpack/v5,https://github.com/vmihailenco/msgpack/blob/v5.3.5/LICENSE,BSD-2-Clause,linux|windows|darwin
+github.com/vmihailenco/tagparser/v2,https://github.com/vmihailenco/tagparser/blob/v2.0.0/LICENSE,BSD-2-Clause,linux|windows|darwin
 github.com/vmware/govmomi,https://github.com/vmware/govmomi/blob/v0.18.0/LICENSE.txt,Apache-2.0,linux|windows|darwin
 github.com/vmware/govmomi/vim25/xml,https://github.com/vmware/govmomi/blob/v0.18.0/vim25/xml/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/yuin/goldmark,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
@@ -283,7 +284,7 @@ github.com/yuin/goldmark/text,https://github.com/yuin/goldmark/blob/v1.8.7/LICEN
 github.com/yuin/goldmark/util,https://github.com/yuin/goldmark/blob/v1.8.7/LICENSE,MIT,linux|windows|darwin
 github.com/yusufpapurcu/wmi,https://github.com/yusufpapurcu/wmi/blob/v1.2.2/LICENSE,MIT,windows
 github.com/zclconf/go-cty-yaml,https://github.com/zclconf/go-cty-yaml/blob/v1.0.3/LICENSE,Apache-2.0,linux|windows|darwin
-github.com/zclconf/go-cty/cty,https://github.com/zclconf/go-cty/blob/v1.12.1/LICENSE,MIT,linux|windows|darwin
+github.com/zclconf/go-cty/cty,https://github.com/zclconf/go-cty/blob/v1.19.0/LICENSE,MIT,linux|windows|darwin
 go.etcd.io/bbolt,https://github.com/etcd-io/bbolt/blob/v1.4.3/LICENSE,MIT,linux|windows|darwin
 go.opentelemetry.io/auto/sdk,https://github.com/open-telemetry/opentelemetry-go-instrumentation/blob/sdk/v1.2.1/sdk/LICENSE,Apache-2.0,linux|windows|darwin
 go.opentelemetry.io/contrib/detectors/gcp,https://github.com/open-telemetry/opentelemetry-go-contrib/blob/detectors/gcp/v1.44.0/detectors/gcp/LICENSE,Apache-2.0,linux|windows|darwin
