@@ -47,6 +47,7 @@ client {
   alloc_dir              = "/tmp/alloc"
   host_volume_plugin_dir = "/tmp/host-volume-plugins"
   host_volumes_dir       = "/tmp/host-volumes"
+  common_plugin_dir      = "/tmp/common-plugins"
   servers                = ["a.b.c:80", "127.0.0.1:1234"]
   node_class             = "linux-medium-64bit"
 

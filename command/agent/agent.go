@@ -146,6 +146,7 @@ func NewAgent(config *Config, logger log.InterceptLogger, logOutput io.Writer, i
 	a.logger = logger
 	a.httpLogger = a.logger.ResetNamed("http")
 	warnIgnoredConfig(a.logger, config)
+	warnUnverifiedServers(a.logger, config)
 	if uiEnabled && config.UI != nil && config.UI.Enabled && config.TLSConfig != nil && config.TLSConfig.EnableHTTP {
 		warnUIClientTLS(a.logger, config, wanderapi.DefaultConfig())
 	}
@@ -192,6 +193,34 @@ func warnIgnoredConfig(logger log.Logger, config *Config) {
 		(audit.Enabled != nil || len(audit.Sinks) > 0 || len(audit.Filters) > 0) {
 		logger.Warn("the audit block has no effect: no audit events are written to its sinks")
 	}
+}
+
+// warnUnverifiedServers warns when ACLs are enabled but servers cannot tell each
+// other apart from other hosts. ACL tokens do not protect the calls servers make
+// to one another.
+func warnUnverifiedServers(logger log.Logger, config *Config) {
+	if config.ACL == nil || !config.ACL.Enabled || config.Server == nil || !config.Server.Enabled || config.DevMode {
+		return
+	}
+	// With TLS enforced the listener already demands a certificate from the
+	// cluster CA, so only the check of the name in it can be missing.
+	if t := config.TLSConfig; t != nil && t.EnableRPC && !t.RPCUpgradeMode {
+		if t.VerifyServerHostname {
+			return
+		}
+		logger.Warn("ACLs are enabled but server certificates are not checked by name: any host with a certificate from the cluster CA, including a client, is treated as a server without an ACL token; set tls.verify_server_hostname to true")
+	} else {
+		logger.Warn("ACLs are enabled but servers are not verified by certificate: a host that reaches the server RPC port is treated as a server without an ACL token; set tls.rpc and tls.verify_server_hostname to true, and turn tls.rpc_upgrade_mode off")
+	}
+
+	// A keyring left by an earlier run is loaded even without an encrypt key.
+	if config.Server.EncryptKey != "" {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(config.DataDir, serfKeyring)); err == nil {
+		return
+	}
+	logger.Warn("no gossip encryption key is set either, so a host that also reaches the serf port can join as a server")
 }
 
 // renamedClientOptions are the client options still read under their legacy
@@ -913,12 +942,16 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 		conf.AllocDir = filepath.Join(agentConfig.DataDir, "alloc")
 		conf.HostVolumePluginDir = filepath.Join(agentConfig.DataDir, "host_volume_plugins")
 		conf.HostVolumesDir = filepath.Join(agentConfig.DataDir, "host_volumes")
+		conf.CommonPluginDir = filepath.Join(agentConfig.DataDir, "common_plugins")
 	}
 	if agentConfig.Client.HostVolumePluginDir != "" {
 		conf.HostVolumePluginDir = agentConfig.Client.HostVolumePluginDir
 	}
 	if agentConfig.Client.HostVolumesDir != "" {
 		conf.HostVolumesDir = agentConfig.Client.HostVolumesDir
+	}
+	if agentConfig.Client.CommonPluginDir != "" {
+		conf.CommonPluginDir = agentConfig.Client.CommonPluginDir
 	}
 	if agentConfig.Client.StateDir != "" {
 		conf.StateDir = agentConfig.Client.StateDir
@@ -1090,34 +1123,39 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 	}
 	conf.Drain = drainConfig
 
-	if err := checkHostVolumeDirs(conf.HostVolumePluginDir, conf.HostVolumesDir); err != nil {
+	if err := checkClientDirs(conf.HostVolumePluginDir, conf.HostVolumesDir, conf.CommonPluginDir); err != nil {
 		return nil, err
 	}
 
 	return conf, nil
 }
 
-// checkHostVolumeDirs rejects configurations where the resolved dynamic host
-// volume plugin directory and managed volume directory are the same path,
-// because a volume directory would then be discoverable as a plugin. Either
-// being empty means dynamic host volumes are unavailable and is not an error.
-// The comparison is lexical (absolute, cleaned) because the directories may
-// not exist yet; two different paths that reach the same directory through a
-// symlink are not detected.
-func checkHostVolumeDirs(pluginDir, volumesDir string) error {
-	if pluginDir == "" || volumesDir == "" {
-		return nil
+// checkClientDirs rejects configurations where two of the resolved plugin and
+// volume directories are the same path: a volume directory would then be
+// discoverable as a plugin, or one file would run under two plugin protocols.
+// An empty directory means that kind of plugin or volume is unavailable and
+// is not an error. The comparison is lexical (absolute, cleaned) because the
+// directories may not exist yet; two different paths that reach the same
+// directory through a symlink are not detected.
+func checkClientDirs(hostVolumePluginDir, hostVolumesDir, commonPluginDir string) error {
+	dirs := []struct{ name, path string }{
+		{"host_volume_plugin_dir", hostVolumePluginDir},
+		{"host_volumes_dir", hostVolumesDir},
+		{"common_plugin_dir", commonPluginDir},
 	}
-	p, err := filepath.Abs(pluginDir)
-	if err != nil {
-		return fmt.Errorf("invalid host_volume_plugin_dir: %w", err)
+	abs := make([]string, len(dirs))
+	for i, d := range dirs {
+		if d.path == "" {
+			continue
+		}
+		p, err := filepath.Abs(d.path)
+		if err != nil {
+			return fmt.Errorf("invalid %s: %w", d.name, err)
+		}
+		abs[i] = p
 	}
-	v, err := filepath.Abs(volumesDir)
-	if err != nil {
-		return fmt.Errorf("invalid host_volumes_dir: %w", err)
-	}
-	if p == v {
-		return fmt.Errorf("host_volume_plugin_dir and host_volumes_dir must be different directories, both resolve to %q", p)
+	if dir, a, b := sameClientDir(abs[0], abs[1], abs[2]); dir != "" {
+		return fmt.Errorf("%s and %s must be different directories, both resolve to %q", a, b, dir)
 	}
 	return nil
 }

@@ -385,7 +385,7 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		}
 	}
 
-	if err := config.Client.validateHostVolumeDirs(); err != nil {
+	if err := config.Client.validateClientDirs(); err != nil {
 		c.Ui.Error(err.Error())
 		return false
 	}

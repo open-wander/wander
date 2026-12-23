@@ -93,6 +93,134 @@ for the 1.6.5 deployment. Change the service executable from `nomad` to
 `wander`; do not rename or recreate the existing data directory during a
 rolling migration.
 
+### Protect the server ports
+
+ACLs authenticate callers of the API. They do not authenticate servers to each
+other. Servers verify one another only when `tls.rpc` and
+`tls.verify_server_hostname` are `true` and `tls.rpc_upgrade_mode` is off.
+With TLS off or in upgrade mode, a host that reaches the server RPC port is
+treated as a server without an ACL token. With TLS enforced but
+`verify_server_hostname` off, the port requires a certificate from the cluster
+CA, but any such certificate counts as a server's, including a client's.
+
+A gossip encryption key stops a host from joining by gossip. It is not checked
+on the RPC port, so it does not replace TLS.
+
+A server configuration with both protections, for a new cluster:
+
+```hcl
+server {
+  enabled = true
+  encrypt = "<gossip key>"
+}
+
+tls {
+  rpc                    = true
+  verify_server_hostname = true
+
+  ca_file   = "/path/to/ca.pem"
+  cert_file = "/path/to/server.pem"
+  key_file  = "/path/to/server-key.pem"
+}
+```
+
+Do not apply it directly to a running cluster that uses plaintext RPC. A server
+with `rpc = true` and upgrade mode off closes every connection without TLS.
+Follow [Enable RPC TLS on a running cluster](#enable-rpc-tls-on-a-running-cluster)
+and [Introduce a gossip key](#introduce-a-gossip-key).
+
+#### Certificate names
+
+With `verify_server_hostname` on:
+
+- Each server certificate needs `server.<region>.nomad` as a DNS SAN. The
+  common name is not enough, because the connecting side ignores it.
+- Each client certificate needs `client.<region>.nomad` for its own region, as a
+  DNS SAN or the common name.
+- A client certificate must not carry any `server.<region>.nomad` name.
+
+A server with the option on refuses the TLS connection of a client whose
+certificate is named otherwise, and logs `invalid role or region for
+certificate`. Check every certificate before turning the option on.
+
+#### Ports
+
+Restrict the RPC and serf ports with a firewall to the hosts of the cluster.
+Servers need both ports, including servers of other federated regions. Clients
+need the RPC port but not the serf port.
+
+#### Start-up warnings
+
+A server with ACLs enabled that lacks TLS enforcement logs this warning when it
+starts, if `tls.rpc` is off or upgrade mode is on:
+
+```text
+ACLs are enabled but servers are not verified by certificate: a host that reaches the server RPC port is treated as a server without an ACL token; set tls.rpc and tls.verify_server_hostname to true, and turn tls.rpc_upgrade_mode off
+```
+
+If TLS is enforced and only `verify_server_hostname` is off, it logs this one
+instead:
+
+```text
+ACLs are enabled but server certificates are not checked by name: any host with a certificate from the cluster CA, including a client, is treated as a server without an ACL token; set tls.verify_server_hostname to true
+```
+
+If it also has no gossip key, either warning is followed by:
+
+```text
+no gossip encryption key is set either, so a host that also reaches the serf port can join as a server
+```
+
+The agent checks these settings only when it starts. A reload logs no new
+warning.
+
+With ACLs enabled, `wander operator root keyring list` needs a management token.
+
+#### Enable RPC TLS on a running cluster
+
+This order follows from how the server and client code accept and open
+connections. Rehearse it on a test cluster first. "Every server" includes the
+servers of all federated regions.
+
+Between steps, check that the cluster has a leader, that every server peer is
+healthy and that clients are still heartbeating (`wander node status` shows them
+`ready`).
+
+1. Put the CA and a certificate with the names above on every server and client.
+   Do not set `verify_server_hostname` yet.
+2. On each server, set `tls.rpc = true` and `tls.rpc_upgrade_mode = true` with
+   the certificate files, then send `SIGHUP`. Do one server at a time, the
+   followers first and the leader last. A server in this state accepts both TLS
+   and plaintext, but opens only TLS connections.
+3. On each client, add a `tls` block with `rpc = true` and the certificate
+   files, then send `SIGHUP`. Start only after every server has finished step 2,
+   because a server without TLS refuses a TLS connection.
+4. Turn upgrade mode off on the servers with
+   [Turn RPC upgrade mode off](#turn-rpc-upgrade-mode-off).
+5. When every certificate carries the right name, set
+   `verify_server_hostname = true` on each server and restart it, one server at
+   a time. Set it on clients too if they should check the server's name.
+
+Step 2 is not free of errors. Until the leader has TLS, a server that already
+has it cannot forward requests to the leader, so requests and client heartbeats
+sent to that server fail. It also could not reach the plaintext servers if it
+became leader. Finish all servers without a pause: a client that misses its
+heartbeats for long enough is marked down.
+
+#### Introduce a gossip key
+
+Introducing a key on a running cluster means stopping all servers and then
+starting them all with the key. The control plane is unavailable for that time.
+All federated regions share one gossip pool, so include the servers of every
+region.
+
+Do not do it one server at a time. Servers with and without the key see each
+other as failed, and dead server cleanup may then remove live servers from Raft.
+
+The agent ignores `encrypt` when `server/serf.keyring` already exists in the
+data directory, and uses the keys in that file. Check for it on each server
+before you start.
+
 ### Unknown job fields
 
 A job file can contain blocks or attributes that Wander does not know, for

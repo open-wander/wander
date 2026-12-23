@@ -301,6 +301,120 @@ func TestWarnUIClientTLS(t *testing.T) {
 	}
 }
 
+const (
+	unverifiedServersWarning = "ACLs are enabled but servers are not verified by certificate"
+	uncheckedNamesWarning    = "ACLs are enabled but server certificates are not checked by name"
+	noGossipKeyWarning       = "no gossip encryption key is set either"
+)
+
+func TestWarnUnverifiedServers(t *testing.T) {
+	ci.Parallel(t)
+
+	const key = "cg8StVXbQJ0gPvMd9o7yrg=="
+
+	keyringDir := t.TempDir()
+	must.NoError(t, initKeyring(filepath.Join(keyringDir, serfKeyring), key, hclog.NewNullLogger()))
+
+	verified := &config.TLSConfig{EnableRPC: true, VerifyServerHostname: true}
+
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Config)
+		warn   bool
+		byName bool
+		noKey  bool
+	}{
+		{name: "no protection", warn: true, noKey: true},
+		{name: "ACLs off", mutate: func(c *Config) { c.ACL.Enabled = false }},
+		{name: "client only", mutate: func(c *Config) { c.Server.Enabled = false }},
+		{name: "dev mode", mutate: func(c *Config) { c.DevMode = true }},
+		{name: "no acl block", mutate: func(c *Config) { c.ACL = nil }},
+		{name: "no server block", mutate: func(c *Config) { c.Server = nil }},
+		{name: "no tls block", mutate: func(c *Config) { c.TLSConfig = nil }, warn: true, noKey: true},
+		{name: "encrypt set", mutate: func(c *Config) { c.Server.EncryptKey = key }, warn: true},
+		{name: "keyring file on disk", mutate: func(c *Config) { c.DataDir = keyringDir }, warn: true},
+		{name: "rpc only", mutate: func(c *Config) { c.TLSConfig = &config.TLSConfig{EnableRPC: true} }, byName: true, noKey: true},
+		{
+			name:   "verify_server_hostname only",
+			mutate: func(c *Config) { c.TLSConfig = &config.TLSConfig{VerifyServerHostname: true} },
+			warn:   true,
+			noKey:  true,
+		},
+		{
+			name: "rpc only with encrypt set",
+			mutate: func(c *Config) {
+				c.TLSConfig = &config.TLSConfig{EnableRPC: true}
+				c.Server.EncryptKey = key
+			},
+			byName: true,
+		},
+		{
+			name:   "rpc only in upgrade mode",
+			mutate: func(c *Config) { c.TLSConfig = &config.TLSConfig{EnableRPC: true, RPCUpgradeMode: true} },
+			warn:   true,
+			noKey:  true,
+		},
+		{name: "rpc and verify_server_hostname", mutate: func(c *Config) { c.TLSConfig = verified }},
+		{
+			name: "upgrade mode",
+			mutate: func(c *Config) {
+				c.TLSConfig = verified.Copy()
+				c.TLSConfig.RPCUpgradeMode = true
+			},
+			warn:  true,
+			noKey: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &Config{
+				DataDir:   t.TempDir(),
+				ACL:       &ACLConfig{Enabled: true},
+				Server:    &ServerConfig{Enabled: true},
+				TLSConfig: &config.TLSConfig{},
+			}
+			if tc.mutate != nil {
+				tc.mutate(c)
+			}
+
+			var buf bytes.Buffer
+			warnUnverifiedServers(hclog.New(&hclog.LoggerOptions{Output: &buf, Level: hclog.Warn}), c)
+			out := buf.String()
+
+			must.Eq(t, tc.warn, strings.Contains(out, unverifiedServersWarning))
+			must.Eq(t, tc.byName, strings.Contains(out, uncheckedNamesWarning))
+			must.Eq(t, tc.noKey, strings.Contains(out, noGossipKeyWarning))
+			must.StrNotContains(t, out, key)
+		})
+	}
+}
+
+func TestNewAgent_UnverifiedServersWarnedOnce(t *testing.T) {
+	ci.Parallel(t)
+
+	logs := &testlog.Buffer{}
+	a := &TestAgent{
+		T:    t,
+		Name: t.Name(),
+		ConfigCallback: func(c *Config) {
+			c.DevMode = false
+			c.ACL.Enabled = true
+			c.AdvertiseAddrs.HTTP = "127.0.0.1"
+			c.AdvertiseAddrs.RPC = "127.0.0.1"
+			c.AdvertiseAddrs.Serf = "127.0.0.1"
+		},
+		Enterprise: EnterpriseTestAgent,
+		logger:     hclog.NewInterceptLogger(&hclog.LoggerOptions{Output: logs, Level: hclog.Warn}),
+	}
+	a.Start()
+	defer a.Shutdown()
+
+	must.NoError(t, a.Agent.Reload(a.Config.Copy()))
+
+	out := logs.String()
+	must.Eq(t, 1, strings.Count(out, unverifiedServersWarning))
+	must.Eq(t, 1, strings.Count(out, noGossipKeyWarning))
+}
+
 type testCert struct {
 	cert *x509.Certificate
 	key  *ecdsa.PrivateKey
