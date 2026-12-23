@@ -61,6 +61,8 @@ type Variable struct {
 	// declaration, the type of the default variable will be used. This will
 	// allow to ensure that users set this variable correctly.
 	Type cty.Type
+	// Defaults holds the defaults of optional attributes in Type, or nil when it has none.
+	Defaults *typeexpr.Defaults
 	// Common name of the variable
 	Name string
 	// Description of the variable
@@ -170,6 +172,32 @@ func (v *Variable) Value() (cty.Value, hcl.Diagnostics) {
 	}
 	val := v.Values[len(v.Values)-1]
 	return val.Value, v.validateValue(v.Values[len(v.Values)-1])
+}
+
+// assign records a value for the variable from the given source. It fills in
+// the defaults of optional attributes and converts the value to the variable's
+// type, reporting a failed conversion with the given summary and a detail that
+// starts with subject.
+func (v *Variable) assign(from string, val cty.Value, expr hcl.Expression, summary, subject string) hcl.Diagnostics {
+	var diags hcl.Diagnostics
+	if v.Defaults != nil {
+		val = v.Defaults.Apply(val)
+	}
+	if v.Type != cty.NilType {
+		var err error
+		val, err = convert.Convert(val, v.Type)
+		if err != nil {
+			diags = append(diags, &hcl.Diagnostic{
+				Severity: hcl.DiagError,
+				Summary:  summary,
+				Detail:   fmt.Sprintf("%s is not compatible with the variable's type constraint: %s.", subject, err),
+				Subject:  expr.Range().Ptr(),
+			})
+			val = cty.DynamicVal
+		}
+	}
+	v.Values = append(v.Values, VariableAssignment{From: from, Value: val, Expr: expr})
+	return diags
 }
 
 type Variables map[string]*Variable
@@ -289,13 +317,14 @@ func (variables *Variables) decodeVariableBlock(block *hcl.Block, ectx *hcl.Eval
 	}
 
 	if t, ok := content.Attributes["type"]; ok {
-		tp, moreDiags := typeexpr.Type(t.Expr)
+		tp, defaults, moreDiags := typeexpr.TypeConstraintWithDefaults(t.Expr)
 		diags = append(diags, moreDiags...)
 		if moreDiags.HasErrors() {
 			return diags
 		}
 
 		v.Type = tp
+		v.Defaults = defaults
 	}
 
 	if def, ok := content.Attributes["default"]; ok {
@@ -305,25 +334,7 @@ func (variables *Variables) decodeVariableBlock(block *hcl.Block, ectx *hcl.Eval
 			return diags
 		}
 
-		if v.Type != cty.NilType {
-			var err error
-			defaultValue, err = convert.Convert(defaultValue, v.Type)
-			if err != nil {
-				diags = append(diags, &hcl.Diagnostic{
-					Severity: hcl.DiagError,
-					Summary:  "Invalid default value for variable",
-					Detail:   fmt.Sprintf("This default value is not compatible with the variable's type constraint: %s.", err),
-					Subject:  def.Expr.Range().Ptr(),
-				})
-				defaultValue = cty.DynamicVal
-			}
-		}
-
-		v.Values = append(v.Values, VariableAssignment{
-			From:  "default",
-			Value: defaultValue,
-			Expr:  def.Expr,
-		})
+		diags = append(diags, v.assign("default", defaultValue, def.Expr, "Invalid default value for variable", "This default value")...)
 
 		// It's possible no type attribute was assigned so lets make sure we
 		// have a valid type otherwise there could be issues parsing the value.
@@ -529,24 +540,7 @@ func (c *jobConfig) collectInputVariableValues(env []string, files []*hcl.File, 
 
 		val, valDiags := expr.Value(nil)
 		diags = append(diags, valDiags...)
-		if variable.Type != cty.NilType {
-			var err error
-			val, err = convert.Convert(val, variable.Type)
-			if err != nil {
-				diags = append(diags, &hcl.Diagnostic{
-					Severity: hcl.DiagError,
-					Summary:  "Invalid value for variable",
-					Detail:   fmt.Sprintf("The value for %s is not compatible with the variable's type constraint: %s.", name, err),
-					Subject:  expr.Range().Ptr(),
-				})
-				val = cty.DynamicVal
-			}
-		}
-		variable.Values = append(variable.Values, VariableAssignment{
-			From:  "env",
-			Value: val,
-			Expr:  expr,
-		})
+		diags = append(diags, variable.assign("env", val, expr, "Invalid value for variable", "The value for "+name)...)
 	}
 
 	// Define the severity of variable passed that are undefined.
@@ -617,26 +611,7 @@ func (c *jobConfig) collectInputVariableValues(env []string, files []*hcl.File, 
 
 			val, moreDiags := attr.Expr.Value(nil)
 			diags = append(diags, moreDiags...)
-
-			if variable.Type != cty.NilType {
-				var err error
-				val, err = convert.Convert(val, variable.Type)
-				if err != nil {
-					diags = append(diags, &hcl.Diagnostic{
-						Severity: hcl.DiagError,
-						Summary:  "Invalid value for variable",
-						Detail:   fmt.Sprintf("The value for %s is not compatible with the variable's type constraint: %s.", name, err),
-						Subject:  attr.Expr.Range().Ptr(),
-					})
-					val = cty.DynamicVal
-				}
-			}
-
-			variable.Values = append(variable.Values, VariableAssignment{
-				From:  "varfile",
-				Value: val,
-				Expr:  attr.Expr,
-			})
+			diags = append(diags, variable.assign("varfile", val, attr.Expr, "Invalid value for variable", "The value for "+name)...)
 		}
 	}
 
@@ -665,26 +640,7 @@ func (c *jobConfig) collectInputVariableValues(env []string, files []*hcl.File, 
 
 		val, valDiags := expr.Value(nil)
 		diags = append(diags, valDiags...)
-
-		if variable.Type != cty.NilType {
-			var err error
-			val, err = convert.Convert(val, variable.Type)
-			if err != nil {
-				diags = append(diags, &hcl.Diagnostic{
-					Severity: hcl.DiagError,
-					Summary:  "Invalid argument value for -var variable",
-					Detail:   fmt.Sprintf("The received arg value for %s is not compatible with the variable's type constraint: %s.", name, err),
-					Subject:  expr.Range().Ptr(),
-				})
-				val = cty.DynamicVal
-			}
-		}
-
-		variable.Values = append(variable.Values, VariableAssignment{
-			From:  "cmd",
-			Value: val,
-			Expr:  expr,
-		})
+		diags = append(diags, variable.assign("cmd", val, expr, "Invalid argument value for -var variable", "The received arg value for "+name)...)
 	}
 
 	return diags

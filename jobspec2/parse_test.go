@@ -158,9 +158,22 @@ variable "dc_var" {
   default = "default_dc"
 }
 
+variable "obj_var" {
+  type = object({
+    a = string
+    b = optional(string)
+    c = optional(number, 5)
+  })
+  default = { a = "default_a" }
+}
+
 job "example" {
   datacenters = [var.dc_var]
   region      = var.region_var
+
+  meta {
+    obj = jsonencode(var.obj_var)
+  }
 }
 `
 
@@ -175,13 +188,14 @@ job "example" {
 		require.Equal(t, []string{"default_dc"}, out.Datacenters)
 		require.NotNil(t, out.Region)
 		require.Equal(t, "default_region", *out.Region)
+		require.Equal(t, `{"a":"default_a","b":null,"c":5}`, out.Meta["obj"])
 	})
 
 	t.Run("set via -var args", func(t *testing.T) {
 		out, err := ParseWithConfig(&ParseConfig{
 			Path:    "input.hcl",
 			Body:    []byte(hcl),
-			ArgVars: []string{"dc_var=set_dc", "region_var=set_region"},
+			ArgVars: []string{"dc_var=set_dc", "region_var=set_region", `obj_var={a="set_a",b="set_b"}`},
 			AllowFS: true,
 		})
 		require.NoError(t, err)
@@ -189,6 +203,7 @@ job "example" {
 		require.Equal(t, []string{"set_dc"}, out.Datacenters)
 		require.NotNil(t, out.Region)
 		require.Equal(t, "set_region", *out.Region)
+		require.Equal(t, `{"a":"set_a","b":"set_b","c":5}`, out.Meta["obj"])
 	})
 
 	t.Run("set via envvars", func(t *testing.T) {
@@ -198,6 +213,7 @@ job "example" {
 			Envs: []string{
 				"NOMAD_VAR_dc_var=set_dc",
 				"NOMAD_VAR_region_var=set_region",
+				`NOMAD_VAR_obj_var={a="set_a",c=null}`,
 			},
 			AllowFS: true,
 		})
@@ -206,6 +222,7 @@ job "example" {
 		require.Equal(t, []string{"set_dc"}, out.Datacenters)
 		require.NotNil(t, out.Region)
 		require.Equal(t, "set_region", *out.Region)
+		require.Equal(t, `{"a":"set_a","b":null,"c":5}`, out.Meta["obj"])
 	})
 
 	t.Run("set via var-files", func(t *testing.T) {
@@ -214,7 +231,8 @@ job "example" {
 		defer os.Remove(varFile.Name())
 
 		content := `dc_var = "set_dc"
-	region_var = "set_region"`
+	region_var = "set_region"
+	obj_var = { a = "set_a" }`
 		_, err = varFile.WriteString(content)
 		require.NoError(t, err)
 
@@ -229,6 +247,7 @@ job "example" {
 		require.Equal(t, []string{"set_dc"}, out.Datacenters)
 		require.NotNil(t, out.Region)
 		require.Equal(t, "set_region", *out.Region)
+		require.Equal(t, `{"a":"set_a","b":null,"c":5}`, out.Meta["obj"])
 	})
 
 	t.Run("var-file does not exist", func(t *testing.T) {
@@ -242,6 +261,279 @@ job "example" {
 		require.Error(t, err)
 		require.Nil(t, out)
 	})
+}
+
+// TestParse_OptionalVariableTypes covers optional object attributes and the
+// any keyword in variable types. The expected values and error texts are the
+// ones Nomad 2.1.1 gives for the same variables.
+func TestParse_OptionalVariableTypes(t *testing.T) {
+	ci.Parallel(t)
+
+	const nestedType = `object({
+    a = string
+    b = optional(string)
+    c = optional(number, 5)
+    d = optional(object({
+      e = optional(bool, true)
+      f = optional(list(string), ["z"])
+    }), {})
+  })`
+	const nestedFilled = `{"a":"V","b":null,"c":5,"d":{"e":true,"f":["z"]}}`
+
+	cases := []struct {
+		name       string
+		typ        string
+		def        string
+		condition  string
+		argVars    []string
+		envs       []string
+		varContent string
+		want       string
+		wantErr    string
+	}{
+		{
+			name:      "defaults filled in before validation",
+			typ:       nestedType,
+			def:       `{ a = "A" }`,
+			condition: "var.x.c != null",
+			want:      `{"a":"A","b":null,"c":5,"d":{"e":true,"f":["z"]}}`,
+		},
+		{
+			name:    "nested value from -var",
+			typ:     nestedType,
+			def:     `{ a = "A" }`,
+			argVars: []string{`x={a="V",b="B",d={e=false}}`},
+			want:    `{"a":"V","b":"B","c":5,"d":{"e":false,"f":["z"]}}`,
+		},
+		{
+			name:    "null attribute gets its default",
+			typ:     nestedType,
+			def:     `{ a = "A" }`,
+			argVars: []string{`x={a="V",c=null}`},
+			want:    nestedFilled,
+		},
+		{
+			name:    "null object gets its default object",
+			typ:     nestedType,
+			def:     `{ a = "A" }`,
+			argVars: []string{`x={a="V",d=null}`},
+			want:    nestedFilled,
+		},
+		{
+			name: "value from env",
+			typ:  nestedType,
+			def:  `{ a = "A" }`,
+			envs: []string{`NOMAD_VAR_x={a="V"}`},
+			want: nestedFilled,
+		},
+		{
+			name: "list of objects",
+			typ:  `list(object({ a = optional(string, "d"), b = optional(number) }))`,
+			def:  `[{}, { a = "given" }]`,
+			want: `[{"a":"d","b":null},{"a":"given","b":null}]`,
+		},
+		{
+			name: "map of objects",
+			typ:  `map(object({ a = optional(string, "d") }))`,
+			def:  `{ one = {}, two = { a = "given" } }`,
+			want: `{"one":{"a":"d"},"two":{"a":"given"}}`,
+		},
+		{
+			name: "tuple with an object",
+			typ:  `tuple([object({ a = optional(number, 1) }), string])`,
+			def:  `[{}, "s"]`,
+			want: `[{"a":1},"s"]`,
+		},
+		{
+			name: "set of objects",
+			typ:  `set(object({ a = optional(string, "d") }))`,
+			def:  `[{}, { a = "given" }]`,
+			want: `[{"a":"d"},{"a":"given"}]`,
+		},
+		{
+			name:    "no default and unset",
+			typ:     `object({ a = string, c = optional(number, 5) })`,
+			wantErr: `Unset variable "x"; A used variable must be set or have a default value`,
+		},
+		{
+			name:    "no default and set by -var",
+			typ:     `object({ a = string, c = optional(number, 5) })`,
+			argVars: []string{`x={a="V"}`},
+			want:    `{"a":"V","c":5}`,
+		},
+		{
+			name: "null default stays null",
+			typ:  `object({ a = optional(string, "d") })`,
+			def:  "null",
+			want: "null",
+		},
+		{
+			name: "any with an object default",
+			typ:  "any",
+			def:  "{ a = 1 }",
+			want: `{"a":1}`,
+		},
+		{
+			name: "optional any attribute",
+			typ:  `object({ a = optional(any, "d") })`,
+			def:  "{}",
+			want: `{"a":"d"}`,
+		},
+		{
+			name:    "any from -var as a quoted string",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			argVars: []string{`x="foo"`},
+			want:    `"foo"`,
+		},
+		{
+			name:    "any from -var as an object",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			argVars: []string{"x={b=2}"},
+			want:    `{"b":2}`,
+		},
+		{
+			name: "any from env as an object",
+			typ:  "any",
+			def:  "{ a = 1 }",
+			envs: []string{"NOMAD_VAR_x={b=2}"},
+			want: `{"b":2}`,
+		},
+		{
+			name:       "any from a var file",
+			typ:        "any",
+			def:        "{ a = 1 }",
+			varContent: "x = { b = 2 }",
+			want:       `{"b":2}`,
+		},
+		{
+			name:    "any from -var as a number",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			argVars: []string{"x=1"},
+			want:    "1",
+		},
+		{
+			name:    "any from -var as a bool",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			argVars: []string{"x=true"},
+			want:    "true",
+		},
+		{
+			name:    "any from -var as a list",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			argVars: []string{"x=[1,2]"},
+			want:    "[1,2]",
+		},
+		{
+			name:    "any from -var as null",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			argVars: []string{"x=null"},
+			want:    "null",
+		},
+		{
+			name:    "any from -var as a bare word",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			argVars: []string{"x=foo"},
+			wantErr: "<value for var.x from arguments>:1,1-4: Variables not allowed; Variables may not be used here.",
+		},
+		{
+			name:    "any from env as a bare word",
+			typ:     "any",
+			def:     "{ a = 1 }",
+			envs:    []string{"NOMAD_VAR_x=foo"},
+			wantErr: "<value for var.x from env>:1,1-4: Variables not allowed; Variables may not be used here.",
+		},
+		{
+			name:    "untyped from -var as a word",
+			argVars: []string{"x=foo"},
+			want:    `"foo"`,
+		},
+		{
+			name:    "untyped from -var as an object",
+			argVars: []string{"x={b=2}"},
+			want:    `"{b=2}"`,
+		},
+		{
+			name:    "string from -var as a word",
+			typ:     "string",
+			argVars: []string{"x=foo"},
+			want:    `"foo"`,
+		},
+		{
+			name:    "string from -var as an object",
+			typ:     "string",
+			argVars: []string{"x={b=2}"},
+			want:    `"{b=2}"`,
+		},
+		{
+			name:    "optional outside an object attribute",
+			typ:     "optional(string)",
+			def:     `"s"`,
+			wantErr: `Invalid type specification; Keyword "optional" is valid only as a modifier for object type attributes.`,
+		},
+		{
+			name:    "optional with three arguments",
+			typ:     `object({ a = optional(string, "a", "b") })`,
+			def:     "{}",
+			wantErr: "Invalid type specification; Optional attribute modifier expects at most two arguments: the attribute type, and a default value.",
+		},
+		{
+			name:    "optional with no arguments",
+			typ:     "object({ a = optional() })",
+			def:     "{}",
+			wantErr: "Invalid type specification; Optional attribute modifier requires the attribute type as its argument.",
+		},
+		{
+			name:    "optional default of the wrong type",
+			typ:     `object({ a = optional(number, "abc") })`,
+			def:     "{}",
+			wantErr: "Invalid default value for optional attribute; This default value is not compatible with the attribute's type constraint: a number is required.",
+		},
+		{
+			name:    "default missing a required attribute",
+			typ:     "object({ a = string, b = optional(string) })",
+			def:     `{ b = "B" }`,
+			wantErr: `Invalid default value for variable; This default value is not compatible with the variable's type constraint: attribute "a" is required.`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var src strings.Builder
+			src.WriteString("variable \"x\" {\n")
+			if tc.typ != "" {
+				fmt.Fprintf(&src, "  type = %s\n", tc.typ)
+			}
+			if tc.def != "" {
+				fmt.Fprintf(&src, "  default = %s\n", tc.def)
+			}
+			if tc.condition != "" {
+				fmt.Fprintf(&src, "  validation {\n    condition     = %s\n    error_message = \"Validation failed.\"\n  }\n", tc.condition)
+			}
+			src.WriteString("}\n\njob \"example\" {\n  meta {\n    v = jsonencode(var.x)\n  }\n}\n")
+
+			out, err := ParseWithConfig(&ParseConfig{
+				Path:       "input.hcl",
+				Body:       []byte(src.String()),
+				ArgVars:    tc.argVars,
+				Envs:       tc.envs,
+				VarContent: tc.varContent,
+				AllowFS:    true,
+			})
+			if tc.wantErr != "" {
+				must.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			must.NoError(t, err)
+			must.Eq(t, tc.want, out.Meta["v"])
+		})
+	}
 }
 
 // TestParse_UnknownVariables asserts that unknown variables are left intact for further processing
