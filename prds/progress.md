@@ -2111,3 +2111,25 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 - PATTERN: tls - x509.Verify with an empty DNSName skips the host check while a TLS client refuses an empty ServerName; code that simulates a client handshake must handle the empty name itself
 - PATTERN: tls - x509.Verify with nil Roots is not network-free on Windows; do not call it at start-up there
 - PATTERN: tests - helper/testlog.Buffer is the existing thread-safe log sink
+
+## 2026-12-22 — 24.4 Keyring.List always requires a management token; start-up warning and operator docs for ACLs without a gossip key or server certificate checks — DONE
+
+- PR #334. Keyring.List uses the management check of Rotate/Update/Delete; Get and replication unchanged; two-server replication test under ACLs. warnUnverifiedServers at start-up (two messages plus gossip-key line). Runbook: Protect the server ports, with TLS enablement order and gossip key introduction (from code, not rehearsed). Review MINOR, one fix round.
+- PATTERN: security - validateTLSCertificateLevel returns nil for in-process calls, non-TLS connections and verify_server_hostname off, so checking the ACL only when the certificate check fails skips authorisation; audit other endpoints with that shape
+- PATTERN: tests - WaitForLeader does not mean the keyring is ready; wait for the first root key before reading keys
+- PATTERN: operations - rpc_upgrade_mode relaxes what a server accepts, not what it dials; upgraded followers cannot forward to a plaintext leader
+- PATTERN: docs - text that tells operators to turn on a TLS option must give the rollout order and what each certificate must contain
+
+## 2026-12-23 — 24.5 /v1 refuses cross-site state-changing requests; restart and garbage-collect check the HTTP method; runbook corrected — DONE
+
+- PR #337. net/http.CrossOriginProtection in front of the mux of both HTTP servers (not /ui/, /api/); option http_api_cors_allowed_origins validated in IsValidConfig; client GC routes keep GET with the check applied, refuse other methods; alloc restart PUT/POST only; /v1/var/ preflight grants writes to listed origins only; api GC calls use PUT and no longer decode an empty body. Review MINOR, one fix round.
+- PATTERN: security - to exempt paths from a middleware in front of a ServeMux, decide on the pattern mux.Handler returns, not a prefix of URL.Path
+- PATTERN: security - Sec-Fetch-Site is absent on plain-HTTP non-localhost targets, so a header check cannot protect a state-changing GET there
+- PATTERN: tests - a fake HTTP server in an api client test must compress like the agent; an empty compressed 200 is not zero-length
+- PATTERN: config - put validation of a new option in IsValidConfig so config validate, start-up and reload agree; a new top-level key breaks rollback to a release that rejects unknown keys
+- PATTERN: ci - a failing npm audit check on a branch usually means main already has the lockfile fix; merge main in
+
+## 2026-12-23 — 24.7 List filters evaluate against redacted objects: nodes, allocations, jobs, CSI volumes — DONE
+
+- PR #340 merged 710e45f840: named sensitive fields hidden from list-only filter tokens, 400 naming the field
+- PATTERN: security/filtering - tag the field and test for the identical error; a tag on a shared struct applies to every parent; separate tag names keep Raft-applied evaluators unchanged; reflection allowlist test guards new fields
