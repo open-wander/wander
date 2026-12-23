@@ -184,8 +184,8 @@ var filterableFields = map[string]string{
 	"ConsulGatewayProxy":      "EnvoyDNSDiscoveryType EnvoyGatewayBindAddresses",
 	"ConsulGatewayTLSConfig":  "CipherSuites TLSMaxVersion TLSMinVersion",
 	"ConsulIngressListener":   "Protocol",
-	"ConsulIngressService":    "Hosts Name",
-	"ConsulLinkedService":     "CAFile CertFile KeyFile Name SNI",
+	"ConsulIngressService":    "Name",
+	"ConsulLinkedService":     "CAFile CertFile KeyFile Name",
 	"ConsulMeshGateway":       "Mode",
 	"ConsulProxy":             "LocalServiceAddress",
 	"ConsulSidecarService":    "Port",
@@ -204,7 +204,7 @@ var filterableFields = map[string]string{
 	"Job": "ConsulNamespace Datacenters ID Meta Name Namespace NodePool " +
 		"ParentID Region Status StatusDescription Type VaultNamespace",
 	"JobUIConfig":     "Description",
-	"JobUILink":       "Label URL",
+	"JobUILink":       "Label",
 	"MigrateStrategy": "HealthCheck",
 	// Meta is returned by the list response.
 	"MultiregionRegion":   "Datacenters Meta Name NodePool",
@@ -233,7 +233,7 @@ var filterableFields = map[string]string{
 	"Secret":                       "Config Env Name Path Provider",
 	"Service":                      "AddressMode Name Namespace OnUpdate PortLabel Provider TaskName",
 	"ServiceCheck": "AddressMode InitialStatus Method Name OnUpdate " +
-		"PortLabel Protocol TLSServerName TaskName Type",
+		"PortLabel Protocol TaskName Type",
 	"SidecarTask":         "Driver KillSignal Name User",
 	"Spread":              "Attribute",
 	"SpreadTarget":        "Value",

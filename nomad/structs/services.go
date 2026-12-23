@@ -67,7 +67,7 @@ type ServiceCheck struct {
 	Interval               time.Duration       // Interval of the check
 	Timeout                time.Duration       // Timeout of the response from the check before consul fails the check
 	InitialStatus          string              // Initial status of the check
-	TLSServerName          string              // ServerName to use for SNI and TLS verification when (Type=https and Protocol=https) or (Type=grpc and GRPCUseTLS=true)
+	TLSServerName          string              `filter_list:"-"` // ServerName to use for SNI and TLS verification when (Type=https and Protocol=https) or (Type=grpc and GRPCUseTLS=true)
 	TLSSkipVerify          bool                // Skip TLS verification when (type=https and Protocol=https) or (type=grpc and grpc_use_tls=true)
 	Method                 string              // HTTP Method to use (GET by default)
 	Header                 map[string][]string `filter_list:"-"` // HTTP Headers for Consul to set when making HTTP checks
@@ -1938,7 +1938,7 @@ func (c *ConsulGatewayTLSConfig) Equal(o *ConsulGatewayTLSConfig) bool {
 // ConsulIngressService is used to configure a service fronted by the ingress gateway.
 type ConsulIngressService struct {
 	Name  string
-	Hosts []string
+	Hosts []string `filter_list:"-"`
 }
 
 func (s *ConsulIngressService) Copy() *ConsulIngressService {
@@ -2142,7 +2142,7 @@ type ConsulLinkedService struct {
 	CAFile   string
 	CertFile string
 	KeyFile  string
-	SNI      string
+	SNI      string `filter_list:"-"`
 }
 
 func (s *ConsulLinkedService) Copy() *ConsulLinkedService {
