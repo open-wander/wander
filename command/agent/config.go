@@ -184,6 +184,10 @@ type Config struct {
 	// own, that may change state through the HTTP API. "*" allows every origin.
 	HTTPAPICORSAllowedOrigins []string `hcl:"http_api_cors_allowed_origins"`
 
+	// HTTPAllowedHosts lists the names, besides the agent's own, that a request
+	// to the HTTP API may carry in Host. Empty turns the check off.
+	HTTPAllowedHosts []string `hcl:"http_allowed_hosts"`
+
 	// HTTPAPIResponseHeaders allows users to configure the Nomad http agent to
 	// set arbitrary headers on API responses
 	HTTPAPIResponseHeaders map[string]string `hcl:"http_api_response_headers"`
@@ -1634,16 +1638,9 @@ func (c *Config) Merge(b *Config) *Config {
 	// Merge config files lists
 	result.Files = append(result.Files, b.Files...)
 
-	// Add the allowed origins, without writing into either source slice
-	if len(b.HTTPAPICORSAllowedOrigins) != 0 {
-		origins := slices.Clone(result.HTTPAPICORSAllowedOrigins)
-		for _, origin := range b.HTTPAPICORSAllowedOrigins {
-			if !slices.Contains(origins, origin) {
-				origins = append(origins, origin)
-			}
-		}
-		result.HTTPAPICORSAllowedOrigins = origins
-	}
+	// Add the allowed origins and hosts
+	result.HTTPAPICORSAllowedOrigins = unionStrings(result.HTTPAPICORSAllowedOrigins, b.HTTPAPICORSAllowedOrigins)
+	result.HTTPAllowedHosts = unionStrings(result.HTTPAllowedHosts, b.HTTPAllowedHosts)
 
 	// Add the http API response header map values
 	if result.HTTPAPIResponseHeaders == nil {
@@ -1654,6 +1651,21 @@ func (c *Config) Merge(b *Config) *Config {
 	result.Limits = c.Limits.Merge(b.Limits)
 
 	return &result
+}
+
+// unionStrings adds the values of b that a lacks, without writing into either
+// source slice.
+func unionStrings(a, b []string) []string {
+	if len(b) == 0 {
+		return a
+	}
+	out := slices.Clone(a)
+	for _, v := range b {
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // Copy returns a deep copy safe for mutation.
@@ -1683,6 +1695,7 @@ func (c *Config) Copy() *Config {
 	nc.Files = slices.Clone(c.Files)
 	nc.TLSConfig = c.TLSConfig.Copy()
 	nc.HTTPAPICORSAllowedOrigins = slices.Clone(c.HTTPAPICORSAllowedOrigins)
+	nc.HTTPAllowedHosts = slices.Clone(c.HTTPAllowedHosts)
 	nc.HTTPAPIResponseHeaders = maps.Clone(c.HTTPAPIResponseHeaders)
 	nc.Autopilot = c.Autopilot.Copy()
 	nc.Plugins = helper.CopySlice(c.Plugins)

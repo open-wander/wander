@@ -343,6 +343,11 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		return false
 	}
 
+	if err := validateAllowedHosts(config.HTTPAllowedHosts); err != nil {
+		c.Ui.Error(err.Error())
+		return false
+	}
+
 	// Set up the TLS configuration properly if we have one.
 	// XXX chelseakomlo: set up a TLSConfig New method which would wrap
 	// constructor-type actions like this.

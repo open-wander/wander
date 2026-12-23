@@ -116,6 +116,7 @@ type HTTPServer struct {
 	wsUpgrader *websocket.Upgrader
 
 	crossSite *crossSiteGuard
+	hosts     *hostGuard
 }
 
 // NewHTTPServers starts an HTTP server for every address.http configured in
@@ -152,6 +153,11 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 	}
 	if crossSite.allowAll {
 		agent.httpLogger.Warn(`http_api_cors_allowed_origins contains "*": the cross-site write check is off, so any web page can change state through this agent`)
+	}
+
+	hosts, err := newHostGuard(config)
+	if err != nil {
+		return srvs, err
 	}
 
 	wsUpgrader := &websocket.Upgrader{
@@ -193,13 +199,16 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 			Addr:         ln.Addr().String(),
 			wsUpgrader:   wsUpgrader,
 			crossSite:    crossSite,
+			hosts:        hosts,
 		}
 		srv.registerHandlers(config.EnableDebug)
 
-		// Create HTTP server with timeouts
+		// Create HTTP server with timeouts. The host check is outermost, so
+		// that it sees every request before the mux cleans or redirects its
+		// path.
 		httpServer := http.Server{
 			Addr:              srv.Addr,
-			Handler:           handlers.CompressHandler(srv.refuseCrossSiteWrites(srv.mux)),
+			Handler:           srv.refuseUnknownHosts(handlers.CompressHandler(srv.refuseCrossSiteWrites(srv.mux))),
 			ConnState:         makeConnState(config.TLSConfig.EnableHTTP, handshakeTimeout, maxConns, srv.logger),
 			ErrorLog:          newHTTPServerLogger(srv.logger),
 			ReadHeaderTimeout: readHeaderTimeout(config.TLSConfig.EnableHTTP, handshakeTimeout),
@@ -239,7 +248,11 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 
 		srv.registerHandlers(config.EnableDebug)
 
-		// builtinServer adds a wrapper to always authenticate requests
+		// builtinServer adds a wrapper to always authenticate requests.
+		//
+		// Hosts are not checked here: this listener is reached only in-process
+		// or over a UNIX socket inside the allocation, every request needs a
+		// token in a header, and workloads send whatever Host they like.
 		httpServer := http.Server{ // #nosec G112 -- serves only the in-process task API listener, which is never reachable over the network
 			Addr:     srv.Addr,
 			Handler:  newAuthMiddleware(srv, srv.refuseCrossSiteWrites(srv.mux)),

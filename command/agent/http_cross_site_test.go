@@ -46,6 +46,10 @@ func crossSiteDo(t *testing.T, s *TestAgent, method, path, body string, headers 
 			value = "http://" + s.Server.Addr
 		}
 		req.Header.Set(name, value)
+		// The client ignores a Host entry in the header map.
+		if name == "Host" {
+			req.Host = value
+		}
 	}
 
 	client := noProxyHTTPClient()
@@ -510,11 +514,12 @@ func TestCrossSiteGuard_RefusalLog(t *testing.T) {
 	must.StrContains(t, buf.String(), "path=/v1/jobs")
 	must.StrContains(t, buf.String(), "host=wander.test")
 
-	// The sender also chooses the path and the host.
+	// The sender also chooses the method, the path and the host.
 	buf.Reset()
 	s.crossSite.logLimiter = rate.NewLimiter(1, 1)
 	req := httptest.NewRequest(http.MethodPost, "http://wander.test/v1/job/"+strings.Repeat("p", 4000), nil)
 	req.Host = strings.Repeat("h", 4000)
+	req.Method = strings.Repeat("M", 4000)
 	req.Header.Set("Origin", foreignOrigin)
 	h.ServeHTTP(httptest.NewRecorder(), req)
 
@@ -522,4 +527,6 @@ func TestCrossSiteGuard_RefusalLog(t *testing.T) {
 	must.StrContains(t, buf.String(), "host=hhh")
 	must.StrNotContains(t, buf.String(), strings.Repeat("p", maxEchoedValue))
 	must.StrNotContains(t, buf.String(), strings.Repeat("h", maxEchoedValue+1))
+	must.StrContains(t, buf.String(), "method=MMM")
+	must.StrNotContains(t, buf.String(), strings.Repeat("M", maxEchoedValue+1))
 }

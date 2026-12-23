@@ -158,6 +158,9 @@ vault write auth/jwt-nomad/config \
 certificate authority, add `jwks_ca_pem=@wander-ca.pem`. With `oidc_issuer`
 set, `oidc_discovery_url` and `bound_issuer` can take the issuer instead.
 
+If the agent sets `http_allowed_hosts`, list the name that the verifier uses in
+these URLs. See [Allowed Host names](runbook.md#allowed-host-names).
+
 Write a role for each job, or each group of jobs that share policies. This one
 admits only the `web` job in the `default` namespace:
 

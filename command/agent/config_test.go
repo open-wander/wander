@@ -1650,6 +1650,53 @@ func TestConfig_Copy_HTTPAPICORSAllowedOrigins(t *testing.T) {
 	require.Equal(t, []string{"http://one.example.com"}, c.HTTPAPICORSAllowedOrigins)
 }
 
+func TestConfig_Copy_HTTPAllowedHosts(t *testing.T) {
+	ci.Parallel(t)
+
+	c := &Config{HTTPAllowedHosts: []string{"one.example.com"}}
+	out := c.Copy()
+	require.Equal(t, c.HTTPAllowedHosts, out.HTTPAllowedHosts)
+
+	out.HTTPAllowedHosts[0] = "two.example.com"
+	require.Equal(t, []string{"one.example.com"}, c.HTTPAllowedHosts)
+}
+
+func TestConfig_Merge_HTTPAllowedHosts(t *testing.T) {
+	ci.Parallel(t)
+
+	base := make([]string, 1, 4)
+	base[0] = "one.example.com"
+	a := &Config{Ports: &Ports{}, Addresses: &Addresses{}, AdvertiseAddrs: &AdvertiseAddrs{}, HTTPAllowedHosts: base}
+	b := &Config{HTTPAllowedHosts: []string{"one.example.com", "two.example.com"}}
+
+	out := a.Merge(b)
+	require.Equal(t, []string{"one.example.com", "two.example.com"}, out.HTTPAllowedHosts)
+	require.Equal(t, "", base[:2][1])
+	require.Equal(t, []string{"one.example.com", "two.example.com"}, b.HTTPAllowedHosts)
+
+	// A later file without the option leaves the list alone.
+	require.Equal(t, base, a.Merge(&Config{}).HTTPAllowedHosts)
+}
+
+// An empty list is a known key and leaves the check off.
+func TestConfig_LoadConfig_EmptyHTTPAllowedHosts(t *testing.T) {
+	ci.Parallel(t)
+
+	for name, body := range map[string]string{
+		"agent.hcl":  `http_allowed_hosts = []`,
+		"agent.json": `{"http_allowed_hosts": []}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), name)
+			require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+			c, err := LoadConfig(path)
+			require.NoError(t, err)
+			require.Empty(t, c.HTTPAllowedHosts)
+			require.Empty(t, c.ExtraKeysHCL)
+		})
+	}
+}
+
 // Merging must add to the earlier list, and must not write into it.
 func TestConfig_Merge_HTTPAPICORSAllowedOrigins(t *testing.T) {
 	ci.Parallel(t)
