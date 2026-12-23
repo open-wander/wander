@@ -6406,7 +6406,10 @@ func NewRestartPolicy(jobType string) *RestartPolicy {
 }
 
 const ReschedulePolicyMinInterval = 15 * time.Second
-const ReschedulePolicyMinDelay = 5 * time.Second
+const ReschedulePolicyMinDelay = 1 * time.Second
+
+// ReschedulePolicyLowDelay is the delay under which unlimited rescheduling draws a warning.
+const ReschedulePolicyLowDelay = 5 * time.Second
 
 var RescheduleDelayFunctions = [...]string{"constant", "exponential", "fibonacci"}
 
@@ -6449,7 +6452,7 @@ func (r *ReschedulePolicy) Enabled() bool {
 }
 
 // Validate uses different criteria to validate the reschedule policy
-// Delay must be a minimum of 5 seconds
+// Delay must be a minimum of 1 second
 // Delay Ceiling is ignored if Delay Function is "constant"
 // Number of possible attempts is validated, given the interval, delay and delay function
 func (r *ReschedulePolicy) Validate() error {
@@ -7380,6 +7383,11 @@ func (tg *TaskGroup) Warnings(j *Job) error {
 	// Check for mbits network field
 	if len(tg.Networks) > 0 && tg.Networks[0].MBits > 0 {
 		mErr.Errors = append(mErr.Errors, fmt.Errorf("mbits has been deprecated as of Nomad 0.12.0. Please remove mbits from the network block"))
+	}
+
+	// Check for unlimited rescheduling with a low delay
+	if rp := tg.ReschedulePolicy; rp != nil && rp.Unlimited && rp.Delay < ReschedulePolicyLowDelay {
+		mErr.Errors = append(mErr.Errors, errors.New("Reschedule policy has unlimited attempts enabled and a low delay; reschedule thrashing possible"))
 	}
 
 	for _, t := range tg.Tasks {
