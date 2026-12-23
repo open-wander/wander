@@ -1008,6 +1008,27 @@ func TestDockerDriver_SecurityOptFromFile(t *testing.T) {
 	require.Contains(t, container.HostConfig.SecurityOpt[0], "reboot")
 }
 
+func TestDockerDriver_Cgroupns(t *testing.T) {
+	ci.Parallel(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no cgroup namespaces")
+	}
+	testutil.DockerCompatible(t)
+
+	task, cfg, _ := dockerTask(t)
+
+	cfg.CgroupnsMode = "private"
+	must.NoError(t, task.EncodeConcreteDriverConfig(cfg))
+
+	client, d, handle, cleanup := dockerSetup(t, task, nil)
+	defer cleanup()
+	must.NoError(t, d.WaitUntilStarted(task.ID, 5*time.Second))
+
+	container, err := client.InspectContainerWithOptions(docker.InspectContainerOptions{ID: handle.containerID})
+	must.NoError(t, err)
+	must.Eq(t, "private", container.HostConfig.CgroupnsMode)
+}
+
 func TestDockerDriver_Runtime(t *testing.T) {
 	ci.Parallel(t)
 	testutil.DockerCompatible(t)
@@ -1133,6 +1154,36 @@ func TestDockerDriver_CreateContainerConfig_User(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, task.User, c.Config.User)
+}
+
+func TestDockerDriver_CreateContainerConfig_Cgroupns(t *testing.T) {
+	ci.Parallel(t)
+
+	// No mode is refused here: Docker refuses a bad one when it creates the
+	// container.
+	cases := []struct {
+		name     string
+		cgroupns string
+	}{
+		{name: "unset", cgroupns: ""},
+		{name: "host", cgroupns: "host"},
+		{name: "private", cgroupns: "private"},
+	}
+
+	dh := dockerDriverHarness(t, nil)
+	driver := dh.Impl().(*Driver)
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			task, cfg, _ := dockerTask(t)
+			cfg.CgroupnsMode = tc.cgroupns
+			must.NoError(t, task.EncodeConcreteDriverConfig(cfg))
+
+			c, err := driver.createContainerConfig(task, cfg, "org/repo:0.1")
+			must.NoError(t, err)
+			must.Eq(t, tc.cgroupns, c.HostConfig.CgroupnsMode)
+		})
+	}
 }
 
 func TestDockerDriver_CreateContainerConfig_Labels(t *testing.T) {

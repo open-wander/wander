@@ -212,6 +212,7 @@ config {
   auth_soft_fail = true
   cap_add = ["CAP_SYS_NICE"]
   cap_drop = ["CAP_SYS_ADMIN", "CAP_SYS_TIME"]
+  cgroupns = "host"
   command = "/bin/bash"
   cpu_hard_limit = true
   cpu_cfs_period = 20
@@ -362,6 +363,7 @@ config {
 		AuthSoftFail: true,
 		CapAdd:       []string{"CAP_SYS_NICE"},
 		CapDrop:      []string{"CAP_SYS_ADMIN", "CAP_SYS_TIME"},
+		CgroupnsMode: "host",
 		Command:      "/bin/bash",
 		CPUHardLimit: true,
 		CPUCFSPeriod: 20,

@@ -1,0 +1,3 @@
+```release-note:improvement
+docker: Tasks accept the `cgroupns` option, which sets the container's cgroup namespace mode to `host` or `private`
+```
