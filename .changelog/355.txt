@@ -1,0 +1,3 @@
+```release-note:improvement
+server: Reschedule policies accept a `delay` and `max_delay` down to 1s. A policy with unlimited attempts and a delay under 5s gets a job warning
+```

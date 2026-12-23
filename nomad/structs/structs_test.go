@@ -540,23 +540,68 @@ func TestJob_Warnings(t *testing.T) {
 				},
 			},
 		},
+		{
+			Name:     "Reschedule unlimited with a delay under 5s",
+			Expected: []string{`Group "foo" has warnings`, "Reschedule policy has unlimited attempts enabled and a low delay; reschedule thrashing possible"},
+			Job: &Job{
+				Type: JobTypeService,
+				TaskGroups: []*TaskGroup{
+					{
+						Name: "foo",
+						ReschedulePolicy: &ReschedulePolicy{
+							Unlimited:     true,
+							Delay:         4900 * time.Millisecond,
+							DelayFunction: "constant",
+						},
+					},
+				},
+			},
+		},
+		{
+			Name:     "Reschedule unlimited with a 5s delay",
+			Expected: []string{},
+			Job: &Job{
+				Type: JobTypeService,
+				TaskGroups: []*TaskGroup{
+					{
+						ReschedulePolicy: &ReschedulePolicy{
+							Unlimited:     true,
+							Delay:         5 * time.Second,
+							DelayFunction: "constant",
+						},
+					},
+				},
+			},
+		},
+		{
+			Name:     "Reschedule limited with a 1s delay",
+			Expected: []string{},
+			Job: &Job{
+				Type: JobTypeService,
+				TaskGroups: []*TaskGroup{
+					{
+						ReschedulePolicy: &ReschedulePolicy{
+							Attempts:      2,
+							Interval:      time.Hour,
+							Delay:         time.Second,
+							DelayFunction: "constant",
+						},
+					},
+				},
+			},
+		},
 	}
 
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			warnings := c.Job.Warnings()
-			if warnings == nil {
-				if len(c.Expected) == 0 {
-					return
-				}
-				t.Fatal("Got no warnings when they were expected")
+			if len(c.Expected) == 0 {
+				must.NoError(t, warnings)
+				return
 			}
-
-			a := warnings.Error()
+			must.Error(t, warnings)
 			for _, e := range c.Expected {
-				if !strings.Contains(a, e) {
-					t.Fatalf("Got warnings %q; didn't contain %q", a, e)
-				}
+				must.StrContains(t, warnings.Error(), e)
 			}
 		})
 	}
@@ -4601,6 +4646,66 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				DelayFunction: "exponential",
 				Delay:         5 * time.Second,
 				MaxDelay:      1 * time.Hour,
+			},
+		},
+		{
+			desc: "Valid 1s delay with limited attempts",
+			ReschedulePolicy: &ReschedulePolicy{
+				Attempts:      2,
+				Interval:      1 * time.Hour,
+				Delay:         1 * time.Second,
+				DelayFunction: "constant",
+			},
+		},
+		{
+			desc: "Valid 1s delay with unlimited attempts",
+			ReschedulePolicy: &ReschedulePolicy{
+				Unlimited:     true,
+				Delay:         1 * time.Second,
+				DelayFunction: "constant",
+			},
+		},
+		{
+			desc: "Valid 1s delay and delay ceiling",
+			ReschedulePolicy: &ReschedulePolicy{
+				Unlimited:     true,
+				Delay:         1 * time.Second,
+				MaxDelay:      1 * time.Second,
+				DelayFunction: "exponential",
+			},
+		},
+		{
+			desc: "Valid 1s exponential delay with limited attempts",
+			ReschedulePolicy: &ReschedulePolicy{
+				Attempts:      3,
+				Interval:      1 * time.Hour,
+				Delay:         1 * time.Second,
+				MaxDelay:      2 * time.Second,
+				DelayFunction: "exponential",
+			},
+		},
+		{
+			desc: "Invalid delay under 1s",
+			ReschedulePolicy: &ReschedulePolicy{
+				Unlimited:     true,
+				Delay:         500 * time.Millisecond,
+				DelayFunction: "constant",
+			},
+			errors: []error{
+				fmt.Errorf("Delay cannot be less than %v (got %v)", time.Second, 500*time.Millisecond),
+			},
+		},
+		{
+			desc: "Invalid delay ceiling under 1s",
+			ReschedulePolicy: &ReschedulePolicy{
+				Unlimited:     true,
+				Delay:         1 * time.Second,
+				MaxDelay:      500 * time.Millisecond,
+				DelayFunction: "exponential",
+			},
+			errors: []error{
+				fmt.Errorf("Max Delay cannot be less than %v", time.Second),
+				fmt.Errorf("Max Delay cannot be less than Delay %v (got %v)", time.Second, 500*time.Millisecond),
 			},
 		},
 	}
