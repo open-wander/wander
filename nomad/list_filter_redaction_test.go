@@ -116,6 +116,14 @@ func nodePoolJobList(t *testing.T, s *Server, pool string) listFunc {
 		func(row *structs.JobListStub) string { return row.ID })
 }
 
+// jobListEndpoints returns both endpoints which list jobs.
+func jobListEndpoints(t *testing.T, s *Server) map[string]listFunc {
+	return map[string]listFunc{
+		"Job.List":          jobList(t, s),
+		"NodePool.ListJobs": nodePoolJobList(t, s, structs.NodePoolDefault),
+	}
+}
+
 func allocList(t *testing.T, s *Server) listFunc {
 	return rpcList(t, s, "Alloc.List",
 		func(q structs.QueryOptions) any { return &structs.AllocListRequest{QueryOptions: q} },
@@ -282,6 +290,12 @@ func TestAllocEndpoint_List_FilterHiddenFields(t *testing.T) {
 		a.Job.ConsulToken = secret
 		a.Job.TaskGroups[0].Volumes = mountFlagVolumes(secret)
 		a.Job.TaskGroups[0].Tasks[0].Env = map[string]string{"KEY": secret}
+		a.Job.TaskGroups[0].Services = []*structs.Service{{
+			Name:    "svc",
+			Address: secret,
+			Tags:    []string{secret},
+			Checks:  []*structs.ServiceCheck{{Path: secret}},
+		}}
 		allocs = append(allocs, a)
 	}
 	must.NoError(t, s.State().UpsertAllocs(structs.MsgTypeTestSetup, 1000, allocs))
@@ -310,6 +324,18 @@ func TestAllocEndpoint_List_FilterHiddenFields(t *testing.T) {
 	t.Run("reader filters on task env", func(t *testing.T) {
 		mustList(t, list, listOpts(reader, structs.DefaultNamespace),
 			`any Job.TaskGroups as g { any g.Tasks as t { t.Env.KEY == "s3cret" } }`, allocs[0].ID)
+	})
+	t.Run("readers filter on service fields", func(t *testing.T) {
+		for _, body := range []string{
+			`s.Address == "s3cret"`,
+			`"s3cret" in s.Tags`,
+			`any s.Checks as c { c.Path == "s3cret" }`,
+		} {
+			for _, token := range []string{reader, root.SecretID} {
+				mustList(t, list, listOpts(token, structs.DefaultNamespace),
+					`any Job.TaskGroups as g { any g.Services as s { `+body+` } }`, allocs[0].ID)
+			}
+		}
 	})
 	t.Run("readers filter on mount flags", func(t *testing.T) {
 		for _, token := range []string{reader, root.SecretID} {
@@ -356,20 +382,41 @@ func redactionJob(id, namespace, value string) *structs.Job {
 			structs.ScalingTargetGroup:     tg.Name,
 		},
 	}
-	tg.Services = []*structs.Service{{
-		Name: "group-svc",
-		Connect: &structs.ConsulConnect{
-			SidecarService: &structs.ConsulSidecarService{
-				Meta: kv,
-				Proxy: &structs.ConsulProxy{
-					Config:    cfg,
-					Upstreams: []structs.ConsulUpstream{{DestinationName: "db", Config: cfg}},
+	// addressed returns a service carrying the value in its tags, addresses and
+	// check targets.
+	addressed := func(name string, check structs.ServiceCheck) *structs.Service {
+		check.Path, check.GRPCService = value, value
+		return &structs.Service{
+			Name:            name,
+			Address:         value,
+			Tags:            []string{value},
+			CanaryTags:      []string{value},
+			TaggedAddresses: kv,
+			Checks:          []*structs.ServiceCheck{&check},
+		}
+	}
+	groupService := addressed("group-svc", structs.ServiceCheck{})
+	groupService.Connect = &structs.ConsulConnect{
+		SidecarService: &structs.ConsulSidecarService{
+			Tags: []string{value},
+			Meta: kv,
+			Proxy: &structs.ConsulProxy{
+				Expose: &structs.ConsulExposeConfig{
+					Paths: []structs.ConsulExposePath{{Path: value}},
 				},
+				Config:    cfg,
+				Upstreams: []structs.ConsulUpstream{{DestinationName: "db", Config: cfg}},
 			},
-			SidecarTask: &structs.SidecarTask{Config: cfg, Env: kv, Meta: kv},
-			Gateway:     &structs.ConsulGateway{Proxy: &structs.ConsulGatewayProxy{Config: cfg}},
 		},
-	}}
+		SidecarTask: &structs.SidecarTask{Config: cfg, Env: kv, Meta: kv},
+		Gateway: &structs.ConsulGateway{Proxy: &structs.ConsulGatewayProxy{
+			Config: cfg,
+			EnvoyGatewayBindAddresses: map[string]*structs.ConsulGatewayBindAddress{
+				"KEY": {Address: value},
+			},
+		}},
+	}
+	tg.Services = []*structs.Service{groupService}
 
 	task := tg.Tasks[0]
 	task.Config = cfg
@@ -385,18 +432,49 @@ func redactionJob(id, namespace, value string) *structs.Job {
 		GetterOptions: kv,
 		GetterHeaders: kv,
 	}}
-	task.Services = []*structs.Service{{
-		Name:       "task-svc",
-		Meta:       kv,
-		CanaryMeta: kv,
-		Checks: []*structs.ServiceCheck{{
-			Header:  map[string][]string{"Authorization": {value}},
-			Body:    value,
-			Command: value,
-			Args:    []string{value},
-		}},
-	}}
+	taskService := addressed("task-svc", structs.ServiceCheck{
+		Header:  map[string][]string{"Authorization": {value}},
+		Body:    value,
+		Command: value,
+		Args:    []string{value},
+	})
+	taskService.Meta, taskService.CanaryMeta = kv, kv
+	task.Services = []*structs.Service{taskService}
 	return job
+}
+
+// valueProbe fills format with the stored secret and with a value nothing holds.
+func valueProbe(field, format string) filterProbe {
+	return filterProbe{field, fmt.Sprintf(format, "s3cret"), fmt.Sprintf(format, "nope")}
+}
+
+// addressingProbes are expressions over the service and gateway fields of
+// redactionJob, each matching a job holding "s3cret" and none holding "other".
+func addressingProbes() []filterProbe {
+	var probes []filterProbe
+	for _, services := range []string{
+		`any TaskGroups as g { any g.Services as s { %s } }`,
+		`any TaskGroups as g { any g.Tasks as t { any t.Services as s { %s } } }`,
+	} {
+		service := func(field, body string) filterProbe {
+			return valueProbe(field, fmt.Sprintf(services, body))
+		}
+		probes = append(probes,
+			service("Tags", `%q in s.Tags`),
+			service("CanaryTags", `%q in s.CanaryTags`),
+			service("TaggedAddresses", `s.TaggedAddresses.KEY == %q`),
+			service("Address", `s.Address == %q`),
+			service("Path", `any s.Checks as c { c.Path == %q }`),
+			service("GRPCService", `any s.Checks as c { c.GRPCService == %q }`),
+		)
+	}
+	sidecar := `any TaskGroups as g { any g.Services as s { %s } }`
+	return append(probes,
+		valueProbe("Tags", fmt.Sprintf(sidecar, `%q in s.Connect.SidecarService.Tags`)),
+		valueProbe("Path", fmt.Sprintf(sidecar, `any s.Connect.SidecarService.Proxy.Expose.Paths as p { p.Path == %q }`)),
+		valueProbe("Address", fmt.Sprintf(sidecar,
+			`s.Connect.Gateway.Proxy.EnvoyGatewayBindAddresses.KEY.Address == %q`)),
+	)
 }
 
 // listOnlyProbes are expressions over the fields of redactionJob that need
@@ -414,17 +492,13 @@ func listOnlyProbes() []filterProbe {
 	connect := func(field, path string) filterProbe {
 		return groups(field, `any g.Services as s { s.Connect.`+path+` == %q }`)
 	}
-	flat := func(field, format string) filterProbe {
-		return filterProbe{field, fmt.Sprintf(format, "s3cret"), fmt.Sprintf(format, "nope")}
-	}
-
-	return []filterProbe{
-		flat("Payload", `Payload matches %q`),
-		flat("Payload", `not Payload matches %q`),
+	return append(addressingProbes(), []filterProbe{
+		valueProbe("Payload", `Payload matches %q`),
+		valueProbe("Payload", `not Payload matches %q`),
 		{"Payload", `Payload is empty`, `Payload is not empty`},
-		flat("DispatchIdempotencyToken", `DispatchIdempotencyToken == %q`),
-		flat("DispatchIdempotencyToken", `"/DispatchIdempotencyToken" == %q`),
-		flat("NomadTokenID", `NomadTokenID == %q`),
+		valueProbe("DispatchIdempotencyToken", `DispatchIdempotencyToken == %q`),
+		valueProbe("DispatchIdempotencyToken", `"/DispatchIdempotencyToken" == %q`),
+		valueProbe("NomadTokenID", `NomadTokenID == %q`),
 		groups("MountFlags", `%q in g.Volumes.v.MountOptions.MountFlags`),
 		groups("Meta", `g.Meta.KEY == %q`),
 		groups("Policy", `g.Scaling.Policy.KEY == %q`),
@@ -434,7 +508,7 @@ func listOnlyProbes() []filterProbe {
 		tasks("Env", `any t.Env as k, v { v == %q }`),
 		{"Env", `any TaskGroups as g { any g.Tasks as t { t.Env is empty } }`,
 			`any TaskGroups as g { any g.Tasks as t { t.Env is not empty } }`},
-		flat("Env", `"/TaskGroups/0/Tasks/0/Env/KEY" == %q`),
+		valueProbe("Env", `"/TaskGroups/0/Tasks/0/Env/KEY" == %q`),
 		tasks("Meta", `t.Meta.KEY == %q`),
 		tasks("Secrets", `any t.Secrets as s { s.Env.KEY == %q }`),
 		tasks("EmbeddedTmpl", `any t.Templates as tm { tm.EmbeddedTmpl == %q }`),
@@ -456,7 +530,7 @@ func listOnlyProbes() []filterProbe {
 		connect("Env", "SidecarTask.Env.KEY"),
 		connect("Meta", "SidecarTask.Meta.KEY"),
 		connect("Config", "Gateway.Proxy.Config.KEY"),
-	}
+	}...)
 }
 
 // tokenProbes are hidden from every caller, whatever they may read.
@@ -499,10 +573,7 @@ func TestJobEndpoint_List_FilterHiddenFields(t *testing.T) {
 		mock.NamespacePolicy("listonly", "", slices.Clone(listCap))+"\n"+
 			mock.NamespacePolicy("readable", "", readCap)+poolPolicy).SecretID
 
-	endpoints := map[string]listFunc{
-		"Job.List":          jobList(t, s),
-		"NodePool.ListJobs": nodePoolJobList(t, s, structs.NodePoolDefault),
-	}
+	endpoints := jobListEndpoints(t, s)
 	for name, list := range endpoints {
 		t.Run(name, func(t *testing.T) {
 			for _, p := range tokenProbes {
@@ -538,6 +609,14 @@ func TestJobEndpoint_List_FilterHiddenFields(t *testing.T) {
 				mustList(t, list, listOpts(reader, structs.AllNamespacesWildcard), flags, "job-a", "job-c")
 				mustList(t, list, listOpts(root.SecretID, structs.AllNamespacesWildcard), flags, "job-a", "job-c")
 				mustList(t, list, listOpts(mixed, "readable"), flags, "job-a")
+
+				for _, p := range addressingProbes() {
+					for _, token := range []string{reader, root.SecretID} {
+						mustList(t, list, listOpts(token, structs.AllNamespacesWildcard), p.match, "job-a", "job-c")
+						mustList(t, list, listOpts(token, structs.AllNamespacesWildcard), p.noMatch, []string{}...)
+					}
+					mustList(t, list, listOpts(mixed, "readable"), p.match, "job-a")
+				}
 			})
 
 			t.Run("view is chosen per row", func(t *testing.T) {
@@ -572,18 +651,61 @@ func TestJobEndpoint_List_FilterHiddenFields_ACLDisabled(t *testing.T) {
 		redactionJob("job-b", structs.DefaultNamespace, "other"),
 	)
 
-	list := jobList(t, s)
-	q := listOpts("", structs.DefaultNamespace)
-	for _, p := range tokenProbes {
-		mustHideField(t, list, q, p)
+	endpoints := jobListEndpoints(t, s)
+	for name, list := range endpoints {
+		t.Run(name, func(t *testing.T) {
+			q := listOpts("", structs.DefaultNamespace)
+			for _, p := range tokenProbes {
+				mustHideField(t, list, q, p)
+			}
+			for _, p := range listOnlyProbes() {
+				for _, filter := range []string{p.match, p.noMatch} {
+					q.Filter = filter
+					_, err := list(q)
+					must.NoError(t, err, must.Sprintf("filter %s", filter))
+				}
+			}
+			mustList(t, list, q, `NomadTokenID == "s3cret"`, "job-a")
+			mustList(t, list, q, `any TaskGroups as g { "s3cret" in g.Volumes.v.MountOptions.MountFlags }`, "job-a")
+			for _, p := range addressingProbes() {
+				mustList(t, list, q, p.match, "job-a")
+				mustList(t, list, q, p.noMatch, []string{}...)
+			}
+		})
 	}
-	for _, p := range listOnlyProbes() {
-		q.Filter = p.match
-		_, err := list(q)
-		must.NoError(t, err, must.Sprintf("filter %s", p.match))
+}
+
+// TestJobEndpoint_List_FilterMultiregionMeta pins that region meta, which the
+// list response returns, stays filterable without read-job.
+func TestJobEndpoint_List_FilterMultiregionMeta(t *testing.T) {
+	ci.Parallel(t)
+	s, _, cleanup := TestACLServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	var jobs []*structs.Job
+	for _, team := range []string{"a", "b"} {
+		job := mock.Job()
+		job.ID = "job-" + team
+		job.Multiregion = &structs.Multiregion{
+			Regions: []*structs.MultiregionRegion{{Name: "global", Meta: map[string]string{"team": team}}},
+		}
+		jobs = append(jobs, job)
 	}
-	mustList(t, list, q, `NomadTokenID == "s3cret"`, "job-a")
-	mustList(t, list, q, `any TaskGroups as g { "s3cret" in g.Volumes.v.MountOptions.MountFlags }`, "job-a")
+	upsertRedactionJobs(t, s, jobs...)
+
+	lister := mock.CreatePolicyAndToken(t, s.State(), 1100, "lister",
+		mock.NamespacePolicy("default", "", []string{acl.NamespaceCapabilityListJobs})+
+			mock.NodePoolPolicy("*", acl.PolicyRead, nil)).SecretID
+
+	endpoints := jobListEndpoints(t, s)
+	for name, list := range endpoints {
+		t.Run(name, func(t *testing.T) {
+			q := listOpts(lister, structs.DefaultNamespace)
+			mustList(t, list, q, `any Multiregion.Regions as r { r.Meta.team == "a" }`, "job-a")
+			mustList(t, list, q, `any Multiregion.Regions as r { r.Meta.team == "nope" }`, []string{}...)
+		})
+	}
 }
 
 func redactionVolume(id, namespace, value string) *structs.CSIVolume {

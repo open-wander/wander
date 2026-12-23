@@ -59,7 +59,7 @@ type ServiceCheck struct {
 	Type                   string              // Type of the check - tcp, http, docker and script
 	Command                string              `filter_list:"-"` // Command is the command to run for script checks
 	Args                   []string            `filter_list:"-"` // Args is a list of arguments for script checks
-	Path                   string              // path of the health check url for http type check
+	Path                   string              `filter_list:"-"` // path of the health check url for http type check
 	Protocol               string              // Protocol to use if check is http, defaults to http
 	PortLabel              string              // The port to use for tcp/http checks
 	Expose                 bool                // Whether to have Envoy expose the check path (connect-enabled group-services only)
@@ -72,7 +72,7 @@ type ServiceCheck struct {
 	Method                 string              // HTTP Method to use (GET by default)
 	Header                 map[string][]string `filter_list:"-"` // HTTP Headers for Consul to set when making HTTP checks
 	CheckRestart           *CheckRestart       // If and when a task should be restarted based on checks
-	GRPCService            string              // Service for GRPC checks
+	GRPCService            string              `filter_list:"-"` // Service for GRPC checks
 	GRPCUseTLS             bool                // Whether or not to use TLS for GRPC checks
 	TaskName               string              // What task to execute this check in
 	SuccessBeforePassing   int                 // Number of consecutive successes required before considered healthy
@@ -578,7 +578,7 @@ type Service struct {
 
 	// Address enables explicitly setting a custom address to use in service
 	// registration. AddressMode must be "auto" if Address is set.
-	Address string
+	Address string `filter_list:"-"`
 
 	// EnableTagOverride will disable Consul's anti-entropy mechanism for the
 	// tags of this service. External updates to the service definition via
@@ -588,8 +588,8 @@ type Service struct {
 	// https://www.consul.io/docs/agent/services.html#service-definition
 	EnableTagOverride bool
 
-	Tags       []string          // List of tags for the service
-	CanaryTags []string          // List of tags for the service when it is a canary
+	Tags       []string          `filter_list:"-"` // List of tags for the service
+	CanaryTags []string          `filter_list:"-"` // List of tags for the service when it is a canary
 	Checks     []*ServiceCheck   // List of checks associated with the service
 	Connect    *ConsulConnect    // Consul Connect configuration
 	Meta       map[string]string `filter_list:"-"` // Consul service meta
@@ -597,7 +597,7 @@ type Service struct {
 
 	// The values to set for tagged_addresses in Consul service registration.
 	// Does not affect Nomad networking, these are for Consul service discovery.
-	TaggedAddresses map[string]string
+	TaggedAddresses map[string]string `filter_list:"-"`
 
 	// The consul namespace in which this service will be registered. Namespace
 	// at the service.check level is not part of the Nomad API - it must be
@@ -1150,7 +1150,7 @@ func (c *ConsulConnect) Validate() error {
 type ConsulSidecarService struct {
 	// Tags are optional service tags that get registered with the sidecar service
 	// in Consul. If unset, the sidecar service inherits the parent service tags.
-	Tags []string
+	Tags []string `filter_list:"-"`
 
 	// Port is the service's port that the sidecar will connect to. May be
 	// a port label or a literal port number.
@@ -1602,7 +1602,7 @@ type ConsulExposeConfig struct {
 }
 
 type ConsulExposePath struct {
-	Path          string
+	Path          string `filter_list:"-"`
 	Protocol      string
 	LocalPathPort int
 	ListenerPort  string
@@ -1737,7 +1737,7 @@ func (g *ConsulGateway) Validate() error {
 // struct, as this is used to encode values to pass along to Envoy (i.e. via
 // JSON encoding).
 type ConsulGatewayBindAddress struct {
-	Address string
+	Address string `filter_list:"-"`
 	Port    int
 }
 

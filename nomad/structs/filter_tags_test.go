@@ -107,11 +107,12 @@ func TestFilterTags_EveryFieldDecided(t *testing.T) {
 }
 
 // TestFilterTags_UnrestrictedTypes checks that list endpoints which apply no
-// redaction serve types with nothing hidden in them.
+// redaction serve types with nothing hidden in them. The job list redacts its
+// filter, so its response must not return anything the filter hides.
 func TestFilterTags_UnrestrictedTypes(t *testing.T) {
 	ci.Parallel(t)
 
-	roots := []any{ACLToken{}, Deployment{}, ServiceRegistration{}, NodePool{},
+	roots := []any{JobListStub{}, ACLToken{}, Deployment{}, ServiceRegistration{}, NodePool{},
 		DynamicHostVolume{}, DynamicHostVolumeClaim{}}
 	for _, root := range roots {
 		typ := reflect.TypeOf(root)
@@ -173,22 +174,21 @@ var filterableFields = map[string]string{
 	"CSITopology":     "Segments",
 	"CSIVolume": "AccessMode AttachmentMode CloneID ExternalID ID Name Namespace " +
 		"PluginID Provider ProviderVersion SnapshotID",
-	"CSIVolumeCapability":      "AccessMode AttachmentMode",
-	"CSIVolumeClaim":           "AccessMode AllocationID AttachmentMode ExternalNodeID NodeID",
-	"ClientHostNetworkConfig":  "CIDR Interface Name ReservedPorts",
-	"ClientHostVolumeConfig":   "ID Name Namespace Path",
-	"Constraint":               "LTarget Operand RTarget",
-	"Consul":                   "Namespace",
-	"ConsulExposePath":         "ListenerPort Path Protocol",
-	"ConsulGatewayBindAddress": "Address",
-	"ConsulGatewayProxy":       "EnvoyDNSDiscoveryType EnvoyGatewayBindAddresses",
-	"ConsulGatewayTLSConfig":   "CipherSuites TLSMaxVersion TLSMinVersion",
-	"ConsulIngressListener":    "Protocol",
-	"ConsulIngressService":     "Hosts Name",
-	"ConsulLinkedService":      "CAFile CertFile KeyFile Name SNI",
-	"ConsulMeshGateway":        "Mode",
-	"ConsulProxy":              "LocalServiceAddress",
-	"ConsulSidecarService":     "Port Tags",
+	"CSIVolumeCapability":     "AccessMode AttachmentMode",
+	"CSIVolumeClaim":          "AccessMode AllocationID AttachmentMode ExternalNodeID NodeID",
+	"ClientHostNetworkConfig": "CIDR Interface Name ReservedPorts",
+	"ClientHostVolumeConfig":  "ID Name Namespace Path",
+	"Constraint":              "LTarget Operand RTarget",
+	"Consul":                  "Namespace",
+	"ConsulExposePath":        "ListenerPort Protocol",
+	"ConsulGatewayProxy":      "EnvoyDNSDiscoveryType EnvoyGatewayBindAddresses",
+	"ConsulGatewayTLSConfig":  "CipherSuites TLSMaxVersion TLSMinVersion",
+	"ConsulIngressListener":   "Protocol",
+	"ConsulIngressService":    "Hosts Name",
+	"ConsulLinkedService":     "CAFile CertFile KeyFile Name SNI",
+	"ConsulMeshGateway":       "Mode",
+	"ConsulProxy":             "LocalServiceAddress",
+	"ConsulSidecarService":    "Port",
 	"ConsulUpstream": "Datacenter DestinationName DestinationNamespace DestinationPeer " +
 		"DestinationType LocalBindAddress LocalBindSocketMode " +
 		"LocalBindSocketPath",
@@ -203,9 +203,10 @@ var filterableFields = map[string]string{
 		"PreviousEval Status StatusDescription TriggeredBy Type",
 	"Job": "ConsulNamespace Datacenters ID Meta Name Namespace NodePool " +
 		"ParentID Region Status StatusDescription Type VaultNamespace",
-	"JobUIConfig":         "Description",
-	"JobUILink":           "Label URL",
-	"MigrateStrategy":     "HealthCheck",
+	"JobUIConfig":     "Description",
+	"JobUILink":       "Label URL",
+	"MigrateStrategy": "HealthCheck",
+	// Meta is returned by the list response.
 	"MultiregionRegion":   "Datacenters Meta Name NodePool",
 	"MultiregionStrategy": "OnFailure",
 	"NetworkResource":     "CIDR Device Hostname IP Mode",
@@ -230,9 +231,8 @@ var filterableFields = map[string]string{
 	"RestartPolicy":                "Mode",
 	"ScalingPolicy":                "ID Target Type",
 	"Secret":                       "Config Env Name Path Provider",
-	"Service": "Address AddressMode CanaryTags Name Namespace OnUpdate PortLabel " +
-		"Provider TaggedAddresses Tags TaskName",
-	"ServiceCheck": "AddressMode GRPCService InitialStatus Method Name OnUpdate Path " +
+	"Service":                      "AddressMode Name Namespace OnUpdate PortLabel Provider TaskName",
+	"ServiceCheck": "AddressMode InitialStatus Method Name OnUpdate " +
 		"PortLabel Protocol TLSServerName TaskName Type",
 	"SidecarTask":         "Driver KillSignal Name User",
 	"Spread":              "Attribute",
