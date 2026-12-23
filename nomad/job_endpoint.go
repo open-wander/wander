@@ -1448,6 +1448,14 @@ func registrationsAreAllowed(aclObj *acl.ACL, state *state.StateStore) (bool, er
 	return false, nil
 }
 
+// jobFullRead selects the full filter view for the jobs the caller may read. A
+// caller who may only list a job cannot filter on its configuration.
+func jobFullRead(aclObj *acl.ACL) func(any) bool {
+	return func(raw any) bool {
+		return aclObj.AllowNsOp(raw.(*structs.Job).Namespace, acl.NamespaceCapabilityReadJob)
+	}
+}
+
 // List is used to list the jobs registered in the system
 func (j *Job) List(args *structs.JobListRequest, reply *structs.JobListResponse) error {
 	authErr := j.srv.Authenticate(j.ctx, args)
@@ -1524,7 +1532,8 @@ func (j *Job) List(args *structs.JobListRequest, reply *structs.JobListResponse)
 						}
 						jobs = append(jobs, job.Stub(summary, args.Fields))
 						return nil
-					})
+					},
+					paginator.WithFullRead(jobFullRead(aclObj)))
 				if err != nil {
 					return structs.NewErrRPCCodedf(
 						http.StatusBadRequest, "failed to create result paginator: %v", err)

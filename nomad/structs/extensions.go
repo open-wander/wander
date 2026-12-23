@@ -67,10 +67,8 @@ func csiVolumeExt(v any) any {
 		}
 	}
 
-	// MountFlags can contain secrets, so we always redact it but want
-	// to show the user that we have the value
-	if vol.MountOptions != nil && len(vol.MountOptions.MountFlags) > 0 {
-		apiVol.MountOptions.MountFlags = []string{"[REDACTED]"}
+	if vol.MountOptions != nil {
+		apiVol.MountOptions.MountFlags = vol.MountOptions.Redacted().MountFlags
 	}
 
 	// would be better not to have at all but left in and redacted for

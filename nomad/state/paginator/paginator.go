@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hashicorp/go-bexpr"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -41,14 +40,15 @@ type Paginator struct {
 // NewPaginator returns a new Paginator. Any error creating the paginator is
 // due to bad user filter input, RPC functions should therefore return a 400
 // error code along with an appropriate message.
+//
+// The filter expression cannot select the fields hidden from list-only callers
+// unless an option says otherwise.
 func NewPaginator(iter Iterator, tokenizer Tokenizer, filters []Filter,
-	opts structs.QueryOptions, appendFunc func(any) error) (*Paginator, error) {
-
-	var evaluator *bexpr.Evaluator
-	var err error
+	opts structs.QueryOptions, appendFunc func(any) error,
+	options ...Option) (*Paginator, error) {
 
 	if opts.Filter != "" {
-		evaluator, err = bexpr.CreateEvaluator(opts.Filter)
+		evaluator, err := newExpressionFilter(opts.Filter, options)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read filter expression: %v", err)
 		}

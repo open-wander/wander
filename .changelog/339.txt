@@ -1,0 +1,7 @@
+```release-note:security
+api: List filters can no longer select fields that the list response does not return and the caller may not read. A `filter` expression that names such a field fails with status 400 and names the field. For every caller this covers a node's secret ID, an allocation's signed identity tokens, a job's Vault and Consul tokens, a CSI volume's secrets, a variable's encrypted data and an evaluation's leader token. For a token that may list jobs or CSI volumes but not read them it also covers task configuration, environment, templates, artifact sources and headers, check commands, headers and bodies, the dispatch payload, scaling policies, group, task and service metadata, volume mount flags, and a CSI volume's parameters, context, allocations and claims. Filters on other fields return the same results as before.
+```
+
+```release-note:breaking-change
+api: A list request across all namespaces whose filter names a field restricted to readers fails with status 400 when the token may only list one of the namespaces it reaches. Put a term such as `Namespace == "<name>" and` before the restricted field. A filter on a CSI volume's mount flags sees the redacted value that a volume read returns.
+```

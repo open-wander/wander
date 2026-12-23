@@ -57,8 +57,8 @@ const (
 type ServiceCheck struct {
 	Name                   string              // Name of the check, defaults to a generated label
 	Type                   string              // Type of the check - tcp, http, docker and script
-	Command                string              // Command is the command to run for script checks
-	Args                   []string            // Args is a list of arguments for script checks
+	Command                string              `filter_list:"-"` // Command is the command to run for script checks
+	Args                   []string            `filter_list:"-"` // Args is a list of arguments for script checks
 	Path                   string              // path of the health check url for http type check
 	Protocol               string              // Protocol to use if check is http, defaults to http
 	PortLabel              string              // The port to use for tcp/http checks
@@ -70,14 +70,14 @@ type ServiceCheck struct {
 	TLSServerName          string              // ServerName to use for SNI and TLS verification when (Type=https and Protocol=https) or (Type=grpc and GRPCUseTLS=true)
 	TLSSkipVerify          bool                // Skip TLS verification when (type=https and Protocol=https) or (type=grpc and grpc_use_tls=true)
 	Method                 string              // HTTP Method to use (GET by default)
-	Header                 map[string][]string // HTTP Headers for Consul to set when making HTTP checks
+	Header                 map[string][]string `filter_list:"-"` // HTTP Headers for Consul to set when making HTTP checks
 	CheckRestart           *CheckRestart       // If and when a task should be restarted based on checks
 	GRPCService            string              // Service for GRPC checks
 	GRPCUseTLS             bool                // Whether or not to use TLS for GRPC checks
 	TaskName               string              // What task to execute this check in
 	SuccessBeforePassing   int                 // Number of consecutive successes required before considered healthy
 	FailuresBeforeCritical int                 // Number of consecutive failures required before considered unhealthy
-	Body                   string              // Body to use in HTTP check
+	Body                   string              `filter_list:"-"` // Body to use in HTTP check
 	OnUpdate               string
 }
 
@@ -592,8 +592,8 @@ type Service struct {
 	CanaryTags []string          // List of tags for the service when it is a canary
 	Checks     []*ServiceCheck   // List of checks associated with the service
 	Connect    *ConsulConnect    // Consul Connect configuration
-	Meta       map[string]string // Consul service meta
-	CanaryMeta map[string]string // Consul service meta when it is a canary
+	Meta       map[string]string `filter_list:"-"` // Consul service meta
+	CanaryMeta map[string]string `filter_list:"-"` // Consul service meta when it is a canary
 
 	// The values to set for tagged_addresses in Consul service registration.
 	// Does not affect Nomad networking, these are for Consul service discovery.
@@ -1164,7 +1164,7 @@ type ConsulSidecarService struct {
 	DisableDefaultTCPCheck bool
 
 	// Meta specifies arbitrary KV metadata linked to the sidecar service.
-	Meta map[string]string
+	Meta map[string]string `filter_list:"-"`
 }
 
 // HasUpstreams checks if the sidecar service has any upstreams configured
@@ -1225,17 +1225,17 @@ type SidecarTask struct {
 	User string
 
 	// Config is provided to the driver to initialize
-	Config map[string]any
+	Config map[string]any `filter_list:"-"`
 
 	// Map of environment variables to be used by the driver
-	Env map[string]string
+	Env map[string]string `filter_list:"-"`
 
 	// Resources is the resources needed by this task
 	Resources *Resources
 
 	// Meta is used to associate arbitrary metadata with this
 	// task. This is opaque to Nomad.
-	Meta map[string]string
+	Meta map[string]string `filter_list:"-"`
 
 	// KillTimeout is the time between signaling a task that it will be
 	// killed and killing it.
@@ -1419,7 +1419,7 @@ type ConsulProxy struct {
 
 	// Config is a proxy configuration. It is opaque to Nomad and passed
 	// directly to Consul.
-	Config map[string]any
+	Config map[string]any `filter_list:"-"`
 }
 
 // Copy the block recursively. Returns nil if nil.
@@ -1548,7 +1548,7 @@ type ConsulUpstream struct {
 
 	// Config is an upstream configuration. It is opaque to Nomad and passed
 	// directly to Consul.
-	Config map[string]any
+	Config map[string]any `filter_list:"-"`
 }
 
 // Equal returns true if the structs are recursively equal.
@@ -1794,7 +1794,7 @@ type ConsulGatewayProxy struct {
 	EnvoyGatewayBindAddresses       map[string]*ConsulGatewayBindAddress
 	EnvoyGatewayNoDefaultBind       bool
 	EnvoyDNSDiscoveryType           string
-	Config                          map[string]any
+	Config                          map[string]any `filter_list:"-"`
 }
 
 func (p *ConsulGatewayProxy) Copy() *ConsulGatewayProxy {

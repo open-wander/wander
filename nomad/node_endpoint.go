@@ -1654,7 +1654,9 @@ func (n *Node) List(args *structs.NodeListRequest,
 					stub.HostVolumes = vols
 					nodes = append(nodes, stub)
 					return nil
-				})
+				},
+				paginator.WithFullRead(nodeFullRead),
+				paginator.WithFilterView(nodeFilterView(aclObj, state)))
 			if err != nil {
 				return structs.NewErrRPCCodedf(
 					http.StatusBadRequest, "failed to create result paginator: %v", err)
