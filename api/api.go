@@ -1023,8 +1023,12 @@ func (c *Client) putQuery(endpoint string, in, out any, q *QueryOptions) (*Query
 	_ = parseQueryMeta(resp, qm)
 	qm.RequestTime = rtt
 
-	if err := decodeBody(resp, out); err != nil {
-		return nil, err
+	// With no target there is nothing to read. Decoding would fail even on
+	// success, because a compressed empty body does not have a zero length.
+	if out != nil {
+		if err := decodeBody(resp, out); err != nil {
+			return nil, err
+		}
 	}
 	return qm, nil
 }

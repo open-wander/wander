@@ -280,6 +280,7 @@ var basicConfig = &Config{
 		TLSCipherSuites:             "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
 		TLSMinVersion:               "tls12",
 	},
+	HTTPAPICORSAllowedOrigins: []string{"https://app.example.com", "http://localhost:3000"},
 	HTTPAPIResponseHeaders: map[string]string{
 		"Access-Control-Allow-Origin": "*",
 	},

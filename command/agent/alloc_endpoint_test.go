@@ -266,7 +266,7 @@ func TestHTTP_AllocRestart(t *testing.T) {
 		{
 			// Make the HTTP request
 			buf := encodeReq(map[string]string{})
-			req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
+			req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
 			if err != nil {
 				t.Fatalf("err: %v", err)
 			}
@@ -284,7 +284,7 @@ func TestHTTP_AllocRestart(t *testing.T) {
 			s.server = nil
 
 			buf := encodeReq(map[string]string{})
-			req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
+			req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
 			require.Nil(err)
 
 			respW := httptest.NewRecorder()
@@ -311,7 +311,7 @@ func TestHTTP_AllocRestart(t *testing.T) {
 			})
 
 			buf := encodeReq(map[string]string{})
-			req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
+			req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
 			require.Nil(err)
 
 			respW := httptest.NewRecorder()
@@ -334,7 +334,7 @@ func TestHTTP_AllocRestart_ACL(t *testing.T) {
 		// If there's no token, we expect the request to fail.
 		{
 			buf := encodeReq(map[string]string{})
-			req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
+			req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
 			require.NoError(err)
 
 			respW := httptest.NewRecorder()
@@ -346,7 +346,7 @@ func TestHTTP_AllocRestart_ACL(t *testing.T) {
 		// Try request with an invalid token and expect it to fail
 		{
 			buf := encodeReq(map[string]string{})
-			req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
+			req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
 			require.NoError(err)
 
 			respW := httptest.NewRecorder()
@@ -361,7 +361,7 @@ func TestHTTP_AllocRestart_ACL(t *testing.T) {
 		// Still returns an error because the alloc does not exist
 		{
 			buf := encodeReq(map[string]string{})
-			req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
+			req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
 			require.NoError(err)
 
 			respW := httptest.NewRecorder()
@@ -377,7 +377,7 @@ func TestHTTP_AllocRestart_ACL(t *testing.T) {
 		// Still returns an error because the alloc does not exist
 		{
 			buf := encodeReq(map[string]string{})
-			req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
+			req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("/v1/client/allocation/%s/restart", uuid.Generate()), buf)
 			require.NoError(err)
 
 			respW := httptest.NewRecorder()

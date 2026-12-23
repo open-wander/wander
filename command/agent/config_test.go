@@ -186,6 +186,7 @@ func TestConfig_Merge(t *testing.T) {
 			RPC:  "127.0.0.1",
 			Serf: "127.0.0.1",
 		},
+		HTTPAPICORSAllowedOrigins: []string{"http://one.example.com"},
 		HTTPAPIResponseHeaders: map[string]string{
 			"Access-Control-Allow-Origin": "*",
 		},
@@ -402,6 +403,7 @@ func TestConfig_Merge(t *testing.T) {
 			RPC:  "127.0.0.2",
 			Serf: "127.0.0.2",
 		},
+		HTTPAPICORSAllowedOrigins: []string{"http://one.example.com", "http://two.example.com"},
 		HTTPAPIResponseHeaders: map[string]string{
 			"Access-Control-Allow-Origin":  "*",
 			"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -1635,4 +1637,29 @@ func TestConfig_ShutdownTimeout_Parse(t *testing.T) {
 	c, err := LoadConfig(path)
 	require.NoError(t, err)
 	require.Equal(t, "42s", c.ShutdownTimeout)
+}
+
+func TestConfig_Copy_HTTPAPICORSAllowedOrigins(t *testing.T) {
+	ci.Parallel(t)
+
+	c := &Config{HTTPAPICORSAllowedOrigins: []string{"http://one.example.com"}}
+	out := c.Copy()
+	require.Equal(t, c.HTTPAPICORSAllowedOrigins, out.HTTPAPICORSAllowedOrigins)
+
+	out.HTTPAPICORSAllowedOrigins[0] = "http://two.example.com"
+	require.Equal(t, []string{"http://one.example.com"}, c.HTTPAPICORSAllowedOrigins)
+}
+
+// Merging must add to the earlier list, and must not write into it.
+func TestConfig_Merge_HTTPAPICORSAllowedOrigins(t *testing.T) {
+	ci.Parallel(t)
+
+	base := make([]string, 1, 4)
+	base[0] = "http://one.example.com"
+	a := &Config{Ports: &Ports{}, Addresses: &Addresses{}, AdvertiseAddrs: &AdvertiseAddrs{}, HTTPAPICORSAllowedOrigins: base}
+	b := &Config{HTTPAPICORSAllowedOrigins: []string{"http://one.example.com", "http://two.example.com"}}
+
+	out := a.Merge(b)
+	require.Equal(t, []string{"http://one.example.com", "http://two.example.com"}, out.HTTPAPICORSAllowedOrigins)
+	require.Equal(t, "", base[:2][1])
 }
