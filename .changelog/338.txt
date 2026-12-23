@@ -1,0 +1,3 @@
+```release-note:improvement
+deps: Update `hashicorp/hcl/v2` to `v2.26.0` through the `open-wander/hcl` fork, which carries the patches the job file parser needs
+```
