@@ -473,7 +473,8 @@ func (n *NodePool) ListJobs(args *structs.NodePoolJobsRequest, reply *structs.No
 						}
 						jobs = append(jobs, job.Stub(summary, args.Fields))
 						return nil
-					})
+					},
+					paginator.WithFullRead(jobFullRead(aclObj)))
 				if err != nil {
 					return structs.NewErrRPCCodedf(
 						http.StatusBadRequest, "failed to create result paginator: %v", err)
@@ -576,7 +577,9 @@ func (n *NodePool) ListNodes(args *structs.NodePoolNodesRequest, reply *structs.
 					stub.HostVolumes = vols
 					nodes = append(nodes, stub)
 					return nil
-				})
+				},
+				paginator.WithFullRead(nodeFullRead),
+				paginator.WithFilterView(nodeFilterView(aclObj, store)))
 			if err != nil {
 				return structs.NewErrRPCCodedf(http.StatusBadRequest, "failed to create result paginator: %v", err)
 			}

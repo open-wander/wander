@@ -194,7 +194,11 @@ func (v *CSIVolume) List(args *structs.CSIVolumeListRequest, reply *structs.CSIV
 
 					vs = append(vs, vol.Stub())
 					return nil
-				})
+				},
+				paginator.WithFullRead(func(raw any) bool {
+					return allowCSIVolumeRead(aclObj, raw.(*structs.CSIVolume).Namespace)
+				}),
+				paginator.WithFilterView(csiVolumeFilterView))
 			if err != nil {
 				return structs.NewErrRPCCodedf(
 					http.StatusBadRequest, "failed to create result paginator: %v", err)
@@ -213,6 +217,22 @@ func (v *CSIVolume) List(args *structs.CSIVolumeListRequest, reply *structs.CSIV
 	return v.srv.blockingRPC(&opts)
 }
 
+// allowCSIVolumeRead reports whether a token may read the volumes of a
+// namespace, as opposed to only listing them.
+var allowCSIVolumeRead = acl.NamespaceValidator(acl.NamespaceCapabilityCSIReadVolume,
+	acl.NamespaceCapabilityCSIMountVolume,
+	acl.NamespaceCapabilityReadJob)
+
+// csiVolumeFilterView makes a list filter see the mount flags as a volume read
+// shows them, so that it cannot probe their values. The stored volume is never
+// modified.
+func csiVolumeFilterView(raw any) (any, error) {
+	vol := raw.(*structs.CSIVolume)
+	view := *vol
+	view.MountOptions = vol.MountOptions.Redacted()
+	return &view, nil
+}
+
 // Get fetches detailed information about a specific volume
 func (v *CSIVolume) Get(args *structs.CSIVolumeGetRequest, reply *structs.CSIVolumeGetResponse) error {
 
@@ -225,16 +245,13 @@ func (v *CSIVolume) Get(args *structs.CSIVolumeGetRequest, reply *structs.CSIVol
 		return structs.ErrPermissionDenied
 	}
 
-	allowCSIAccess := acl.NamespaceValidator(acl.NamespaceCapabilityCSIReadVolume,
-		acl.NamespaceCapabilityCSIMountVolume,
-		acl.NamespaceCapabilityReadJob)
 	aclObj, err := v.srv.ResolveClientOrACL(args)
 	if err != nil {
 		return err
 	}
 
 	ns := args.RequestNamespace()
-	if !allowCSIAccess(aclObj, ns) {
+	if !allowCSIVolumeRead(aclObj, ns) {
 		return structs.ErrPermissionDenied
 	}
 

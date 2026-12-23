@@ -767,7 +767,9 @@ func (e *Eval) List(args *structs.EvalListRequest, reply *structs.EvalListRespon
 						eval := raw.(*structs.Evaluation)
 						evals = append(evals, eval)
 						return nil
-					})
+					},
+					// Listing already requires read-job, which returns the whole evaluation.
+					paginator.WithFullRead(func(any) bool { return true }))
 				if err != nil {
 					return structs.NewErrRPCCodedf(
 						http.StatusBadRequest, "failed to create result paginator: %v", err)
@@ -823,7 +825,7 @@ func (e *Eval) Count(args *structs.EvalCountRequest, reply *structs.EvalCountRes
 
 	var filter *bexpr.Evaluator
 	if args.Filter != "" {
-		filter, err = bexpr.CreateEvaluator(args.Filter)
+		filter, err = paginator.NewFullReadEvaluator(args.Filter)
 		if err != nil {
 			return err
 		}
@@ -858,6 +860,7 @@ func (e *Eval) Count(args *structs.EvalCountRequest, reply *structs.EvalCountRes
 			}
 
 			count := 0
+			var hiddenErr error
 
 			iter = memdb.NewFilterIterator(iter, func(raw any) bool {
 				if raw == nil {
@@ -870,6 +873,11 @@ func (e *Eval) Count(args *structs.EvalCountRequest, reply *structs.EvalCountRes
 				if filter != nil {
 					ok, err := filter.Evaluate(eval)
 					if err != nil {
+						// An expression which cannot be evaluated matches nothing,
+						// but one naming a hidden field is refused like a list is.
+						if paginator.IsHiddenFieldError(err) {
+							hiddenErr = err
+						}
 						return true
 					}
 					return !ok
@@ -883,6 +891,10 @@ func (e *Eval) Count(args *structs.EvalCountRequest, reply *structs.EvalCountRes
 					break
 				}
 				count++
+			}
+			if hiddenErr != nil {
+				return structs.NewErrRPCCodedf(
+					http.StatusBadRequest, "failed to evaluate filter expression: %v", hiddenErr)
 			}
 
 			// Use the last index that affected the jobs table

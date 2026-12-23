@@ -4,12 +4,14 @@
 package paginator
 
 import (
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/go-bexpr"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper/uuid"
+	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/stretchr/testify/require"
@@ -336,4 +338,161 @@ func generateEval(i int, ns string) *structs.Evaluation {
 		CreateTime: now,
 		ModifyTime: now,
 	}
+}
+
+// BenchmarkNodeJobListFilter measures the per-row cost of an expression over
+// the larger listed types.
+func BenchmarkNodeJobListFilter(b *testing.B) {
+	const count = 1_000
+
+	var nodes, jobs []any
+	for range count {
+		nodes = append(nodes, mock.Node())
+		jobs = append(jobs, mock.Job())
+	}
+
+	cases := []struct {
+		name   string
+		rows   []any
+		filter string
+	}{
+		{"node", nodes, `Attributes["kernel.name"] == "linux"`},
+		{"job", jobs, `any TaskGroups as g { any g.Tasks as t { t.Driver == "exec" } }`},
+	}
+
+	for _, bc := range cases {
+		b.Run(bc.name, func(b *testing.B) {
+			opts := structs.QueryOptions{Filter: bc.filter}
+			for b.Loop() {
+				iter := &sliceIterator{rows: bc.rows}
+				tokenizer := NewStructsTokenizer(iter, StructsTokenizerOptions{WithID: true})
+				seen := 0
+				p, err := NewPaginator(iter, tokenizer, nil, opts, func(any) error {
+					seen++
+					return nil
+				})
+				if err != nil {
+					b.Fatalf("failed: %v", err)
+				}
+				if _, err := p.Page(); err != nil || seen != count {
+					b.Fatalf("failed: seen=%d err=%v", seen, err)
+				}
+			}
+		})
+	}
+}
+
+type sliceIterator struct {
+	rows []any
+}
+
+func (s *sliceIterator) Next() any {
+	if len(s.rows) == 0 {
+		return nil
+	}
+	raw := s.rows[0]
+	s.rows = s.rows[1:]
+	return raw
+}
+
+type viewObject struct {
+	ID       string
+	Secret   string `filter:"-" filter_list:"-"`
+	Internal string `filter_list:"-"`
+}
+
+func TestNewPaginator_FilterViews(t *testing.T) {
+	ci.Parallel(t)
+
+	rows := []any{
+		&viewObject{ID: "a", Secret: "s", Internal: "i"},
+		&viewObject{ID: "b", Secret: "s", Internal: "i"},
+	}
+	readsA := WithFullRead(func(raw any) bool { return raw.(*viewObject).ID == "a" })
+	readsAll := WithFullRead(func(any) bool { return true })
+	// The view renames rows for the expression only.
+	renamed := WithFilterView(func(raw any) (any, error) {
+		view := *raw.(*viewObject)
+		view.ID = "view-" + view.ID
+		return &view, nil
+	})
+
+	cases := []struct {
+		name    string
+		filter  string
+		options []Option
+		want    []string
+		hidden  bool
+		wantErr string
+	}{
+		{name: "default hides list-only fields", filter: `Internal == "i"`, hidden: true},
+		{name: "default hides secrets", filter: `Secret == "s"`, hidden: true},
+		{name: "full read shows list-only fields", filter: `Internal == "i"`,
+			options: []Option{readsAll}, want: []string{"a", "b"}},
+		{name: "full read hides secrets", filter: `Secret == "s"`,
+			options: []Option{readsAll}, hidden: true},
+		{name: "view is chosen per row", filter: `ID == "a" and Internal == "i"`,
+			options: []Option{readsA}, want: []string{"a"}},
+		{name: "unreadable row refuses", filter: `Internal == "i"`,
+			options: []Option{readsA}, hidden: true},
+		{name: "filter view", filter: `ID == "view-b"`,
+			options: []Option{renamed}, want: []string{"b"}},
+		{name: "filter view error", filter: `ID == "a"`,
+			options: []Option{WithFilterView(func(any) (any, error) { return nil, errors.New("lookup failed") })},
+			wantErr: "lookup failed"},
+		{name: "options are unused without a filter",
+			options: []Option{renamed, readsA}, want: []string{"a", "b"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			iter := &sliceIterator{rows: rows}
+			var got []string
+			p, err := NewPaginator(iter, viewTokenizer{}, nil,
+				structs.QueryOptions{Filter: tc.filter},
+				func(raw any) error {
+					got = append(got, raw.(*viewObject).ID)
+					return nil
+				}, tc.options...)
+			require.NoError(t, err)
+
+			_, err = p.Page()
+			switch {
+			case tc.hidden:
+				require.Error(t, err)
+				require.True(t, IsHiddenFieldError(err), err.Error())
+			case tc.wantErr != "":
+				require.ErrorContains(t, err, tc.wantErr)
+				require.False(t, IsHiddenFieldError(err))
+			default:
+				require.NoError(t, err)
+				require.Equal(t, tc.want, got)
+			}
+		})
+	}
+}
+
+type viewTokenizer struct{}
+
+func (viewTokenizer) GetToken(raw any) string { return raw.(*viewObject).ID }
+
+func TestNewFullReadEvaluator(t *testing.T) {
+	ci.Parallel(t)
+
+	row := &viewObject{Secret: "s", Internal: "i"}
+
+	evaluator, err := NewFullReadEvaluator(`Internal == "i"`)
+	require.NoError(t, err)
+	match, err := evaluator.Evaluate(row)
+	require.NoError(t, err)
+	require.True(t, match)
+
+	evaluator, err = NewFullReadEvaluator(`Secret == "s"`)
+	require.NoError(t, err)
+	_, err = evaluator.Evaluate(row)
+	require.True(t, IsHiddenFieldError(err))
+
+	_, err = NewFullReadEvaluator(`Internal ==`)
+	require.Error(t, err)
+	require.False(t, IsHiddenFieldError(nil))
 }

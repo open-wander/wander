@@ -57,7 +57,7 @@ type VariableMetadata struct {
 // method. They are the only form that should ever be persisted to storage.
 type VariableEncrypted struct {
 	VariableMetadata
-	VariableData
+	VariableData `filter:"-" filter_list:"-"`
 }
 
 // VariableData is the secret data for a Variable

@@ -156,7 +156,7 @@ type CSIMountOptions struct {
 	// MountFlags contains additional options that may be used when mounting the
 	// volume by the plugin. This may contain sensitive data and should not be
 	// leaked.
-	MountFlags []string
+	MountFlags []string `filter_list:"-"`
 }
 
 func (o *CSIMountOptions) Copy() *CSIMountOptions {
@@ -167,6 +167,16 @@ func (o *CSIMountOptions) Copy() *CSIMountOptions {
 	no := *o
 	no.MountFlags = slices.Clone(o.MountFlags)
 	return &no
+}
+
+// Redacted returns a copy in the form shown to a caller who reads a volume: the
+// flags can contain secrets, but the caller is told that there are some.
+func (o *CSIMountOptions) Redacted() *CSIMountOptions {
+	c := o.Copy()
+	if c != nil && len(c.MountFlags) > 0 {
+		c.MountFlags = []string{"[REDACTED]"}
+	}
+	return c
 }
 
 func (o *CSIMountOptions) Merge(p *CSIMountOptions) {
@@ -277,10 +287,10 @@ type CSIVolume struct {
 	AttachmentMode CSIVolumeAttachmentMode // *current* attachment mode
 	MountOptions   *CSIMountOptions
 
-	Secrets    CSISecrets
-	Parameters map[string]string
-	Context    map[string]string
-	Capacity   int64 // bytes
+	Secrets    CSISecrets        `filter:"-" filter_list:"-"`
+	Parameters map[string]string `filter_list:"-"`
+	Context    map[string]string `filter_list:"-"`
+	Capacity   int64             // bytes
 
 	// These values are used only on volume creation but we record them
 	// so that we can diff the volume later
@@ -291,12 +301,12 @@ type CSIVolume struct {
 	SnapshotID            string
 
 	// Allocations, tracking claim status
-	ReadAllocs  map[string]*Allocation // AllocID -> Allocation
-	WriteAllocs map[string]*Allocation // AllocID -> Allocation
+	ReadAllocs  map[string]*Allocation `filter_list:"-"` // AllocID -> Allocation
+	WriteAllocs map[string]*Allocation `filter_list:"-"` // AllocID -> Allocation
 
-	ReadClaims  map[string]*CSIVolumeClaim `json:"-"` // AllocID -> claim
-	WriteClaims map[string]*CSIVolumeClaim `json:"-"` // AllocID -> claim
-	PastClaims  map[string]*CSIVolumeClaim `json:"-"` // AllocID -> claim
+	ReadClaims  map[string]*CSIVolumeClaim `json:"-" filter_list:"-"` // AllocID -> claim
+	WriteClaims map[string]*CSIVolumeClaim `json:"-" filter_list:"-"` // AllocID -> claim
+	PastClaims  map[string]*CSIVolumeClaim `json:"-" filter_list:"-"` // AllocID -> claim
 
 	// Schedulable is true if all the denormalized plugin health fields are true, and the
 	// volume has not been marked for garbage collection

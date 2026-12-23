@@ -54,6 +54,25 @@ func nodeHostVolumesForRead(aclObj *acl.ACL, store *state.StateStore, nodeID str
 	return out, true, nil
 }
 
+// nodeFullRead selects the full filter view for every node: listing nodes
+// takes the same node read permission as reading one.
+func nodeFullRead(any) bool { return true }
+
+// nodeFilterView makes a list filter see the host volumes the response would
+// carry, so that it cannot probe the others. The stored node is never modified.
+func nodeFilterView(aclObj *acl.ACL, store *state.StateStore) func(any) (any, error) {
+	return func(raw any) (any, error) {
+		node := raw.(*structs.Node)
+		vols, filtered, err := nodeHostVolumesForRead(aclObj, store, node.ID, node.HostVolumes)
+		if err != nil || !filtered {
+			return node, err
+		}
+		view := *node
+		view.HostVolumes = vols
+		return &view, nil
+	}
+}
+
 func hasDynamicHostVolume(vols map[string]*structs.ClientHostVolumeConfig) bool {
 	for _, vol := range vols {
 		if vol != nil && vol.ID != "" {

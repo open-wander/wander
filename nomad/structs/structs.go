@@ -2166,7 +2166,7 @@ type Node struct {
 	// SecretID is an ID that is only known by the Node and the set of Servers.
 	// It is not accessible via the API and is used to authenticate nodes
 	// conducting privileged activities.
-	SecretID string
+	SecretID string `filter:"-" filter_list:"-"`
 
 	// Datacenter for this node
 	Datacenter string
@@ -4573,10 +4573,10 @@ type Job struct {
 
 	// DispatchIdempotencyToken is optionally used to ensure that a dispatched job does not have any
 	// non-terminal siblings which have the same token value.
-	DispatchIdempotencyToken string
+	DispatchIdempotencyToken string `filter_list:"-"`
 
 	// Payload is the payload supplied when the job was dispatched.
-	Payload []byte
+	Payload []byte `filter_list:"-"`
 
 	// Meta is used to associate arbitrary metadata with this
 	// job. This is opaque to Nomad.
@@ -4586,7 +4586,7 @@ type Job struct {
 	// access to the Service Identity policies associated with the job's
 	// Consul Connect enabled services. This field is only used to transfer the
 	// token and is not stored after Job submission.
-	ConsulToken string
+	ConsulToken string `filter:"-" filter_list:"-"`
 
 	// ConsulNamespace is the Consul namespace
 	ConsulNamespace string
@@ -4594,14 +4594,14 @@ type Job struct {
 	// VaultToken is the Vault token that proves the submitter of the job has
 	// access to the specified Vault policies. This field is only used to
 	// transfer the token and is not stored after Job submission.
-	VaultToken string
+	VaultToken string `filter:"-" filter_list:"-"`
 
 	// VaultNamespace is the Vault namespace
 	VaultNamespace string
 
 	// NomadTokenID is the Accessor ID of the ACL token (if any)
 	// used to register this version of the job. Used by deploymentwatcher.
-	NomadTokenID string
+	NomadTokenID string `filter_list:"-"`
 
 	// Job status
 	Status string
@@ -6152,7 +6152,7 @@ type ScalingPolicy struct {
 	Target map[string]string
 
 	// Policy is an opaque description of the scaling policy, passed to the autoscaler
-	Policy map[string]any
+	Policy map[string]any `filter_list:"-"`
 
 	// Min is the minimum allowable scaling count for this target
 	Min int64
@@ -6709,7 +6709,7 @@ type TaskGroup struct {
 
 	// Meta is used to associate arbitrary metadata with this
 	// task group. This is opaque to Nomad.
-	Meta map[string]string
+	Meta map[string]string `filter_list:"-"`
 
 	// ReschedulePolicy is used to configure how the scheduler should
 	// retry failed allocations.
@@ -7578,10 +7578,10 @@ type Task struct {
 	User string
 
 	// Config is provided to the driver to initialize
-	Config map[string]any
+	Config map[string]any `filter_list:"-"`
 
 	// Map of environment variables to be used by the driver
-	Env map[string]string
+	Env map[string]string `filter_list:"-"`
 
 	// List of service definitions exposed by the Task
 	Services []*Service
@@ -7618,7 +7618,7 @@ type Task struct {
 
 	// Meta is used to associate arbitrary metadata with this
 	// task. This is opaque to Nomad.
-	Meta map[string]string
+	Meta map[string]string `filter_list:"-"`
 
 	// KillTimeout is the time between signaling a task that it will be
 	// killed and killing it.
@@ -7663,7 +7663,7 @@ type Task struct {
 
 	Identities []*WorkloadIdentity
 
-	Secrets []*Secret
+	Secrets []*Secret `filter_list:"-"`
 }
 
 // UsesConnect is for conveniently detecting if the Task is able to make use
@@ -8329,7 +8329,7 @@ type Template struct {
 
 	// EmbeddedTmpl store the raw template. This is useful for smaller templates
 	// where they are embedded in the job file rather than sent as an artifact
-	EmbeddedTmpl string
+	EmbeddedTmpl string `filter_list:"-"`
 
 	// ChangeMode indicates what should be done if the template is re-rendered
 	ChangeMode string
@@ -8532,9 +8532,9 @@ func (t *Template) DiffID() string {
 // change mode is set to script
 type ChangeScript struct {
 	// Command is the full path to the script
-	Command string
+	Command string `filter_list:"-"`
 	// Args is a slice of arguments passed to the script
-	Args []string
+	Args []string `filter_list:"-"`
 	// Timeout is the amount of seconds we wait for the script to finish
 	Timeout time.Duration
 	// FailOnError indicates whether a task should fail in case script execution
@@ -9334,15 +9334,15 @@ func (e *TaskEvent) SetOOMKilled(oom bool) *TaskEvent {
 // TaskArtifact is an artifact to download before running the task.
 type TaskArtifact struct {
 	// GetterSource is the source to download an artifact using go-getter
-	GetterSource string
+	GetterSource string `filter_list:"-"`
 
 	// GetterOptions are options to use when downloading the artifact using
 	// go-getter.
-	GetterOptions map[string]string
+	GetterOptions map[string]string `filter_list:"-"`
 
 	// GetterHeaders are headers to use when downloading the artifact using
 	// go-getter.
-	GetterHeaders map[string]string
+	GetterHeaders map[string]string `filter_list:"-"`
 
 	// GetterMode is the go-getter.ClientMode for fetching resources.
 	// Defaults to "any" but can be set to "file" or "dir".
@@ -10655,13 +10655,13 @@ type Allocation struct {
 	// SignedIdentities is a map of task names to signed identity/capability
 	// claim tokens for those tasks. If needed, it is populated in the plan
 	// applier.
-	SignedIdentities map[string]string `json:"-"`
+	SignedIdentities map[string]string `json:"-" filter:"-" filter_list:"-"`
 
 	// SignedNamedIdentities maps task to identity to token, the form 0.2.x reads.
-	SignedNamedIdentities map[string]map[string]string `json:"-"`
+	SignedNamedIdentities map[string]map[string]string `json:"-" filter:"-" filter_list:"-"`
 
 	// SignedServiceIdentities maps service owner to identity to token; 0.2.x skips it.
-	SignedServiceIdentities map[string]map[string]string `json:"-"`
+	SignedServiceIdentities map[string]map[string]string `json:"-" filter:"-" filter_list:"-"`
 
 	// SigningKeyIDs lists every key that signed one of the alloc's identity
 	// tokens, so none of them is garbage collected while the alloc is live.
@@ -12185,7 +12185,7 @@ type Evaluation struct {
 	// LeaderACL provides the ACL token to when issuing RPCs back to the
 	// leader. This will be a valid management token as long as the leader is
 	// active. This should not ever be exposed via the API.
-	LeaderACL string
+	LeaderACL string `filter:"-" filter_list:"-"`
 
 	// SnapshotIndex is the Raft index of the snapshot used to process the
 	// evaluation. The index will either be set when it has gone through the

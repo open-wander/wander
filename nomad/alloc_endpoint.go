@@ -109,7 +109,9 @@ func (a *Alloc) List(args *structs.AllocListRequest, reply *structs.AllocListRes
 						allocation := raw.(*structs.Allocation)
 						stubs = append(stubs, allocation.Stub(args.Fields))
 						return nil
-					})
+					},
+					// Listing already requires read-job, which returns the whole job.
+					paginator.WithFullRead(func(any) bool { return true }))
 				if err != nil {
 					return structs.NewErrRPCCodedf(
 						http.StatusBadRequest, "failed to create result paginator: %v", err)
