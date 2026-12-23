@@ -1,0 +1,7 @@
+```release-note:security
+api: For a token that may list jobs but not read them, list filters can no longer select a service's address, tags, canary tags and tagged addresses, a check's path and gRPC service name, a Connect sidecar service's tags, a Connect expose path, or a gateway's bind address. A `filter` expression that names one of these fields fails with status 400 and names the field. Tokens that may read the job, management tokens and clusters without ACLs filter on these fields as before.
+```
+
+```release-note:breaking-change
+api: A job list filter on service tags or addresses, such as `any TaskGroups as g { any g.Services as s { "web" in s.Tags } }`, fails with status 400 for a token that has `list-jobs` but not `read-job` in the job's namespace. Grant `read-job`, or filter on a field that the list response returns.
+```
