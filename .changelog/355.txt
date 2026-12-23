@@ -1,3 +1,11 @@
 ```release-note:improvement
 server: Reschedule policies accept a `delay` and `max_delay` down to 1s. A policy with unlimited attempts and a delay under 5s gets a job warning
 ```
+
+```release-note:note
+server: A reschedule `delay` of exactly 1s gives no wait: the replacement allocation is placed in the same evaluation as the failure. A delay above 1s is honoured. With unlimited attempts, a constant 1s delay and a restart policy of `attempts = 0`, a task that fails on start is replaced about once a second.
+```
+
+```release-note:note
+server: A job with a reschedule `delay` or `max_delay` under 5s can only be registered or reverted once the leader runs this release. During a rolling upgrade, or after a rollback to an earlier release, an older leader refuses `job run` and `job revert` for such a job with `Delay cannot be less than 5s`. Jobs already stored keep running and rescheduling.
+```
