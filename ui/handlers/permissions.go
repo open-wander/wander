@@ -35,6 +35,10 @@ type UserPermissions struct {
 
 	// Reference to Nomad client for fetching policies
 	client *api.Client
+
+	// unverified is set when the cluster failed while the token or its policies
+	// were being read. A denied capability may then be one the user holds.
+	unverified bool
 }
 
 // NewUserPermissions creates a UserPermissions instance from validated ACL token info.
@@ -51,6 +55,7 @@ func NewUserPermissions(tokenInfo *ACLTokenInfo) *UserPermissions {
 
 	perms := &UserPermissions{
 		tokenInfo:             tokenInfo,
+		unverified:            tokenInfo.Unverified,
 		namespaceCapabilities: make(map[string]map[string]bool),
 		variableCapabilities:  make(map[string]map[string][]string),
 	}
@@ -88,6 +93,9 @@ func (p *UserPermissions) LoadPolicies(ctx context.Context, client *api.Client) 
 	for _, policyName := range p.tokenInfo.Token.Policies {
 		policy, _, err := client.ACLPolicies().Info(policyName, nil)
 		if err != nil {
+			if isClusterFailure(err) {
+				p.unverified = true
+			}
 			// Log error but continue with other policies
 			continue
 		}

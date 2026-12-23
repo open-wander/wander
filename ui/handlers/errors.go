@@ -14,6 +14,19 @@ func apiResponseHasStatus(err error, status int) bool {
 	return errors.As(err, &responseErr) && responseErr.StatusCode() == status
 }
 
+// isClusterFailure reports whether err means the cluster could not answer, as
+// opposed to answering that the request is refused or invalid.
+func isClusterFailure(err error) bool {
+	if err == nil {
+		return false
+	}
+	var responseErr api.UnexpectedResponseError
+	if errors.As(err, &responseErr) && responseErr.HasStatusCode() {
+		return responseErr.StatusCode() >= http.StatusInternalServerError
+	}
+	return true
+}
+
 // renderPageNotFound renders the styled not-found page for a route that has no
 // page behind it. The message is escaped by the template, so it must not carry
 // anything the page could not show verbatim.
@@ -65,7 +78,15 @@ type ForbiddenError struct {
 // RenderForbidden renders a 403 Forbidden error response.
 // For HTMX requests, it returns a partial error message.
 // For full page requests, it returns a full error page.
+// When the cluster failed while the user's permissions were being read, the
+// cluster-unavailable page is rendered, because the user may hold the capability.
 func (h *Handler) RenderForbidden(w http.ResponseWriter, r *http.Request, err ForbiddenError) {
+	if perms := GetPermissionsFromRequest(r); perms != nil && perms.unverified {
+		h.RenderClusterUnavailable(w, r, ClusterUnavailableError{
+			Message: "Wander could not check your permissions with the cluster.",
+		})
+		return
+	}
 	if IsHTMXFromRequest(r) {
 		partial := renderForbiddenPartial(err)
 		if !writeNavigationError(w, r, http.StatusForbidden, "Forbidden", "Forbidden", partial) {

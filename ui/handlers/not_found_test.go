@@ -1,10 +1,14 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/open-wander/wander/api"
 )
 
 const notFoundTestUUID = "11111111-2222-3333-4444-555555555555"
@@ -116,14 +120,19 @@ func TestMissingResourcesRenderStyledNotFound(t *testing.T) {
 func TestUpstreamFailureIsNotReportedAsNotFound(t *testing.T) {
 	getTokenCache().Clear()
 	t.Cleanup(getTokenCache().Clear)
-	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/acl/token/self" {
-			writeJSON(t, w, map[string]any{"AccessorID": "acc", "SecretID": "mgmt", "Name": "m", "Type": "management"})
-			return
-		}
-		http.Error(w, "boom", http.StatusInternalServerError)
-	}))
-	t.Cleanup(failing.Close)
+	management := map[string]any{"AccessorID": "acc", "SecretID": "mgmt", "Name": "m", "Type": "management"}
+	client := map[string]any{"AccessorID": "acc", "SecretID": "mgmt", "Name": "c", "Type": "client", "Policies": []string{"dev"}}
+	failingBackend := func(self map[string]any) string {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if self != nil && r.URL.Path == "/v1/acl/token/self" {
+				writeJSON(t, w, self)
+				return
+			}
+			http.Error(w, "boom", http.StatusInternalServerError)
+		}))
+		t.Cleanup(server.Close)
+		return server.URL
+	}
 	refused := httptest.NewServer(http.NotFoundHandler())
 	refusedURL := refused.URL
 	refused.Close()
@@ -134,26 +143,67 @@ func TestUpstreamFailureIsNotReportedAsNotFound(t *testing.T) {
 		"/ui/allocations/" + notFoundTestUUID,
 		"/ui/jobs/web/taskgroups/web",
 	}
-	for name, address := range map[string]string{"upstream 500": failing.URL, "connection refused": refusedURL} {
-		router := NewRouter(newJobsTestHandler(t, address))
+	for _, tc := range []struct {
+		name    string
+		address string
+		cached  *ACLTokenInfo
+	}{
+		{name: "upstream 500", address: failingBackend(management)},
+		{name: "upstream 500 on the token check", address: failingBackend(nil)},
+		{name: "upstream 500 on the policy read", address: failingBackend(client)},
+		{name: "connection refused", address: refusedURL},
+		{
+			name:    "connection refused with a cached token",
+			address: refusedURL,
+			cached:  &ACLTokenInfo{Token: &api.ACLToken{Type: "management"}, IsValid: true, ACLEnabled: true},
+		},
+	} {
+		router := NewRouter(newJobsTestHandler(t, tc.address))
 		for _, path := range paths {
-			t.Run(name+" "+path, func(t *testing.T) {
-				req := httptest.NewRequest(http.MethodGet, path, nil)
-				req.Header.Set("X-Nomad-Token", "mgmt")
-				rec := httptest.NewRecorder()
-				router.ServeHTTP(rec, req)
-				body := rec.Body.String()
-				if rec.Code == http.StatusNotFound || rec.Code == http.StatusBadGateway {
-					t.Fatalf("status = %d, want the cluster-unavailable page; body: %s", rec.Code, body)
-				}
-				if rec.Code != http.StatusServiceUnavailable {
-					t.Fatalf("status = %d, want 503; body: %s", rec.Code, body)
-				}
-				if !strings.Contains(body, "<html") && !strings.Contains(body, "<!doctype") && !strings.Contains(body, "<!DOCTYPE") {
-					t.Errorf("not a styled page: %s", body)
-				}
-			})
+			for _, htmx := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s %s htmx=%t", tc.name, path, htmx), func(t *testing.T) {
+					getTokenCache().Clear()
+					if tc.cached != nil {
+						getTokenCache().Set("mgmt", tc.cached, time.Minute)
+					}
+					req := httptest.NewRequest(http.MethodGet, path, nil)
+					req.Header.Set("X-Nomad-Token", "mgmt")
+					if htmx {
+						req.Header.Set("HX-Request", "true")
+					}
+					rec := httptest.NewRecorder()
+					router.ServeHTTP(rec, req)
+					body := rec.Body.String()
+					if rec.Code != http.StatusServiceUnavailable {
+						t.Fatalf("status = %d, want 503; body: %s", rec.Code, body)
+					}
+					if !strings.Contains(strings.ToLower(body), "cluster unavailable") {
+						t.Errorf("not the cluster-unavailable page: %s", body)
+					}
+				})
+			}
 		}
+	}
+}
+
+func TestRefusedTokenIsReportedAsForbidden(t *testing.T) {
+	t.Cleanup(getTokenCache().Clear)
+	for _, message := range []string{"ACL token not found", "Permission denied"} {
+		t.Run(message, func(t *testing.T) {
+			getTokenCache().Clear()
+			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				http.Error(w, message, http.StatusForbidden)
+			}))
+			t.Cleanup(backend.Close)
+
+			req := httptest.NewRequest(http.MethodGet, "/ui/variables/some/var", nil)
+			req.Header.Set("X-Nomad-Token", "refused")
+			rec := httptest.NewRecorder()
+			NewRouter(newJobsTestHandler(t, backend.URL)).ServeHTTP(rec, req)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want 403; body: %s", rec.Code, rec.Body.String())
+			}
+		})
 	}
 }
 

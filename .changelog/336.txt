@@ -1,0 +1,3 @@
+```release-note:bug
+ui: Pages that check permissions show the cluster-unavailable page when the cluster cannot check the ACL token or read its policies. They previously showed 403 Forbidden.
+```
