@@ -1,0 +1,11 @@
+```release-note:feature
+client: Secrets come from custom provider plugins installed in the `secrets` directory of the new `client.common_plugin_dir`, which defaults to `<data_dir>/common_plugins`. Plugins are fingerprinted when the client starts and on reload, and fetched one at a time after the built-in providers' secrets when a task starts.
+```
+
+```release-note:security
+client: A secret's `env` never gives a secrets plugin loader, shell, language runtime or tool configuration variables such as `LD_PRELOAD`, `BASH_ENV` or `PATH`, and the task gets an event naming those dropped. Secrets plugins that users other than root or the agent's user own or can write, and every plugin of a directory that group or others can write, are not run.
+```
+
+```release-note:improvement
+client: A secrets plugin's error has secret values redacted and is cut to 256 bytes, its standard error is discarded, and after a client restart a plugin failure leaves the running task running and is retried.
+```

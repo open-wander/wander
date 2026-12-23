@@ -7,7 +7,6 @@ import (
 	"context"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/hashicorp/go-hclog"
@@ -33,21 +32,15 @@ const (
 // PluginsHostVolumeFingerprint advertises the healthy dynamic host volume
 // plugins found in the client's host volume plugin directory.
 type PluginsHostVolumeFingerprint struct {
-	logger hclog.Logger
-	lister hostvolume.Lister
-	runner hostvolume.Runner
-
-	// lastDiag remembers the last diagnostic reason per plugin so that a
-	// permanently broken plugin is logged once, not every period.
-	mu       sync.Mutex
-	lastDiag map[string]string
+	lister      hostvolume.Lister
+	runner      hostvolume.Runner
+	diagnostics *pluginDiagnostics
 }
 
 func NewPluginsHostVolumeFingerprint(logger hclog.Logger) Fingerprint {
 	return &PluginsHostVolumeFingerprint{
-		logger:   logger.Named("host_volume_plugins"),
-		lister:   os.ReadDir,
-		lastDiag: map[string]string{},
+		lister:      os.ReadDir,
+		diagnostics: newPluginDiagnostics(logger.Named("host_volume_plugins"), "host volume plugin excluded"),
 	}
 }
 
@@ -56,9 +49,7 @@ func NewPluginsHostVolumeFingerprint(logger hclog.Logger) Fingerprint {
 // cleared, so a plugin that is still excluded after the reload is logged at
 // warning level again.
 func (f *PluginsHostVolumeFingerprint) Reload() {
-	f.mu.Lock()
-	f.lastDiag = map[string]string{}
-	f.mu.Unlock()
+	f.diagnostics.reset()
 }
 
 // Periodic makes plugin health changes visible on the next pass.
@@ -84,25 +75,14 @@ func (f *PluginsHostVolumeFingerprint) Fingerprint(req *FingerprintRequest, resp
 		cands, diags = hostvolume.DiscoverWith(pluginDir, f.lister)
 		for _, d := range diags {
 			seen[d.ID] = d.Reason
-			f.logDiag(d)
+			f.diagnostics.log(d)
 		}
 	}
 
 	results := make([]hostvolume.Result, len(cands))
-	jobs := make(chan int)
-	var wg sync.WaitGroup
-	for range min(hostVolumePluginWorkers, len(cands)) {
-		wg.Go(func() {
-			for i := range jobs {
-				results[i] = f.runner.Fingerprint(context.Background(), cands[i])
-			}
-		})
-	}
-	for i := range cands {
-		jobs <- i
-	}
-	close(jobs)
-	wg.Wait()
+	runPlugins(len(cands), hostVolumePluginWorkers, func(i int) {
+		results[i] = f.runner.Fingerprint(context.Background(), cands[i])
+	})
 
 	healthy := map[string]string{}
 	// The built-in plugin is in-process, so it is healthy whenever the
@@ -121,40 +101,16 @@ func (f *PluginsHostVolumeFingerprint) Fingerprint(req *FingerprintRequest, resp
 		}
 		if r.Diag != nil {
 			seen[r.ID] = r.Diag.Reason
-			f.logDiag(*r.Diag)
+			f.diagnostics.log(*r.Diag)
 		}
 	}
 
 	unhealthy := len(seen)
 	hostvolume.PublishPluginHealth(len(healthy), unhealthy)
 
-	// Removal is driven by a scan of the node's current attributes, so it is
-	// correct after a client restart and needs no state of its own.
-	if req.Node != nil {
-		for k := range req.Node.Attributes {
-			if !strings.HasPrefix(k, hostVolumePluginAttribute) {
-				continue
-			}
-			if _, ok := healthy[k]; !ok {
-				resp.RemoveAttribute(k)
-			}
-		}
-	}
-
-	f.mu.Lock()
-	f.lastDiag = seen
-	f.mu.Unlock()
+	removeStaleAttributes(req, resp, func(k string) bool {
+		return strings.HasPrefix(k, hostVolumePluginAttribute)
+	}, healthy)
+	f.diagnostics.remember(seen)
 	return nil
-}
-
-func (f *PluginsHostVolumeFingerprint) logDiag(d hostvolume.Diagnostic) {
-	f.mu.Lock()
-	prev := f.lastDiag[d.ID]
-	f.mu.Unlock()
-	// An unsupported platform is expected on every such client, not a fault.
-	if prev == d.Reason || d.Reason == hostvolume.ReasonUnsupportedOS {
-		f.logger.Debug("host volume plugin excluded", "plugin", d.ID, "reason", d.Reason)
-		return
-	}
-	f.logger.Warn("host volume plugin excluded", "plugin", d.ID, "reason", d.Reason, "detail", d.Detail)
 }

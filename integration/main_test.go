@@ -184,10 +184,11 @@ func buildNodeImage(ctx context.Context) error {
 	defer os.RemoveAll(dir)
 
 	files := map[string]string{
-		"node/Dockerfile":    "Dockerfile",
-		"node/entrypoint.sh": "entrypoint.sh",
-		"node/agentctl":      "agentctl",
-		wanderBinary:         "wander",
+		"node/Dockerfile":     "Dockerfile",
+		"node/entrypoint.sh":  "entrypoint.sh",
+		"node/agentctl":       "agentctl",
+		"node/secrets-plugin": "secrets-plugin",
+		wanderBinary:          "wander",
 	}
 	for src, dst := range files {
 		if err := copyExecutable(src, filepath.Join(dir, dst)); err != nil {

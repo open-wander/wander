@@ -51,6 +51,7 @@ var basicConfig = &Config{
 		AllocDir:            "/tmp/alloc",
 		HostVolumePluginDir: "/tmp/host-volume-plugins",
 		HostVolumesDir:      "/tmp/host-volumes",
+		CommonPluginDir:     "/tmp/common-plugins",
 		Servers:             []string{"a.b.c:80", "127.0.0.1:1234"},
 		NodeClass:           "linux-medium-64bit",
 		ServerJoin: &ServerJoin{
