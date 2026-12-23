@@ -281,6 +281,7 @@ var basicConfig = &Config{
 		TLSMinVersion:               "tls12",
 	},
 	HTTPAPICORSAllowedOrigins: []string{"https://app.example.com", "http://localhost:3000"},
+	HTTPAllowedHosts:          []string{"wander.example.com", "wander.service.consul"},
 	HTTPAPIResponseHeaders: map[string]string{
 		"Access-Control-Allow-Origin": "*",
 	},

@@ -224,6 +224,10 @@ func extraKeys(c *Config) error {
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, "http_api_cors_allowed_origins")
 	}
 
+	for range c.HTTPAllowedHosts {
+		helper.RemoveEqualFold(&c.ExtraKeysHCL, "http_allowed_hosts")
+	}
+
 	for range c.HTTPAPIResponseHeaders {
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, "http_api_response_headers")
 	}

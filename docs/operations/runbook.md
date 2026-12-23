@@ -129,6 +129,65 @@ with `rpc = true` and upgrade mode off closes every connection without TLS.
 Follow [Enable RPC TLS on a running cluster](#enable-rpc-tls-on-a-running-cluster)
 and [Introduce a gossip key](#introduce-a-gossip-key).
 
+#### Allowed Host names
+
+A web page on an attacker's domain can make that domain resolve to the agent's
+address. The browser then treats the agent as the page's own origin, so the
+page can read and write whatever a caller without a token may: everything with
+ACLs disabled, including on a `-dev` agent, and otherwise what the anonymous
+policy allows. `http_allowed_hosts` lists the names that the agent serves on its
+TCP HTTP listener:
+
+```hcl
+http_allowed_hosts = [
+  "wander.example.com",
+  "wander.service.consul",
+]
+```
+
+Each entry is a host name or an IP address only, with no scheme, port or path.
+Write a non-ASCII name in its punycode (`xn--`) form. Listing an IP address adds
+nothing, because every `Host` that is an IP literal is already served, but it
+does switch the check on.
+
+With a list set, a request is served only if its `Host`, ignoring the port,
+letter case and one trailing dot, is an IP address, `localhost`, a host name in
+the agent's `advertise.http` or HTTP bind address, or a listed name, and a
+request with an empty `Host` is also served. The agent answers any other request
+with `421` and logs a warning for the first refusals and then at most one per
+second, with further ones at debug level. The one exception is `OPTIONS *`,
+which the HTTP server answers itself before any handler and which reveals
+nothing.
+
+The check is off unless the option is set, and `[]` also leaves it off. To
+enforce only the names that the agent already knows, list `localhost`. There are
+no wildcards. A change needs a restart, because a reload does not apply it,
+although a reload fails on an invalid value. Add the option only after every
+agent that reads the file runs 0.3.0, and remove it before a rollback, because
+0.2.x refuses to start with a configuration key that it does not know.
+
+List every name by which something reaches the agent:
+
+- DNS names that the CLI, Terraform-style tools, autoscalers and CI use, such as
+  a Consul service name or a load balancer name.
+- Names that Vault, OpenBao, Consul or other verifiers use to fetch
+  `/.well-known/jwks.json` and the discovery document. If these are refused,
+  workload logins fail later, and the error appears away from the agent.
+- Names by which Prometheus reaches its targets.
+- A custom `Host` that a load balancer health check sends.
+- Behind a reverse proxy, the public name if the proxy forwards the original
+  `Host`, or the upstream name if the proxy rewrites it. This also applies if
+  `advertise.http` points at a proxy that rewrites `Host`: list the rewritten
+  name, which the web UI's own requests then carry.
+
+Enable it on one agent at a time and watch that agent's log for
+`refused request for unknown host`, which names the `Host` that was sent.
+
+The option is not authentication. A client that is not a browser can send any
+`Host`. Routes that grant cross-origin reads to every origin are protected by
+ACLs, not by this option. The task API socket inside an allocation is not
+checked.
+
 #### Certificate names
 
 With `verify_server_hostname` on:
@@ -457,6 +516,9 @@ entry that a 0.1.x server cannot apply, and a 0.1.x server stops when it reads
 one. After that point, recover with a snapshot taken before the upgrade.
 
 ## Upgrade from 0.2.x to 0.3.0
+
+0.3.0 adds the optional `http_allowed_hosts` setting, which is off unless set.
+See [Allowed Host names](#allowed-host-names).
 
 ### Cross-site writes through the HTTP API
 

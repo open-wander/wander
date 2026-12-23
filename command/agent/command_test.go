@@ -314,6 +314,23 @@ func TestIsValidConfig(t *testing.T) {
 			err: `invalid http_api_cors_allowed_origins value "https://app.example.com/"`,
 		},
 		{
+			name: "AllowedHosts",
+			conf: Config{
+				DataDir:          "/tmp",
+				Client:           &ClientConfig{Enabled: true},
+				HTTPAllowedHosts: []string{"wander.example.com", "localhost", "[::1]"},
+			},
+		},
+		{
+			name: "InvalidAllowedHost",
+			conf: Config{
+				DataDir:          "/tmp",
+				Client:           &ClientConfig{Enabled: true},
+				HTTPAllowedHosts: []string{"wander.example.com:4646"},
+			},
+			err: `invalid http_allowed_hosts value "wander.example.com:4646"`,
+		},
+		{
 			name: "NoMode",
 			conf: Config{
 				Client: &ClientConfig{Enabled: false},

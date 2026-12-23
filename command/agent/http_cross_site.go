@@ -177,7 +177,7 @@ func (s *HTTPServer) refuseCrossSite(resp http.ResponseWriter, req *http.Request
 	if s.crossSite.logLimiter.Allow() {
 		logf = s.logger.Warn
 	}
-	logf("refused cross-site request", "method", req.Method,
+	logf("refused cross-site request", "method", boundEchoed(req.Method),
 		"path", boundEchoed(req.URL.Path), "origin", origin, "host", boundEchoed(req.Host))
 
 	setHeaders(resp, s.agent.GetConfig().HTTPAPIResponseHeaders)

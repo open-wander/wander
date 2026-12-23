@@ -178,6 +178,10 @@
   "disable_update_check": true,
   "enable_debug": true,
   "enable_syslog": true,
+  "http_allowed_hosts": [
+    "wander.example.com",
+    "wander.service.consul"
+  ],
   "http_api_cors_allowed_origins": [
     "https://app.example.com",
     "http://localhost:3000"

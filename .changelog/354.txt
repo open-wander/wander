@@ -1,0 +1,7 @@
+```release-note:security
+config: The agent option `http_allowed_hosts` lists the host names the agent's HTTP listener answers to, as a defence against DNS rebinding. When it is set, a request whose `Host` header names any other host receives status 421 and a warning in the agent log. Requests whose `Host` is an IP address, `localhost`, or a name from the agent's own `advertise.http` or HTTP bind address are always served, and ports are ignored. The option is off unless set, and takes effect on restart. See "Allowed Host names" in the operations runbook.
+```
+
+```release-note:bug
+agent: The request method in the warning logged for a refused cross-site request is truncated at 256 bytes.
+```

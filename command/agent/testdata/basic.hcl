@@ -228,6 +228,8 @@ reject_unknown_job_fields = true
 
 http_api_cors_allowed_origins = ["https://app.example.com", "http://localhost:3000"]
 
+http_allowed_hosts = ["wander.example.com", "wander.service.consul"]
+
 http_api_response_headers {
   Access-Control-Allow-Origin = "*"
 }
