@@ -2133,3 +2133,14 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 
 - PR #340 merged 710e45f840: named sensitive fields hidden from list-only filter tokens, 400 naming the field
 - PATTERN: security/filtering - tag the field and test for the identical error; a tag on a shared struct applies to every parent; separate tag names keep Raft-applied evaluators unchanged; reflection allowlist test guards new fields
+
+## 2026-12-23 — 24.6 Optional Host header allowlist for the agent HTTP listener — DONE
+
+- PR #354 merged b121aea6c0: opt-in http_allowed_hosts, 421 for unknown Host
+- PATTERN: security - when validated config and implied names feed one lookup table both need the same canonical form; bound every echoed request value including the method; a negative test for a normalisation rule must use input that would pass without the rule
+
+## 2026-12-23 — 26.2 List filters: service tags, tagged addresses and check paths are hidden from list-only tokens — DONE
+
+- PR #356 merged 5df6cc2a33: filter_list tags on service addresses, tags, tagged addresses, check paths, gRPC service, sidecar tags, expose paths, gateway bind address. Known limit accepted by owner: generated expose-check port label lets a list-only token confirm a guessed check path. Follow-up: hide ui link URLs, ingress hosts, linked-service SNI, check TLS server name; record the limit in docs
+- PATTERN: security - before hiding a field from list-only filters, check the list response (JobListStub) does not already return it; hiding a field does not hide values derived from it
+- 2026-12-23 26.2 follow-up: PR #358 merged 80f11896e6. filter_list on JobUILink.URL, ConsulIngressService.Hosts, ConsulLinkedService.SNI, ServiceCheck.TLSServerName; runbook section on list filters records the port-label limit.
