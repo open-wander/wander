@@ -2144,3 +2144,17 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 - PR #356 merged 5df6cc2a33: filter_list tags on service addresses, tags, tagged addresses, check paths, gRPC service, sidecar tags, expose paths, gateway bind address. Known limit accepted by owner: generated expose-check port label lets a list-only token confirm a guessed check path. Follow-up: hide ui link URLs, ingress hosts, linked-service SNI, check TLS server name; record the limit in docs
 - PATTERN: security - before hiding a field from list-only filters, check the list response (JobListStub) does not already return it; hiding a field does not hide values derived from it
 - 2026-12-23 26.2 follow-up: PR #358 merged 80f11896e6. filter_list on JobUILink.URL, ConsulIngressService.Hosts, ConsulLinkedService.SNI, ServiceCheck.TLSServerName; runbook section on list filters records the port-label limit.
+
+## 2026-12-24 — 26.1 Server RPC: an evaluation handed to a scheduler worker carries no more than that caller needs — DONE
+
+- PR #360 merged 48e25b66dd: remote Eval.Dequeue serves builtin schedulers only and blanks LeaderACL in the reply; core evaluations run on a leader-only worker started at the end of establishLeadership; Create/Update/Reblock strip a caller-supplied LeaderACL. Closed only once every server is upgraded. Related: PR #361 merged 7ba531b79f turns off pipelined Raft replication (shutdown hang)
+- PATTERN: concurrency - start a leadership goroutine last in establishLeadership and check with -race; an earlier start raced on a channel the leader set up later
+- PATTERN: testing - compare full-package failures against a git archive HEAD copy before blaming the change
+- PATTERN: testing - two-server test clusters on 50 ms Raft timings lose leadership under load; use three servers or retry
+
+## 2026-12-24 — 27.1 Server: a write to the Raft log carries no caller credential — DONE
+
+- PR #364 merged 9699d9b5a7: raftApplyFuture encodes a copy of the request with AuthToken blank; cancelCancelableEvals drops LeaderACL. Drain updates keep their token (the FSM resolves it) and move to their own task. Left for later: Alloc.UpdateDesiredTransition writes caller-supplied evals unfiltered; operator raft logs prints whole entries; no guard for request types that nest requests in a slice
+- PATTERN: security - request structs carry the caller's credential into anything that serialises them whole; strip it at the single Raft chokepoint and verify by scanning log bytes
+- PATTERN: testing - broker tests that dequeue by hand should use an evaluation type no worker handles; NumSchedulers = 0 does not stop dequeues
+- PATTERN: process - a Plan agent ran git log --all despite the clean-room rule; state the ban on git log --all in every subagent brief, planners included

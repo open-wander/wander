@@ -127,9 +127,19 @@ only): the public `ui` job specification and JSON jobs pages.
 | 25.12 | Legacy RPC connection modes off by default behind limits.rpc_legacy_modes, after the regression suite runs with and without the patch on a local dev agent |  | TODO | A F101. Last task of the phase |
 | 25.13 | Docs only: bind-address help text and comment, join without a token, boolean merge across configuration sources, packaged default as a documented risk |  | TODO | S F8/F17, A F106/F204/F308. All intended behaviour by owner decision |
 
-## Phase 26: Security fixes found during phase 24 (0.3.0)
+## Phase 26: Security fixes found during phase 24 (0.3.0) — 2 tasks completed 2026-12-24 (see [TASKS-archive.md](TASKS-archive.md))
+
+## Phase 27: Security fixes found during phase 26 (0.3.0)
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| 26.1 | Server RPC: an evaluation handed to a scheduler worker carries no more than that caller needs |  | TODO | Found in the 24.7 review. Mixed versions and clusters without TLS must keep scheduling |
-| 26.2 | List filters: service tags, tagged addresses and check paths are hidden from list-only tokens |  | DONE (2026-12-23) | PR #356 merged 5df6cc2a33: filter_list tags on service addresses, tags, tagged addresses, check paths, gRPC service, sidecar tags, expose paths, gateway bind address. Known limit accepted by owner: generated expose-check port label lets a list-only token confirm a guessed check path. Follow-up: hide ui link URLs, ingress hosts, linked-service SNI, check TLS server name; record the limit in docs |
+| 27.1 | Server: a write to the Raft log carries no caller credential |  | DONE (2026-12-24) | PR #364 merged 9699d9b5a7: raftApplyFuture encodes a copy of the request with AuthToken blank; cancelCancelableEvals drops LeaderACL. Drain updates keep their token (the FSM resolves it) and move to their own task. Left for later: Alloc.UpdateDesiredTransition writes caller-supplied evals unfiltered; operator raft logs prints whole entries; no guard for request types that nest requests in a slice |
+| 27.2 | Core scheduler: the variable re-encryption follow-up evaluation is accepted and run |  | TODO | Found in the 26.1 review. Enqueue on the leader's broker directly, not through Eval.Create. needs: 27.1 |
+| 27.3 | Server RPC: a core evaluation is accepted only from the leader itself |  | TODO | Found in the 26.1 review. Mixed versions must keep garbage collection working |
+
+## Phase 28: Security fixes found during phase 27 (0.3.0)
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 28.1 | Server: a node drain update is recorded in the Raft log without the caller's credential, and still records who started the drain |  | TODO | Owner decision 2026-12-24: designed by a fresh agent that is not shown the 27.1 plan or its transcript, because that planner saw a later upstream commit title. Old and new servers must reach the same state from the same entry |
+| 28.2 | Server: evaluations supplied to Alloc.UpdateDesiredTransition are stored without a caller-supplied leader token; operator raft logs redacts credentials |  | TODO | From the 27.1 review |
