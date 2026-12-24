@@ -47,6 +47,9 @@ func TestRaftLog_NoCallerCredentials(t *testing.T) {
 	codec := rpcClient(t, s1)
 	testutil.WaitForLeader(t, s1.RPC)
 
+	// Drain entries leave the token out once every server reads the accessor
+	advertiseWanderVersion(t, s1, "0.3.1")
+
 	call := func(method string, req, resp any) {
 		t.Helper()
 		must.NoError(t, msgpackrpc.CallWithCodec(codec, method, req, resp), must.Sprint(method))
@@ -132,11 +135,6 @@ func TestRaftLog_NoCallerCredentials(t *testing.T) {
 	for _, log := range raftCommands(t, s1) {
 		msgType := structs.MessageType(log.Data[0])
 		seen[msgType] = true
-
-		// Every server resolves the drain token when applying the entry
-		if msgType == structs.NodeUpdateDrainRequestType {
-			continue
-		}
 
 		if bytes.Contains(log.Data, []byte(root.SecretID)) {
 			t.Errorf("caller token in raft entry %d of type %d", log.Index, msgType)

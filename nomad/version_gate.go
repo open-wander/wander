@@ -41,6 +41,14 @@ var minWanderVersionConsulIdentity = version.Must(version.NewVersion("0.3.0"))
 // minWanderVersionSecrets is the first Wander version that keeps task secrets.
 var minWanderVersionSecrets = version.Must(version.NewVersion("0.3.0"))
 
+// minWanderVersionDrainAccessor is the first Wander version that a drain update
+// may be written for with an accessor ID in place of the caller's token. The
+// field is read from 0.3.0, but the gate ignores prerelease suffixes, so a 0.3.0
+// gate would also pass earlier 0.3.0-dev builds, which drop the field and would
+// record a blank accessor. Writing therefore starts once every server runs 0.3.1
+// or later.
+var minWanderVersionDrainAccessor = version.Must(version.NewVersion("0.3.1"))
+
 // ErrWorkloadIdentityVersion is returned while a server of the region cannot
 // handle named workload identities yet.
 var ErrWorkloadIdentityVersion = errors.New("named workload identities refused")

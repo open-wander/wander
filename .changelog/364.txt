@@ -1,5 +1,5 @@
 ```release-note:security
-server: A write request is recorded in the Raft log without the ACL token, node secret or leader token that authorised it. In earlier releases that credential was stored in the log on every server and sent to followers during replication. Evaluations cancelled by the leader are no longer stored with the leader's ACL token.
+server: A write request, other than a node drain update, is recorded in the Raft log without the ACL token, node secret or leader token that authorised it. In earlier releases that credential was stored in the log on every server and sent to followers during replication. Evaluations cancelled by the leader are no longer stored with the leader's ACL token.
 ```
 
 ```release-note:note

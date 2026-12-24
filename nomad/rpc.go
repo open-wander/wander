@@ -794,10 +794,12 @@ func withoutAuthToken(msg any) any {
 		return msg
 	}
 
-	// A drain update keeps its token: every server resolves it, when applying
-	// the entry, to the accessor recorded on the node's last drain, and older
-	// servers in a mixed version cluster must arrive at the same state.
-	if v.Type() == reflect.TypeFor[structs.NodeUpdateDrainRequest]() {
+	// A drain update without an accessor ID keeps its token: every server
+	// resolves it, when applying the entry, to the accessor recorded on the
+	// node's last drain. The leader writes such an entry while a server of the
+	// region cannot read the accessor ID, so that all arrive at the same state.
+	if v.Type() == reflect.TypeFor[structs.NodeUpdateDrainRequest]() &&
+		v.FieldByName("AccessorID").Len() == 0 {
 		return msg
 	}
 

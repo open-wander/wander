@@ -505,35 +505,46 @@ func (n *nomadFSM) applyDrainUpdate(reqType structs.MessageType, buf []byte, ind
 		panic(fmt.Errorf("failed to decode request: %v", err))
 	}
 
-	accessorId := ""
+	// Entries from older servers carry the caller's token in place of the
+	// accessor ID, and stay in the log until it is compacted, so both forms are
+	// always read.
+	accessorID := req.AccessorID
 	if req.AuthToken != "" {
-		token, err := n.state.ACLTokenBySecretID(nil, req.AuthToken)
+		var err error
+		accessorID, err = drainAccessorID(n.state, req.AuthToken)
 		if err != nil {
-			n.logger.Error("error looking up ACL token from drain update", "error", err)
-			return fmt.Errorf("error looking up ACL token: %v", err)
-		}
-		if token == nil {
-			node, err := n.state.NodeBySecretID(nil, req.AuthToken)
-			if err != nil {
-				n.logger.Error("error looking up node for drain update", "error", err)
-				return fmt.Errorf("error looking up node for drain update: %v", err)
-			}
-			if node == nil {
-				n.logger.Error("token did not exist during node drain update")
-				return fmt.Errorf("token did not exist during node drain update")
-			}
-			accessorId = node.ID
-		} else {
-			accessorId = token.AccessorID
+			n.logger.Error("error resolving token from drain update", "error", err)
+			return err
 		}
 	}
 
 	if err := n.state.UpdateNodeDrain(reqType, index, req.NodeID, req.DrainStrategy, req.MarkEligible, req.UpdatedAt,
-		req.NodeEvent, req.Meta, accessorId); err != nil {
+		req.NodeEvent, req.Meta, accessorID); err != nil {
 		n.logger.Error("UpdateNodeDrain failed", "error", err)
 		return err
 	}
 	return nil
+}
+
+// drainAccessorID returns what a drain records for the caller: the accessor ID
+// of the ACL token with this secret, or the ID of the node with this secret.
+func drainAccessorID(store *state.StateStore, secretID string) (string, error) {
+	token, err := store.ACLTokenBySecretID(nil, secretID)
+	if err != nil {
+		return "", fmt.Errorf("error looking up ACL token: %v", err)
+	}
+	if token != nil {
+		return token.AccessorID, nil
+	}
+
+	node, err := store.NodeBySecretID(nil, secretID)
+	if err != nil {
+		return "", fmt.Errorf("error looking up node for drain update: %v", err)
+	}
+	if node == nil {
+		return "", fmt.Errorf("token did not exist during node drain update")
+	}
+	return node.ID, nil
 }
 
 func (n *nomadFSM) applyBatchDrainUpdate(msgType structs.MessageType, buf []byte, index uint64) any {

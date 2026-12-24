@@ -1,0 +1,3 @@
+```release-note:security
+server: A node drain update is recorded in the Raft log with the accessor ID of the ACL token, or the ID of the node, that started the drain, in place of the token or node secret itself. This takes effect once every server in the region runs Wander 0.3.1 or later. Until then, including in a region where every server runs 0.3.0, a drain update is still recorded with the credential that authorised it.
+```

@@ -673,6 +673,11 @@ type NodeUpdateDrainRequest struct {
 	// Meta is user-provided metadata relating to the drain operation
 	Meta map[string]string
 
+	// AccessorID is the accessor ID or node ID recorded on the node's last
+	// drain. The leader sets it so that the caller's token can be left out of
+	// the Raft log; it is never taken from the caller.
+	AccessorID string
+
 	WriteRequest
 }
 
