@@ -752,6 +752,9 @@ func (n *Node) UpdateDrain(args *structs.NodeUpdateDrainRequest,
 	}
 	defer metrics.MeasureSince([]string{"nomad", "client", "update_drain"}, time.Now())
 
+	// Only the leader sets the accessor ID; whatever the caller sent is dropped
+	args.AccessorID = ""
+
 	// A client node may only start a drain on itself (drain on shutdown), and
 	// may not clear a drain or mark itself eligible; any other identity needs
 	// node write permission.
@@ -818,6 +821,18 @@ func (n *Node) UpdateDrain(args *structs.NodeUpdateDrainRequest,
 		args.NodeEvent.SetMessage(NodeDrainEventDrainDisabled)
 	} else {
 		args.NodeEvent = nil
+	}
+
+	// Record the accessor ID in the entry so that the token stays out of the
+	// Raft log. While a server of the region cannot read it, the token is left
+	// in the entry instead and every server resolves it when applying.
+	if args.AuthToken != "" &&
+		ServersMeetMinimumWanderVersion(n.srv.serf.Members(), n.srv.Region(), minWanderVersionDrainAccessor) {
+		args.AccessorID, err = drainAccessorID(&snap.StateStore, args.AuthToken)
+		if err != nil {
+			n.logger.Error("error resolving token from drain update", "error", err)
+			return err
+		}
 	}
 
 	// Commit this update via Raft

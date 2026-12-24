@@ -59,6 +59,12 @@ func TestWithoutAuthToken(t *testing.T) {
 		"variable apply value": func(token string) any {
 			return structs.VarApplyStateRequest{Op: structs.VarOpSet, Var: variable, WriteRequest: write(token)}
 		},
+		"drain with accessor pointer": func(token string) any {
+			return &structs.NodeUpdateDrainRequest{NodeID: node.ID, AccessorID: "accessor", WriteRequest: write(token)}
+		},
+		"drain with accessor value": func(token string) any {
+			return structs.NodeUpdateDrainRequest{NodeID: node.ID, AccessorID: "accessor", WriteRequest: write(token)}
+		},
 		"plan results with nested write request": func(token string) any {
 			return &structs.ApplyPlanResultsRequest{
 				AllocUpdateRequest: structs.AllocUpdateRequest{Job: job, WriteRequest: write(token)},
@@ -105,14 +111,14 @@ func TestWithoutAuthToken_Unchanged(t *testing.T) {
 	text := "text"
 
 	cases := map[string]any{
-		"drain pointer":        &drain,
-		"drain value":          drain,
-		"empty token":          noToken,
-		"nil pointer":          nilRequest,
-		"nil":                  nil,
-		"struct without field": noField,
-		"not a struct":         text,
-		"pointer to string":    &text,
+		"drain without accessor pointer": &drain,
+		"drain without accessor value":   drain,
+		"empty token":                    noToken,
+		"nil pointer":                    nilRequest,
+		"nil":                            nil,
+		"struct without field":           noField,
+		"not a struct":                   text,
+		"pointer to string":              &text,
 	}
 
 	for name, msg := range cases {
