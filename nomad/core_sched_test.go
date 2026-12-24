@@ -3023,6 +3023,8 @@ func TestCoreScheduler_FailLoop(t *testing.T) {
 	defer cleanupSrv()
 	codec := rpcClient(t, srv)
 	sched := []string{structs.JobTypeCore}
+	testutil.WaitForLeader(t, srv.RPC)
+	stopCoreWorker(t, srv)
 
 	testutil.WaitForResult(func() (bool, error) {
 		return srv.evalBroker.Enabled(), nil

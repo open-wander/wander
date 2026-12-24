@@ -5,6 +5,7 @@ package nomad
 
 import (
 	"fmt"
+	"net/rpc"
 	"reflect"
 	"strings"
 	"testing"
@@ -2017,5 +2018,241 @@ func TestEvalEndpoint_Reblock(t *testing.T) {
 	bStats := s1.blockedEvals.Stats()
 	if bStats.TotalBlocked+bStats.TotalEscaped == 0 {
 		t.Fatalf("ReblockEval didn't insert eval into the blocked eval tracker")
+	}
+}
+
+func TestEvalEndpoint_Dequeue_CoreEvalsStayOnLeader(t *testing.T) {
+	ci.Parallel(t)
+
+	leader, follower, _ := aclLeaderAndFollower(t,
+		func(c *Config) { c.EvalDeliveryLimit = 1 },
+		func(c *Config) { c.NumSchedulers = 0 })
+	stopCoreWorker(t, leader)
+	stopFailedEvalReaper(t, leader)
+
+	clientToken := mock.CreatePolicyAndToken(t, leader.State(), 1001, "node-read",
+		mock.NodePolicy(acl.PolicyRead))
+	codecs := map[string]rpc.ClientCodec{
+		"leader":   rpcClient(t, leader),
+		"follower": rpcClient(t, follower),
+	}
+
+	allSchedulers := []string{structs.JobTypeService, structs.JobTypeBatch,
+		structs.JobTypeSystem, structs.JobTypeSysBatch, structs.JobTypeCore}
+
+	cases := []struct {
+		name       string
+		token      string
+		schedulers []string
+		queue      string
+	}{
+		{name: "core without token", schedulers: []string{structs.JobTypeCore}, queue: structs.JobTypeCore},
+		{name: "core with client token", token: clientToken.SecretID, schedulers: []string{structs.JobTypeCore}, queue: structs.JobTypeCore},
+		{name: "all schedulers without token", schedulers: allSchedulers, queue: structs.JobTypeCore},
+		{name: "all schedulers with client token", token: clientToken.SecretID, schedulers: allSchedulers, queue: structs.JobTypeCore},
+		{name: "failed queue without token", schedulers: []string{failedQueue}, queue: failedQueue},
+		{name: "failed queue with client token", token: clientToken.SecretID, schedulers: []string{failedQueue}, queue: failedQueue},
+	}
+
+	for via, codec := range codecs {
+		for _, tc := range cases {
+			t.Run(via+" "+tc.name, func(t *testing.T) {
+				eval := leader.coreJobEval(structs.CoreJobEvalGC, 100)
+				eval.JobID += ":" + uuid.Generate()
+				must.NotEq(t, "", eval.LeaderACL)
+				leader.evalBroker.Enqueue(eval)
+
+				if tc.queue == failedQueue {
+					out, token, err := leader.evalBroker.Dequeue([]string{structs.JobTypeCore}, time.Second)
+					must.NoError(t, err)
+					must.NotNil(t, out)
+					must.NoError(t, leader.evalBroker.Nack(out.ID, token))
+				}
+
+				req := &structs.EvalDequeueRequest{
+					Schedulers:       tc.schedulers,
+					SchedulerVersion: scheduler.SchedulerVersion,
+					Timeout:          200 * time.Millisecond,
+					Region:           "global", AuthToken: tc.token,
+				}
+				var resp structs.EvalDequeueResponse
+				must.NoError(t, msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", req, &resp))
+				must.Nil(t, resp.Eval)
+				must.Eq(t, "", resp.Token)
+
+				out, token, err := leader.evalBroker.Dequeue([]string{tc.queue}, time.Second)
+				must.NoError(t, err)
+				must.NotNil(t, out, must.Sprint("core eval left the broker"))
+				must.Eq(t, eval.ID, out.ID)
+				must.NoError(t, leader.evalBroker.Ack(out.ID, token))
+			})
+		}
+	}
+}
+
+func TestEvalEndpoint_Dequeue_RemoteMixedSchedulers(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+	stopCoreWorker(t, s1)
+	codec := rpcClient(t, s1)
+
+	core := s1.coreJobEval(structs.CoreJobEvalGC, 100)
+	s1.evalBroker.Enqueue(core)
+
+	dequeue := func(t *testing.T, schedulers []string, timeout time.Duration) *structs.Evaluation {
+		t.Helper()
+		req := &structs.EvalDequeueRequest{
+			Schedulers:       schedulers,
+			SchedulerVersion: scheduler.SchedulerVersion,
+			Timeout:          timeout,
+			Region:           "global",
+		}
+		var resp structs.EvalDequeueResponse
+		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Eval.Dequeue", req, &resp))
+		return resp.Eval
+	}
+
+	t.Run("service eval is served alongside an ignored core scheduler", func(t *testing.T) {
+		eval := mock.Eval()
+		s1.evalBroker.Enqueue(eval)
+
+		out := dequeue(t, []string{structs.JobTypeService, structs.JobTypeCore}, time.Second)
+		must.NotNil(t, out)
+		must.Eq(t, eval.ID, out.ID)
+	})
+
+	t.Run("core scheduler alone waits for the timeout", func(t *testing.T) {
+		start := time.Now()
+		must.Nil(t, dequeue(t, []string{structs.JobTypeCore}, 300*time.Millisecond))
+		must.GreaterEq(t, 300*time.Millisecond, time.Since(start))
+	})
+
+	t.Run("a token on a scheduling eval is blanked in the reply only", func(t *testing.T) {
+		eval := mock.Eval()
+		eval.LeaderACL = uuid.Generate()
+		token := eval.LeaderACL
+		s1.evalBroker.Enqueue(eval)
+
+		out := dequeue(t, []string{structs.JobTypeService}, time.Second)
+		must.NotNil(t, out)
+		must.Eq(t, eval.ID, out.ID)
+		must.Eq(t, "", out.LeaderACL)
+		must.Eq(t, token, eval.LeaderACL)
+	})
+}
+
+func TestEvalEndpoint_Dequeue_InProcessReturnsCoreEval(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+	stopCoreWorker(t, s1)
+
+	eval := s1.coreJobEval(structs.CoreJobEvalGC, 100)
+	s1.evalBroker.Enqueue(eval)
+
+	req := &structs.EvalDequeueRequest{
+		Schedulers:       []string{structs.JobTypeCore},
+		SchedulerVersion: scheduler.SchedulerVersion,
+		Timeout:          time.Second,
+		Region:           "global",
+	}
+	var resp structs.EvalDequeueResponse
+	must.NoError(t, s1.RPC("Eval.Dequeue", req, &resp))
+	must.NotNil(t, resp.Eval)
+	must.Eq(t, eval.ID, resp.Eval.ID)
+	must.Eq(t, s1.getLeaderAcl(), resp.Eval.LeaderACL)
+}
+
+func TestEvalEndpoint_DropsCallerLeaderACL(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	testutil.WaitForLeader(t, s1.RPC)
+	codec := rpcClient(t, s1)
+
+	stored := func(t *testing.T, id string) string {
+		t.Helper()
+		out, err := s1.State().EvalByID(nil, id)
+		must.NoError(t, err)
+		must.NotNil(t, out)
+		return out.LeaderACL
+	}
+
+	cases := []struct {
+		method string
+		// request returns the eval to send, given one that is outstanding
+		request func(outstanding *structs.Evaluation) *structs.Evaluation
+		held    func(t *testing.T, id string) string
+	}{
+		{
+			method: "Eval.Create",
+			request: func(parent *structs.Evaluation) *structs.Evaluation {
+				eval := mock.Eval()
+				eval.PreviousEval = parent.ID
+				// a pending eval would be queued ahead of the next case
+				eval.Status = structs.EvalStatusComplete
+				return eval
+			},
+			held: stored,
+		},
+		{
+			method:  "Eval.Update",
+			request: (*structs.Evaluation).Copy,
+			held:    stored,
+		},
+		{
+			method:  "Eval.Reblock",
+			request: (*structs.Evaluation).Copy,
+			held: func(t *testing.T, id string) string {
+				t.Helper()
+				s1.blockedEvals.l.RLock()
+				defer s1.blockedEvals.l.RUnlock()
+				wrapped, ok := s1.blockedEvals.captured[id]
+				if !ok {
+					wrapped, ok = s1.blockedEvals.escaped[id]
+				}
+				must.True(t, ok, must.Sprint("eval is not blocked"))
+				return wrapped.eval.LeaderACL
+			},
+		},
+	}
+
+	for i, tc := range cases {
+		t.Run(tc.method, func(t *testing.T) {
+			parent := mock.Eval()
+			parent.Status = structs.EvalStatusBlocked
+			must.NoError(t, s1.State().UpsertEvals(structs.MsgTypeTestSetup,
+				uint64(1000+i), []*structs.Evaluation{parent}))
+			s1.evalBroker.Enqueue(parent)
+			out, token, err := s1.evalBroker.Dequeue(defaultSched, time.Second)
+			must.NoError(t, err)
+			must.NotNil(t, out)
+			must.Eq(t, parent.ID, out.ID)
+
+			eval := tc.request(parent)
+			eval.LeaderACL = uuid.Generate()
+			req := &structs.EvalUpdateRequest{
+				Evals:     []*structs.Evaluation{eval},
+				EvalToken: token,
+				Region:    "global",
+			}
+			var resp structs.GenericResponse
+			must.NoError(t, msgpackrpc.CallWithCodec(codec, tc.method, req, &resp))
+			must.Eq(t, "", tc.held(t, eval.ID))
+
+			must.NoError(t, s1.evalBroker.Ack(parent.ID, token))
+		})
 	}
 }

@@ -12190,9 +12190,10 @@ type Evaluation struct {
 	// evaluation was processed. The map is keyed by Task Group names.
 	QueuedAllocations map[string]int
 
-	// LeaderACL provides the ACL token to when issuing RPCs back to the
-	// leader. This will be a valid management token as long as the leader is
-	// active. This should not ever be exposed via the API.
+	// LeaderACL is the token a core evaluation uses for the RPCs it issues on
+	// the leader. It is a valid management token for as long as the leader is
+	// active, so it is not returned by an RPC or through the API, and a value
+	// supplied by a caller is discarded.
 	LeaderACL string `filter:"-" filter_list:"-"`
 
 	// SnapshotIndex is the Raft index of the snapshot used to process the

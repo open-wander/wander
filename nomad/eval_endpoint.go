@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/armon/go-metrics"
@@ -39,6 +40,15 @@ type Eval struct {
 
 func NewEvalEndpoint(srv *Server, ctx *RPCContext) *Eval {
 	return &Eval{srv: srv, ctx: ctx, logger: srv.logger.Named("eval")}
+}
+
+// dropLeaderACL clears a token supplied with an evaluation. Only the leader may
+// set it, and it must not reach state or the blocked evaluation tracker.
+func dropLeaderACL(eval *structs.Evaluation) {
+	// In-process callers may share the evaluation, so write only when needed
+	if eval.LeaderACL != "" {
+		eval.LeaderACL = ""
+	}
 }
 
 // GetEval is used to request information about a specific evaluation
@@ -147,6 +157,19 @@ func (e *Eval) Dequeue(args *structs.EvalDequeueRequest,
 			args.SchedulerVersion, scheduler.SchedulerVersion)
 	}
 
+	// Core evaluations carry the leader's token, so only the leader's own
+	// workers, which call in process, may be given them. That includes core
+	// evaluations waiting in the failed queue. A caller left with no schedulers
+	// waits out the timeout in the broker, so it does not spin.
+	remote := e.ctx != nil
+	schedulers := args.Schedulers
+	if remote {
+		schedulers = slices.DeleteFunc(slices.Clone(schedulers), func(s string) bool {
+			_, ok := scheduler.BuiltinSchedulers[s]
+			return !ok
+		})
+	}
+
 	// Ensure there is a default timeout
 	if args.Timeout <= 0 {
 		args.Timeout = DefaultDequeueTimeout
@@ -170,7 +193,7 @@ func (e *Eval) Dequeue(args *structs.EvalDequeueRequest,
 	}
 
 	// Attempt the dequeue
-	eval, token, err := e.srv.evalBroker.Dequeue(args.Schedulers, args.Timeout)
+	eval, token, err := e.srv.evalBroker.Dequeue(schedulers, args.Timeout)
 	if err != nil {
 		return err
 	}
@@ -190,6 +213,12 @@ func (e *Eval) Dequeue(args *structs.EvalDequeueRequest,
 			}
 
 			return &mErr
+		}
+
+		// The broker owns this evaluation, so blank a copy
+		if remote && eval.LeaderACL != "" {
+			eval = eval.Copy()
+			eval.LeaderACL = ""
 		}
 
 		reply.Eval = eval
@@ -317,6 +346,7 @@ func (e *Eval) Update(args *structs.EvalUpdateRequest,
 		return fmt.Errorf("only a single eval can be updated")
 	}
 	eval := args.Evals[0]
+	dropLeaderACL(eval)
 
 	// Verify the evaluation is outstanding, and that the tokens match.
 	if err := e.srv.evalBroker.OutstandingReset(eval.ID, args.EvalToken); err != nil {
@@ -359,6 +389,7 @@ func (e *Eval) Create(args *structs.EvalUpdateRequest,
 		return fmt.Errorf("only a single eval can be created")
 	}
 	eval := args.Evals[0]
+	dropLeaderACL(eval)
 
 	// Verify the parent evaluation is outstanding, and that the tokens match.
 	if err := e.srv.evalBroker.OutstandingReset(eval.PreviousEval, args.EvalToken); err != nil {
@@ -416,6 +447,7 @@ func (e *Eval) Reblock(args *structs.EvalUpdateRequest, reply *structs.GenericRe
 		return fmt.Errorf("only a single eval can be reblocked")
 	}
 	eval := args.Evals[0]
+	dropLeaderACL(eval)
 
 	// Verify the evaluation is outstanding, and that the tokens match.
 	if err := e.srv.evalBroker.OutstandingReset(eval.ID, args.EvalToken); err != nil {

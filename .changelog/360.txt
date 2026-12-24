@@ -1,0 +1,7 @@
+```release-note:security
+server: The leader no longer returns core evaluations, or the leader's ACL token that they carry, from the `Eval.Dequeue` RPC to a caller on the network. In earlier releases a host that could reach a server's RPC port could obtain that token unless RPC TLS with `verify_server_hostname` was in force and `rpc_upgrade_mode` was off. Garbage collection, including the rekeying of variables, now runs on the leader only. `Eval.Create`, `Eval.Update` and `Eval.Reblock` discard a token supplied by the caller. The exposure is closed once every server in the region runs this release.
+```
+
+```release-note:note
+server: Garbage collection uses the leader's thresholds, such as `job_gc_threshold` and `node_gc_threshold`; the values set on followers no longer apply. A leader with `num_schedulers = 0` runs garbage collection itself.
+```

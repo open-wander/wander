@@ -270,6 +270,13 @@ type Server struct {
 	workerConfigLock sync.RWMutex
 	workersEventCh   chan any
 
+	// coreWorker runs core evaluations while this server is the leader. They
+	// carry the leader's token, so they are never handed out over the network.
+	// It is kept apart from workers so that pausing and scheduler
+	// configuration changes leave it running.
+	coreWorker     *Worker
+	coreWorkerLock sync.Mutex
+
 	// aclCache is used to maintain the parsed ACL objects
 	aclCache *structs.ACLCache[*acl.ACL]
 
