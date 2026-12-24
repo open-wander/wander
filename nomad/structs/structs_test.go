@@ -3100,8 +3100,9 @@ func TestTemplate_Copy(t *testing.T) {
 		EmbeddedTmpl: "tpl",
 		ChangeMode:   TemplateChangeModeScript,
 		ChangeScript: &ChangeScript{
-			Command: "/bin/foo",
-			Args:    []string{"--force", "--debug"},
+			Command:          "/bin/foo",
+			Args:             []string{"--force", "--debug"},
+			RunOnFirstRender: true,
 		},
 		Splay:      10 * time.Second,
 		Perms:      "777",
@@ -3115,6 +3116,7 @@ func TestTemplate_Copy(t *testing.T) {
 			Min: pointer.Of(time.Second),
 			Max: pointer.Of(time.Minute),
 		},
+		Once: true,
 	}
 	t2 := t1.Copy()
 
@@ -3124,6 +3126,7 @@ func TestTemplate_Copy(t *testing.T) {
 	t1.ChangeMode = TemplateChangeModeSignal
 	t1.ChangeScript.Command = "/bin/foobar"
 	t1.ChangeScript.Args = []string{"--forces", "--debugs"}
+	t1.ChangeScript.RunOnFirstRender = false
 	t1.Splay = 5 * time.Second
 	t1.Perms = "700"
 	t1.Uid = new(5000)
@@ -3134,6 +3137,7 @@ func TestTemplate_Copy(t *testing.T) {
 	t1.VaultGrace = 2 * time.Minute
 	t1.Wait.Min = pointer.Of(2 * time.Second)
 	t1.Wait.Max = pointer.Of(2 * time.Minute)
+	t1.Once = false
 
 	require.NotEqual(t, t1.SourcePath, t2.SourcePath)
 	require.NotEqual(t, t1.DestPath, t2.DestPath)
@@ -3141,6 +3145,7 @@ func TestTemplate_Copy(t *testing.T) {
 	require.NotEqual(t, t1.ChangeMode, t2.ChangeMode)
 	require.NotEqual(t, t1.ChangeScript.Command, t2.ChangeScript.Command)
 	require.NotEqual(t, t1.ChangeScript.Args, t2.ChangeScript.Args)
+	require.NotEqual(t, t1.ChangeScript.RunOnFirstRender, t2.ChangeScript.RunOnFirstRender)
 	require.NotEqual(t, t1.Splay, t2.Splay)
 	require.NotEqual(t, t1.Perms, t2.Perms)
 	require.NotEqual(t, t1.Uid, t2.Uid)
@@ -3151,6 +3156,7 @@ func TestTemplate_Copy(t *testing.T) {
 	require.NotEqual(t, t1.VaultGrace, t2.VaultGrace)
 	require.NotEqual(t, t1.Wait.Min, t2.Wait.Min)
 	require.NotEqual(t, t1.Wait.Max, t2.Wait.Max)
+	require.NotEqual(t, t1.Once, t2.Once)
 
 }
 
@@ -7780,10 +7786,11 @@ func TestChangeScript_Equal(t *testing.T) {
 	must.NotEqual[*ChangeScript](t, nil, new(ChangeScript))
 
 	must.StructEqual(t, &ChangeScript{
-		Command:     "/bin/sleep",
-		Args:        []string{"infinity"},
-		Timeout:     1 * time.Second,
-		FailOnError: true,
+		Command:          "/bin/sleep",
+		Args:             []string{"infinity"},
+		Timeout:          1 * time.Second,
+		FailOnError:      true,
+		RunOnFirstRender: true,
 	}, []must.Tweak[*ChangeScript]{{
 		Field: "Command",
 		Apply: func(c *ChangeScript) { c.Command = "/bin/false" },
@@ -7796,6 +7803,9 @@ func TestChangeScript_Equal(t *testing.T) {
 	}, {
 		Field: "FailOnError",
 		Apply: func(c *ChangeScript) { c.FailOnError = false },
+	}, {
+		Field: "RunOnFirstRender",
+		Apply: func(c *ChangeScript) { c.RunOnFirstRender = false },
 	}})
 }
 
@@ -7917,6 +7927,7 @@ func TestTemplate_Equal(t *testing.T) {
 			Max: new(time.Duration(2)),
 		},
 		ErrMissingKey: true,
+		Once:          true,
 	}, []must.Tweak[*Template]{{
 		Field: "SourcePath",
 		Apply: func(t *Template) { t.SourcePath = "source2" },
@@ -7977,6 +7988,9 @@ func TestTemplate_Equal(t *testing.T) {
 	}, {
 		Field: "ErrMissingKey",
 		Apply: func(t *Template) { t.ErrMissingKey = false },
+	}, {
+		Field: "Once",
+		Apply: func(t *Template) { t.Once = false },
 	}})
 }
 

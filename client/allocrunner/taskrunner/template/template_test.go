@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -38,6 +39,7 @@ import (
 	sconfig "github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
+	"github.com/shoenig/test/wait"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -130,9 +132,14 @@ func (m *MockTaskHooks) SetState(state string, event *structs.TaskEvent) {}
 type mockExecutor struct {
 	DesiredExit int
 	DesiredErr  error
+
+	// calls lets a test tell how many times a script ran, since a script
+	// that succeeds leaves no other trace.
+	calls atomic.Int32
 }
 
 func (m *mockExecutor) Exec(timeout time.Duration, cmd string, args []string) ([]byte, int, error) {
+	m.calls.Add(1)
 	return []byte{}, m.DesiredExit, m.DesiredErr
 }
 
@@ -247,6 +254,24 @@ func (h *testHarness) stop() {
 	if h.taskDir != "" {
 		os.RemoveAll(h.taskDir)
 	}
+}
+
+// waitUnblock fails the test unless the manager lets the task start in time.
+func (h *testHarness) waitUnblock(t *testing.T) {
+	t.Helper()
+	select {
+	case <-h.mockHooks.UnblockCh:
+	case <-time.After(time.Duration(5*testutil.TestMultiplier()) * time.Second):
+		t.Fatal("Task unblock should have been called")
+	}
+}
+
+// readTemplate returns the rendered contents of a file in the task directory.
+func (h *testHarness) readTemplate(t *testing.T, name string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(h.taskDir, name))
+	must.NoError(t, err)
+	return string(raw)
 }
 
 func TestTaskTemplateManager_InvalidConfig(t *testing.T) {
@@ -1500,6 +1525,283 @@ COMMON={{key "common"}}
 			}
 		}
 	})
+}
+
+// TestTaskTemplateManager_Once asserts that a once template is rendered when
+// the task starts and never rewritten, so a data change fires no change mode.
+func TestTaskTemplateManager_Once(t *testing.T) {
+	ci.Parallel(t)
+
+	template := &structs.Template{
+		EmbeddedTmpl: `{{key "foo"}}`,
+		DestPath:     "my.tmpl",
+		ChangeMode:   structs.TemplateChangeModeRestart,
+		Once:         true,
+	}
+
+	harness := newTestHarness(t, []*structs.Template{template}, true, false)
+	harness.start(t)
+	defer harness.stop()
+
+	harness.consul.SetKV(t, "foo", []byte("bar"))
+	harness.waitUnblock(t)
+	must.Eq(t, "bar", harness.readTemplate(t, "my.tmpl"))
+
+	harness.consul.SetKV(t, "foo", []byte("baz"))
+
+	select {
+	case <-harness.mockHooks.RestartCh:
+		t.Fatal("once template restarted the task")
+	case <-harness.mockHooks.SignalCh:
+		t.Fatal("once template signalled the task")
+	case <-time.After(time.Duration(1*testutil.TestMultiplier()) * time.Second):
+	}
+	must.Eq(t, "bar", harness.readTemplate(t, "my.tmpl"))
+}
+
+// TestTaskTemplateManager_Once_Mixed asserts that a task with once and watched
+// templates starts only when both have rendered, that data missing for either
+// is reported, and that only the watched template follows later changes.
+func TestTaskTemplateManager_Once_Mixed(t *testing.T) {
+	ci.Parallel(t)
+
+	watched := &structs.Template{
+		EmbeddedTmpl: `{{key "watched"}}`,
+		DestPath:     "watched.tmpl",
+		ChangeMode:   structs.TemplateChangeModeSignal,
+		ChangeSignal: "SIGALRM",
+	}
+	once := &structs.Template{
+		EmbeddedTmpl: `{{key "once"}}`,
+		DestPath:     "once.tmpl",
+		ChangeMode:   structs.TemplateChangeModeRestart,
+		Once:         true,
+	}
+
+	harness := newTestHarness(t, []*structs.Template{watched, once}, true, false)
+	harness.setEmitRate(100 * time.Millisecond)
+	harness.start(t)
+	defer harness.stop()
+
+	// With only the watched key set, the task still waits on the once key.
+	harness.consul.SetKV(t, "watched", []byte("a"))
+	timeout := time.After(time.Duration(5*testutil.TestMultiplier()) * time.Second)
+WAIT:
+	for {
+		select {
+		case <-harness.mockHooks.UnblockCh:
+			t.Fatal("Task unblock should not have been called")
+		case ev := <-harness.mockHooks.EmitEventCh:
+			if strings.Contains(ev.DisplayMessage, "kv.block(once)") &&
+				!strings.Contains(ev.DisplayMessage, "kv.block(watched)") {
+				break WAIT
+			}
+		case <-timeout:
+			t.Fatal("Should have received an event naming only the once key")
+		}
+	}
+
+	harness.consul.SetKV(t, "once", []byte("b"))
+	harness.waitUnblock(t)
+	must.Eq(t, "a", harness.readTemplate(t, "watched.tmpl"))
+	must.Eq(t, "b", harness.readTemplate(t, "once.tmpl"))
+
+	harness.consul.SetKV(t, "watched", []byte("c"))
+	harness.consul.SetKV(t, "once", []byte("d"))
+
+	select {
+	case <-harness.mockHooks.SignalCh:
+	case <-harness.mockHooks.RestartCh:
+		t.Fatal("once template restarted the task")
+	case <-time.After(time.Duration(5*testutil.TestMultiplier()) * time.Second):
+		t.Fatal("watched template should have signalled the task")
+	}
+	select {
+	case <-harness.mockHooks.RestartCh:
+		t.Fatal("once template restarted the task")
+	case <-time.After(time.Duration(1*testutil.TestMultiplier()) * time.Second):
+	}
+	must.Eq(t, "c", harness.readTemplate(t, "watched.tmpl"))
+	must.Eq(t, "b", harness.readTemplate(t, "once.tmpl"))
+}
+
+// TestTaskTemplateManager_Once_Restored asserts that a once template rendered
+// again after a client restart fires its change mode only if its data changed.
+func TestTaskTemplateManager_Once_Restored(t *testing.T) {
+	ci.Parallel(t)
+
+	template := &structs.Template{
+		EmbeddedTmpl: `{{key "foo"}}`,
+		DestPath:     "my.tmpl",
+		ChangeMode:   structs.TemplateChangeModeRestart,
+		Once:         true,
+	}
+
+	harness := newTestHarness(t, []*structs.Template{template}, true, false)
+	harness.start(t)
+	defer harness.stop()
+
+	harness.consul.SetKV(t, "foo", []byte("bar"))
+	harness.waitUnblock(t)
+
+	// A manager built while the task runs is a restore after a client restart.
+	harness.mockHooks.hasHandle = true
+
+	harness.manager.Stop()
+	harness.mockHooks.UnblockCh = make(chan struct{}, 1)
+	harness.start(t)
+	harness.waitUnblock(t)
+
+	select {
+	case <-harness.mockHooks.RestartCh:
+		t.Fatal("unchanged once template restarted the task")
+	case <-time.After(time.Duration(1*testutil.TestMultiplier()) * time.Second):
+	}
+
+	harness.manager.Stop()
+	harness.consul.SetKV(t, "foo", []byte("baz"))
+	harness.mockHooks.UnblockCh = make(chan struct{}, 1)
+	harness.start(t)
+	harness.waitUnblock(t)
+
+	select {
+	case <-harness.mockHooks.RestartCh:
+	case <-time.After(time.Duration(5*testutil.TestMultiplier()) * time.Second):
+		t.Fatal("changed once template should have restarted the task")
+	}
+	must.Eq(t, "baz", harness.readTemplate(t, "my.tmpl"))
+}
+
+// TestTaskTemplateManager_RunOnFirstRender asserts which change scripts run
+// once the task has started, and that the new driver handle a task restart
+// brings does not run them again.
+func TestTaskTemplateManager_RunOnFirstRender(t *testing.T) {
+	ci.Parallel(t)
+
+	testCases := []struct {
+		name        string
+		changeMode  string
+		once        bool
+		flagged     bool
+		failOnError bool
+		exitCode    int
+		wantRuns    int32
+		wantKill    bool
+	}{
+		{
+			name:       "flagged script runs",
+			changeMode: structs.TemplateChangeModeScript,
+			flagged:    true,
+			wantRuns:   1,
+		},
+		{
+			name:       "unflagged script does not run",
+			changeMode: structs.TemplateChangeModeScript,
+		},
+		{
+			name:       "once template does not run",
+			changeMode: structs.TemplateChangeModeScript,
+			once:       true,
+			flagged:    true,
+		},
+		{
+			name:       "restart mode does not run",
+			changeMode: structs.TemplateChangeModeRestart,
+			flagged:    true,
+		},
+		{
+			name:        "failing script kills the task",
+			changeMode:  structs.TemplateChangeModeScript,
+			flagged:     true,
+			failOnError: true,
+			exitCode:    1,
+			wantRuns:    1,
+			wantKill:    true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			template := &structs.Template{
+				EmbeddedTmpl: "hello",
+				DestPath:     "my.tmpl",
+				ChangeMode:   tc.changeMode,
+				ChangeScript: &structs.ChangeScript{
+					Command:          "/bin/foo",
+					Timeout:          5 * time.Second,
+					FailOnError:      tc.failOnError,
+					RunOnFirstRender: tc.flagged,
+				},
+				Once: tc.once,
+			}
+
+			harness := newTestHarness(t, []*structs.Template{template}, false, false)
+			harness.start(t)
+			defer harness.stop()
+			harness.waitUnblock(t)
+
+			// The template hook hands the manager a handle when the task starts
+			// and again after every task restart.
+			executor := &mockExecutor{DesiredExit: tc.exitCode}
+			harness.manager.SetDriverHandle(executor)
+			harness.manager.SetDriverHandle(executor)
+
+			runs := wait.BoolFunc(func() bool { return executor.calls.Load() == tc.wantRuns })
+			must.Wait(t, wait.InitialSuccess(runs,
+				wait.Timeout(time.Duration(5*testutil.TestMultiplier())*time.Second),
+				wait.Gap(10*time.Millisecond)))
+			must.Wait(t, wait.ContinualSuccess(runs,
+				wait.Timeout(time.Duration(1*testutil.TestMultiplier())*time.Second),
+				wait.Gap(10*time.Millisecond)))
+
+			select {
+			case <-harness.mockHooks.KillCh:
+				must.True(t, tc.wantKill, must.Sprint("task should not have been killed"))
+			default:
+				must.False(t, tc.wantKill, must.Sprint("task should have been killed"))
+			}
+		})
+	}
+}
+
+// TestTaskTemplateManager_RunOnFirstRender_HandleBeforeRender asserts that a
+// handle given to a manager before its first render runs no script. The
+// template hook does that when it replaces the manager of a running task, and
+// the script then runs on the handle given when the task starts.
+func TestTaskTemplateManager_RunOnFirstRender_HandleBeforeRender(t *testing.T) {
+	ci.Parallel(t)
+
+	template := &structs.Template{
+		EmbeddedTmpl: `{{key "foo"}}`,
+		DestPath:     "my.tmpl",
+		ChangeMode:   structs.TemplateChangeModeScript,
+		ChangeScript: &structs.ChangeScript{
+			Command:          "/bin/foo",
+			Timeout:          5 * time.Second,
+			RunOnFirstRender: true,
+		},
+	}
+
+	harness := newTestHarness(t, []*structs.Template{template}, true, false)
+	harness.start(t)
+	defer harness.stop()
+
+	executor := &mockExecutor{}
+	harness.manager.SetDriverHandle(executor)
+
+	harness.consul.SetKV(t, "foo", []byte("bar"))
+	harness.waitUnblock(t)
+
+	must.Wait(t, wait.ContinualSuccess(
+		wait.BoolFunc(func() bool { return executor.calls.Load() == 0 }),
+		wait.Timeout(time.Duration(1*testutil.TestMultiplier())*time.Second),
+		wait.Gap(10*time.Millisecond)))
+
+	harness.manager.SetDriverHandle(executor)
+	must.Wait(t, wait.InitialSuccess(
+		wait.BoolFunc(func() bool { return executor.calls.Load() == 1 }),
+		wait.Timeout(time.Duration(5*testutil.TestMultiplier())*time.Second),
+		wait.Gap(10*time.Millisecond)))
 }
 
 // TestTaskTemplateManager_FiltersProcessEnvVars asserts that we only render

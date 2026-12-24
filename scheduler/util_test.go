@@ -557,6 +557,22 @@ func TestTasksUpdated(t *testing.T) {
 	// Compare changed Template ErrMissingKey
 	j30.TaskGroups[0].Tasks[0].Templates[0].ErrMissingKey = true
 	must.True(t, tasksUpdated(j29, j30, name).modified)
+
+	// Compare changed Template Once
+	j31 := mock.Job()
+	j31.TaskGroups[0].Tasks[0].Templates = []*structs.Template{{}}
+	j32 := j31.Copy()
+	j32.TaskGroups[0].Tasks[0].Templates[0].Once = true
+	must.True(t, tasksUpdated(j31, j32, name).modified)
+
+	// Compare changed ChangeScript RunOnFirstRender
+	j33 := mock.Job()
+	j33.TaskGroups[0].Tasks[0].Templates = []*structs.Template{{
+		ChangeScript: &structs.ChangeScript{},
+	}}
+	j34 := j33.Copy()
+	j34.TaskGroups[0].Tasks[0].Templates[0].ChangeScript.RunOnFirstRender = true
+	must.True(t, tasksUpdated(j33, j34, name).modified)
 }
 
 func TestTasksUpdated_connectServiceUpdated(t *testing.T) {

@@ -8,8 +8,9 @@
 //
 // Holds back what older servers cannot handle until every server of the region
 // runs a Wander version that can: named workload identities, which need the
-// renewal Raft command, and sticky volumes, the job ui block, Consul identities
-// and task secrets, which are job fields. A server that does not know a Raft
+// renewal Raft command, and sticky volumes, the job ui block, Consul identities,
+// task secrets and template once and run_on_first_render, which are job
+// fields. A server that does not know a Raft
 // command would stop when it applied one, and one that does not know a field
 // drops it from its copy of the job.
 // -------------------------------------------------------------------------------
@@ -41,6 +42,10 @@ var minWanderVersionConsulIdentity = version.Must(version.NewVersion("0.3.0"))
 // minWanderVersionSecrets is the first Wander version that keeps task secrets.
 var minWanderVersionSecrets = version.Must(version.NewVersion("0.3.0"))
 
+// minWanderVersionTemplateOnce is the first Wander version that keeps template
+// once and change script run_on_first_render.
+var minWanderVersionTemplateOnce = version.Must(version.NewVersion("0.3.0"))
+
 // minWanderVersionDrainAccessor is the first Wander version that a drain update
 // may be written for with an accessor ID in place of the caller's token. The
 // field is read from 0.3.0, but the gate ignores prerelease suffixes, so a 0.3.0
@@ -60,6 +65,10 @@ var ErrConsulIdentityVersion = errors.New("workload identities for Consul refuse
 // ErrSecretsVersion is returned while a server of the region cannot keep task
 // secrets yet.
 var ErrSecretsVersion = errors.New("job secrets refused")
+
+// ErrTemplateOnceVersion is returned while a server of the region cannot keep
+// template once and change script run_on_first_render yet.
+var ErrTemplateOnceVersion = errors.New("template once and run_on_first_render refused")
 
 // ErrStickyVolumesVersion is returned while a server of the region cannot keep
 // the sticky field of a volume request yet.
@@ -82,6 +91,7 @@ type versionGate struct {
 var versionGates = []versionGate{
 	{anyGroup(usesConsulIdentities), ErrConsulIdentityVersion, minWanderVersionConsulIdentity},
 	{anyGroup(usesSecrets), ErrSecretsVersion, minWanderVersionSecrets},
+	{anyGroup(usesTemplateOnce), ErrTemplateOnceVersion, minWanderVersionTemplateOnce},
 	{jobUsesUI, ErrJobUIVersion, minWanderVersionJobUI},
 	{anyGroup(usesNamedIdentities), ErrWorkloadIdentityVersion, minWanderVersionWorkloadIdentity},
 	{jobUsesStickyVolumes, ErrStickyVolumesVersion, minWanderVersionDynamicHostVolumes},
@@ -170,4 +180,21 @@ func usesNamedIdentities(tg *structs.TaskGroup) bool {
 // older than 0.3.0 drop from the job.
 func usesSecrets(tg *structs.TaskGroup) bool {
 	return len(tg.SecretProviders()) > 0
+}
+
+// usesTemplateOnce reports whether a group's templates set once or a change
+// script's run_on_first_render, which servers older than 0.3.0 drop from the
+// job.
+func usesTemplateOnce(tg *structs.TaskGroup) bool {
+	for _, task := range tg.Tasks {
+		if task == nil {
+			continue
+		}
+		for _, tmpl := range task.Templates {
+			if tmpl != nil && (tmpl.Once || (tmpl.ChangeScript != nil && tmpl.ChangeScript.RunOnFirstRender)) {
+				return true
+			}
+		}
+	}
+	return false
 }

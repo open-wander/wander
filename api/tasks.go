@@ -836,10 +836,11 @@ func (wc *WaitConfig) Copy() *WaitConfig {
 }
 
 type ChangeScript struct {
-	Command     *string        `mapstructure:"command" hcl:"command"`
-	Args        []string       `mapstructure:"args" hcl:"args,optional"`
-	Timeout     *time.Duration `mapstructure:"timeout" hcl:"timeout,optional"`
-	FailOnError *bool          `mapstructure:"fail_on_error" hcl:"fail_on_error"`
+	Command          *string        `mapstructure:"command" hcl:"command"`
+	Args             []string       `mapstructure:"args" hcl:"args,optional"`
+	Timeout          *time.Duration `mapstructure:"timeout" hcl:"timeout,optional"`
+	FailOnError      *bool          `mapstructure:"fail_on_error" hcl:"fail_on_error"`
+	RunOnFirstRender *bool          `mapstructure:"run_on_first_render" hcl:"run_on_first_render,optional"`
 }
 
 func (ch *ChangeScript) Canonicalize() {
@@ -854,6 +855,9 @@ func (ch *ChangeScript) Canonicalize() {
 	}
 	if ch.FailOnError == nil {
 		ch.FailOnError = new(false)
+	}
+	if ch.RunOnFirstRender == nil {
+		ch.RunOnFirstRender = new(false)
 	}
 }
 
@@ -874,6 +878,7 @@ type Template struct {
 	VaultGrace    *time.Duration `mapstructure:"vault_grace" hcl:"vault_grace,optional"`
 	Wait          *WaitConfig    `mapstructure:"wait" hcl:"wait,block"`
 	ErrMissingKey *bool          `mapstructure:"error_on_missing_key" hcl:"error_on_missing_key,optional"`
+	Once          *bool          `mapstructure:"once" hcl:"once,optional"`
 }
 
 func (tmpl *Template) Canonicalize() {
@@ -919,6 +924,9 @@ func (tmpl *Template) Canonicalize() {
 	}
 	if tmpl.ErrMissingKey == nil {
 		tmpl.ErrMissingKey = new(false)
+	}
+	if tmpl.Once == nil {
+		tmpl.Once = new(false)
 	}
 	//COMPAT(0.12) VaultGrace is deprecated and unused as of Vault 0.5
 	if tmpl.VaultGrace == nil {

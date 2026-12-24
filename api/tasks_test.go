@@ -413,6 +413,39 @@ func TestTask_Canonicalize_TaskLifecycle(t *testing.T) {
 	}
 }
 
+func TestTemplate_Canonicalize_Once(t *testing.T) {
+	testutil.Parallel(t)
+
+	testCases := []struct {
+		name             string
+		template         *Template
+		once             bool
+		runOnFirstRender bool
+	}{
+		{
+			name:     "unset",
+			template: &Template{ChangeScript: &ChangeScript{}},
+		},
+		{
+			name: "set",
+			template: &Template{
+				Once:         new(true),
+				ChangeScript: &ChangeScript{RunOnFirstRender: new(true)},
+			},
+			once:             true,
+			runOnFirstRender: true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.template.Canonicalize()
+			must.Eq(t, tc.once, *tc.template.Once)
+			must.Eq(t, tc.runOnFirstRender, *tc.template.ChangeScript.RunOnFirstRender)
+		})
+	}
+}
+
 func TestTask_Template_WaitConfig_Canonicalize_and_Copy(t *testing.T) {
 	testutil.Parallel(t)
 
