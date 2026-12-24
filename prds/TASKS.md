@@ -104,7 +104,7 @@ only): the public `ui` job specification and JSON jobs pages.
 | 24.5 | /v1 refuses cross-site state-changing requests; restart and garbage-collect check the HTTP method; runbook corrected |  | DONE (2026-12-23) | PR #337. net/http.CrossOriginProtection in front of the mux of both HTTP servers (not /ui/, /api/); option http_api_cors_allowed_origins validated in IsValidConfig; client GC routes keep GET with the check applied, refuse other methods; alloc restart PUT/POST only; /v1/var/ preflight grants writes to listed origins only; api GC calls use PUT and no longer decode an empty body. Review MINOR, one fix round. |
 | 24.6 | Optional Host header allowlist for the agent HTTP listener |  | DONE (2026-12-23) | PR #354 merged b121aea6c0: opt-in http_allowed_hosts, 421 for unknown Host |
 | 24.7 | List filters evaluate against redacted objects: nodes, allocations, jobs, CSI volumes |  | DONE (2026-12-23) | PR #340 merged 710e45f840: named sensitive fields hidden from list-only filter tokens, 400 naming the field |
-| 24.8 | Wildcard namespace authorisation in the event stream and search |  | TODO | S F6/F18/F73 |
+| 24.8 | Wildcard namespace authorisation in the event stream and search |  | ACTIVE | Started 2026-12-25; S F6/F18/F73 |
 | 24.9 | Namespace checks in CSI register and create, scaling policy read, service registration read |  | TODO | S F15/F16/F50/F76 |
 | 24.10 | /v1/jobs/parse bounds nesting depth and input size |  | TODO | S F4 |
 | 24.11 | Node.UpdateStatus checks the node secret; no node connection without a session; recover on the streaming RPC path; three handlers return after failed authentication |  | TODO | A F201/F203/F205. Confirm first that Nomad 1.6.5 clients and every Wander release send the secret, otherwise warn only |
@@ -141,5 +141,5 @@ only): the public `ui` job specification and JSON jobs pages.
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| 28.1 | Server: a node drain update is recorded in the Raft log without the caller's credential, and still records who started the drain |  | TODO | Owner decision 2026-12-24: designed by a fresh agent that is not shown the 27.1 plan or its transcript, because that planner saw a later upstream commit title. Old and new servers must reach the same state from the same entry |
+| 28.1 | Server: a node drain update is recorded in the Raft log without the caller's credential, and still records who started the drain |  | DONE (2026-12-25) | PR #365 merged 54b6346d8c: NodeUpdateDrainRequest.AccessorID set by the leader, caller value discarded, token stripped when the accessor is set; FSM reads the token if present, else the accessor. Writing gated on Wander 0.3.1 (owner decision 2026-12-25) because the gate ignores -dev suffixes; 0.3.0 ships the reader only. Must stay merged before version.go moves to 0.3.1-dev |
 | 28.2 | Server: evaluations supplied to Alloc.UpdateDesiredTransition are stored without a caller-supplied leader token; operator raft logs redacts credentials |  | TODO | From the 27.1 review |

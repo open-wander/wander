@@ -2158,3 +2158,9 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 - PATTERN: security - request structs carry the caller's credential into anything that serialises them whole; strip it at the single Raft chokepoint and verify by scanning log bytes
 - PATTERN: testing - broker tests that dequeue by hand should use an evaluation type no worker handles; NumSchedulers = 0 does not stop dequeues
 - PATTERN: process - a Plan agent ran git log --all despite the clean-room rule; state the ban on git log --all in every subagent brief, planners included
+
+## 2026-12-25 — 28.1 Server: a node drain update is recorded in the Raft log without the caller's credential, and still records who started the drain — DONE
+
+- PR #365 merged 54b6346d8c: NodeUpdateDrainRequest.AccessorID set by the leader, caller value discarded, token stripped when the accessor is set; FSM reads the token if present, else the accessor. Writing gated on Wander 0.3.1 (owner decision 2026-12-25) because the gate ignores -dev suffixes; 0.3.0 ships the reader only. Must stay merged before version.go moves to 0.3.1-dev
+- PATTERN: compatibility - version gates drop prerelease suffixes, so a format change made during X-dev must gate on the next version and ship its reader in X
+- PATTERN: testing - test servers advertise 0.3.0-dev; open a higher gate with advertiseWanderVersion
