@@ -14,6 +14,7 @@ import (
 	"math/rand"
 	"net"
 	"net/rpc"
+	"reflect"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -765,7 +766,7 @@ func (r *rpcHandler) streamingRpcImpl(conn net.Conn, method string) (net.Conn, e
 
 // raftApplyFuture is used to encode a message, run it through raft, and return the Raft future.
 func (s *Server) raftApplyFuture(t structs.MessageType, msg any) (raft.ApplyFuture, error) {
-	buf, err := structs.Encode(t, msg)
+	buf, err := structs.Encode(t, withoutAuthToken(msg))
 	if err != nil {
 		return nil, fmt.Errorf("Failed to encode request: %v", err)
 	}
@@ -777,6 +778,41 @@ func (s *Server) raftApplyFuture(t structs.MessageType, msg any) (raft.ApplyFutu
 
 	future := s.raft.Apply(buf, enqueueLimit)
 	return future, nil
+}
+
+// withoutAuthToken returns msg as it should be written to the Raft log. A
+// request carrying the credential it was authorised with is returned as a
+// shallow copy with that field blank, so the secret is not stored on every
+// server. The original is never written to, as callers go on to read it.
+func withoutAuthToken(msg any) any {
+	v := reflect.ValueOf(msg)
+	isPointer := v.Kind() == reflect.Pointer
+	if isPointer {
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.Struct {
+		return msg
+	}
+
+	// A drain update keeps its token: every server resolves it, when applying
+	// the entry, to the accessor recorded on the node's last drain, and older
+	// servers in a mixed version cluster must arrive at the same state.
+	if v.Type() == reflect.TypeFor[structs.NodeUpdateDrainRequest]() {
+		return msg
+	}
+
+	token := v.FieldByName("AuthToken")
+	if token.Kind() != reflect.String || token.Len() == 0 {
+		return msg
+	}
+
+	stripped := reflect.New(v.Type())
+	stripped.Elem().Set(v)
+	stripped.Elem().FieldByName("AuthToken").SetString("")
+	if isPointer {
+		return stripped.Interface()
+	}
+	return stripped.Elem().Interface()
 }
 
 // raftApplyFn is the function signature for applying a msg to Raft
