@@ -1,0 +1,7 @@
+```release-note:security
+server: A write request is recorded in the Raft log without the ACL token, node secret or leader token that authorised it. In earlier releases that credential was stored in the log on every server and sent to followers during replication. Evaluations cancelled by the leader are no longer stored with the leader's ACL token.
+```
+
+```release-note:note
+server: Raft logs written by earlier releases keep the credentials they recorded until the log is compacted into a snapshot, and backups of the data directory keep them for as long as the backups exist. A server on an earlier release that holds leadership during a rolling upgrade still records them. Protect the data directory and its backups, and consider rotating ACL tokens after every server is upgraded.
+```

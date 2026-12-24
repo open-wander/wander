@@ -1267,6 +1267,8 @@ func cancelCancelableEvals(srv *Server) error {
 	if len(cancelable) > 0 {
 		for i, eval := range cancelable {
 			eval = eval.Copy()
+			// Core evaluations reach the broker carrying the leader's token
+			dropLeaderACL(eval)
 			eval.Status = structs.EvalStatusCancelled
 			eval.StatusDescription = cancelDesc
 			eval.UpdateModifyTime()
