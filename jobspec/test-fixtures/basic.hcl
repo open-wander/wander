@@ -319,6 +319,7 @@ job "binstore-storagelocker" {
         env                  = true
         vault_grace          = "33s"
         error_on_missing_key = true
+        once                 = true
       }
 
       template {
@@ -326,10 +327,11 @@ job "binstore-storagelocker" {
         destination = "bar"
         change_mode = "script"
         change_script {
-          command       = "/bin/foo"
-          args          = ["-debug", "-verbose"]
-          timeout       = "5s"
-          fail_on_error = false
+          command             = "/bin/foo"
+          args                = ["-debug", "-verbose"]
+          timeout             = "5s"
+          fail_on_error       = false
+          run_on_first_render = true
         }
         perms           = "777"
         uid             = 1001

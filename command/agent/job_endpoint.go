@@ -1344,6 +1344,7 @@ func ApiTaskToStructsTask(job *structs.Job, group *structs.TaskGroup,
 					VaultGrace:    *template.VaultGrace,
 					Wait:          apiWaitConfigToStructsWaitConfig(template.Wait),
 					ErrMissingKey: *template.ErrMissingKey,
+					Once:          *template.Once,
 				})
 		}
 	}
@@ -1381,10 +1382,11 @@ func apiChangeScriptToStructsChangeScript(changeScript *api.ChangeScript) *struc
 	}
 
 	return &structs.ChangeScript{
-		Command:     *changeScript.Command,
-		Args:        changeScript.Args,
-		Timeout:     *changeScript.Timeout,
-		FailOnError: *changeScript.FailOnError,
+		Command:          *changeScript.Command,
+		Args:             changeScript.Args,
+		Timeout:          *changeScript.Timeout,
+		FailOnError:      *changeScript.FailOnError,
+		RunOnFirstRender: *changeScript.RunOnFirstRender,
 	}
 }
 

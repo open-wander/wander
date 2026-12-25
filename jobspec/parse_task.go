@@ -484,6 +484,7 @@ func parseTemplates(result *[]*api.Template, list *ast.ObjectList) error {
 			"vault_grace", //COMPAT(0.12) not used; emits warning in 0.11.
 			"wait",
 			"error_on_missing_key",
+			"once",
 		}
 		if err := checkHCLKeys(o.Val, valid); err != nil {
 			return err
@@ -527,7 +528,7 @@ func parseTemplates(result *[]*api.Template, list *ast.ObjectList) error {
 			changeScriptBlock := o.Items[0]
 
 			// check for invalid fields
-			valid := []string{"command", "args", "timeout", "fail_on_error"}
+			valid := []string{"command", "args", "timeout", "fail_on_error", "run_on_first_render"}
 			if err := checkHCLKeys(changeScriptBlock.Val, valid); err != nil {
 				return multierror.Prefix(err, "change_script ->")
 			}

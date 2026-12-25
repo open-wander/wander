@@ -55,12 +55,23 @@ type TaskTemplateManager struct {
 	// lookup allows looking up the set of Nomad templates by their consul-template ID
 	lookup map[string][]*structs.Template
 
-	// runner is the consul-template runner
+	// runner is the consul-template runner for the templates that are
+	// rendered again when their data changes
 	runner *manager.Runner
+
+	// onceRunner and onceLookup are the runner and lookup for the once
+	// templates. consul-template's once mode applies to a whole runner, so
+	// those templates need a runner of their own.
+	onceRunner *manager.Runner
+	onceLookup map[string][]*structs.Template
 
 	// handle is used to execute scripts
 	handle     interfaces.ScriptExecutor
 	handleLock sync.Mutex
+
+	// firstRenderOnce keeps the scripts flagged to run on the first render
+	// from running more than once for this manager.
+	firstRenderOnce sync.Once
 
 	// signals is a lookup map from the string representation of a signal to its
 	// actual signal
@@ -173,13 +184,30 @@ func NewTaskTemplateManager(config *TaskTemplateManagerConfig) (*TaskTemplateMan
 		tm.signals[tmpl.ChangeSignal] = sig
 	}
 
-	// Build the consul-template runner
-	runner, lookup, err := templateRunner(config)
+	// Build a consul-template runner for each kind of template
+	var watched, once []*structs.Template
+	for _, tmpl := range config.Templates {
+		if tmpl.Once {
+			once = append(once, tmpl)
+		} else {
+			watched = append(watched, tmpl)
+		}
+	}
+	watchedConfig, onceConfig := *config, *config
+	watchedConfig.Templates, onceConfig.Templates = watched, once
+
+	runner, lookup, err := templateRunner(&watchedConfig, false)
 	if err != nil {
 		return nil, err
 	}
 	tm.runner = runner
 	tm.lookup = lookup
+
+	tm.onceRunner, tm.onceLookup, err = templateRunner(&onceConfig, true)
+	if err != nil {
+		tm.Stop()
+		return nil, err
+	}
 
 	go tm.run()
 	return tm, nil
@@ -197,34 +225,73 @@ func (tm *TaskTemplateManager) Stop() {
 	close(tm.shutdownCh)
 	tm.shutdown = true
 
-	// Stop the consul-template runner
+	// Stop the consul-template runners
 	if tm.runner != nil {
 		tm.runner.Stop()
 	}
+	if tm.onceRunner != nil {
+		tm.onceRunner.Stop()
+	}
 }
 
-// SetDriverHandle sets the executor
+// SetDriverHandle sets the executor. The first handle given after the task was
+// unblocked also runs the scripts flagged to run on the first render.
 func (tm *TaskTemplateManager) SetDriverHandle(executor interfaces.ScriptExecutor) {
 	tm.handleLock.Lock()
 	defer tm.handleLock.Unlock()
 	tm.handle = executor
 
+	// The template hook also gives a new manager the previous handle before
+	// it has rendered. Waiting for the unblock leaves those scripts to the
+	// handle given when the task starts.
+	select {
+	case <-tm.config.UnblockCh:
+		tm.firstRenderOnce.Do(func() {
+			go tm.handleChangeModeScript(tm.firstRenderScripts())
+		})
+	default:
+	}
+}
+
+// firstRenderScripts returns the change scripts flagged to run on the first
+// render. Once templates are left out, as they are in the reference.
+func (tm *TaskTemplateManager) firstRenderScripts() []*structs.ChangeScript {
+	var scripts []*structs.ChangeScript
+	for _, tmpl := range tm.config.Templates {
+		if !tmpl.Once && tmpl.ChangeMode == structs.TemplateChangeModeScript &&
+			tmpl.ChangeScript != nil && tmpl.ChangeScript.RunOnFirstRender {
+			scripts = append(scripts, tmpl.ChangeScript)
+		}
+	}
+	return scripts
 }
 
 // run is the long lived loop that handles errors and templates being rendered
 func (tm *TaskTemplateManager) run() {
-	// Runner is nil if there are no templates
-	if tm.runner == nil {
+	// Both runners are nil if there are no templates
+	if tm.runner == nil && tm.onceRunner == nil {
 		// Unblock the start if there is nothing to do
 		close(tm.config.UnblockCh)
 		return
 	}
 
-	// Start the runner
-	go tm.runner.Start()
+	// Start the runners
+	if tm.runner != nil {
+		go tm.runner.Start()
+	}
+	if tm.onceRunner != nil {
+		go tm.onceRunner.Start()
+	}
 
-	// Block till all the templates have been rendered
-	tm.handleFirstRender()
+	// Block till all the templates have been rendered. The runners are
+	// awaited in turn: one that renders while the other is awaited is not
+	// missed, as consul-template buffers its render signals.
+	if tm.runner != nil {
+		tm.handleFirstRender(tm.runner, tm.lookup)
+	}
+	if tm.onceRunner != nil {
+		tm.handleFirstRender(tm.onceRunner, tm.onceLookup)
+	}
 
 	// Detect if there was a shutdown.
 	select {
@@ -245,8 +312,9 @@ func (tm *TaskTemplateManager) run() {
 	// Unblock the task
 	close(tm.config.UnblockCh)
 
-	// If all our templates are change mode no-op, then we can exit here
-	if tm.allTemplatesNoop() {
+	// Only the watched templates render again, so without them, or if all
+	// templates are change mode no-op, we can exit here
+	if tm.runner == nil || tm.allTemplatesNoop() {
 		return
 	}
 
@@ -254,8 +322,9 @@ func (tm *TaskTemplateManager) run() {
 	tm.handleTemplateRerenders(time.Now())
 }
 
-// handleFirstRender blocks till all templates have been rendered
-func (tm *TaskTemplateManager) handleFirstRender() {
+// handleFirstRender blocks till all of the runner's templates have been
+// rendered
+func (tm *TaskTemplateManager) handleFirstRender(runner *manager.Runner, lookup map[string][]*structs.Template) {
 	// missingDependencies is the set of missing dependencies.
 	var missingDependencies map[string]struct{}
 
@@ -276,19 +345,19 @@ WAIT:
 		select {
 		case <-tm.shutdownCh:
 			return
-		case err, ok := <-tm.runner.ErrCh:
+		case err, ok := <-runner.ErrCh:
 			if !ok {
 				continue
 			}
 
 			changemode.KillFailed(context.Background(), tm.config.Lifecycle,
 				fmt.Sprintf("Template failed: %v", err))
-		case <-tm.runner.TemplateRenderedCh():
+		case <-runner.TemplateRenderedCh():
 			// A template has been rendered, figure out what to do
-			events := tm.runner.RenderEvents()
+			events := runner.RenderEvents()
 
 			// Not all templates have been rendered yet
-			if len(events) < len(tm.lookup) {
+			if len(events) < len(lookup) {
 				continue
 			}
 
@@ -306,13 +375,13 @@ WAIT:
 			// if there's a driver handle then the task is already running and
 			// that changes how we want to behave on first render
 			if dirty && tm.config.Lifecycle.IsRunning() {
-				handledRenders := make(map[string]time.Time, len(tm.config.Templates))
-				tm.onTemplateRendered(handledRenders, time.Time{})
+				handledRenders := make(map[string]time.Time, len(lookup))
+				tm.onTemplateRendered(runner, lookup, handledRenders, time.Time{})
 			}
 
 			break WAIT
-		case <-tm.runner.RenderEventCh():
-			events := tm.runner.RenderEvents()
+		case <-runner.RenderEventCh():
+			events := runner.RenderEvents()
 			joinedSet := make(map[string]struct{})
 			for _, event := range events {
 				missing := event.MissingDeps
@@ -394,12 +463,13 @@ func (tm *TaskTemplateManager) handleTemplateRerenders(allRenderedTime time.Time
 			changemode.KillFailed(context.Background(), tm.config.Lifecycle,
 				fmt.Sprintf("Template failed: %v", err))
 		case <-tm.runner.TemplateRenderedCh():
-			tm.onTemplateRendered(handledRenders, allRenderedTime)
+			tm.onTemplateRendered(tm.runner, tm.lookup, handledRenders, allRenderedTime)
 		}
 	}
 }
 
-func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time.Time, allRenderedTime time.Time) {
+func (tm *TaskTemplateManager) onTemplateRendered(runner *manager.Runner, lookup map[string][]*structs.Template,
+	handledRenders map[string]time.Time, allRenderedTime time.Time) {
 
 	var handling []string
 	signals := make(map[string]struct{})
@@ -407,7 +477,7 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 	restart := false
 	var splay time.Duration
 
-	events := tm.runner.RenderEvents()
+	events := runner.RenderEvents()
 	for id, event := range events {
 
 		// First time through
@@ -422,7 +492,7 @@ func (tm *TaskTemplateManager) onTemplateRendered(handledRenders map[string]time
 		}
 
 		// Lookup the template and determine what to do
-		tmpls, ok := tm.lookup[id]
+		tmpls, ok := lookup[id]
 		if !ok {
 			changemode.KillFailed(context.Background(), tm.config.Lifecycle,
 				fmt.Sprintf("Template runner returned unknown template id %q", id))
@@ -525,7 +595,12 @@ func (tm *TaskTemplateManager) handleScriptError(script *structs.ChangeScript, m
 func (tm *TaskTemplateManager) processScript(script *structs.ChangeScript, wg *sync.WaitGroup) {
 	defer wg.Done()
 
-	if tm.handle == nil {
+	// SetDriverHandle can replace the handle while a script runs
+	tm.handleLock.Lock()
+	handle := tm.handle
+	tm.handleLock.Unlock()
+
+	if handle == nil {
 		failureMsg := fmt.Sprintf(
 			"Template failed to run script %v with arguments %v because task driver doesn't support the exec operation",
 			script.Command,
@@ -534,7 +609,7 @@ func (tm *TaskTemplateManager) processScript(script *structs.ChangeScript, wg *s
 		tm.handleScriptError(script, failureMsg)
 		return
 	}
-	_, exitCode, err := tm.handle.Exec(script.Timeout, script.Command, script.Args)
+	_, exitCode, err := handle.Exec(script.Timeout, script.Command, script.Args)
 	if err != nil {
 		failureMsg := fmt.Sprintf(
 			"Template failed to run script %v with arguments %v on change: %v Exit code: %v",
@@ -579,8 +654,9 @@ func (tm *TaskTemplateManager) allTemplatesNoop() bool {
 
 // templateRunner returns a consul-template runner for the given templates and a
 // lookup by destination to the template. If no templates are in the config, a
-// nil template runner and lookup is returned.
-func templateRunner(config *TaskTemplateManagerConfig) (
+// nil template runner and lookup is returned. A once runner stops watching
+// after it has rendered every template.
+func templateRunner(config *TaskTemplateManagerConfig, once bool) (
 	*manager.Runner, map[string][]*structs.Template, error) {
 
 	if len(config.Templates) == 0 {
@@ -598,6 +674,7 @@ func templateRunner(config *TaskTemplateManagerConfig) (
 	if err != nil {
 		return nil, nil, err
 	}
+	runnerConfig.Once = once
 
 	runner, err := manager.NewRunner(runnerConfig, false)
 	if err != nil {

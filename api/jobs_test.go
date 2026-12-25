@@ -758,6 +758,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 										Envvars:       new(false),
 										VaultGrace:    pointerOf(time.Duration(0)),
 										ErrMissingKey: new(false),
+										Once:          new(false),
 									},
 									{
 										SourcePath:    new(""),
@@ -772,6 +773,7 @@ func TestJobs_Canonicalize(t *testing.T) {
 										Envvars:       new(true),
 										VaultGrace:    pointerOf(time.Duration(0)),
 										ErrMissingKey: new(false),
+										Once:          new(false),
 									},
 								},
 							},

@@ -1,0 +1,7 @@
+```release-note:improvement
+client: Templates accept `once`, which renders the template when the task starts and never again, and change scripts accept `run_on_first_render`, which also runs the script once the task has started
+```
+
+```release-note:note
+server: Jobs that set a template's `once` or a change script's `run_on_first_render` are refused until every server in the region runs this release.
+```

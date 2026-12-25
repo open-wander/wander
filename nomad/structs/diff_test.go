@@ -7879,10 +7879,11 @@ func TestTaskDiff(t *testing.T) {
 						ChangeMode:   "bam",
 						ChangeSignal: "SIGHUP",
 						ChangeScript: &ChangeScript{
-							Command:     "/bin/foo",
-							Args:        []string{"-debug"},
-							Timeout:     5,
-							FailOnError: false,
+							Command:          "/bin/foo",
+							Args:             []string{"-debug"},
+							Timeout:          5,
+							FailOnError:      false,
+							RunOnFirstRender: true,
 						},
 						Splay: 1,
 						Perms: "0644",
@@ -7893,6 +7894,7 @@ func TestTaskDiff(t *testing.T) {
 							Max: pointer.Of(10 * time.Second),
 						},
 						ErrMissingKey: true,
+						Once:          true,
 					},
 					{
 						SourcePath:   "foo3",
@@ -7937,6 +7939,12 @@ func TestTaskDiff(t *testing.T) {
 								Old:  "false",
 								New:  "true",
 							},
+							{
+								Type: DiffTypeEdited,
+								Name: "Once",
+								Old:  "false",
+								New:  "true",
+							},
 						},
 						Objects: []*ObjectDiff{
 							{
@@ -7948,6 +7956,18 @@ func TestTaskDiff(t *testing.T) {
 										Name: "Max",
 										Old:  "5000000000",
 										New:  "10000000000",
+									},
+								},
+							},
+							{
+								Type: DiffTypeEdited,
+								Name: "ChangeScript",
+								Fields: []*FieldDiff{
+									{
+										Type: DiffTypeEdited,
+										Name: "RunOnFirstRender",
+										Old:  "false",
+										New:  "true",
 									},
 								},
 							},
@@ -7998,6 +8018,12 @@ func TestTaskDiff(t *testing.T) {
 								Name: "Gid",
 								Old:  "",
 								New:  "22",
+							},
+							{
+								Type: DiffTypeAdded,
+								Name: "Once",
+								Old:  "",
+								New:  "false",
 							},
 							{
 								Type: DiffTypeAdded,
@@ -8062,6 +8088,12 @@ func TestTaskDiff(t *testing.T) {
 									{
 										Type: DiffTypeAdded,
 										Name: "FailOnError",
+										Old:  "",
+										New:  "false",
+									},
+									{
+										Type: DiffTypeAdded,
+										Name: "RunOnFirstRender",
 										Old:  "",
 										New:  "false",
 									},
@@ -8137,6 +8169,12 @@ func TestTaskDiff(t *testing.T) {
 							},
 							{
 								Type: DiffTypeDeleted,
+								Name: "Once",
+								Old:  "false",
+								New:  "",
+							},
+							{
+								Type: DiffTypeDeleted,
 								Name: "Perms",
 								Old:  "0666",
 								New:  "",
@@ -8180,6 +8218,12 @@ func TestTaskDiff(t *testing.T) {
 									{
 										Type: DiffTypeDeleted,
 										Name: "FailOnError",
+										Old:  "false",
+										New:  "",
+									},
+									{
+										Type: DiffTypeDeleted,
+										Name: "RunOnFirstRender",
 										Old:  "false",
 										New:  "",
 									},

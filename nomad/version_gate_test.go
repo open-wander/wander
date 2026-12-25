@@ -6,9 +6,10 @@
 //
 // Project: Wander
 //
-// Covers the gates that hold named workload identities, Consul identities and
-// task secrets back until every server of the region runs a Wander version that
-// can handle them, on every RPC that writes a job.
+// Covers the gates that hold named workload identities, Consul identities, task
+// secrets and template once and run_on_first_render back until every server of
+// the region runs a Wander version that can handle them, on every RPC that
+// writes a job.
 // -------------------------------------------------------------------------------
 
 package nomad
@@ -270,4 +271,70 @@ func TestServer_SecretsVersionGate(t *testing.T) {
 		var resp structs.JobDispatchResponse
 		mustCoded(t, msgpackrpc.CallWithCodec(codec, "Job.Dispatch", req, &resp), 503, refused)
 	})
+}
+
+// TestServer_TemplateOnceVersionGate runs a current server alone and then beside
+// a 0.2.3 server. Alone it registers a job that sets template once and
+// run_on_first_render. Beside the older server, a job that sets either is
+// refused, while a job with neither still registers.
+func TestServer_TemplateOnceVersionGate(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanup1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup1()
+	testutil.WaitForLeader(t, s1.RPC)
+	codec := rpcClient(t, s1)
+
+	template := func(once, runOnFirstRender bool) *structs.Template {
+		return &structs.Template{
+			EmbeddedTmpl: "x",
+			DestPath:     "local/x",
+			ChangeMode:   structs.TemplateChangeModeScript,
+			ChangeScript: &structs.ChangeScript{Command: "/bin/true", RunOnFirstRender: runOnFirstRender},
+			Once:         once,
+		}
+	}
+	register := func(tmpl *structs.Template) error {
+		job := mock.Job()
+		job.TaskGroups[0].Tasks[0].Templates = []*structs.Template{tmpl}
+		req := &structs.JobRegisterRequest{Job: job, Region: "global", Namespace: job.Namespace}
+		var resp structs.JobRegisterResponse
+		return msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)
+	}
+
+	must.NoError(t, register(template(true, true)))
+
+	s2, cleanup2 := TestServer(t, func(c *Config) {
+		c.BootstrapExpect = 0
+		c.NumSchedulers = 0
+		c.WanderVersion = "0.2.3"
+	})
+	defer cleanup2()
+	TestJoin(t, s1, s2)
+	testutil.WaitForResult(func() (bool, error) {
+		return len(s1.serf.Members()) == 2, fmt.Errorf("members: %d", len(s1.serf.Members()))
+	}, func(err error) { must.NoError(t, err) })
+
+	refused := `template once and run_on_first_render refused: all servers in region "global" must be running Wander 0.3.0 or later`
+
+	testCases := []struct {
+		name     string
+		template *structs.Template
+		refused  bool
+	}{
+		{name: "once", template: template(true, false), refused: true},
+		{name: "run_on_first_render", template: template(false, true), refused: true},
+		{name: "neither", template: template(false, false)},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := register(tc.template)
+			if tc.refused {
+				mustCoded(t, err, 503, refused)
+			} else {
+				must.NoError(t, err)
+			}
+		})
+	}
 }

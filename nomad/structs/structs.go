@@ -8395,6 +8395,11 @@ type Template struct {
 	// ErrMissingKey is used to control how the template behaves when attempting
 	// to index a struct or map key that does not exist.
 	ErrMissingKey bool
+
+	// Once renders the template when the task starts and never again, so a
+	// later change to its data neither rewrites the file nor fires the change
+	// mode.
+	Once bool
 }
 
 // DefaultTemplate returns a default template.
@@ -8442,6 +8447,8 @@ func (t *Template) Equal(o *Template) bool {
 	case !t.Wait.Equal(o.Wait):
 		return false
 	case t.ErrMissingKey != o.ErrMissingKey:
+		return false
+	case t.Once != o.Once:
 		return false
 	}
 	return true
@@ -8553,6 +8560,9 @@ type ChangeScript struct {
 	// FailOnError indicates whether a task should fail in case script execution
 	// fails or log script failure and don't interrupt the task
 	FailOnError bool
+	// RunOnFirstRender also runs the script once the task has started, so it
+	// can act on the first render as well as on later changes.
+	RunOnFirstRender bool
 }
 
 func (cs *ChangeScript) Equal(o *ChangeScript) bool {
@@ -8568,6 +8578,8 @@ func (cs *ChangeScript) Equal(o *ChangeScript) bool {
 		return false
 	case cs.FailOnError != o.FailOnError:
 		return false
+	case cs.RunOnFirstRender != o.RunOnFirstRender:
+		return false
 	}
 	return true
 }
@@ -8577,10 +8589,11 @@ func (cs *ChangeScript) Copy() *ChangeScript {
 		return nil
 	}
 	return &ChangeScript{
-		Command:     cs.Command,
-		Args:        slices.Clone(cs.Args),
-		Timeout:     cs.Timeout,
-		FailOnError: cs.FailOnError,
+		Command:          cs.Command,
+		Args:             slices.Clone(cs.Args),
+		Timeout:          cs.Timeout,
+		FailOnError:      cs.FailOnError,
+		RunOnFirstRender: cs.RunOnFirstRender,
 	}
 }
 
