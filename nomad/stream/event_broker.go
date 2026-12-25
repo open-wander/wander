@@ -123,6 +123,16 @@ func (e *EventBroker) SubscribeWithACLCheck(req *SubscribeRequest) (*Subscriptio
 	if err != nil {
 		return nil, nil, err
 	}
+
+	// The check above only shows that the token may read some namespace, so
+	// each event has to be checked against its own. The ACL is resolved as
+	// events are delivered so that later changes to it apply.
+	if req.Namespace == structs.AllNamespacesWildcard {
+		sub.resolveACL = func() (*acl.ACL, error) {
+			aclObj, _, err := aclObjFromSnapshotForTokenSecretID(e.aclDelegate.TokenProvider(), e.aclCache, req.Token)
+			return aclObj, err
+		}
+	}
 	return sub, expiryTime, nil
 }
 
@@ -353,33 +363,32 @@ type ACLDelegate interface {
 
 func aclAllowsSubscription(aclObj *acl.ACL, subReq *SubscribeRequest) bool {
 	for topic := range subReq.Topics {
-		switch topic {
-		case structs.TopicDeployment,
-			structs.TopicEvaluation,
-			structs.TopicAllocation,
-			structs.TopicJob,
-			structs.TopicService:
-			if ok := aclObj.AllowNsOp(subReq.Namespace, acl.NamespaceCapabilityReadJob); !ok {
-				return false
-			}
-		case structs.TopicNode:
-			if ok := aclObj.AllowNodeRead(); !ok {
-				return false
-			}
-		case structs.TopicNodePool:
-			// Require management token for node pools since we can't filter
-			// out node pools the token doesn't have access to.
-			if ok := aclObj.IsManagement(); !ok {
-				return false
-			}
-		default:
-			if ok := aclObj.IsManagement(); !ok {
-				return false
-			}
+		if !aclAllowsTopic(aclObj, topic, subReq.Namespace) {
+			return false
 		}
 	}
 
 	return true
+}
+
+// aclAllowsTopic reports whether the ACL may read a topic in a namespace.
+func aclAllowsTopic(aclObj *acl.ACL, topic structs.Topic, namespace string) bool {
+	switch topic {
+	case structs.TopicDeployment,
+		structs.TopicEvaluation,
+		structs.TopicAllocation,
+		structs.TopicJob,
+		structs.TopicService:
+		return aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob)
+	case structs.TopicNode:
+		return aclObj.AllowNodeRead()
+	case structs.TopicNodePool:
+		// Require management token for node pools since we can't filter
+		// out node pools the token doesn't have access to.
+		return aclObj.IsManagement()
+	default:
+		return aclObj.IsManagement()
+	}
 }
 
 func (s *Subscription) forceClose() {

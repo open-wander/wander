@@ -1,0 +1,11 @@
+```release-note:security
+event stream: A subscription to the wildcard namespace delivers an event only when the ACL token may read jobs in the namespace of that event. In earlier releases a token that could read jobs in one namespace received job, allocation, evaluation, deployment and service events of every namespace.
+```
+
+```release-note:security
+search: A prefix search in the wildcard namespace returns only objects in namespaces where the ACL token holds the capability for that object type. In earlier releases a token with access to one namespace received job, allocation, evaluation, deployment and CSI volume IDs of every namespace. Search returns a variable only when the token may list its path, as the variables list does.
+```
+
+```release-note:note
+event stream: A wildcard namespace subscription ends when its ACL token expires or is deleted. An ACL policy that names a variables namespace with a glob, such as `team-*`, is now accepted by variable search.
+```

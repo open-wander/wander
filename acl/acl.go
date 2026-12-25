@@ -498,9 +498,11 @@ type ACLClaim struct {
 	Task      string
 }
 
-// AllowVariableSearch is a very loose check that the token has *any* access to
-// a variables path for the namespace, with an expectation that the actual
-// search result will be filtered by specific paths
+// AllowVariableSearch is a loose pre-check of whether searching variables in the
+// namespace could return anything. It is true for any path rule, including a
+// deny, and for rules in longer namespace names which begin with this one, so it
+// authorises nothing by itself: search filters every variable it returns with
+// the same per-path check as listing variables.
 func (a *ACL) AllowVariableSearch(ns string) bool {
 	if a.management {
 		return true
@@ -511,15 +513,19 @@ func (a *ACL) AllowVariableSearch(ns string) bool {
 
 	iter := a.variables.Root().Iterator()
 	iter.SeekPrefix([]byte(ns))
-	_, _, ok := iter.Next()
-	if ok {
+	if _, _, ok := iter.Next(); ok {
 		return true
 	}
 
-	iter = a.wildcardVariables.Root().Iterator()
-	iter.SeekPrefix([]byte(ns))
-	_, _, ok = iter.Next()
-	return ok
+	// Keys are "namespace\x00path", and a key is in this tree because its
+	// namespace, its path or both are globs.
+	found := false
+	a.wildcardVariables.Root().Walk(func(k []byte, _ capabilitySet) bool {
+		name, _, _ := strings.Cut(string(k), "\x00")
+		found = strings.HasPrefix(name, ns) || glob.Glob(name, ns)
+		return found
+	})
+	return found
 }
 
 // matchingNamespaceCapabilitySet looks for a capabilitySet that matches the namespace,
