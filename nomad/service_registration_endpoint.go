@@ -233,13 +233,8 @@ func (s *ServiceRegistration) List(
 		return s.listAllServiceRegistrations(args, reply)
 	}
 
-	aclObj, err := s.srv.ResolveClientOrACL(args)
-	if err != nil {
-		return structs.ErrPermissionDenied
-	}
-	if args.GetIdentity().Claims == nil &&
-		!aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob) {
-		return structs.ErrPermissionDenied
+	if err := s.authorizeRead(args, args.RequestNamespace()); err != nil {
+		return err
 	}
 
 	// Set up and return the blocking query.
@@ -290,6 +285,26 @@ func (s *ServiceRegistration) List(
 			return s.srv.setReplyQueryMeta(stateStore, state.TableServiceRegistrations, &reply.QueryMeta)
 		},
 	})
+}
+
+// authorizeRead checks that the caller may read the service registrations of a
+// named namespace; listing across all namespaces is filtered separately. A
+// workload identity needs no policy for its own namespace, so that templates
+// work without one; beyond it, it needs read-job like any other caller,
+// from a policy attached to its job. The ACL object is nil, and allows
+// everything, for client nodes and when ACLs are disabled.
+func (s *ServiceRegistration) authorizeRead(args structs.RequestWithIdentity, namespace string) error {
+	aclObj, err := s.srv.ResolveClientOrACL(args)
+	if err != nil {
+		return structs.ErrPermissionDenied
+	}
+	if claims := args.GetIdentity().GetClaims(); claims != nil && claims.Namespace == namespace {
+		return nil
+	}
+	if !aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob) {
+		return structs.ErrPermissionDenied
+	}
+	return nil
 }
 
 // listAllServiceRegistrations is used to list service registration held within
@@ -398,13 +413,14 @@ func (s *ServiceRegistration) GetService(
 	}
 	defer metrics.MeasureSince([]string{"nomad", "service_registration", "get_service"}, time.Now())
 
-	aclObj, err := s.srv.ResolveClientOrACL(args)
-	if err != nil {
-		return structs.ErrPermissionDenied
-	}
-	if args.GetIdentity().Claims == nil &&
-		!aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob) {
-		return structs.ErrPermissionDenied
+	// A workload identity is not refused for the wildcard namespace: the query
+	// below takes it literally, and no registration can be in a namespace of
+	// that name, so the answer is an empty list and discloses nothing.
+	if args.GetIdentity().GetClaims() == nil ||
+		args.RequestNamespace() != structs.AllNamespacesWildcard {
+		if err := s.authorizeRead(args, args.RequestNamespace()); err != nil {
+			return err
+		}
 	}
 
 	// Set up the blocking query.
