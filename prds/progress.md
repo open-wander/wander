@@ -2164,3 +2164,17 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 - PR #365 merged 54b6346d8c: NodeUpdateDrainRequest.AccessorID set by the leader, caller value discarded, token stripped when the accessor is set; FSM reads the token if present, else the accessor. Writing gated on Wander 0.3.1 (owner decision 2026-12-25) because the gate ignores -dev suffixes; 0.3.0 ships the reader only. Must stay merged before version.go moves to 0.3.1-dev
 - PATTERN: compatibility - version gates drop prerelease suffixes, so a format change made during X-dev must gate on the next version and ship its reader in X
 - PATTERN: testing - test servers advertise 0.3.0-dev; open a higher gate with advertiseWanderVersion
+
+## 2026-12-25 — 24.8 Wildcard namespace authorisation in the event stream and search — DONE
+
+- PR #366 merged e8d8babd73. Wildcard-namespace event stream, prefix search and variable search now filter per object namespace; no new refusals.
+- PATTERN: authz - AllowNsOp("*") means any namespace, so every wildcard pre-flight needs a per-object check before limits are applied
+- PATTERN: authz - get-by-ID endpoints must check the object's namespace, not the request's
+- PATTERN: testing - MsgTypeTestSetup writes publish no events; event tests need a real message type
+
+## 2026-12-25 — 24.9 Namespace checks in CSI register and create, scaling policy read, service registration read — DONE
+
+- PR #367 merged 7e82300d62. CSI register/create check each volume's namespace; scaling policy read checks the holding job's namespace; workload identities read services in their own namespace only (owner decision, breaking-change note).
+- PATTERN: authz - a namespace stored on an object can be wrong (scaling policy target comes from the job body, not the query namespace); derive it from the owning job
+- PATTERN: ci - the semgrep rule rpc-potentially-unauthenticated needs ResolveACL or ResolveClientOrACL in the endpoint body after forward; do not move it into a helper
+- PATTERN: compat - HTTP API defaults the namespace to default, so own-namespace rules for workload identities bite tasks that omit ?namespace=
