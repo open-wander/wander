@@ -2256,3 +2256,66 @@ func TestEvalEndpoint_DropsCallerLeaderACL(t *testing.T) {
 		})
 	}
 }
+
+// Core evaluations run with the leader's authority, so no caller may submit one
+func TestEvalEndpoint_RefusesCoreEvaluations(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0 // Prevent automatic dequeue
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	// An ordinary outstanding evaluation, whose token lets the caller in
+	parent := mock.Eval()
+	s1.evalBroker.Enqueue(parent)
+	out, token, err := s1.evalBroker.Dequeue(defaultSched, time.Second)
+	must.NoError(t, err)
+	must.NotNil(t, out)
+
+	coreEval := func(id string) *structs.Evaluation {
+		eval := mock.Eval()
+		eval.ID = id
+		eval.Type = structs.JobTypeCore
+		eval.JobID = structs.CoreJobForceGC
+		eval.PreviousEval = parent.ID
+		return eval
+	}
+
+	testCases := []struct {
+		method string
+		eval   *structs.Evaluation
+	}{
+		{method: "Eval.Update", eval: coreEval(parent.ID)},
+		{method: "Eval.Create", eval: coreEval(uuid.Generate())},
+		{method: "Eval.Reblock", eval: coreEval(parent.ID)},
+		{method: "Eval.Update"},
+		{method: "Eval.Create"},
+		{method: "Eval.Reblock"},
+	}
+
+	for _, tc := range testCases {
+		name, wantErr := tc.method, "core evaluations"
+		if tc.eval == nil {
+			name, wantErr = tc.method+" nil", "missing evaluation"
+		}
+		t.Run(name, func(t *testing.T) {
+			req := &structs.EvalUpdateRequest{
+				Evals:        []*structs.Evaluation{tc.eval},
+				EvalToken:    token,
+				WriteRequest: structs.WriteRequest{Region: "global"},
+			}
+			var resp structs.GenericResponse
+			err := msgpackrpc.CallWithCodec(codec, tc.method, req, &resp)
+			must.ErrorContains(t, err, wantErr)
+
+			if tc.eval != nil {
+				stored, err := s1.fsm.State().EvalByID(nil, tc.eval.ID)
+				must.NoError(t, err)
+				must.Nil(t, stored)
+			}
+		})
+	}
+}

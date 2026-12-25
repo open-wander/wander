@@ -15,6 +15,7 @@ import (
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -1617,6 +1618,82 @@ func TestAlloc_GetServiceRegistrations(t *testing.T) {
 			server, aclToken, cleanup := tc.serverFn(t)
 			defer cleanup()
 			tc.testFn(t, server, aclToken)
+		})
+	}
+}
+
+func TestAllocEndpoint_UpdateDesiredTransition_CallerEvals(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, root, cleanupS1 := TestACLServer(t, func(c *Config) {
+		c.NumSchedulers = 0 // Prevent automatic dequeue
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	alloc := mock.Alloc()
+	state := s1.fsm.State()
+	must.NoError(t, state.UpsertJobSummary(999, mock.JobSummary(alloc.JobID)))
+	must.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1000, []*structs.Allocation{alloc}))
+
+	testCases := []struct {
+		name    string
+		modify  func(*structs.Evaluation)
+		wantErr string
+	}{
+		{
+			name:   "leader token is not stored",
+			modify: func(e *structs.Evaluation) { e.LeaderACL = uuid.Generate() },
+		},
+		{
+			name:    "core evaluation",
+			modify:  func(e *structs.Evaluation) { e.Type = structs.JobTypeCore },
+			wantErr: "core evaluations",
+		},
+		{
+			name:    "nil evaluation",
+			wantErr: "missing evaluation",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			// A case with nothing to modify sends a nil evaluation
+			var eval *structs.Evaluation
+			evalID := uuid.Generate()
+			if tc.modify != nil {
+				eval = mock.Eval()
+				eval.ID = evalID
+				eval.Namespace = alloc.Namespace
+				eval.JobID = alloc.JobID
+				tc.modify(eval)
+			}
+
+			req := &structs.AllocUpdateDesiredTransitionRequest{
+				Allocs: map[string]*structs.DesiredTransition{
+					alloc.ID: {Migrate: new(true)},
+				},
+				Evals: []*structs.Evaluation{eval},
+				WriteRequest: structs.WriteRequest{
+					Region:    "global",
+					AuthToken: root.SecretID,
+				},
+			}
+			var resp structs.GenericResponse
+			err := msgpackrpc.CallWithCodec(codec, "Alloc.UpdateDesiredTransition", req, &resp)
+
+			stored, storedErr := state.EvalByID(nil, evalID)
+			must.NoError(t, storedErr)
+
+			if tc.wantErr != "" {
+				must.ErrorContains(t, err, tc.wantErr)
+				must.Nil(t, stored)
+				return
+			}
+			must.NoError(t, err)
+			must.NotNil(t, stored)
+			must.Eq(t, "", stored.LeaderACL)
 		})
 	}
 }

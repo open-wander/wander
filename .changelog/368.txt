@@ -1,0 +1,43 @@
+```release-note:security
+api: `/v1/jobs/parse` refuses a request body larger than 4 MiB and a job specification nested deeper than 10,000 levels, with a 400 response that names the limit. In earlier releases a single parse request could exhaust the memory or the stack of the agent. The command line is not limited.
+```
+
+```release-note:security
+acl: A workload identity receives the ACL policies attached to its own job only. In earlier releases it also received the policies attached to any job whose ID began with its own job ID.
+```
+
+```release-note:security
+acl: An update to an auth method that changes only its configuration, such as signing keys, the JWKS URL, the issuer or the claim mappings, is stored. In earlier releases such an update was dropped and the previous trust settings stayed in force.
+```
+
+```release-note:security
+event stream: An open subscription ends when a change to an ACL role removes the token's access, and a subscription made with a differently spelt token ends when that token is deleted. A stream that fails authentication ends after its error.
+```
+
+```release-note:security
+server: An evaluation of the core type is accepted only from the leader itself. `Eval.Create`, `Eval.Update`, `Eval.Reblock` and `Alloc.UpdateDesiredTransition` refuse one from a caller, and `Job.Register` ignores an evaluation supplied in the request.
+```
+
+```release-note:security
+server: A server keeps a connection for a client node only when the caller presents the node's secret. In earlier releases a caller that named a node ID in a status update or an allocation query could have its connection used for requests meant for that node. A status update without the node secret is still accepted and is logged as a warning.
+```
+
+```release-note:security
+jobs: Job registration, plan and validation check the ACL token before the admission checks run, so a token without the capability receives a permission error and no validation detail.
+```
+
+```release-note:breaking-change
+server: The plain RPC and first multiplexing connection modes on the server RPC port are refused unless `limits { rpc_legacy_modes = true }` is set. Wander agents do not use these modes. The setting is read at start.
+```
+
+```release-note:improvement
+cli: `operator raft logs` prints `REDACTED` in place of ACL token secrets, node secrets, leader tokens, CSI secrets, variable items and job submission sources. Stored data is not changed.
+```
+
+```release-note:bug
+keyring: A variable re-encryption that runs out of time after a key rotation continues in a follow-up evaluation. In earlier releases the follow-up was refused and the remaining variables waited for the next periodic run.
+```
+
+```release-note:bug
+server: A panic in a streaming RPC handler is recovered and logged, and no longer stops the server. A request to a client node that has no open session returns an error.
+```

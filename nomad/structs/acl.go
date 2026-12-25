@@ -770,30 +770,15 @@ func (a *ACLAuthMethod) SetHash() []byte {
 	_, _ = hash.Write([]byte(a.MaxTokenTTL.String()))
 	_, _ = hash.Write([]byte(strconv.FormatBool(a.Default)))
 
+	// An update whose hash is unchanged is dropped, so every setting has to
+	// be covered. Encoding the whole struct does that for new fields too, and
+	// sorts the map keys so the result is stable.
 	if a.Config != nil {
-		_, _ = hash.Write([]byte(a.Config.OIDCDiscoveryURL))
-		_, _ = hash.Write([]byte(a.Config.OIDCClientID))
-		_, _ = hash.Write([]byte(a.Config.OIDCClientSecret))
-		for _, ba := range a.Config.BoundAudiences {
-			_, _ = hash.Write([]byte(ba))
+		config, err := json.Marshal(a.Config)
+		if err != nil {
+			panic(err)
 		}
-		for _, uri := range a.Config.AllowedRedirectURIs {
-			_, _ = hash.Write([]byte(uri))
-		}
-		for _, pem := range a.Config.DiscoveryCaPem {
-			_, _ = hash.Write([]byte(pem))
-		}
-		for _, sa := range a.Config.SigningAlgs {
-			_, _ = hash.Write([]byte(sa))
-		}
-		for k, v := range a.Config.ClaimMappings {
-			_, _ = hash.Write([]byte(k))
-			_, _ = hash.Write([]byte(v))
-		}
-		for k, v := range a.Config.ListClaimMappings {
-			_, _ = hash.Write([]byte(k))
-			_, _ = hash.Write([]byte(v))
-		}
+		_, _ = hash.Write(config)
 	}
 
 	// Finalize the hash.

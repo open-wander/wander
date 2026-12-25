@@ -27,6 +27,11 @@ const (
 )
 
 type jobConfig struct {
+	// localDepths bounds, for each evaluated local, how deeply its value may
+	// nest. Only kept when ParseConfig.MaxNesting is set.
+	localDepths  map[string]int
+	deepestLocal int
+
 	JobID string `hcl:",label"`
 	Job   *api.Job
 
@@ -201,7 +206,18 @@ func (c *jobConfig) evaluateLocalVariables(locals []*LocalBlock) hcl.Diagnostics
 	var retry, previousL int
 	for len(locals) > 0 {
 		local := locals[0]
-		moreDiags := c.evaluateLocalVariable(local)
+		// Not retried like an evaluation error: the depth only grows, and a
+		// retry would bury this diagnostic under those of dependent locals.
+		depth, err := c.localDepth(local)
+		if err != nil {
+			return append(diags, &hcl.Diagnostic{
+				Severity: hcl.DiagError,
+				Summary:  "Locals nested too deeply",
+				Detail:   err.Error(),
+				Subject:  local.Expr.Range().Ptr(),
+			})
+		}
+		moreDiags := c.evaluateLocalVariable(local, depth)
 		if moreDiags.HasErrors() {
 			if len(locals) == 1 {
 				// If this is the only local left there's no need
@@ -231,7 +247,7 @@ func (c *jobConfig) evaluateLocalVariables(locals []*LocalBlock) hcl.Diagnostics
 	return diags
 }
 
-func (c *jobConfig) evaluateLocalVariable(local *LocalBlock) hcl.Diagnostics {
+func (c *jobConfig) evaluateLocalVariable(local *LocalBlock, depth int) hcl.Diagnostics {
 	var diags hcl.Diagnostics
 
 	value, moreDiags := local.Expr.Value(c.EvalContext())
@@ -247,6 +263,10 @@ func (c *jobConfig) evaluateLocalVariable(local *LocalBlock) hcl.Diagnostics {
 			From:  "default",
 		}},
 		Type: value.Type(),
+	}
+	if c.ParseConfig.MaxNesting > 0 {
+		c.localDepths[local.Name] = depth
+		c.deepestLocal = max(c.deepestLocal, depth)
 	}
 
 	return diags
@@ -321,8 +341,12 @@ func (c *jobConfig) decodeJob(content *hcl.BodyContent, ctx *hcl.EvalContext) hc
 func (c *jobConfig) EvalContext() *hcl.EvalContext {
 	vars, _ := c.InputVariables.Values()
 	locals, _ := c.LocalVariables.Values()
+	funcs := Functions(c.ParseConfig.BaseDir, c.ParseConfig.AllowFS)
+	if limit := c.ParseConfig.MaxNesting; limit > 0 {
+		limitDecodeNesting(funcs, limit)
+	}
 	return &hcl.EvalContext{
-		Functions: Functions(c.ParseConfig.BaseDir, c.ParseConfig.AllowFS),
+		Functions: funcs,
 		Variables: map[string]cty.Value{
 			inputVariablesAccessor: cty.ObjectVal(vars),
 			localsAccessor:         cty.ObjectVal(locals),

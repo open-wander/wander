@@ -76,10 +76,29 @@ func TestLimits_Merge(t *testing.T) {
 
 	// Use short struct initialization style so it fails to compile if
 	// fields are added
-	expected := Limits{"10s", new(100), "5s", new(100)}
+	expected := Limits{"10s", new(100), "5s", new(100), nil}
 	require.Equal(t, expected, m2)
 
 	// Mergin in 0 values should not change anything
 	m3 := m2.Merge(Limits{})
 	require.Equal(t, m2, m3)
+}
+
+func TestLimits_RPCLegacyModes(t *testing.T) {
+	ci.Parallel(t)
+
+	enabled := Limits{RPCLegacyModes: new(true)}
+
+	merged := DefaultLimits()
+	merged = merged.Merge(enabled)
+	require.NotNil(t, merged.RPCLegacyModes)
+	require.True(t, *merged.RPCLegacyModes)
+
+	// An unset value leaves the earlier one alone
+	kept := enabled.Merge(Limits{})
+	require.NotNil(t, kept.RPCLegacyModes)
+
+	copied := enabled.Copy()
+	*copied.RPCLegacyModes = false
+	require.True(t, *enabled.RPCLegacyModes)
 }

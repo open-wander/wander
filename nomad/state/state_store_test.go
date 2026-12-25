@@ -11123,3 +11123,25 @@ func nextIndex(s *StateStore) uint64 {
 	index++
 	return index
 }
+
+func TestStateStore_ACLPolicyByJob_ExactID(t *testing.T) {
+	ci.Parallel(t)
+	state := testStateStore(t)
+
+	short, long := mock.ACLPolicy(), mock.ACLPolicy()
+	short.JobACL = &structs.JobACL{Namespace: "default", JobID: "a"}
+	long.JobACL = &structs.JobACL{Namespace: "default", JobID: "ab"}
+	must.NoError(t, state.UpsertACLPolicies(structs.MsgTypeTestSetup, 1000,
+		[]*structs.ACLPolicy{short, long}))
+
+	for jobID, expected := range map[string]*structs.ACLPolicy{"a": short, "ab": long} {
+		iter, err := state.ACLPolicyByJob(nil, "default", jobID)
+		must.NoError(t, err)
+
+		var names []string
+		for raw := iter.Next(); raw != nil; raw = iter.Next() {
+			names = append(names, raw.(*structs.ACLPolicy).Name)
+		}
+		must.Eq(t, []string{expected.Name}, names, must.Sprint(jobID))
+	}
+}

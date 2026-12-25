@@ -441,7 +441,10 @@ func (s *Server) resolvePoliciesForClaims(claims *structs.IdentityClaims) ([]*st
 			break
 		}
 		policy := raw.(*structs.ACLPolicy)
-		if policy.JobACL == nil {
+		// The index should only return this job's policies, but what a
+		// workload may do must not rest on the lookup alone.
+		if policy.JobACL == nil ||
+			policy.JobACL.Namespace != alloc.Namespace || policy.JobACL.JobID != jobId {
 			continue
 		}
 

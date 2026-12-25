@@ -5,6 +5,8 @@ package stream
 
 import (
 	"context"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -628,9 +630,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.DeploymentEvent{Deployment: &structs.Deployment{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 		{
@@ -650,9 +652,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.EvaluationEvent{Evaluation: &structs.Evaluation{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 		{
@@ -672,9 +674,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.AllocationEvent{Allocation: &structs.Allocation{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 		{
@@ -692,9 +694,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.NodeStreamEvent{Node: &structs.Node{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 		{
@@ -714,9 +716,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.DeploymentEvent{Deployment: &structs.Deployment{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 		{
@@ -736,9 +738,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.EvaluationEvent{Evaluation: &structs.Evaluation{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 		{
@@ -758,9 +760,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.AllocationEvent{Allocation: &structs.Allocation{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 		{
@@ -778,9 +780,9 @@ func TestEventBroker_handleACLUpdates_roleUpdated(t *testing.T) {
 				Payload: structs.NodeStreamEvent{Node: &structs.Node{}},
 			},
 			policyEvent: structs.Event{
-				Topic:   structs.TopicACLToken,
-				Type:    structs.TypeACLTokenUpserted,
-				Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: tokenSecretID}),
+				Topic:   structs.TopicACLRole,
+				Type:    structs.TypeACLRoleUpserted,
+				Payload: &structs.ACLRoleStreamEvent{ACLRole: &structs.ACLRole{ID: roleID}},
 			},
 		},
 	}
@@ -1121,4 +1123,75 @@ func consumeSub(ctx context.Context, sub *Subscription) error {
 			return err
 		}
 	}
+}
+
+// The token table is looked up without regard to case, so revocation has to
+// find a subscription however the caller spelt the secret.
+func TestEventBroker_SubscribeWithACLCheck_TokenSpelling(t *testing.T) {
+	ci.Parallel(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	secretID := uuid.Generate()
+	publisher, err := NewEventBroker(ctx, &fakeACLDelegate{
+		tokenProvider: &fakeACLTokenProvider{
+			token: &structs.ACLToken{SecretID: secretID, Type: structs.ACLManagementToken},
+		},
+	}, EventBrokerCfg{})
+	must.NoError(t, err)
+
+	for _, spelling := range []string{secretID, strings.ToUpper(secretID)} {
+		sub, _, err := publisher.SubscribeWithACLCheck(&SubscribeRequest{
+			Topics: map[structs.Topic][]string{structs.TopicJob: {"*"}},
+			Token:  spelling,
+		})
+		must.NoError(t, err)
+		t.Cleanup(sub.Unsubscribe)
+
+		publisher.Publish(&structs.Events{Index: 1, Events: []structs.Event{{
+			Topic:   structs.TopicACLToken,
+			Type:    structs.TypeACLTokenDeleted,
+			Payload: structs.NewACLTokenEvent(&structs.ACLToken{SecretID: secretID}),
+		}}})
+
+		waitCtx, waitCancel := context.WithTimeout(ctx, 5*time.Second)
+		defer waitCancel()
+		for err == nil {
+			_, err = sub.Next(waitCtx)
+		}
+		must.ErrorIs(t, err, ErrSubscriptionClosed)
+	}
+}
+
+// Subscribers come and go while ACL changes are re-checked, so the two must
+// not race on the subscription map. Meaningful under the race detector.
+func TestEventBroker_ACLChangeDuringUnsubscribe(t *testing.T) {
+	ci.Parallel(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	publisher, err := NewEventBroker(ctx, &fakeACLDelegate{
+		tokenProvider: &fakeACLTokenProvider{
+			token: &structs.ACLToken{Type: structs.ACLManagementToken},
+		},
+	}, EventBrokerCfg{})
+	must.NoError(t, err)
+
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for range 200 {
+			sub, err := publisher.Subscribe(&SubscribeRequest{Token: uuid.Generate()})
+			must.NoError(t, err)
+			sub.Unsubscribe()
+		}
+	})
+	for range 200 {
+		publisher.Publish(&structs.Events{Index: 1, Events: []structs.Event{{
+			Topic:   structs.TopicACLRole,
+			Payload: &structs.ACLRoleStreamEvent{},
+		}}})
+	}
+	wg.Wait()
 }

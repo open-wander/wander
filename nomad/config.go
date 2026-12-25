@@ -396,6 +396,13 @@ type Config struct {
 	// connections from a single IP address. nil/0 means no limit.
 	RPCMaxConnsPerClient int
 
+	// RPCRefuseLegacyModes makes the RPC listener close a connection that
+	// opens in one of the two modes no current agent dials (plain RPC with
+	// no multiplexing, and the first multiplexing mode) before any of it is
+	// handled. The zero value accepts them. The agent sets this unless
+	// limits.rpc_legacy_modes is true.
+	RPCRefuseLegacyModes bool
+
 	// LicenseConfig stores information about the Enterprise license loaded for the server.
 	LicenseConfig *LicenseConfig
 

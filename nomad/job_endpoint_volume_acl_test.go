@@ -374,10 +374,10 @@ func TestJobEndpoint_allowVolumeMounts(t *testing.T) {
 	}
 }
 
-// A request that job validation refuses is answered with the validation text,
-// whatever the token may do: validation runs before the permission checks. The
-// text names the request error and nothing the token could not already read in
-// its own job.
+// A request that job validation refuses is answered with the validation text
+// to a token that may submit but not mount: validation runs before the mount
+// check. A token that may not submit is refused before validation and learns
+// nothing from it.
 func TestJobEndpoint_Register_HostVolumeValidationBeforeACL(t *testing.T) {
 	ci.Parallel(t)
 
@@ -387,7 +387,9 @@ func TestJobEndpoint_Register_HostVolumeValidationBeforeACL(t *testing.T) {
 	defer cleanupS1()
 	testutil.WaitForLeader(t, s1.RPC)
 
-	noAccess := mock.CreatePolicyAndToken(t, s1.State(), 1001, "no-access",
+	noMount := mock.CreatePolicyAndToken(t, s1.State(), 1001, "no-mount",
+		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob, acl.NamespaceCapabilitySubmitJob})).SecretID
+	noSubmit := mock.CreatePolicyAndToken(t, s1.State(), 1002, "no-submit",
 		mock.NamespacePolicy(structs.DefaultNamespace, "", []string{acl.NamespaceCapabilityReadJob})).SecretID
 
 	cases := []struct {
@@ -405,13 +407,17 @@ func TestJobEndpoint_Register_HostVolumeValidationBeforeACL(t *testing.T) {
 			tc.edit(job.TaskGroups[0].Volumes["data"])
 			req := &structs.JobRegisterRequest{
 				Job:    job,
-				Region: "global", Namespace: job.Namespace, AuthToken: noAccess,
+				Region: "global", Namespace: job.Namespace, AuthToken: noMount,
 			}
 			var resp structs.JobRegisterResponse
 			err := msgpackrpc.CallWithCodec(rpcClient(t, s1), "Job.Register", req, &resp)
 			must.Error(t, err)
 			must.StrContains(t, err.Error(), tc.want)
 			must.StrNotContains(t, err.Error(), "Permission denied")
+
+			req.AuthToken = noSubmit
+			err = msgpackrpc.CallWithCodec(rpcClient(t, s1), "Job.Register", req, &resp)
+			must.EqError(t, err, structs.ErrPermissionDenied.Error())
 		})
 	}
 }

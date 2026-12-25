@@ -308,6 +308,9 @@ type Server struct {
 	shutdownCtx    context.Context
 	shutdownCancel context.CancelFunc
 	shutdownCh     <-chan struct{}
+
+	// warnLimit bounds warnings that callers can trigger
+	warnLimit *logLimiter
 }
 
 // NewServer is used to construct a new Nomad server from the
@@ -369,6 +372,7 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 		rpcTLS:                  incomingTLS,
 		aclCache:                aclCache,
 		workersEventCh:          make(chan any, 1),
+		warnLimit:               newLogLimiter(),
 	}
 
 	s.shutdownCtx, s.shutdownCancel = context.WithCancel(context.Background())

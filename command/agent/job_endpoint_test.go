@@ -5,11 +5,13 @@ package agent
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -4309,5 +4311,76 @@ func TestHTTP_JobsRegister_UIRejectsBadScheme(t *testing.T) {
 		must.True(t, ok, must.Sprintf("error %T: %v", err, err))
 		must.Eq(t, 400, code)
 		must.StrContains(t, msg, "ui.link[0].url")
+	})
+}
+
+func TestHTTP_JobsParse_Limits(t *testing.T) {
+	ci.Parallel(t)
+
+	// Far past the limit, so that an unguarded parser would end the process.
+	deep := strings.Repeat("(", 4*jobParseMaxNesting)
+
+	cases := []struct {
+		name string
+		req  api.JobsParseRequest
+		err  string
+	}{
+		{
+			name: "job",
+			req:  api.JobsParseRequest{JobHCL: "x = " + deep},
+			err:  "nesting depth limit of 10000",
+		},
+		{
+			name: "variables",
+			req:  api.JobsParseRequest{JobHCL: mock.HCL(), Variables: "x = " + deep},
+			err:  "nesting depth limit of 10000",
+		},
+		{
+			name: "HCLv1",
+			req: api.JobsParseRequest{
+				JobHCL: "x = " + strings.Repeat("[", 4*jobParseMaxNesting),
+				HCLv1:  true,
+			},
+			err: "nesting depth limit of 10000",
+		},
+		{
+			name: "body size",
+			req:  api.JobsParseRequest{JobHCL: strings.Repeat("#", jobParseMaxBodyBytes)},
+			err:  "request body exceeds the limit of 4194304 bytes",
+		},
+		{
+			name: "large job below the limits",
+			req: api.JobsParseRequest{
+				JobHCL: mock.HCL() + strings.Repeat("# padding\n", jobParseMaxBodyBytes/20),
+			},
+		},
+		{
+			name: "nesting below the limit",
+			req: api.JobsParseRequest{
+				JobHCL: "locals {\n  a = " + strings.Repeat("[", jobParseMaxNesting-10) +
+					strings.Repeat("]", jobParseMaxNesting-10) + "\n}\n" + mock.HCL(),
+			},
+		},
+	}
+
+	httpTest(t, nil, func(s *TestAgent) {
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				req, err := http.NewRequest(http.MethodPost, "/v1/jobs/parse", encodeReq(tc.req))
+				must.NoError(t, err)
+
+				obj, err := s.Server.JobsParseRequest(httptest.NewRecorder(), req)
+				if tc.err == "" {
+					must.NoError(t, err)
+					must.NotNil(t, obj)
+					return
+				}
+
+				var coded HTTPCodedError
+				must.True(t, errors.As(err, &coded))
+				must.Eq(t, http.StatusBadRequest, coded.Code())
+				must.ErrorContains(t, err, tc.err)
+			})
+		}
 	})
 }

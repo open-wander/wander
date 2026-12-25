@@ -41,6 +41,14 @@ type Limits struct {
 	// RPCMaxConnsPerClient is the maximum number of concurrent RPC
 	// connections from a single IP address. nil/0 means no limit.
 	RPCMaxConnsPerClient *int `hcl:"rpc_max_conns_per_client"`
+
+	// RPCLegacyModes lets a server accept the two RPC connection modes that
+	// agents stopped dialling when multiplex v2 was introduced: a connection
+	// that carries plain RPC with no multiplexing, and the first
+	// multiplexing mode. nil/false means the server closes such connections.
+	//
+	// The setting only applies to servers.
+	RPCLegacyModes *bool `hcl:"rpc_legacy_modes"`
 }
 
 // DefaultLimits returns the default limits values. User settings should be
@@ -71,6 +79,9 @@ func (l *Limits) Merge(o Limits) Limits {
 	if o.RPCMaxConnsPerClient != nil {
 		m.RPCMaxConnsPerClient = new(*o.RPCMaxConnsPerClient)
 	}
+	if o.RPCLegacyModes != nil {
+		m.RPCLegacyModes = new(*o.RPCLegacyModes)
+	}
 
 	return m
 }
@@ -83,6 +94,9 @@ func (l *Limits) Copy() Limits {
 	}
 	if l.RPCMaxConnsPerClient != nil {
 		c.RPCMaxConnsPerClient = new(*l.RPCMaxConnsPerClient)
+	}
+	if l.RPCLegacyModes != nil {
+		c.RPCLegacyModes = new(*l.RPCLegacyModes)
 	}
 	return c
 }

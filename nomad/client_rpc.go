@@ -252,6 +252,11 @@ func (s *Server) forwardClientRPC(method, nodeID string, args, reply any) error 
 // NodeRpc is used to make an RPC call to a node. The method takes the
 // Yamux session for the node and the method to be called.
 func NodeRpc(session *yamux.Session, method string, args, reply any) error {
+	// Only a multiplexed connection can be called back
+	if session == nil {
+		return structs.ErrNoNodeConn
+	}
+
 	// Open a new session
 	stream, err := session.Open()
 	if err != nil {
@@ -279,6 +284,10 @@ func NodeRpc(session *yamux.Session, method string, args, reply any) error {
 // the initial handshake and returns a connection to be used or an error. It is
 // the callers responsibility to close the connection if there is no error.
 func NodeStreamingRpc(session *yamux.Session, method string) (net.Conn, error) {
+	if session == nil {
+		return nil, structs.ErrNoNodeConn
+	}
+
 	// Open a new session
 	stream, err := session.Open()
 	if err != nil {

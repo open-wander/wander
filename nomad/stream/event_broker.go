@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -95,9 +97,10 @@ func (e *EventBroker) Publish(events *structs.Events) {
 	}
 
 	// Notify the broker to check running subscriptions against potentially
-	// updated ACL Token or Policy
+	// updated ACL Token, Policy or Role
 	for _, event := range events.Events {
-		if event.Topic == structs.TopicACLToken || event.Topic == structs.TopicACLPolicy {
+		switch event.Topic {
+		case structs.TopicACLToken, structs.TopicACLPolicy, structs.TopicACLRole:
 			e.aclCh <- event
 		}
 	}
@@ -110,7 +113,8 @@ func (e *EventBroker) Publish(events *structs.Events) {
 // return the token expiry time, if any. It is the callers responsibility to
 // check this before publishing events to the caller.
 func (e *EventBroker) SubscribeWithACLCheck(req *SubscribeRequest) (*Subscription, *time.Time, error) {
-	aclObj, expiryTime, err := aclObjFromSnapshotForTokenSecretID(e.aclDelegate.TokenProvider(), e.aclCache, req.Token)
+	provider := e.aclDelegate.TokenProvider()
+	aclObj, expiryTime, err := aclObjFromSnapshotForTokenSecretID(provider, e.aclCache, req.Token)
 	if err != nil {
 		return nil, nil, structs.ErrPermissionDenied
 	}
@@ -118,6 +122,15 @@ func (e *EventBroker) SubscribeWithACLCheck(req *SubscribeRequest) (*Subscriptio
 	if allowed := aclAllowsSubscription(aclObj, req); !allowed {
 		return nil, nil, structs.ErrPermissionDenied
 	}
+
+	// Subscriptions are filed under the token to be found again when it
+	// changes, so use the stored secret: the lookup also accepts other
+	// spellings of it.
+	token, err := provider.ACLTokenBySecretID(nil, req.Token)
+	if err != nil || token == nil {
+		return nil, nil, structs.ErrPermissionDenied
+	}
+	req.Token = token.SecretID
 
 	sub, err := e.Subscribe(req)
 	if err != nil {
@@ -257,7 +270,8 @@ func (e *EventBroker) checkSubscriptionsAgainstACLChange() {
 	}
 
 	aclSnapshot := e.aclDelegate.TokenProvider()
-	for tokenSecretID := range e.subscriptions.byToken {
+	// Unsubscribing changes the map without holding the broker lock.
+	for _, tokenSecretID := range e.subscriptions.tokens() {
 		// if tokenSecretID is empty ACLs were disabled at time of subscribing
 		if tokenSecretID == "" {
 			continue
@@ -420,6 +434,14 @@ func (s *subscriptions) add(req *SubscribeRequest, sub *Subscription) {
 		s.byToken[req.Token] = subsByToken
 	}
 	subsByToken[req] = sub
+}
+
+// tokens returns the tokens that currently hold a subscription.
+func (s *subscriptions) tokens() []string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return slices.Collect(maps.Keys(s.byToken))
 }
 
 func (s *subscriptions) closeSubscriptionsForTokens(tokenSecretIDs []string) {

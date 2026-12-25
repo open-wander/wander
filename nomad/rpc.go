@@ -262,6 +262,24 @@ func (r *rpcHandler) handleConn(ctx context.Context, conn net.Conn, rpcCtx *RPCC
 		}
 	}
 
+	// Refuse the connection modes that no current agent dials, before any
+	// handling of them runs, unless the operator has enabled them. A stream
+	// inside a multiplex v2 session still selects plain RPC with the same
+	// byte; handleMultiplexV2 reads that byte, so it is not affected.
+	if r.srv.config.RPCRefuseLegacyModes {
+		switch pool.RPCType(buf[0]) {
+		case pool.RpcNomad, pool.RpcMultiplex:
+			// Keyed by host, as every attempt comes from a new port
+			host, _, _ := net.SplitHostPort(conn.RemoteAddr().String())
+			if r.srv.warnLimit.allow("legacy-mode:" + host) {
+				r.logger.Warn("legacy RPC connection mode refused; set limits.rpc_legacy_modes to accept it",
+					"byte", buf[0], "remote_addr", conn.RemoteAddr())
+			}
+			_ = conn.Close()
+			return
+		}
+	}
+
 	// Switch on the byte
 	switch pool.RPCType(buf[0]) {
 	case pool.RpcNomad:
@@ -447,6 +465,14 @@ func (r *rpcHandler) handleNomadConn(ctx context.Context, conn net.Conn, server 
 // handleStreamingConn is used to handle a single Streaming Nomad RPC connection.
 func (r *rpcHandler) handleStreamingConn(conn net.Conn) {
 	defer conn.Close()
+	// As for RPC handlers, a panic closes this connection instead of stopping
+	// the server process.
+	defer func() {
+		if p := recover(); p != nil {
+			r.logger.Error("streaming RPC handler panicked", "panic", p, "connection", conn, "stack", string(debug.Stack()))
+			metrics.IncrCounter([]string{"nomad", "streaming_rpc", "request_error"}, 1)
+		}
+	}()
 
 	// Decode the header
 	var header structs.StreamingRpcHeader
