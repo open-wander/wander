@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sync/atomic"
 
+	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -41,6 +42,10 @@ type Subscription struct {
 	// forceClosed is closed when forceClose is called. It is used by
 	// EventBroker to cancel Next().
 	forceClosed chan struct{}
+
+	// resolveACL returns the subscriber's current ACL. It is only set for
+	// wildcard namespace subscriptions made with ACLs enabled.
+	resolveACL func() (*acl.ACL, error)
 
 	// unsub is a function set by EventBroker that is called to free resources
 	// when the subscription is no longer needed.
@@ -87,7 +92,10 @@ func (s *Subscription) Next(ctx context.Context) (structs.Events, error) {
 		}
 		s.currentItem = next
 
-		events := filter(s.req, next.Events.Events)
+		events, err := s.authorized(filter(s.req, next.Events.Events))
+		if err != nil {
+			return structs.Events{}, err
+		}
 		if len(events) == 0 {
 			continue
 		}
@@ -107,7 +115,10 @@ func (s *Subscription) NextNoBlock() ([]structs.Event, error) {
 		}
 		s.currentItem = next
 
-		events := filter(s.req, next.Events.Events)
+		events, err := s.authorized(filter(s.req, next.Events.Events))
+		if err != nil {
+			return nil, err
+		}
 		if len(events) == 0 {
 			continue
 		}
@@ -117,6 +128,31 @@ func (s *Subscription) NextNoBlock() ([]structs.Event, error) {
 
 func (s *Subscription) Unsubscribe() {
 	s.unsub()
+}
+
+// authorized removes events the subscriber may not read in the event's own
+// namespace. Topics which have no namespace do not depend on it.
+func (s *Subscription) authorized(events []structs.Event) ([]structs.Event, error) {
+	if s.resolveACL == nil || len(events) == 0 {
+		return events, nil
+	}
+
+	aclObj, err := s.resolveACL()
+	switch {
+	case errors.Is(err, structs.ErrTokenExpired):
+		return nil, err
+	case err != nil:
+		return nil, ErrSubscriptionClosed
+	}
+
+	// events may be the buffer's own slice, which other subscribers read
+	var result []structs.Event
+	for _, event := range events {
+		if aclAllowsTopic(aclObj, event.Topic, event.Namespace) {
+			result = append(result, event)
+		}
+	}
+	return result, nil
 }
 
 // filter events to only those that match a subscriptions topic/keys/namespace

@@ -4,6 +4,7 @@
 package acl
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -1144,4 +1145,38 @@ func TestHostVolumeNamespaceCapabilities(t *testing.T) {
 			must.False(t, a.AllowNamespaceOperation("team-a", capName))
 		}
 	})
+}
+
+func TestACL_AllowVariableSearch_NamespaceMatch(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name   string
+		rule   string
+		ns     string
+		expect bool
+	}{
+		{"same namespace", "team-a", "team-a", true},
+		// the pre-check is loose; results are filtered per path
+		{"longer namespace name", "team-a-dev", "team-a", true},
+		{"longer glob namespace name", "team-a-*", "team-a", true},
+		{"shorter namespace name", "team", "team-a", false},
+		{"glob namespace", "team-*", "team-a", true},
+		{"glob namespace mismatch", "prod-*", "team-a", false},
+		{"any namespace", "*", "team-a", true},
+		{"wildcard query", "team-a-dev", "*", true},
+	}
+
+	for _, tc := range cases {
+		for _, path := range []string{"app", "app/*"} {
+			t.Run(tc.name+" "+path, func(t *testing.T) {
+				policy, err := Parse(fmt.Sprintf(
+					`namespace %q { variables { path %q { capabilities = ["list"] } } }`, tc.rule, path))
+				require.NoError(t, err)
+				aclObj, err := NewACL(false, []*Policy{policy})
+				require.NoError(t, err)
+				require.Equal(t, tc.expect, aclObj.AllowVariableSearch(tc.ns))
+			})
+		}
+	}
 }
