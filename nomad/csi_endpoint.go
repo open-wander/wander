@@ -330,6 +330,26 @@ func (v *CSIVolume) controllerValidateVolume(req *structs.CSIVolumeRegisterReque
 	return v.srv.RPC(method, cReq, cResp)
 }
 
+// authorizeVolumeNamespaces gives each volume without a namespace the request's
+// namespace, then checks the caller's rights on the namespace of every volume.
+// A volume is looked up and stored under its own namespace, which may differ
+// from the request's, so checking the request's namespace alone is not enough.
+// All volumes are checked before any is acted on, so that a refused request has
+// no effect on state or on the storage provider.
+func authorizeVolumeNamespaces(aclObj *acl.ACL, allow func(*acl.ACL, string) bool,
+	requestNamespace string, vols []*structs.CSIVolume) error {
+
+	for _, vol := range vols {
+		if vol.Namespace == "" {
+			vol.Namespace = requestNamespace
+		}
+		if !allow(aclObj, vol.Namespace) {
+			return structs.ErrPermissionDenied
+		}
+	}
+	return nil
+}
+
 // Register registers a new volume or updates an existing volume.
 //
 // Note that most user-defined CSIVolume fields are immutable once
@@ -368,17 +388,18 @@ func (v *CSIVolume) Register(args *structs.CSIVolumeRegisterRequest, reply *stru
 		return fmt.Errorf("missing volume definition")
 	}
 
-	// This is the only namespace we ACL checked, force all the volumes to use it.
-	// We also validate that the plugin exists for each plugin, and validate the
+	if err := authorizeVolumeNamespaces(aclObj, allowVolume,
+		args.RequestNamespace(), args.Volumes); err != nil {
+		return err
+	}
+
+	// We validate that the plugin exists for each volume, and validate the
 	// capabilities when the plugin has a controller.
 	for _, vol := range args.Volumes {
 
 		snap, err := v.srv.State().Snapshot()
 		if err != nil {
 			return err
-		}
-		if vol.Namespace == "" {
-			vol.Namespace = args.RequestNamespace()
 		}
 		if err = vol.Validate(); err != nil {
 			return err
@@ -1103,6 +1124,11 @@ func (v *CSIVolume) Create(args *structs.CSIVolumeCreateRequest, reply *structs.
 		return fmt.Errorf("missing volume definition")
 	}
 
+	if err := authorizeVolumeNamespaces(aclObj, allowVolume,
+		args.RequestNamespace(), args.Volumes); err != nil {
+		return err
+	}
+
 	regArgs := &structs.CSIVolumeRegisterRequest{WriteRequest: args.WriteRequest}
 
 	type validated struct {
@@ -1113,13 +1139,9 @@ func (v *CSIVolume) Create(args *structs.CSIVolumeCreateRequest, reply *structs.
 	}
 	validatedVols := []validated{}
 
-	// This is the only namespace we ACL checked, force all the volumes to use it.
-	// We also validate that the plugin exists for each plugin, and validate the
+	// We validate that the plugin exists for each volume, and validate the
 	// capabilities when the plugin has a controller.
 	for _, vol := range args.Volumes {
-		if vol.Namespace == "" {
-			vol.Namespace = args.RequestNamespace()
-		}
 		if err = vol.Validate(); err != nil {
 			return err
 		}

@@ -237,8 +237,7 @@ func (s *ServiceRegistration) List(
 	if err != nil {
 		return structs.ErrPermissionDenied
 	}
-	if args.GetIdentity().Claims == nil &&
-		!aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob) {
+	if !allowServiceRead(aclObj, args, args.RequestNamespace()) {
 		return structs.ErrPermissionDenied
 	}
 
@@ -290,6 +289,19 @@ func (s *ServiceRegistration) List(
 			return s.srv.setReplyQueryMeta(stateStore, state.TableServiceRegistrations, &reply.QueryMeta)
 		},
 	})
+}
+
+// allowServiceRead reports whether the caller may read the service registrations of a
+// named namespace; listing across all namespaces is filtered separately. A
+// workload identity needs no policy for its own namespace, so that templates
+// work without one; beyond it, it needs read-job like any other caller,
+// from a policy attached to its job. The ACL object is nil, and allows
+// everything, for client nodes and when ACLs are disabled.
+func allowServiceRead(aclObj *acl.ACL, args structs.RequestWithIdentity, namespace string) bool {
+	if claims := args.GetIdentity().GetClaims(); claims != nil && claims.Namespace == namespace {
+		return true
+	}
+	return aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob)
 }
 
 // listAllServiceRegistrations is used to list service registration held within
@@ -398,12 +410,16 @@ func (s *ServiceRegistration) GetService(
 	}
 	defer metrics.MeasureSince([]string{"nomad", "service_registration", "get_service"}, time.Now())
 
+	// A workload identity is not refused for the wildcard namespace: the query
+	// below takes it literally, and no registration can be in a namespace of
+	// that name, so the answer is an empty list and discloses nothing.
 	aclObj, err := s.srv.ResolveClientOrACL(args)
 	if err != nil {
 		return structs.ErrPermissionDenied
 	}
-	if args.GetIdentity().Claims == nil &&
-		!aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob) {
+	wildcardIdentity := args.GetIdentity().GetClaims() != nil &&
+		args.RequestNamespace() == structs.AllNamespacesWildcard
+	if !wildcardIdentity && !allowServiceRead(aclObj, args, args.RequestNamespace()) {
 		return structs.ErrPermissionDenied
 	}
 

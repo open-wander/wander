@@ -1,0 +1,11 @@
+```release-note:security
+csi: Registering or creating a CSI volume checks the `csi-write-volume` capability in the namespace of each volume. In earlier releases only the namespace of the request was checked, so a token with that capability in one namespace could register, create or change a volume in another by naming it in the request body.
+```
+
+```release-note:security
+scaling: Reading a scaling policy by ID checks the ACL token against the namespace of the job that holds the policy. A policy in a namespace the token may not read is reported as not found. In earlier releases a token with read access to one namespace could read a policy of any namespace if it knew the policy ID.
+```
+
+```release-note:breaking-change
+services: A workload identity may list and read service registrations in its own namespace only. Reading another namespace needs an ACL policy attached to the job that grants `read-job` in that namespace. In earlier releases a workload identity could read the services of every namespace. The HTTP API uses the `default` namespace when a request names none, so a task outside `default` that reads services with its workload identity must pass its own namespace. Templates are not affected.
+```
