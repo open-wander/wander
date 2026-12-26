@@ -8387,3 +8387,100 @@ func TestJob_GetServiceRegistrations(t *testing.T) {
 		})
 	}
 }
+
+// A caller without rights must get the same answer whatever the cluster holds,
+// so the ACL check has to come before the validators that read state.
+func TestJobEndpoint_ACLBeforeAdmission(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, root, cleanupS1 := TestACLServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	cases := []struct {
+		name   string
+		mutate func(*structs.Job)
+	}{
+		{name: "missing namespace", mutate: func(j *structs.Job) { j.Namespace = "nope" }},
+		{name: "missing node pool", mutate: func(j *structs.Job) { j.NodePool = "nope" }},
+		{name: "invalid job", mutate: func(j *structs.Job) { j.TaskGroups = nil }},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			job := mock.Job()
+			tc.mutate(job)
+			write := structs.WriteRequest{Region: "global", Namespace: job.Namespace}
+
+			var regResp structs.JobRegisterResponse
+			err := msgpackrpc.CallWithCodec(codec, "Job.Register",
+				&structs.JobRegisterRequest{Job: job, WriteRequest: write}, &regResp)
+			must.EqError(t, err, structs.ErrPermissionDenied.Error())
+
+			var planResp structs.JobPlanResponse
+			err = msgpackrpc.CallWithCodec(codec, "Job.Plan",
+				&structs.JobPlanRequest{Job: job, WriteRequest: write}, &planResp)
+			must.EqError(t, err, structs.ErrPermissionDenied.Error())
+
+			var valResp structs.JobValidateResponse
+			err = msgpackrpc.CallWithCodec(codec, "Job.Validate",
+				&structs.JobValidateRequest{Job: job, WriteRequest: write}, &valResp)
+			must.EqError(t, err, structs.ErrPermissionDenied.Error())
+
+			// An authorised caller still learns what is wrong with the job.
+			write.AuthToken = root.SecretID
+			err = msgpackrpc.CallWithCodec(codec, "Job.Register",
+				&structs.JobRegisterRequest{Job: job, WriteRequest: write}, &regResp)
+			must.Error(t, err)
+			must.StrNotContains(t, err.Error(), structs.ErrPermissionDenied.Error())
+		})
+	}
+}
+
+// A periodic or parameterized job gets no evaluation at registration, so one
+// sent with the request must not be stored in its place
+func TestJobEndpoint_Register_IgnoresCallerEval(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanupS1 := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0 // Prevent automatic dequeue
+	})
+	defer cleanupS1()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	testCases := []struct {
+		name string
+		job  *structs.Job
+	}{
+		{name: "periodic", job: mock.PeriodicJob()},
+		{name: "parameterized", job: mock.BatchJob()},
+	}
+	testCases[1].job.ParameterizedJob = &structs.ParameterizedJobConfig{}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			eval := mock.Eval()
+			eval.Type = structs.JobTypeCore
+			eval.JobID = structs.CoreJobForceGC
+
+			req := &structs.JobRegisterRequest{
+				Job:  tc.job,
+				Eval: eval,
+				WriteRequest: structs.WriteRequest{
+					Region:    "global",
+					Namespace: tc.job.Namespace,
+				},
+			}
+			var resp structs.JobRegisterResponse
+			must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp))
+
+			stored, err := s1.fsm.State().EvalByID(nil, eval.ID)
+			must.NoError(t, err)
+			must.Nil(t, stored)
+		})
+	}
+}

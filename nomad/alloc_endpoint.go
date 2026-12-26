@@ -365,6 +365,15 @@ func (a *Alloc) UpdateDesiredTransition(args *structs.AllocUpdateDesiredTransiti
 		return fmt.Errorf("must update at least one allocation")
 	}
 
+	// The evaluations are written to the log as supplied, so they are held to
+	// the same rules as those sent to the evaluation endpoints
+	for _, eval := range args.Evals {
+		if err := checkCallerEval(eval); err != nil {
+			return err
+		}
+		dropLeaderACL(eval)
+	}
+
 	// Commit this update via Raft
 	_, index, err := a.srv.raftApply(structs.AllocUpdateDesiredTransitionRequestType, args)
 	if err != nil {

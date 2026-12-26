@@ -252,3 +252,21 @@ func TestStateStore_GetDefaultACLAuthMethod(t *testing.T) {
 	must.Eq(t, am1, defaultACLAuthMethod)
 
 }
+
+func TestStateStore_UpsertACLAuthMethods_TrustSettings(t *testing.T) {
+	ci.Parallel(t)
+	testState := testStateStore(t)
+
+	method := mock.ACLOIDCAuthMethod()
+	must.NoError(t, testState.UpsertACLAuthMethods(10, []*structs.ACLAuthMethod{method}))
+
+	updated := method.Copy()
+	updated.Config.JWTValidationPubKeys = []string{"replacement"}
+	updated.SetHash()
+	must.NoError(t, testState.UpsertACLAuthMethods(20, []*structs.ACLAuthMethod{updated}))
+
+	stored, err := testState.GetACLAuthMethodByName(nil, method.Name)
+	must.NoError(t, err)
+	must.Eq(t, []string{"replacement"}, stored.Config.JWTValidationPubKeys)
+	must.Eq(t, 20, stored.ModifyIndex)
+}

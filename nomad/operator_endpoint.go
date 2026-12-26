@@ -507,6 +507,7 @@ func (op *Operator) snapshotSave(conn io.ReadWriteCloser) {
 	op.srv.MeasureRPCRate("operator", structs.RateMetricWrite, &args)
 	if authErr != nil {
 		handleFailure(403, structs.ErrPermissionDenied)
+		return
 	}
 
 	// Check agent permissions
@@ -594,6 +595,7 @@ func (op *Operator) snapshotRestore(conn io.ReadWriteCloser) {
 	op.srv.MeasureRPCRate("operator", structs.RateMetricWrite, &args)
 	if authErr != nil {
 		handleFailure(403, structs.ErrPermissionDenied)
+		return
 	}
 
 	// Check agent permissions

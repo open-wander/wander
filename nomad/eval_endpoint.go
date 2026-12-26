@@ -51,6 +51,20 @@ func dropLeaderACL(eval *structs.Evaluation) {
 	}
 }
 
+// checkCallerEval refuses an evaluation that a caller may not have stored.
+// Core evaluations run garbage collection and key rotation with the leader's
+// authority, so only the leader creates them, and it hands them to its own
+// broker without going through these endpoints.
+func checkCallerEval(eval *structs.Evaluation) error {
+	if eval == nil {
+		return errors.New("missing evaluation")
+	}
+	if eval.Type == structs.JobTypeCore {
+		return errors.New("core evaluations cannot be submitted")
+	}
+	return nil
+}
+
 // GetEval is used to request information about a specific evaluation
 func (e *Eval) GetEval(args *structs.EvalSpecificRequest,
 	reply *structs.SingleEvalResponse) error {
@@ -346,6 +360,9 @@ func (e *Eval) Update(args *structs.EvalUpdateRequest,
 		return fmt.Errorf("only a single eval can be updated")
 	}
 	eval := args.Evals[0]
+	if err := checkCallerEval(eval); err != nil {
+		return err
+	}
 	dropLeaderACL(eval)
 
 	// Verify the evaluation is outstanding, and that the tokens match.
@@ -389,6 +406,9 @@ func (e *Eval) Create(args *structs.EvalUpdateRequest,
 		return fmt.Errorf("only a single eval can be created")
 	}
 	eval := args.Evals[0]
+	if err := checkCallerEval(eval); err != nil {
+		return err
+	}
 	dropLeaderACL(eval)
 
 	// Verify the parent evaluation is outstanding, and that the tokens match.
@@ -447,6 +467,9 @@ func (e *Eval) Reblock(args *structs.EvalUpdateRequest, reply *structs.GenericRe
 		return fmt.Errorf("only a single eval can be reblocked")
 	}
 	eval := args.Evals[0]
+	if err := checkCallerEval(eval); err != nil {
+		return err
+	}
 	dropLeaderACL(eval)
 
 	// Verify the evaluation is outstanding, and that the tokens match.

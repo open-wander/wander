@@ -6,6 +6,7 @@ package structs
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -1533,4 +1534,48 @@ func TestACLOIDCCompleteAuthRequest_Validate(t *testing.T) {
 	must.StrContains(t, err.Error(), "missing state")
 	must.StrContains(t, err.Error(), "missing code")
 	must.StrContains(t, err.Error(), "missing redirect URI")
+}
+
+// An update is dropped when the hash does not change, so every setting has to
+// reach it, including ones added later.
+func TestACLAuthMethodSetHash_Config(t *testing.T) {
+	ci.Parallel(t)
+
+	base := &ACLAuthMethod{Name: "foo", Config: &ACLAuthMethodConfig{}}
+	baseHash := base.SetHash()
+
+	fields := reflect.TypeFor[ACLAuthMethodConfig]()
+	for i := range fields.NumField() {
+		t.Run(fields.Field(i).Name, func(t *testing.T) {
+			changed := &ACLAuthMethod{Name: "foo", Config: &ACLAuthMethodConfig{}}
+			field := reflect.ValueOf(changed.Config).Elem().Field(i)
+			switch value := field.Addr().Interface().(type) {
+			case *string:
+				*value = "changed"
+			case *[]string:
+				*value = []string{"changed"}
+			case *time.Duration:
+				*value = time.Second
+			case *map[string]string:
+				*value = map[string]string{"a": "b"}
+			default:
+				t.Fatalf("no sample value for %T", value)
+			}
+			must.NotEq(t, baseHash, changed.SetHash())
+		})
+	}
+}
+
+func TestACLAuthMethodSetHash_Deterministic(t *testing.T) {
+	ci.Parallel(t)
+
+	mappings := map[string]string{"a": "1", "b": "2", "c": "3", "d": "4", "e": "5"}
+	method := &ACLAuthMethod{Name: "foo", Config: &ACLAuthMethodConfig{
+		ClaimMappings:     mappings,
+		ListClaimMappings: mappings,
+	}}
+	first := method.SetHash()
+	for range 50 {
+		must.Eq(t, first, method.SetHash())
+	}
 }

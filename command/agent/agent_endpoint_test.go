@@ -722,10 +722,16 @@ func TestHTTP_AgentForceLeave_ACL(t *testing.T) {
 	})
 }
 
+// allowPlainRPC is for tests that dial the RPC port in the plain mode, which a
+// server closes unless it is enabled
+func allowPlainRPC(c *Config) {
+	c.Limits.RPCLegacyModes = new(true)
+}
+
 func TestHTTP_AgentSetServers(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
-	httpTest(t, nil, func(s *TestAgent) {
+	httpTest(t, allowPlainRPC, func(s *TestAgent) {
 		addr := s.Config.AdvertiseAddrs.RPC
 		testutil.WaitForResult(func() (bool, error) {
 			conn, err := net.DialTimeout("tcp", addr, 100*time.Millisecond)
@@ -788,7 +794,7 @@ func TestHTTP_AgentSetServers_ACL(t *testing.T) {
 	ci.Parallel(t)
 	require := require.New(t)
 
-	httpACLTest(t, nil, func(s *TestAgent) {
+	httpACLTest(t, allowPlainRPC, func(s *TestAgent) {
 		state := s.Agent.server.State()
 		addr := s.Config.AdvertiseAddrs.RPC
 		testutil.WaitForResult(func() (bool, error) {

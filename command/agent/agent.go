@@ -749,6 +749,10 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		conf.RPCMaxConnsPerClient = limit
 	}
 
+	// Close RPC connections that open in a legacy mode unless the operator
+	// has asked for them
+	conf.RPCRefuseLegacyModes = agentConfig.Limits.RPCLegacyModes == nil || !*agentConfig.Limits.RPCLegacyModes
+
 	// Set deployment rate limit
 	if rate := agentConfig.Server.DeploymentQueryRateLimit; rate == 0 {
 		conf.DeploymentQueryRateLimit = deploymentwatcher.LimitStateQueriesPerSecond

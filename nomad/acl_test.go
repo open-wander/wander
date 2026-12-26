@@ -837,3 +837,70 @@ func TestResolveClaims(t *testing.T) {
 	must.Len(t, 3, policies)
 	must.SliceContainsAll(t, policies, []*structs.ACLPolicy{policy1, policy2, policy3})
 }
+
+func TestResolveClaims_JobIDPrefix(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, _, cleanup := TestACLServer(t, nil)
+	defer cleanup()
+	store := srv.fsm.State()
+
+	alloc := mock.Alloc()
+	policy := mock.ACLPolicy()
+	policy.JobACL = &structs.JobACL{Namespace: alloc.Namespace, JobID: alloc.Job.ID + "-deployer"}
+
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 100, []*structs.Allocation{alloc}))
+	must.NoError(t, store.UpsertACLPolicies(structs.MsgTypeTestSetup, 101, []*structs.ACLPolicy{policy}))
+
+	aclObj, err := srv.ResolveClaims(&structs.IdentityClaims{
+		Namespace:    alloc.Namespace,
+		JobID:        alloc.Job.ID,
+		AllocationID: alloc.ID,
+		TaskName:     alloc.Job.TaskGroups[0].Tasks[0].Name,
+	})
+	must.NoError(t, err)
+	must.False(t, aclObj.AllowNamespaceOperation(alloc.Namespace, acl.NamespaceCapabilityListJobs))
+}
+
+// A dispatched or periodic child job has the policies of its parent
+func TestResolveClaims_ChildJob(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, _, cleanup := TestACLServer(t, nil)
+	defer cleanup()
+	store := srv.fsm.State()
+
+	testCases := []struct {
+		name        string
+		childSuffix string
+	}{
+		{name: "dispatched", childSuffix: "/dispatch-1234-abcd"},
+		{name: "periodic", childSuffix: "/periodic-1234"},
+	}
+
+	for i, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			index := uint64(100 + 10*i)
+			parent := tc.name + "-parent"
+
+			alloc := mock.Alloc()
+			alloc.Job.ID = parent + tc.childSuffix
+			alloc.Job.ParentID = parent
+			alloc.JobID = alloc.Job.ID
+
+			policy := mock.ACLPolicy()
+			policy.JobACL = &structs.JobACL{Namespace: alloc.Namespace, JobID: parent}
+
+			must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, index, []*structs.Allocation{alloc}))
+			must.NoError(t, store.UpsertACLPolicies(structs.MsgTypeTestSetup, index+1, []*structs.ACLPolicy{policy}))
+
+			policies, err := srv.resolvePoliciesForClaims(&structs.IdentityClaims{
+				AllocationID: alloc.ID,
+				TaskName:     alloc.Job.TaskGroups[0].Tasks[0].Name,
+			})
+			must.NoError(t, err)
+			must.SliceLen(t, 1, policies)
+			must.Eq(t, policy.Name, policies[0].Name)
+		})
+	}
+}

@@ -1956,3 +1956,29 @@ func TestAgent_ClientConfig_HostVolumeDirsDiffer(t *testing.T) {
 		})
 	}
 }
+
+func TestAgent_ServerConfig_RPCLegacyModes(t *testing.T) {
+	ci.Parallel(t)
+
+	testCases := []struct {
+		name    string
+		setting *bool
+		refuse  bool
+	}{
+		{name: "unset", refuse: true},
+		{name: "disabled", setting: new(false), refuse: true},
+		{name: "enabled", setting: new(true)},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			conf := DevConfig(nil)
+			require.NoError(t, conf.normalizeAddrs())
+			conf.Limits.RPCLegacyModes = tc.setting
+
+			serverConf, err := convertServerConfig(conf)
+			require.NoError(t, err)
+			require.Equal(t, tc.refuse, serverConf.RPCRefuseLegacyModes)
+		})
+	}
+}

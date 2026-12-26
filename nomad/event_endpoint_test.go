@@ -729,3 +729,40 @@ func TestEventStream_ACLTokenExpiry(t *testing.T) {
 		}
 	}
 }
+
+// A token that fails authentication gets one refusal and no subscription.
+func TestEventStream_ACL_AuthFailureEndsStream(t *testing.T) {
+	ci.Parallel(t)
+
+	s, root, cleanupS := TestACLServer(t, nil)
+	defer cleanupS()
+	testutil.WaitForLeader(t, s.RPC)
+
+	handler, err := s.StreamingRpcHandler("Event.Stream")
+	must.NoError(t, err)
+
+	p1, p2 := net.Pipe()
+	defer p1.Close()
+	defer p2.Close()
+	must.NoError(t, p1.SetDeadline(time.Now().Add(5*time.Second)))
+	go handler(p2)
+
+	// The token table accepts this spelling but authentication does not.
+	secret := strings.ReplaceAll(root.SecretID, "-", "")
+	respelt := secret[:4] + "-" + secret[4:8] + "-" + secret[8:12] + "-" + secret[12:16] +
+		"----" + secret[16:]
+
+	must.NoError(t, codec.NewEncoder(p1, structs.MsgpackHandle).Encode(structs.EventStreamRequest{
+		Topics:       map[structs.Topic][]string{structs.TopicJob: {"*"}},
+		QueryOptions: structs.QueryOptions{Region: s.Region(), AuthToken: respelt},
+	}))
+
+	decoder := codec.NewDecoder(p1, structs.MsgpackHandle)
+	var msg structs.EventStreamWrapper
+	must.NoError(t, decoder.Decode(&msg))
+	must.NotNil(t, msg.Error)
+	must.Eq(t, int64(403), *msg.Error.Code)
+
+	msg = structs.EventStreamWrapper{}
+	must.ErrorIs(t, decoder.Decode(&msg), io.EOF)
+}

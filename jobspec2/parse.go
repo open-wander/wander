@@ -84,6 +84,12 @@ type ParseConfig struct {
 
 	Strict bool
 
+	// MaxNesting bounds how deeply the body, the variable content and the text
+	// given to jsondecode and yamldecode may nest. The parsers are recursive
+	// and a stack overflow cannot be recovered from, so set it whenever the
+	// input comes from someone else. Zero means no limit.
+	MaxNesting int
+
 	// parsedVarFiles represent parsed HCL AST of the passed EnvVars
 	parsedVarFiles []*hcl.File
 }
@@ -96,6 +102,15 @@ func (c *ParseConfig) normalize() {
 
 func decode(c *jobConfig) error {
 	config := c.ParseConfig
+
+	if config.MaxNesting > 0 {
+		if err := checkNesting(config.Body, config.Path, config.MaxNesting); err != nil {
+			return fmt.Errorf("unable to parse job: %w", err)
+		}
+		if err := checkNesting([]byte(config.VarContent), "input.hcl", config.MaxNesting); err != nil {
+			return fmt.Errorf("unable to parse var content: %w", err)
+		}
+	}
 
 	file, diags := parseHCLOrJSON(config.Body, config.Path)
 

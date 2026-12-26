@@ -3234,3 +3234,135 @@ func TestCoreScheduler_ExpiredACLTokenGC_Force(t *testing.T) {
 	tokens = fromIteratorFunc(iter)
 	require.ElementsMatch(t, append(nonExpiredGlobalTokens, nonExpiredLocalTokens...), tokens)
 }
+
+// Running out of time on one key ends the evaluation, and one follow-up covers
+// every key that is left
+func TestCoreScheduler_VariablesRekey_OneFollowUp(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, cleanup := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer cleanup()
+	testutil.WaitForLeader(t, srv.RPC)
+	stopCoreWorker(t, srv)
+
+	// Variables under two keys, both of which the full rotation marks
+	rotate := func(full bool) {
+		req := &structs.KeyringRotateRootKeyRequest{Full: full, Region: srv.config.Region}
+		var resp structs.KeyringRotateRootKeyResponse
+		must.NoError(t, srv.RPC("Keyring.Rotate", req, &resp))
+	}
+	write := func() {
+		req := &structs.VariablesApplyRequest{
+			Op:     structs.VarOpSet,
+			Var:    mock.Variable(),
+			Region: srv.config.Region,
+		}
+		must.NoError(t, srv.RPC("Variables.Apply", req, &structs.VariablesApplyResponse{}))
+	}
+	testutil.WaitForResult(func() (bool, error) {
+		key, err := srv.fsm.State().GetActiveRootKeyMeta(nil)
+		return key != nil, err
+	}, func(err error) {
+		t.Fatalf("keyring not initialised: %v", err)
+	})
+	write()
+	rotate(false)
+	write()
+	rotate(true)
+
+	dequeue := func(timeout time.Duration) (*structs.Evaluation, string) {
+		eval, token, err := srv.evalBroker.Dequeue([]string{structs.JobTypeCore}, timeout)
+		must.NoError(t, err)
+		return eval, token
+	}
+
+	eval, token := dequeue(5 * time.Second)
+	must.NotNil(t, eval)
+
+	snap, err := srv.fsm.State().Snapshot()
+	must.NoError(t, err)
+	srv.config.EvalNackTimeout = 2 * time.Nanosecond
+	must.NoError(t, NewCoreScheduler(srv, snap).Process(eval))
+
+	// Still waiting behind the evaluation being processed. Acknowledging it
+	// would cancel all but the newest, so count before that
+	must.Eq(t, 1, srv.evalBroker.Stats().TotalPending, must.Sprint("expected one follow-up"))
+	must.NoError(t, srv.evalBroker.Ack(eval.ID, token))
+}
+
+// A rekey that cannot finish in one evaluation must queue another one that the
+// leader accepts, or the remaining variables stay on the old key.
+func TestCoreScheduler_VariablesRekey_FollowUp(t *testing.T) {
+	ci.Parallel(t)
+
+	testCases := []struct {
+		name      string
+		variables int
+		timeout   time.Duration
+	}{
+		{name: "deadline already passed", variables: 3, timeout: 2 * time.Nanosecond},
+		// More than the rate limiter lets through before the deadline
+		{name: "rate limited past the deadline", variables: 250, timeout: 2 * time.Second},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, cleanup := TestServer(t, func(c *Config) {
+				c.NumSchedulers = 0
+			})
+			defer cleanup()
+			testutil.WaitForLeader(t, srv.RPC)
+			stopCoreWorker(t, srv)
+
+			for range tc.variables {
+				req := &structs.VariablesApplyRequest{
+					Op:     structs.VarOpSet,
+					Var:    mock.Variable(),
+					Region: srv.config.Region,
+				}
+				must.NoError(t, srv.RPC("Variables.Apply", req, &structs.VariablesApplyResponse{}))
+			}
+
+			rotateReq := &structs.KeyringRotateRootKeyRequest{
+				Full:   true,
+				Region: srv.config.Region,
+			}
+			var rotateResp structs.KeyringRotateRootKeyResponse
+			must.NoError(t, srv.RPC("Keyring.Rotate", rotateReq, &rotateResp))
+
+			oldKeyCount := func() int {
+				iter, err := srv.fsm.State().Variables(nil)
+				must.NoError(t, err)
+				count := 0
+				for raw := iter.Next(); raw != nil; raw = iter.Next() {
+					if raw.(*structs.VariableEncrypted).KeyID != rotateResp.Key.KeyID {
+						count++
+					}
+				}
+				return count
+			}
+
+			process := func(timeout time.Duration) {
+				eval, token, err := srv.evalBroker.Dequeue([]string{structs.JobTypeCore}, 5*time.Second)
+				must.NoError(t, err)
+				must.NotNil(t, eval, must.Sprint("expected a core evaluation"))
+				must.Eq(t, structs.CoreJobVariablesRekey, eval.JobID)
+
+				snap, err := srv.fsm.State().Snapshot()
+				must.NoError(t, err)
+
+				srv.config.EvalNackTimeout = timeout
+				must.NoError(t, NewCoreScheduler(srv, snap).Process(eval))
+				must.NoError(t, srv.evalBroker.Ack(eval.ID, token))
+			}
+
+			process(tc.timeout)
+			must.Positive(t, oldKeyCount(), must.Sprint("expected an unfinished rekey"))
+
+			process(time.Minute)
+			must.Zero(t, oldKeyCount())
+		})
+	}
+}

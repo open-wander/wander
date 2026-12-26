@@ -4,6 +4,7 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -758,6 +759,18 @@ func (s *HTTPServer) jobDispatchRequest(resp http.ResponseWriter, req *http.Requ
 	return out, nil
 }
 
+const (
+	// jobParseMaxBodyBytes bounds the body of a parse request. Parsing needs
+	// several hundred times the size of its input in memory, so the limit is
+	// kept low. It leaves room for JSON escaping of a job at the server's
+	// default job_max_source_size of 1M.
+	jobParseMaxBodyBytes = 4 << 20
+
+	// jobParseMaxNesting bounds how deeply a job or its variables may nest.
+	// The parsers are recursive, and a stack overflow ends the agent.
+	jobParseMaxNesting = 10_000
+)
+
 // JobsParseRequest parses a hcl jobspec and returns a api.Job
 func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	if req.Method != http.MethodPut && req.Method != http.MethodPost {
@@ -783,8 +796,13 @@ func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Reques
 		}
 	}
 
+	req.Body = http.MaxBytesReader(resp, req.Body, jobParseMaxBodyBytes)
 	args := &api.JobsParseRequest{}
 	if err := decodeBody(req, &args); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return nil, CodedError(400, fmt.Sprintf("request body exceeds the limit of %d bytes", tooLarge.Limit))
+		}
 		return nil, CodedError(400, err.Error())
 	}
 	if args.JobHCL == "" {
@@ -793,6 +811,9 @@ func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Reques
 
 	var jobStruct *api.Job
 	if args.HCLv1 {
+		if err := jobspec.CheckNesting([]byte(args.JobHCL), jobParseMaxNesting); err != nil {
+			return nil, CodedError(400, fmt.Sprintf("Failed to parse job: %v", err))
+		}
 		jobStruct, err = jobspec.Parse(strings.NewReader(args.JobHCL))
 	} else {
 		jobStruct, err = jobspec2.ParseWithConfig(&jobspec2.ParseConfig{
@@ -800,6 +821,7 @@ func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Reques
 			Body:       []byte(args.JobHCL),
 			AllowFS:    false,
 			VarContent: args.Variables,
+			MaxNesting: jobParseMaxNesting,
 		})
 		if err != nil {
 			return nil, CodedError(400, fmt.Sprintf("Failed to parse job: %v", err))

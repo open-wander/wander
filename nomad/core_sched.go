@@ -14,7 +14,6 @@ import (
 	log "github.com/hashicorp/go-hclog"
 	memdb "github.com/hashicorp/go-memdb"
 	version "github.com/hashicorp/go-version"
-	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/scheduler"
@@ -1035,6 +1034,22 @@ func (c *CoreScheduler) variablesRekey(eval *structs.Evaluation) error {
 		return err
 	}
 
+	// We may have to work on a very large number of variables. There's no
+	// BatchApply RPC because it makes for an awkward API around conflict
+	// detection, and even if we did, we'd be blocking this scheduler goroutine
+	// for a very long time using the same snapshot. This would increase the
+	// risk that any given batch hits a conflict because of a concurrent change
+	// and make it more likely that we fail the eval. For large sets, this would
+	// likely mean the eval would run out of retries.
+	//
+	// Instead, we'll rate limit RPC requests and have a timeout. If we still
+	// haven't finished the set by the timeout, emit a new eval. The timeout
+	// covers every key, so that the evaluation finishes before the broker
+	// gives up on it.
+	ctx, cancel := context.WithTimeout(context.Background(), c.srv.GetConfig().EvalNackTimeout/2)
+	defer cancel()
+	limiter := rate.NewLimiter(rate.Limit(100), 100)
+
 	for {
 		raw := iter.Next()
 		if raw == nil {
@@ -1048,11 +1063,15 @@ func (c *CoreScheduler) variablesRekey(eval *structs.Evaluation) error {
 		if err != nil {
 			return err
 		}
-		err = c.rotateVariables(varIter, eval)
+		done, err := c.rotateVariables(ctx, limiter, varIter, eval)
 		if err != nil {
 			return err
 		}
-
+		if !done {
+			// One follow-up covers this key and any not yet reached
+			c.enqueueFollowUp(eval)
+			return nil
+		}
 	}
 
 	return nil
@@ -1060,8 +1079,9 @@ func (c *CoreScheduler) variablesRekey(eval *structs.Evaluation) error {
 
 // rotateVariables runs over an iterator of variables and decrypts them, and
 // then sends them back to be re-encrypted with the currently active key,
-// checking for conflicts
-func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs.Evaluation) error {
+// checking for conflicts. It reports false if the time ran out first.
+func (c *CoreScheduler) rotateVariables(ctx context.Context, limiter *rate.Limiter,
+	iter memdb.ResultIterator, eval *structs.Evaluation) (bool, error) {
 
 	args := &structs.VariablesApplyRequest{
 		Op:        structs.VarOpCAS,
@@ -1069,52 +1089,22 @@ func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs
 		AuthToken: eval.LeaderACL,
 	}
 
-	// We may have to work on a very large number of variables. There's no
-	// BatchApply RPC because it makes for an awkward API around conflict
-	// detection, and even if we did, we'd be blocking this scheduler goroutine
-	// for a very long time using the same snapshot. This would increase the
-	// risk that any given batch hits a conflict because of a concurrent change
-	// and make it more likely that we fail the eval. For large sets, this would
-	// likely mean the eval would run out of retries.
-	//
-	// Instead, we'll rate limit RPC requests and have a timeout. If we still
-	// haven't finished the set by the timeout, emit a new eval.
-	ctx, cancel := context.WithTimeout(context.Background(), c.srv.GetConfig().EvalNackTimeout/2)
-	defer cancel()
-	limiter := rate.NewLimiter(rate.Limit(100), 100)
-
 	for {
 		raw := iter.Next()
 		if raw == nil {
 			break
 		}
 
-		select {
-		case <-ctx.Done():
-			newEval := &structs.Evaluation{
-				ID:          uuid.Generate(),
-				Namespace:   "-",
-				Priority:    structs.CoreJobPriority,
-				Type:        structs.JobTypeCore,
-				TriggeredBy: structs.EvalTriggerScheduled,
-				JobID:       eval.JobID,
-				Status:      structs.EvalStatusPending,
-				LeaderACL:   eval.LeaderACL,
-			}
-			return c.srv.RPC("Eval.Create", &structs.EvalUpdateRequest{
-				Evals:     []*structs.Evaluation{newEval},
-				EvalToken: uuid.Generate(),
-				Region:    c.srv.config.Region,
-				AuthToken: eval.LeaderACL,
-			}, &structs.GenericResponse{})
-
-		default:
+		// Wait also fails early when the next slot would fall past the
+		// deadline, which under rate limiting happens before ctx expires
+		if err := limiter.Wait(ctx); err != nil {
+			return false, nil
 		}
 
 		ev := raw.(*structs.VariableEncrypted)
 		cleartext, err := c.srv.encrypter.Decrypt(ev.Data, ev.KeyID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		dv := &structs.VariableDecrypted{
 			VariableMetadata: ev.VariableMetadata,
@@ -1122,18 +1112,14 @@ func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs
 		dv.Items = make(map[string]string)
 		err = json.Unmarshal(cleartext, &dv.Items)
 		if err != nil {
-			return err
+			return false, err
 		}
 		args.Var = dv
 		reply := &structs.VariablesApplyResponse{}
 
-		if err := limiter.Wait(ctx); err != nil {
-			return err
-		}
-
 		err = c.srv.RPC("Variables.Apply", args, reply)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if reply.IsConflict() {
 			// we've already rotated the key by the time we took this
@@ -1143,7 +1129,16 @@ func (c *CoreScheduler) rotateVariables(iter memdb.ResultIterator, eval *structs
 		}
 	}
 
-	return nil
+	return true, nil
+}
+
+// enqueueFollowUp queues another run of a core job that ran out of time. It
+// goes straight to the broker, as the leader's periodic core evaluations do:
+// the evaluation endpoints do not accept core evaluations. A server that is not
+// the leader has its broker disabled and drops it, and the leader's next
+// periodic evaluation picks up the work.
+func (c *CoreScheduler) enqueueFollowUp(eval *structs.Evaluation) {
+	c.srv.evalBroker.Enqueue(c.srv.coreJobEval(eval.JobID, eval.ModifyIndex))
 }
 
 // getThreshold returns the index threshold for determining whether an

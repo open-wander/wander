@@ -109,6 +109,15 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return fmt.Errorf("mismatched request namespace in request: %q, %q", args.RequestNamespace(), args.Job.Namespace)
 	}
 
+	// Check job submission permissions before anything reads state, so that
+	// what the validators report is only seen by callers who may submit.
+	aclObj, err := j.srv.ResolveACL(args)
+	if err != nil {
+		return err
+	} else if aclObj != nil && !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySubmitJob) {
+		return structs.ErrPermissionDenied
+	}
+
 	// A malformed ui block is a client error; the generic validation hook
 	// would report it as a server error.
 	if err := args.Job.UI.Validate(); err != nil {
@@ -138,15 +147,8 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	// Set the warning message
 	reply.Warnings = helper.MergeMultierrorWarnings(warnings...)
 
-	// Check job submission permissions
-	aclObj, err := j.srv.ResolveACL(args)
-	if err != nil {
-		return err
-	} else if aclObj != nil {
-		if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySubmitJob) {
-			return structs.ErrPermissionDenied
-		}
-
+	// Permissions that depend on the job as the admission controllers left it
+	if aclObj != nil {
 		// Validate Volume Permissions
 		if !allowVolumeMounts(aclObj, args.RequestNamespace(), args.Job) {
 			return structs.ErrPermissionDenied
@@ -355,10 +357,10 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 
 	if existingJob == nil || specChanged {
 
-		if eval != nil {
-			args.Eval = eval
-			submittedEval = true
-		}
+		// Assigned even when nil, so that an evaluation sent with the request
+		// is never stored
+		args.Eval = eval
+		submittedEval = eval != nil
 
 		// Pre-register a deployment if necessary.
 		args.Deployment = j.multiregionCreateDeployment(job, eval)
@@ -540,19 +542,19 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 		return fmt.Errorf("mismatched request namespace in request: %q, %q", args.RequestNamespace(), args.Job.Namespace)
 	}
 
-	job, mutateWarnings, err := j.admissionMutators(args.Job)
-	if err != nil {
-		return err
-	}
-	args.Job = job
-
-	// Check for read-job permissions
+	// Check for read-job permissions before anything reads state
 	aclObj, err := j.srv.ResolveACL(args)
 	if err != nil {
 		return err
 	} else if aclObj != nil && !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob) {
 		return structs.ErrPermissionDenied
 	}
+
+	job, mutateWarnings, err := j.admissionMutators(args.Job)
+	if err != nil {
+		return err
+	}
+	args.Job = job
 
 	// Validate the job and capture any warnings
 	validateWarnings, err := j.admissionValidators(args.Job)
@@ -1791,6 +1793,15 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		return fmt.Errorf("Job required for plan")
 	}
 
+	// Check job submission permissions, which we assume is the same for plan,
+	// before anything reads state.
+	aclObj, err := j.srv.ResolveACL(args)
+	if err != nil {
+		return err
+	} else if aclObj != nil && !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySubmitJob) {
+		return structs.ErrPermissionDenied
+	}
+
 	// Run admission controllers
 	job, warnings, err := j.admissionControllers(args.Job)
 	if err != nil {
@@ -1801,13 +1812,8 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 	// Set the warning message
 	reply.Warnings = helper.MergeMultierrorWarnings(warnings...)
 
-	// Check job submission permissions, which we assume is the same for plan
-	if aclObj, err := j.srv.ResolveACL(args); err != nil {
-		return err
-	} else if aclObj != nil {
-		if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySubmitJob) {
-			return structs.ErrPermissionDenied
-		}
+	// Permissions that depend on the job as the admission controllers left it
+	if aclObj != nil {
 		// Check the volume mount permissions as Job.Register does
 		if !allowVolumeMounts(aclObj, args.RequestNamespace(), args.Job) {
 			return structs.ErrPermissionDenied

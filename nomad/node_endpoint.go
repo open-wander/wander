@@ -5,6 +5,7 @@ package nomad
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/http"
@@ -92,6 +93,24 @@ func NewNodeEndpoint(srv *Server, ctx *RPCContext) *Node {
 		logger:  srv.logger.Named("client"),
 		updates: []*structs.Allocation{},
 		evals:   []*structs.Evaluation{},
+	}
+}
+
+// holdsNodeSecret reports whether token proves that the caller is the node. A
+// node stored without a secret cannot be checked.
+func holdsNodeSecret(node *structs.Node, token string) bool {
+	if node == nil {
+		return false
+	}
+	return node.SecretID == "" || subtle.ConstantTimeCompare([]byte(node.SecretID), []byte(token)) == 1
+}
+
+// bindForwardedNode caches the connection for a node whose request another
+// server has answered, if the caller holds the node's secret.
+func (n *Node) bindForwardedNode(nodeID, token string) {
+	node, err := n.srv.State().NodeByID(nil, nodeID)
+	if err == nil && holdsNodeSecret(node, token) && n.ctx.bindNodeID(nodeID) {
+		n.srv.addNodeConn(n.ctx)
 	}
 }
 
@@ -538,8 +557,10 @@ func (n *Node) UpdateStatus(args *structs.NodeUpdateStatusRequest, reply *struct
 		// We have a valid node connection since there is no error from the
 		// forwarded server, so add the mapping to cache the
 		// connection and allow the server to send RPCs to the client.
-		if err == nil && !isForwarded && n.ctx.bindNodeID(args.NodeID) {
-			n.srv.addNodeConn(n.ctx)
+		// The leader accepts a status update without the node secret, so
+		// that alone does not show that this caller is the node.
+		if err == nil && !isForwarded {
+			n.bindForwardedNode(args.NodeID, args.AuthToken)
 		}
 
 		return err
@@ -574,15 +595,21 @@ func (n *Node) UpdateStatus(args *structs.NodeUpdateStatusRequest, reply *struct
 		return fmt.Errorf("node not found")
 	}
 
-	// We have a valid node connection, so add the mapping to cache the
-	// connection and allow the server to send RPCs to the client. We only cache
-	// the connection if it is not being forwarded from another server.
-	if !args.IsForwarded() && n.ctx.bindNodeID(args.NodeID) {
-		n.srv.addNodeConn(n.ctx)
+	// Requests for the node, carrying the operator's token, are sent down its
+	// cached connection, so only a caller holding the node secret gets one. We
+	// only cache the connection if it is not being forwarded from another
+	// server.
+	//
+	// The status change is not refused without the secret: a server that loses
+	// leadership while a heartbeat expires forwards its update with none. An
+	// in-process call has no connection and is not worth a warning.
+	if holdsNodeSecret(node, args.AuthToken) {
+		if !args.IsForwarded() && n.ctx.bindNodeID(args.NodeID) {
+			n.srv.addNodeConn(n.ctx)
+		}
+	} else if n.ctx != nil && n.srv.warnLimit.allow("node-status:"+args.NodeID) {
+		n.logger.Warn("node status update without the node secret", "node_id", args.NodeID, "status", args.Status)
 	}
-
-	// XXX: Could use the SecretID here but have to update the heartbeat system
-	// to track SecretIDs.
 
 	// Update the timestamp of when the node status was updated
 	args.UpdatedAt = time.Now().Unix()
@@ -1198,11 +1225,10 @@ func (n *Node) GetClientAllocs(args *structs.NodeSpecificRequest,
 	authErr := n.srv.Authenticate(n.ctx, args)
 	isForwarded := args.IsForwarded()
 	if done, err := n.srv.forward("Node.GetClientAllocs", args, args, reply); done {
-		// We have a valid node connection since there is no error from the
-		// forwarded server, so add the mapping to cache the
-		// connection and allow the server to send RPCs to the client.
-		if err == nil && !isForwarded && n.ctx.bindNodeID(args.NodeID) {
-			n.srv.addNodeConn(n.ctx)
+		// The leader returns no error for a node it does not know, so that
+		// alone does not show that this caller is the node.
+		if err == nil && !isForwarded {
+			n.bindForwardedNode(args.NodeID, args.SecretID)
 		}
 
 		return err

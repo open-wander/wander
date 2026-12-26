@@ -138,6 +138,7 @@ func decode(e *raft.Log) (*logMessage, error) {
 		if m.CommandType == commandName(structs.JobBatchDeregisterRequestType) {
 			var vr structs.JobBatchDeregisterRequest
 			err = decoder.Decode(&vr)
+			redactJobBatchDeregister(&vr)
 			v = jsonifyJobBatchDeregisterRequest(&vr)
 		} else {
 			var vr any
@@ -150,6 +151,7 @@ func decode(e *raft.Log) (*logMessage, error) {
 			v = "FAILED TO DECODE DATA"
 		}
 		fixTime(v)
+		redact(v)
 		m.Body = v
 	}
 
