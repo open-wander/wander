@@ -1,0 +1,39 @@
+```release-note:security
+ui: Job, allocation, volume, node and server identifiers are escaped wherever the web UI places them in a URL, a response header or the exec WebSocket address, and are checked before the UI builds an API path from them. In earlier releases an identifier chosen by a job author could change the request another user's browser made.
+```
+
+```release-note:security
+ui: Files written by tasks are downloaded as `application/octet-stream` with `nosniff` and a sandbox policy, and the download and image preview routes refuse requests made by htmx or as a script, style, frame or worker. API error responses and `/v1/client/fs/stream` carry an explicit content type with `nosniff`.
+```
+
+```release-note:security
+ui: Log, file and monitor streams release their connection to the agent when the browser disconnects. Writes to an exec WebSocket are serialised; concurrent output on stdout and stderr could stop the agent serving the UI. The `api` package's `Logs`, `Stream` and `Monitor` stop when the caller cancels.
+```
+
+```release-note:security
+client: The file system API reads, lists and stats files by walking the path one component at a time from the allocation directory, so a symbolic link changed during a request cannot lead outside it, and compares the protected `secrets` and `private` directories by file identity. On Windows a junction inside an allocation directory is not followed.
+```
+
+```release-note:security
+agent: Credentials are hidden in `/v1/agent/self` (Consul auth, cloud auto-join options, the Circonus submission URL), in the retry-join log line, in the pprof command line and in the environment returned by `/v1/agent/host`. The auth method list returns the stored hash to management tokens only.
+```
+
+```release-note:security
+api: Request sizes and durations are bounded: JSON request bodies at 64 MiB, the allocation restart body at 1 MiB, the exec handshake at 1 MiB and one minute, exec frames at 16 MiB, and CPU profile and trace captures at 600 seconds. A job may ask for at most 1,000,000 allocations in total; an existing job above that keeps running and can be scaled down. The task API server closes idle connections after five minutes.
+```
+
+```release-note:improvement
+config: Three optional settings, off unless set: `telemetry { require_token_for_metrics = true }` makes `/v1/metrics` require a token with `agent:read`; `client { host_volume_register_allowed_paths }` limits the host paths a registered volume may use; and `http_api_cors_allowed_origins`, when set, now also limits which origins receive CORS headers. An agent older than this release refuses to start when its configuration contains either of the first two keys, so remove them before a rollback.
+```
+
+```release-note:bug
+consul: A service that cannot be deregistered no longer stops the synchronisation of the others. A sidecar proxy entry whose parent service is gone is deregistered.
+```
+
+```release-note:bug
+ui: The file preview no longer loops on an HCL file that contains a negative number. Saving an ACL policy with empty rules is refused with a message, and the stored job association of a policy is kept on edit. An address of the form `/ui/jobs/<id>@<namespace>` is no longer split when the job ID itself contains `@`.
+```
+
+```release-note:note
+ui: The htmx history cache is off, so Back reloads the page from the server. A dev agent that listens beyond loopback logs a warning at start.
+```

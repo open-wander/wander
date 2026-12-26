@@ -1,6 +1,8 @@
 package serverspartials
 
 import (
+	"net/url"
+
 	"github.com/open-wander/wander/ui/templates/components"
 )
 
@@ -76,8 +78,8 @@ templ serverRow(server ServerSummary) {
 		@components.TableCell("left", "") {
 			<div class="flex items-center gap-2" data-server-name>
 				<a
-					href={ templ.URL("/ui/servers/" + server.Name) }
-					hx-get={ "/ui/servers/" + server.Name }
+					href={ templ.URL("/ui/servers/" + url.PathEscape(server.Name)) }
+					hx-get={ "/ui/servers/" + url.PathEscape(server.Name) }
 					hx-target="#main-content"
 					hx-swap="innerHTML"
 					hx-push-url="true"

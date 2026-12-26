@@ -173,7 +173,8 @@ Configure HTMX via meta tag in body:
 ```templ
 <body class="h-full" hx-ext="head-support">
     <meta name="htmx-config" content='{
-        "historyCacheSize":20,
+        "historyCacheSize":0,
+        "refreshOnHistoryMiss":true,
         "defaultSwapStyle":"innerHTML",
         "defaultSwapDelay":0,
         "timeout":30000

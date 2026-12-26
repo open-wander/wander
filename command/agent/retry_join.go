@@ -10,6 +10,8 @@ import (
 	"time"
 
 	log "github.com/hashicorp/go-hclog"
+
+	"github.com/open-wander/wander/command/agent/redact"
 )
 
 // DiscoverInterface is an interface for the Discover type in the go-discover
@@ -104,7 +106,7 @@ func (r *retryJoiner) RetryJoin(serverJoin *ServerJoin) {
 
 	attempt := 0
 
-	addrsToJoin := strings.Join(serverJoin.RetryJoin, " ")
+	addrsToJoin := strings.Join(redact.JoinAddrs(serverJoin.RetryJoin), " ")
 	r.logger.Info("starting retry join", "servers", addrsToJoin)
 
 	standardLogger := r.logger.StandardLogger(&log.StandardLoggerOptions{InferLevels: true})

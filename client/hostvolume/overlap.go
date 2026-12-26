@@ -6,6 +6,7 @@ package hostvolume
 import (
 	"os"
 	"path/filepath"
+	"slices"
 
 	hvstate "github.com/open-wander/wander/client/hostvolume/state"
 )
@@ -44,6 +45,18 @@ func sameFile(a, b string) bool {
 	}
 	bi, err := os.Stat(b)
 	return err == nil && os.SameFile(ai, bi)
+}
+
+// registerAllowed reports whether the operator's list of directories, if any,
+// covers path p.
+func (m *Manager) registerAllowed(p string) bool {
+	if len(m.cfg.RegisterAllowedPaths) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(m.cfg.RegisterAllowedPaths, func(dir string) bool {
+		_, ok := within(dir, p)
+		return ok
+	})
 }
 
 // registeredOverlap returns why path p cannot be registered as volume id, or

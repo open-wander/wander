@@ -1649,6 +1649,43 @@ func TestParseConsistency_InvalidStaleIsPlainText(t *testing.T) {
 	must.EqOp(t, "nosniff", resp.Header().Get("X-Content-Type-Options"))
 }
 
+// An error can carry text chosen by a remote node, so a browser must never
+// read it as a page.
+func TestWrap_ErrorBodyIsPlainText(t *testing.T) {
+	ci.Parallel(t)
+	s := makeHTTPServer(t, nil)
+	defer s.Shutdown()
+
+	const message = "<script>x</script>"
+	cases := []struct {
+		name    string
+		handler func(http.ResponseWriter, *http.Request)
+	}{
+		{name: "JSON endpoint", handler: s.Server.wrap(func(http.ResponseWriter, *http.Request) (any, error) {
+			return nil, errors.New(message)
+		})},
+		{name: "JSON endpoint that had chosen a type", handler: s.Server.wrap(func(resp http.ResponseWriter, _ *http.Request) (any, error) {
+			resp.Header().Set("Content-Type", "application/json")
+			return nil, errors.New(message)
+		})},
+		{name: "other endpoint", handler: s.Server.wrapNonJSON(func(http.ResponseWriter, *http.Request) ([]byte, error) {
+			return nil, errors.New(message)
+		})},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := httptest.NewRecorder()
+			tc.handler(resp, httptest.NewRequest(http.MethodGet, "/v1/anything", nil))
+
+			must.EqOp(t, http.StatusInternalServerError, resp.Code)
+			must.EqOp(t, message, resp.Body.String())
+			must.EqOp(t, "text/plain; charset=utf-8", resp.Header().Get("Content-Type"))
+			must.EqOp(t, "nosniff", resp.Header().Get("X-Content-Type-Options"))
+		})
+	}
+}
+
 func TestReadHeaderTimeout(t *testing.T) {
 	ci.Parallel(t)
 

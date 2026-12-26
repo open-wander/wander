@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/open-wander/wander/api"
+	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/ui/templates/components"
 	"github.com/open-wander/wander/ui/templates/pages/policies"
 	"github.com/open-wander/wander/ui/templates/partials/policiespartials"
@@ -212,6 +213,13 @@ func (h *PoliciesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	// Extract policy name from path
 	policyName := strings.TrimPrefix(r.URL.Path, aclPoliciesPath+"/")
 	policyName = strings.TrimSuffix(policyName, "/")
+	// Policy names are confined to characters that need no escaping, so
+	// anything else names no policy. It is checked here because the name is
+	// joined into the API path by every method below.
+	if !structs.ValidPolicyName.MatchString(policyName) {
+		h.handler.renderPageNotFound(w, r, "The policy you requested could not be found.")
+		return
+	}
 
 	// Handle different HTTP methods
 	switch r.Method {
@@ -285,6 +293,9 @@ func (h *PoliciesHandler) showDetail(w http.ResponseWriter, r *http.Request, pol
 	}
 }
 
+// maxPolicyFormBytes bounds the body of a policy edit.
+const maxPolicyFormBytes = 10 << 20
+
 // updatePolicy handles policy update requests
 func (h *PoliciesHandler) updatePolicy(w http.ResponseWriter, r *http.Request, policyName string) {
 	// Log the request
@@ -299,8 +310,9 @@ func (h *PoliciesHandler) updatePolicy(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 
-	// Parse form data
-	if err := r.ParseForm(); err != nil {
+	// The editor posts a FormData body, which ParseForm alone leaves unread.
+	r.Body = http.MaxBytesReader(w, r.Body, maxPolicyFormBytes)
+	if err := r.ParseMultipartForm(maxPolicyFormBytes); err != nil && !errors.Is(err, http.ErrNotMultipart) {
 		h.handler.logger.Error("failed to parse form", "error", err)
 		http.Error(w, "Bad request", http.StatusBadRequest)
 		return
@@ -311,6 +323,13 @@ func (h *PoliciesHandler) updatePolicy(w http.ResponseWriter, r *http.Request, p
 	rules := r.FormValue("rules")
 
 	h.handler.logger.Info("policy update", "policy", policyName, "description", description, "rules_length", len(rules))
+
+	if strings.TrimSpace(rules) == "" {
+		// The editor saves with fetch() and shows the body, not the toast.
+		setToast(w, "Rules are required", "error")
+		http.Error(w, "Rules are required", http.StatusBadRequest)
+		return
+	}
 
 	// Get Nomad client
 	client := h.handler.NomadClientForRequest(r)
@@ -330,15 +349,23 @@ func (h *PoliciesHandler) updatePolicy(w http.ResponseWriter, r *http.Request, p
 		writeOpts.AuthToken = token
 	}
 
-	// Build policy object for upsert
-	policy := &api.ACLPolicy{
-		Name:        policyName,
-		Description: description,
-		Rules:       rules,
+	// An upsert replaces the whole policy, so start from the stored one to
+	// keep what the editor does not show, such as a job association.
+	queryOpts := &api.QueryOptions{Region: GetRegionFromRequest(r), AuthToken: token}
+	policy, _, err := client.ACLPolicies().Info(policyName, queryOpts)
+	if apiResponseHasStatus(err, http.StatusNotFound) {
+		policy = &api.ACLPolicy{Name: policyName}
+	} else if err != nil {
+		h.handler.logger.Error("failed to read policy before update", "error", err, "policy", policyName)
+		setToast(w, "The cluster rejected the policy update", "error")
+		w.WriteHeader(http.StatusInternalServerError)
+		return
 	}
+	policy.Description = description
+	policy.Rules = rules
 
 	// Upsert the policy via Nomad API
-	_, err := client.ACLPolicies().Upsert(policy, writeOpts)
+	_, err = client.ACLPolicies().Upsert(policy, writeOpts)
 	if err != nil {
 		h.handler.logger.Error("failed to upsert policy", "error", err, "policy", policyName)
 		setToast(w, "The cluster rejected the policy update", "error")

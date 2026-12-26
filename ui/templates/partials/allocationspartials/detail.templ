@@ -1,6 +1,8 @@
 package allocationspartials
 
 import (
+	"net/url"
+
 	"github.com/open-wander/wander/ui/templates/components"
 	"time"
 )
@@ -291,7 +293,7 @@ templ DetailContent(alloc AllocationDetail) {
 										</button>
 										<button
 											type="button"
-											hx-post={ "/ui/allocations/" + alloc.ID + "/restart" }
+											hx-post={ "/ui/allocations/" + url.PathEscape(alloc.ID) + "/restart" }
 											hx-swap="none"
 											@click="showRestartModal = false"
 											class="btn btn-warning btn-sm"
@@ -305,7 +307,7 @@ templ DetailContent(alloc AllocationDetail) {
 					</div>
 					<button
 						type="button"
-						hx-post={ "/ui/allocations/" + alloc.ID + "/restart?all_tasks=true" }
+						hx-post={ "/ui/allocations/" + url.PathEscape(alloc.ID) + "/restart?all_tasks=true" }
 						hx-swap="none"
 						hx-confirm="Restart every task, including completed lifecycle tasks?"
 						data-all-tasks-restart
@@ -387,7 +389,7 @@ templ DetailContent(alloc AllocationDetail) {
 										</button>
 										<button
 											type="button"
-											hx-post={ "/ui/allocations/" + alloc.ID + "/stop" }
+											hx-post={ "/ui/allocations/" + url.PathEscape(alloc.ID) + "/stop" }
 											hx-swap="none"
 											@click="showStopModal = false"
 											class="btn btn-danger btn-sm"
@@ -410,7 +412,7 @@ templ DetailContent(alloc AllocationDetail) {
 						ID:      "tasks",
 						Label:   "Tasks",
 						Icon:    "cube",
-						URL:     "/ui/allocations/" + alloc.ID + "/tasks",
+						URL:     "/ui/allocations/" + url.PathEscape(alloc.ID) + "/tasks",
 						Content: TasksTab(alloc),
 						Active:  getActiveTab(alloc.ActiveTab) == "tasks",
 					},
@@ -418,7 +420,7 @@ templ DetailContent(alloc AllocationDetail) {
 						ID:      "logs",
 						Label:   "Logs",
 						Icon:    "document",
-						URL:     "/ui/allocations/" + alloc.ID + "/logs",
+						URL:     "/ui/allocations/" + url.PathEscape(alloc.ID) + "/logs",
 						Content: alloc.ActiveTabContent,
 						Active:  getActiveTab(alloc.ActiveTab) == "logs",
 					},
@@ -426,7 +428,7 @@ templ DetailContent(alloc AllocationDetail) {
 						ID:      "exec",
 						Label:   "Exec",
 						Icon:    "terminal",
-						URL:     "/ui/allocations/" + alloc.ID + "/exec",
+						URL:     "/ui/allocations/" + url.PathEscape(alloc.ID) + "/exec",
 						Content: alloc.ActiveTabContent,
 						Active:  getActiveTab(alloc.ActiveTab) == "exec",
 					},
@@ -434,7 +436,7 @@ templ DetailContent(alloc AllocationDetail) {
 						ID:      "files",
 						Label:   "Files",
 						Icon:    "folder",
-						URL:     "/ui/allocations/" + alloc.ID + "/files",
+						URL:     "/ui/allocations/" + url.PathEscape(alloc.ID) + "/files",
 						Content: alloc.ActiveTabContent,
 						Active:  getActiveTab(alloc.ActiveTab) == "files",
 					},
@@ -442,7 +444,7 @@ templ DetailContent(alloc AllocationDetail) {
 						ID:      "raw",
 						Label:   "Raw",
 						Icon:    "code",
-						URL:     "/ui/allocations/" + alloc.ID + "/raw",
+						URL:     "/ui/allocations/" + url.PathEscape(alloc.ID) + "/raw",
 						Content: alloc.ActiveTabContent,
 						Active:  getActiveTab(alloc.ActiveTab) == "raw",
 					},

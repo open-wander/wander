@@ -406,6 +406,23 @@ with reason `invalid_path`: the `host_volumes_dir` itself, a directory inside
 being registered, or a path inside the directory of a volume a plugin created.
 Symlinks are resolved before the check.
 
+A token with `host-volume-register` can otherwise name any directory on the
+node, other than the file system root and the paths above. To limit
+registration to chosen directories, set them on each client and restart it:
+
+```hcl
+client {
+  host_volume_register_allowed_paths = ["/srv/volumes", "/mnt/data"]
+}
+```
+
+A `host_path` must then be one of these directories or lie below one, with
+symlinks resolved; other registrations are refused with reason `invalid_path`.
+Volumes registered before the setting was added keep working. Each path is
+absolute. Unset, the default, allows any path. Add the key only to an agent that
+runs a release with the setting, because older releases refuse to start with a
+key that they do not know.
+
 ## Update
 
 An update is a create or register whose specification holds the ID of a ready

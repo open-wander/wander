@@ -83,7 +83,8 @@ type Config struct {
 	LogRotateMaxFiles int `hcl:"log_rotate_max_files"`
 
 	// BindAddr is the address on which all of nomad's services will
-	// be bound. If not specified, this defaults to 127.0.0.1.
+	// be bound. If not specified, this defaults to 0.0.0.0, or to the loopback
+	// address in dev mode.
 	BindAddr string `hcl:"bind_addr"`
 
 	// EnableDebug is used to enable debugging HTTP endpoints
@@ -181,7 +182,9 @@ type Config struct {
 	TLSConfig *config.TLSConfig `hcl:"tls"`
 
 	// HTTPAPICORSAllowedOrigins lists the browser origins, besides the agent's
-	// own, that may change state through the HTTP API. "*" allows every origin.
+	// own, that may change state through the HTTP API, and restricts the
+	// cross-origin response headers to them. Empty leaves every origin able to
+	// read the routes that send those headers. "*" allows every origin both.
 	HTTPAPICORSAllowedOrigins []string `hcl:"http_api_cors_allowed_origins"`
 
 	// HTTPAllowedHosts lists the names, besides the agent's own, that a request
@@ -233,6 +236,11 @@ type ClientConfig struct {
 	// volumes are stored. When empty the client uses data_dir/host_volumes.
 	// A change requires an agent restart: reload does not re-read it.
 	HostVolumesDir string `hcl:"host_volumes_dir"`
+
+	// HostVolumeRegisterAllowedPaths limits dynamic host volume registration
+	// to these absolute directories and what lies below them. Empty, the
+	// default, allows any path. A change requires an agent restart.
+	HostVolumeRegisterAllowedPaths []string `hcl:"host_volume_register_allowed_paths"`
 
 	// CommonPluginDir is the absolute directory that holds plugin
 	// executables, one subdirectory per kind: secrets plugins are in its
@@ -408,6 +416,7 @@ func (a *ClientConfig) Copy() *ClientConfig {
 
 	nc := *a
 	nc.Servers = slices.Clone(a.Servers)
+	nc.HostVolumeRegisterAllowedPaths = slices.Clone(a.HostVolumeRegisterAllowedPaths)
 	nc.Options = maps.Clone(a.Options)
 	nc.Meta = maps.Clone(a.Meta)
 	nc.ChrootEnv = maps.Clone(a.ChrootEnv)
@@ -979,6 +988,11 @@ type Telemetry struct {
 	// useful to control metrics collection costs in environments where request
 	// rate is well-controlled but cardinality of requesters is high.
 	DisableRPCRateMetricsLabels bool `hcl:"disable_rpc_rate_metrics_labels"`
+
+	// RequireTokenForMetrics makes /v1/metrics require agent:read when ACLs
+	// are enabled. Metric labels name jobs, namespaces and token accessors.
+	// Off by default, because scrapers commonly send no token.
+	RequireTokenForMetrics bool `hcl:"require_token_for_metrics"`
 
 	// Circonus: see https://github.com/circonus-labs/circonus-gometrics
 	// for more details on the various configuration options.
@@ -2180,6 +2194,11 @@ func (a *ClientConfig) validateClientDirs() error {
 			return fmt.Errorf("%s must be given as an absolute path: got %v", d.key, d.val)
 		}
 	}
+	for _, path := range a.HostVolumeRegisterAllowedPaths {
+		if !filepath.IsAbs(path) {
+			return fmt.Errorf("client.host_volume_register_allowed_paths must hold absolute paths: got %q", path)
+		}
+	}
 	dir, a1, a2 := sameClientDir(a.HostVolumePluginDir, a.HostVolumesDir, a.CommonPluginDir)
 	if dir != "" {
 		return fmt.Errorf("client.%s and client.%s must be different directories: both are %v", a1, a2, dir)
@@ -2233,6 +2252,10 @@ func (a *ClientConfig) Merge(b *ClientConfig) *ClientConfig {
 	}
 	if b.CommonPluginDir != "" {
 		result.CommonPluginDir = b.CommonPluginDir
+	}
+	// A later list replaces an earlier one
+	if len(b.HostVolumeRegisterAllowedPaths) > 0 {
+		result.HostVolumeRegisterAllowedPaths = slices.Clone(b.HostVolumeRegisterAllowedPaths)
 	}
 	if b.NodeClass != "" {
 		result.NodeClass = b.NodeClass
@@ -2475,6 +2498,9 @@ func (a *Telemetry) Merge(b *Telemetry) *Telemetry {
 
 	if b.DisableDispatchedJobSummaryMetrics {
 		result.DisableDispatchedJobSummaryMetrics = b.DisableDispatchedJobSummaryMetrics
+	}
+	if b.RequireTokenForMetrics {
+		result.RequireTokenForMetrics = true
 	}
 	if b.DisableRPCRateMetricsLabels {
 		result.DisableRPCRateMetricsLabels = b.DisableRPCRateMetricsLabels

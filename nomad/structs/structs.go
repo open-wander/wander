@@ -4738,6 +4738,24 @@ func (j *Job) Copy() *Job {
 	return nj
 }
 
+// MaxJobTotalCount bounds the allocations one job may ask for across its task
+// groups. The scheduler holds all of them in memory at once.
+const MaxJobTotalCount = 1_000_000
+
+// ValidateTotalCount refuses a job that asks for more than MaxJobTotalCount
+// allocations.
+func (j *Job) ValidateTotalCount() error {
+	total := 0
+	for _, tg := range j.TaskGroups {
+		// Compared this way round so that the sum cannot overflow.
+		if tg.Count > MaxJobTotalCount-total {
+			return fmt.Errorf("total task group count is larger than the limit of %d per job", MaxJobTotalCount)
+		}
+		total += max(tg.Count, 0)
+	}
+	return nil
+}
+
 // Validate is used to check a job for reasonable configuration
 func (j *Job) Validate() error {
 	var mErr multierror.Error
@@ -4782,6 +4800,9 @@ func (j *Job) Validate() error {
 
 	if len(j.TaskGroups) == 0 {
 		mErr.Errors = append(mErr.Errors, errors.New("Missing job task groups"))
+	}
+	if err := j.ValidateTotalCount(); err != nil {
+		mErr.Errors = append(mErr.Errors, err)
 	}
 	for idx, constr := range j.Constraints {
 		if err := constr.Validate(); err != nil {

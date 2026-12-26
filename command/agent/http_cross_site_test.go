@@ -220,80 +220,115 @@ func TestHTTP_CrossSite_AllocRestartMethods(t *testing.T) {
 	})
 }
 
+// With no origins configured every origin may read the CORS routes. Listing
+// origins restricts the cross-origin responses to them.
 func TestHTTP_CrossSite_ReadsAndPreflight(t *testing.T) {
 	ci.Parallel(t)
 
-	httpTest(t, func(c *Config) {
-		c.HTTPAPIResponseHeaders = map[string]string{"X-Custom": "yes"}
-		c.HTTPAPICORSAllowedOrigins = []string{listedOrigin}
-	}, func(s *TestAgent) {
-		foreign := map[string]string{"Origin": foreignOrigin, "Sec-Fetch-Site": "cross-site"}
+	cases := []struct {
+		name    string
+		origins []string
+		// wantAllowed is the Access-Control-Allow-Origin each origin gets.
+		foreignAllowed, listedAllowed string
+		listedMayWrite                bool
+	}{
+		{name: "unset", foreignAllowed: "*", listedAllowed: "*"},
+		{name: "listed", origins: []string{listedOrigin}, listedAllowed: listedOrigin, listedMayWrite: true},
+	}
 
-		for _, path := range []string{
-			"/v1/client/fs/ls/" + uuid.Generate(),
-			"/v1/client/stats",
-			"/v1/client/allocation/" + uuid.Generate() + "/stats",
-			"/v1/client/metadata",
-			"/v1/vars",
-			"/v1/var/cross/site",
-		} {
-			t.Run("read "+path, func(t *testing.T) {
-				resp, body := crossSiteDo(t, s, http.MethodGet, path, "", foreign)
-				must.StrNotContains(t, body, apiRefusal)
-				must.Eq(t, []string{"*"}, resp.Header.Values("Access-Control-Allow-Origin"))
-				must.Eq(t, []string{"true"}, resp.Header.Values("Access-Control-Allow-Credentials"))
-				must.Eq(t, []string{"Accept-Encoding", "Origin"}, resp.Header.Values("Vary"))
-				must.Eq(t, []string(nil), resp.Header.Values("Access-Control-Allow-Methods"))
-				must.EqOp(t, "yes", resp.Header.Get("X-Custom"))
-			})
-		}
+	paths := []string{
+		"/v1/client/fs/ls/" + uuid.Generate(),
+		"/v1/client/stats",
+		"/v1/client/allocation/" + uuid.Generate() + "/stats",
+		"/v1/client/metadata",
+		"/v1/vars",
+		"/v1/var/cross/site",
+	}
 
-		t.Run("read without a CORS route", func(t *testing.T) {
-			resp, body := crossSiteDo(t, s, http.MethodGet, "/v1/jobs", "", foreign)
-			must.EqOp(t, http.StatusOK, resp.StatusCode, must.Sprint(body))
-			must.EqOp(t, "", resp.Header.Get("Access-Control-Allow-Origin"))
-			must.EqOp(t, "yes", resp.Header.Get("X-Custom"))
-		})
+	for _, config := range cases {
+		t.Run(config.name, func(t *testing.T) {
+			ci.Parallel(t)
 
-		preflights := []struct {
-			name, origin, method string
-			granted              bool
-		}{
-			{"foreign GET", foreignOrigin, http.MethodGet, true},
-			{"foreign HEAD", foreignOrigin, http.MethodHead, true},
-			{"foreign PUT", foreignOrigin, http.MethodPut, false},
-			{"foreign DELETE", foreignOrigin, http.MethodDelete, false},
-			{"listed GET", listedOrigin, http.MethodGet, true},
-			{"listed PUT", listedOrigin, http.MethodPut, true},
-			{"listed DELETE", listedOrigin, http.MethodDelete, true},
-		}
-		for _, tc := range preflights {
-			t.Run("preflight "+tc.name, func(t *testing.T) {
-				resp, _ := crossSiteDo(t, s, http.MethodOptions, "/v1/var/cross/site", "", map[string]string{
-					"Origin":                        tc.origin,
-					"Access-Control-Request-Method": tc.method,
-				})
-				must.EqOp(t, http.StatusNoContent, resp.StatusCode)
-				wantOrigin, wantMethod := "", ""
-				if tc.granted {
-					wantOrigin, wantMethod = "*", tc.method
+			httpTest(t, func(c *Config) {
+				c.HTTPAPIResponseHeaders = map[string]string{"X-Custom": "yes"}
+				c.HTTPAPICORSAllowedOrigins = config.origins
+			}, func(s *TestAgent) {
+				readers := map[string]string{foreignOrigin: config.foreignAllowed, listedOrigin: config.listedAllowed}
+				for origin, allowed := range readers {
+					for _, path := range paths {
+						t.Run("read "+origin+" "+path, func(t *testing.T) {
+							resp, body := crossSiteDo(t, s, http.MethodGet, path, "",
+								map[string]string{"Origin": origin, "Sec-Fetch-Site": "cross-site"})
+							must.StrNotContains(t, body, apiRefusal)
+							must.EqOp(t, allowed, resp.Header.Get("Access-Control-Allow-Origin"))
+							credentials := ""
+							if allowed != "" {
+								credentials = "true"
+							}
+							must.EqOp(t, credentials, resp.Header.Get("Access-Control-Allow-Credentials"))
+							must.Eq(t, []string{"Accept-Encoding", "Origin"}, resp.Header.Values("Vary"))
+							must.Eq(t, []string(nil), resp.Header.Values("Access-Control-Allow-Methods"))
+							must.EqOp(t, "yes", resp.Header.Get("X-Custom"))
+						})
+					}
 				}
-				must.EqOp(t, wantOrigin, resp.Header.Get("Access-Control-Allow-Origin"))
-				must.EqOp(t, wantMethod, resp.Header.Get("Access-Control-Allow-Methods"))
-			})
-		}
 
-		t.Run("listed origin writes", func(t *testing.T) {
-			_, body := crossSiteDo(t, s, http.MethodPut, "/v1/var/cross/site", `{}`,
-				map[string]string{"Origin": listedOrigin, "Sec-Fetch-Site": "cross-site"})
-			must.StrNotContains(t, body, apiRefusal)
+				t.Run("read without a CORS route", func(t *testing.T) {
+					resp, body := crossSiteDo(t, s, http.MethodGet, "/v1/jobs", "",
+						map[string]string{"Origin": foreignOrigin, "Sec-Fetch-Site": "cross-site"})
+					must.EqOp(t, http.StatusOK, resp.StatusCode, must.Sprint(body))
+					must.EqOp(t, "", resp.Header.Get("Access-Control-Allow-Origin"))
+					must.EqOp(t, "yes", resp.Header.Get("X-Custom"))
+				})
+
+				preflights := []struct {
+					origin, method string
+					wantOrigin     string
+				}{
+					{foreignOrigin, http.MethodGet, config.foreignAllowed},
+					{foreignOrigin, http.MethodHead, config.foreignAllowed},
+					{foreignOrigin, http.MethodPut, ""},
+					{foreignOrigin, http.MethodDelete, ""},
+					{listedOrigin, http.MethodGet, config.listedAllowed},
+					{listedOrigin, http.MethodPut, ""},
+					{listedOrigin, http.MethodDelete, ""},
+				}
+				for _, tc := range preflights {
+					if tc.origin == listedOrigin && config.listedMayWrite {
+						tc.wantOrigin = listedOrigin
+					}
+					t.Run("preflight "+tc.origin+" "+tc.method, func(t *testing.T) {
+						resp, _ := crossSiteDo(t, s, http.MethodOptions, "/v1/var/cross/site", "", map[string]string{
+							"Origin":                        tc.origin,
+							"Access-Control-Request-Method": tc.method,
+						})
+						must.EqOp(t, http.StatusNoContent, resp.StatusCode)
+						wantMethod := ""
+						if tc.wantOrigin != "" {
+							wantMethod = tc.method
+						}
+						must.EqOp(t, tc.wantOrigin, resp.Header.Get("Access-Control-Allow-Origin"))
+						must.EqOp(t, wantMethod, resp.Header.Get("Access-Control-Allow-Methods"))
+					})
+				}
+
+				t.Run("listed origin writes", func(t *testing.T) {
+					resp, body := crossSiteDo(t, s, http.MethodPut, "/v1/var/cross/site", `{}`,
+						map[string]string{"Origin": listedOrigin, "Sec-Fetch-Site": "cross-site"})
+					if config.listedMayWrite {
+						must.StrNotContains(t, body, apiRefusal)
+					} else {
+						mustBeRefused(t, resp, body)
+					}
+				})
+				t.Run("unlisted origin still refused", func(t *testing.T) {
+					resp, body := crossSiteDo(t, s, http.MethodPut, "/v1/var/cross/site", `{}`,
+						map[string]string{"Origin": foreignOrigin})
+					mustBeRefused(t, resp, body)
+				})
+			})
 		})
-		t.Run("unlisted origin still refused", func(t *testing.T) {
-			resp, body := crossSiteDo(t, s, http.MethodPut, "/v1/var/cross/site", `{}`,
-				map[string]string{"Origin": foreignOrigin})
-			mustBeRefused(t, resp, body)
-		})
-	})
+	}
 }
 
 func TestHTTP_CrossSite_Wildcard(t *testing.T) {

@@ -1477,7 +1477,8 @@
 
           // Redirect to the job detail page after a short delay
           setTimeout(() => {
-            window.location.href = `/ui/jobs/${result.jobId}`;
+            const jobPath = `/ui/jobs/${encodeURIComponent(result.jobId)}`;
+            window.location.href = typeof window.wanderScopeURL === 'function' ? window.wanderScopeURL(jobPath) : jobPath;
           }, 1500);
 
         } catch (err) {

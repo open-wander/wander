@@ -146,7 +146,8 @@ func JobsHandler(w http.ResponseWriter, r *http.Request) {
 ### HTMX Configuration
 
 The base layout includes HTMX configuration via meta tag:
-- `historyCacheSize: 20` - Cache last 20 history entries
+- `historyCacheSize: 0` - No page snapshots are stored in the browser
+- `refreshOnHistoryMiss: true` - Going back loads the page again
 - `defaultSwapStyle: innerHTML` - Default swap behavior
 - `defaultSwapDelay: 0` - No artificial delay
 - `timeout: 30000` - 30 second timeout for requests

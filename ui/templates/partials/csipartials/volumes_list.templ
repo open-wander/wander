@@ -205,7 +205,7 @@ templ volumeRow(volume VolumeSummary) {
 	<tr
 		data-volume-id={ volume.ID }
 		class="transition-colors duration-100 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
-		hx-get={ fmt.Sprintf("/ui/csi/volumes/%s", volume.ID) }
+		hx-get={ fmt.Sprintf("/ui/csi/volumes/%s", url.PathEscape(volume.ID)) }
 		hx-target="#main-content"
 		hx-swap="innerHTML"
 		hx-push-url="true"
@@ -217,10 +217,10 @@ templ volumeRow(volume VolumeSummary) {
 		}
 		@components.TableCell("left", "w-1/5") {
 			<a
-				href={ templ.SafeURL(fmt.Sprintf("/ui/csi/volumes/%s", volume.ID)) }
+				href={ templ.SafeURL(fmt.Sprintf("/ui/csi/volumes/%s", url.PathEscape(volume.ID))) }
 				class="font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300"
 				@click.stop
-				hx-get={ fmt.Sprintf("/ui/csi/volumes/%s", volume.ID) }
+				hx-get={ fmt.Sprintf("/ui/csi/volumes/%s", url.PathEscape(volume.ID)) }
 				hx-target="#main-content"
 				hx-swap="innerHTML"
 				hx-push-url="true"

@@ -23,6 +23,13 @@ const (
 	MsgTypeClose  = "close"  // Client requests close
 )
 
+// maxExecClientMessageBytes bounds one frame from the browser, which is held
+// in memory whole. It is far above what typing or pasting produces.
+const maxExecClientMessageBytes = 16 << 20
+
+// maxLoggedMessageTypeLength bounds a client-chosen value written to the log.
+const maxLoggedMessageTypeLength = 32
+
 // ExecMessage represents a WebSocket message for exec communication.
 // All messages are JSON encoded with a type field indicating the message purpose.
 type ExecMessage struct {
@@ -68,6 +75,10 @@ func (h *ExecHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	allocID := parts[0]
+	if !validGeneratedID(allocID) {
+		http.NotFound(w, r)
+		return
+	}
 
 	// Get query parameters
 	task := r.URL.Query().Get("task")
@@ -157,6 +168,8 @@ func (h *ExecHandler) handleSession(r *http.Request, clientWS *websocket.Conn, a
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	output := &clientSocket{conn: clientWS}
+
 	// Create pipes for stdin/stdout/stderr
 	stdinReader, stdinWriter := io.Pipe()
 	stdoutReader, stdoutWriter := io.Pipe()
@@ -177,11 +190,11 @@ func (h *ExecHandler) handleSession(r *http.Request, clientWS *websocket.Conn, a
 	// Track only output readers so all command output reaches the browser before
 	// the exit message is sent.
 	var outputWG sync.WaitGroup
-	h.startExecOutputReader(&outputWG, clientWS, stdoutReader, cancel)
+	h.startExecOutputReader(&outputWG, output, stdoutReader, cancel)
 
 	// Goroutine to read from Nomad stderr and write to client WebSocket (if not TTY)
 	if !tty {
-		h.startExecOutputReader(&outputWG, clientWS, stderrReader, cancel)
+		h.startExecOutputReader(&outputWG, output, stderrReader, cancel)
 	}
 
 	// Build query options with token
@@ -204,6 +217,10 @@ func (h *ExecHandler) handleSession(r *http.Request, clientWS *websocket.Conn, a
 		termSizeCh,
 		queryOpts,
 	)
+
+	// Nothing reads stdin once the session has ended. Closing this side fails
+	// a write that would otherwise wait for a reader for ever.
+	_ = stdinReader.Close()
 
 	// Close output pipes to signal readers to stop
 	_ = stdoutWriter.Close()
@@ -230,10 +247,10 @@ func (h *ExecHandler) handleSession(r *http.Request, clientWS *websocket.Conn, a
 			Type:    MsgTypeError,
 			Message: "Exec session failed.",
 		}
-		_ = h.sendMessageToClient(clientWS, errMsg)
+		_ = output.send(errMsg)
 	}
 
-	_ = h.sendMessageToClient(clientWS, exitMsg)
+	_ = output.send(exitMsg)
 
 	h.handler.logger.Info("exec session completed",
 		"allocID", alloc.ID,
@@ -246,7 +263,7 @@ func execSessionCanceled(ctx context.Context, err error) bool {
 	return err != nil && (errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled))
 }
 
-func (h *ExecHandler) startExecOutputReader(wg *sync.WaitGroup, ws *websocket.Conn, reader io.Reader, cancel context.CancelFunc) {
+func (h *ExecHandler) startExecOutputReader(wg *sync.WaitGroup, ws *clientSocket, reader io.Reader, cancel context.CancelFunc) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -257,6 +274,7 @@ func (h *ExecHandler) startExecOutputReader(wg *sync.WaitGroup, ws *websocket.Co
 // readFromClientWebSocket reads messages from the client WebSocket and processes them.
 // Handles input data and TTY resize events.
 func (h *ExecHandler) readFromClientWebSocket(ws *websocket.Conn, stdinWriter io.WriteCloser, termSizeCh chan<- api.TerminalSize, cancel context.CancelFunc) {
+	ws.SetReadLimit(maxExecClientMessageBytes)
 	for {
 		_, message, err := ws.ReadMessage()
 		if err != nil {
@@ -279,6 +297,11 @@ func (h *ExecHandler) readFromClientWebSocket(ws *websocket.Conn, stdinWriter io
 			// Write input to stdin pipe (goes to Nomad)
 			if msg.Data != "" {
 				_, err := stdinWriter.Write([]byte(msg.Data))
+				if errors.Is(err, io.ErrClosedPipe) {
+					// The session has ended; keep reading until the
+					// connection closes.
+					continue
+				}
 				if err != nil {
 					h.handler.logger.Error("failed to write stdin", "error", err)
 					cancel()
@@ -302,14 +325,14 @@ func (h *ExecHandler) readFromClientWebSocket(ws *websocket.Conn, stdinWriter io
 			return
 
 		default:
-			h.handler.logger.Warn("unknown message type", "type", msg.Type)
+			h.handler.logger.Warn("unknown message type", "type", msg.Type[:min(len(msg.Type), maxLoggedMessageTypeLength)])
 		}
 	}
 }
 
 // writeToClientWebSocket reads from a pipe and writes to the client WebSocket.
 // Used for stdout and stderr streams.
-func (h *ExecHandler) writeToClientWebSocket(ws *websocket.Conn, reader io.Reader, msgType string, cancel context.CancelFunc) {
+func (h *ExecHandler) writeToClientWebSocket(ws *clientSocket, reader io.Reader, msgType string, cancel context.CancelFunc) {
 	buf := make([]byte, 4096)
 
 	for {
@@ -321,7 +344,7 @@ func (h *ExecHandler) writeToClientWebSocket(ws *websocket.Conn, reader io.Reade
 				Data: string(buf[:n]),
 			}
 
-			if err := h.sendMessageToClient(ws, msg); err != nil {
+			if err := ws.send(msg); err != nil {
 				h.handler.logger.Error("failed to send to client", "error", err)
 				cancel()
 				return
@@ -337,12 +360,21 @@ func (h *ExecHandler) writeToClientWebSocket(ws *websocket.Conn, reader io.Reade
 	}
 }
 
-// sendMessageToClient sends a message to the WebSocket client.
-func (h *ExecHandler) sendMessageToClient(ws *websocket.Conn, msg *ExecMessage) error {
+// clientSocket serialises writes to the browser. The connection allows one
+// writer at a time, and without a TTY stdout and stderr are read separately.
+type clientSocket struct {
+	conn    *websocket.Conn
+	writeMu sync.Mutex
+}
+
+// send sends a message to the WebSocket client.
+func (s *clientSocket) send(msg *ExecMessage) error {
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return err
 	}
 
-	return ws.WriteMessage(websocket.TextMessage, data)
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.conn.WriteMessage(websocket.TextMessage, data)
 }

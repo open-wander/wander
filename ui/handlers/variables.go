@@ -492,8 +492,13 @@ func (h *VariablesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	// Get ACL token from request context
 	token := GetTokenFromRequest(r)
 
-	// Get variable detail from the API.
-	variableDetail, notFound, fetchErr := h.getVariableDetail(r, variablePath, namespace, token)
+	// A path outside the accepted characters names no variable, and the API
+	// client would read '?' or '..' in it as part of its own request.
+	var variableDetail *variablespartials.VariableDetail
+	notFound, fetchErr := true, error(nil)
+	if validVariablePath.MatchString(variablePath) {
+		variableDetail, notFound, fetchErr = h.getVariableDetail(r, variablePath, namespace, token)
+	}
 
 	if variableDetail == nil {
 		if notFound {
@@ -652,6 +657,11 @@ func (h *VariablesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if perms != nil && !perms.CanDestroyVariables(namespace, variablePath) {
 		h.handler.logger.Warn("delete variable permission denied", "path", variablePath, "namespace", namespace)
 		http.Error(w, "Permission denied: you do not have the 'destroy' capability for this variable path", http.StatusForbidden)
+		return
+	}
+
+	if !validVariablePath.MatchString(variablePath) {
+		http.Error(w, "Invalid variable path", http.StatusBadRequest)
 		return
 	}
 

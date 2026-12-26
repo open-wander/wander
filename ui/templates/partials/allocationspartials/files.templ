@@ -3,6 +3,7 @@ package allocationspartials
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -41,7 +42,7 @@ templ FilesTabFull(props FilesTabProps) {
 						id="task-select"
 						name="task"
 						class="block w-48 pl-3 pr-10 py-2 text-sm border-neutral-300 dark:border-neutral-600 focus:outline-hidden focus:ring-primary-500 focus:border-primary-500 rounded-md"
-						hx-get={ "/ui/allocations/" + props.AllocID + "/files" }
+						hx-get={ "/ui/allocations/" + url.PathEscape(props.AllocID) + "/files" }
 						hx-target="#files-tab"
 						hx-include="[name='task']"
 						hx-swap="outerHTML"
@@ -62,7 +63,7 @@ templ FilesTabFull(props FilesTabProps) {
 				<button
 					type="button"
 					class="inline-flex items-center px-3 py-2 border border-neutral-300 dark:border-neutral-600 shadow-xs text-sm font-medium rounded-md text-neutral-700 dark:text-neutral-300 bg-white dark:bg-neutral-800 hover:bg-neutral-50 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-primary-500"
-					hx-get={ "/ui/allocations/" + props.AllocID + "/files?task=" + props.SelectedTask }
+					hx-get={ "/ui/allocations/" + url.PathEscape(props.AllocID) + "/files?task=" + url.QueryEscape(props.SelectedTask) }
 					hx-target="#files-tab"
 					hx-swap="outerHTML"
 				>
@@ -482,30 +483,30 @@ func highlightContent(content, language string) string {
 
 // escapeHTML escapes HTML special characters
 func escapeHTML(s string) string {
-	result := ""
+	var result strings.Builder
 	for _, c := range s {
 		switch c {
 		case '&':
-			result += "&amp;"
+			result.WriteString("&amp;")
 		case '<':
-			result += "&lt;"
+			result.WriteString("&lt;")
 		case '>':
-			result += "&gt;"
+			result.WriteString("&gt;")
 		case '"':
-			result += "&quot;"
+			result.WriteString("&quot;")
 		case '\'':
-			result += "&#39;"
+			result.WriteString("&#39;")
 		default:
-			result += string(c)
+			result.WriteString(string(c))
 		}
 	}
-	return result
+	return result.String()
 }
 
 // highlightJSON applies JSON syntax highlighting
 func highlightJSON(content string) string {
 	// Simple JSON highlighting using spans
-	result := ""
+	var result strings.Builder
 	i := 0
 	for i < len(content) {
 		c := content[i]
@@ -531,9 +532,9 @@ func highlightJSON(content string) string {
 				j++
 			}
 			if j < len(content) && content[j] == ':' {
-				result += `<span class="cm-attribute">` + str + `</span>`
+				result.WriteString(`<span class="cm-attribute">` + str + `</span>`)
 			} else {
-				result += `<span class="cm-string">` + str + `</span>`
+				result.WriteString(`<span class="cm-string">` + str + `</span>`)
 			}
 			continue
 		}
@@ -544,39 +545,39 @@ func highlightJSON(content string) string {
 			for i < len(content) && (content[i] >= '0' && content[i] <= '9' || content[i] == '.' || content[i] == 'e' || content[i] == 'E' || content[i] == '+' || content[i] == '-') {
 				i++
 			}
-			result += `<span class="cm-number">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-number">` + content[start:i] + `</span>`)
 			continue
 		}
 
 		// Keywords: true, false, null
 		if i+4 <= len(content) && content[i:i+4] == "true" {
-			result += `<span class="cm-keyword">true</span>`
+			result.WriteString(`<span class="cm-keyword">true</span>`)
 			i += 4
 			continue
 		}
 		if i+5 <= len(content) && content[i:i+5] == "false" {
-			result += `<span class="cm-keyword">false</span>`
+			result.WriteString(`<span class="cm-keyword">false</span>`)
 			i += 5
 			continue
 		}
 		if i+4 <= len(content) && content[i:i+4] == "null" {
-			result += `<span class="cm-keyword">null</span>`
+			result.WriteString(`<span class="cm-keyword">null</span>`)
 			i += 4
 			continue
 		}
 
 		// Punctuation
 		if c == '{' || c == '}' || c == '[' || c == ']' || c == ':' || c == ',' {
-			result += `<span class="cm-punctuation">` + string(c) + `</span>`
+			result.WriteString(`<span class="cm-punctuation">` + string(c) + `</span>`)
 			i++
 			continue
 		}
 
 		// Everything else (whitespace, etc.)
-		result += string(c)
+		result.WriteString(string(c))
 		i++
 	}
-	return result
+	return result.String()
 }
 
 // highlightHCL applies HCL syntax highlighting
@@ -591,7 +592,7 @@ func highlightHCL(content string) string {
 		"true": true, "false": true, "null": true,
 	}
 
-	result := ""
+	var result strings.Builder
 	i := 0
 	for i < len(content) {
 		c := content[i]
@@ -602,7 +603,7 @@ func highlightHCL(content string) string {
 			for i < len(content) && content[i] != '\n' {
 				i++
 			}
-			result += `<span class="cm-comment">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -616,7 +617,7 @@ func highlightHCL(content string) string {
 			if i+1 < len(content) {
 				i += 2
 			}
-			result += `<span class="cm-comment">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -634,17 +635,19 @@ func highlightHCL(content string) string {
 			if i < len(content) {
 				i++
 			}
-			result += `<span class="cm-string">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-string">` + content[start:i] + `</span>`)
 			continue
 		}
 
 		// Number
 		if c >= '0' && c <= '9' || (c == '-' && i+1 < len(content) && content[i+1] >= '0' && content[i+1] <= '9') {
 			start := i
+			// Past the first byte: a minus sign is not in the set below.
+			i++
 			for i < len(content) && (content[i] >= '0' && content[i] <= '9' || content[i] == '.' || content[i] >= 'A' && content[i] <= 'Z' || content[i] >= 'a' && content[i] <= 'z') {
 				i++
 			}
-			result += `<span class="cm-number">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-number">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -656,25 +659,25 @@ func highlightHCL(content string) string {
 			}
 			word := content[start:i]
 			if hclKeywords[word] {
-				result += `<span class="cm-keyword">` + word + `</span>`
+				result.WriteString(`<span class="cm-keyword">` + word + `</span>`)
 			} else {
-				result += `<span class="cm-identifier">` + word + `</span>`
+				result.WriteString(`<span class="cm-identifier">` + word + `</span>`)
 			}
 			continue
 		}
 
 		// Punctuation
 		if c == '{' || c == '}' || c == '[' || c == ']' || c == '(' || c == ')' || c == '=' || c == ':' || c == ',' {
-			result += `<span class="cm-punctuation">` + string(c) + `</span>`
+			result.WriteString(`<span class="cm-punctuation">` + string(c) + `</span>`)
 			i++
 			continue
 		}
 
 		// Everything else
-		result += string(c)
+		result.WriteString(string(c))
 		i++
 	}
-	return result
+	return result.String()
 }
 
 // highlightShell applies shell script syntax highlighting
@@ -689,7 +692,7 @@ func highlightShell(content string) string {
 		"true": true, "false": true,
 	}
 
-	result := ""
+	var result strings.Builder
 	i := 0
 	lineStart := true
 
@@ -698,7 +701,7 @@ func highlightShell(content string) string {
 
 		// Track line starts for shebang
 		if c == '\n' {
-			result += string(c)
+			result.WriteString(string(c))
 			i++
 			lineStart = true
 			continue
@@ -710,7 +713,7 @@ func highlightShell(content string) string {
 			for i < len(content) && content[i] != '\n' {
 				i++
 			}
-			result += `<span class="cm-comment">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -722,7 +725,7 @@ func highlightShell(content string) string {
 			for i < len(content) && content[i] != '\n' {
 				i++
 			}
-			result += `<span class="cm-comment">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -740,7 +743,7 @@ func highlightShell(content string) string {
 			if i < len(content) {
 				i++
 			}
-			result += `<span class="cm-string">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-string">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -754,7 +757,7 @@ func highlightShell(content string) string {
 			if i < len(content) {
 				i++
 			}
-			result += `<span class="cm-string">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-string">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -788,7 +791,7 @@ func highlightShell(content string) string {
 					i++
 				}
 			}
-			result += `<span class="cm-attribute">` + content[start:i] + `</span>`
+			result.WriteString(`<span class="cm-attribute">` + content[start:i] + `</span>`)
 			continue
 		}
 
@@ -800,30 +803,30 @@ func highlightShell(content string) string {
 			}
 			word := content[start:i]
 			if shellKeywords[word] {
-				result += `<span class="cm-keyword">` + word + `</span>`
+				result.WriteString(`<span class="cm-keyword">` + word + `</span>`)
 			} else {
-				result += `<span class="cm-identifier">` + word + `</span>`
+				result.WriteString(`<span class="cm-identifier">` + word + `</span>`)
 			}
 			continue
 		}
 
 		// Operators
 		if c == '|' || c == '&' || c == ';' || c == '>' || c == '<' {
-			result += `<span class="cm-operator">` + string(c) + `</span>`
+			result.WriteString(`<span class="cm-operator">` + string(c) + `</span>`)
 			i++
 			continue
 		}
 
 		// Everything else
-		result += string(c)
+		result.WriteString(string(c))
 		i++
 	}
-	return result
+	return result.String()
 }
 
 // highlightLog applies log file syntax highlighting
 func highlightLog(content string) string {
-	result := ""
+	var result strings.Builder
 	i := 0
 
 	for i < len(content) {
@@ -835,18 +838,18 @@ func highlightLog(content string) string {
 
 		line := content[i:lineEnd]
 		highlightedLine := highlightLogLine(line)
-		result += highlightedLine
+		result.WriteString(highlightedLine)
 
 		// Add newline if present
 		if lineEnd < len(content) {
-			result += "\n"
+			result.WriteString("\n")
 			i = lineEnd + 1
 		} else {
 			i = lineEnd
 		}
 	}
 
-	return result
+	return result.String()
 }
 
 // highlightLogLine highlights a single log line
@@ -872,7 +875,7 @@ func highlightLogLine(line string) string {
 	}
 
 	// Highlight timestamps at the beginning of lines
-	result := ""
+	var result strings.Builder
 	j := 0
 
 	// Try to find a timestamp pattern at the start (e.g., [2024-01-26 10:00:00] or 2024-01-26T10:00:00)
@@ -884,7 +887,7 @@ func highlightLogLine(line string) string {
 		}
 		if end < len(line) {
 			end++
-			result += `<span class="cm-log-timestamp">` + line[j:end] + `</span>`
+			result.WriteString(`<span class="cm-log-timestamp">` + line[j:end] + `</span>`)
 			j = end
 		}
 	} else if j < len(line) && line[j] >= '0' && line[j] <= '9' {
@@ -894,13 +897,13 @@ func highlightLogLine(line string) string {
 			end++
 		}
 		if end > j+10 { // Looks like a timestamp
-			result += `<span class="cm-log-timestamp">` + line[j:end] + `</span>`
+			result.WriteString(`<span class="cm-log-timestamp">` + line[j:end] + `</span>`)
 			j = end
 		}
 	}
 
-	result += line[j:]
-	return result
+	result.WriteString(line[j:])
+	return result.String()
 }
 
 // containsIgnoreCase checks if s contains substr (case-insensitive)
@@ -912,15 +915,15 @@ func containsIgnoreCase(s, substr string) bool {
 
 // toLower converts string to lowercase
 func toLower(s string) string {
-	result := ""
+	var result strings.Builder
 	for _, c := range s {
 		if c >= 'A' && c <= 'Z' {
-			result += string(c + 32)
+			result.WriteString(string(c + 32))
 		} else {
-			result += string(c)
+			result.WriteString(string(c))
 		}
 	}
-	return result
+	return result.String()
 }
 
 // getFileLanguage returns the syntax highlighting language based on file extension

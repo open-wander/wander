@@ -9,6 +9,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/open-wander/wander/nomad/structs"
 )
 
 var (
@@ -18,10 +20,21 @@ var (
 )
 
 // MetricsRequest returns metrics for the agent. Metrics are JSON by default
-// but Prometheus is an optional format.
+// but Prometheus is an optional format. No token is needed unless the
+// require_token_for_metrics telemetry setting is on.
 func (s *HTTPServer) MetricsRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	if req.Method != http.MethodGet {
 		return nil, CodedError(405, ErrInvalidMethod)
+	}
+
+	if telemetry := s.agent.GetConfig().Telemetry; telemetry != nil && telemetry.RequireTokenForMetrics {
+		aclObj, err := s.ResolveToken(req)
+		if err != nil {
+			return nil, err
+		}
+		if aclObj != nil && !aclObj.AllowAgentRead() {
+			return nil, structs.ErrPermissionDenied
+		}
 	}
 
 	if format := req.URL.Query().Get("format"); format == "prometheus" {

@@ -25,7 +25,7 @@ func NewDeploymentsAPIHandler(h *Handler) *DeploymentsAPIHandler {
 func (h *DeploymentsAPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Expected format: /api/deployments/{deploymentID}/{action}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/api/deployments/"), "/")
-	if len(parts) != 2 || parts[0] == "" || (parts[1] != "fail" && parts[1] != "promote") {
+	if len(parts) != 2 || !validGeneratedID(parts[0]) || (parts[1] != "fail" && parts[1] != "promote") {
 		http.NotFound(w, r)
 		return
 	}

@@ -126,6 +126,27 @@ func redirectBaselineJobPath(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+// redirectSplitJobPage is for a job page whose route ID matched no job as a
+// whole. The namespace switcher keeps the path and changes the query, so a
+// baseline id@namespace address can arrive with a namespace that disagrees with
+// it; the page it names is then the one to show. rest is the part of the path
+// after the job. Only reads may fall back like this: a write must never move to
+// a namespace the request did not select. It reports whether it wrote a
+// response.
+func redirectSplitJobPage(w http.ResponseWriter, r *http.Request, routeID, rest string) bool {
+	jobName, namespace, ok := cutJobNamespace(routeID)
+	if !ok || !isReadMethod(r.Method) || !isUsablePathSegment(jobName) {
+		return false
+	}
+	if resolved, _ := splitJobReference(r, routeID); resolved != routeID {
+		return false
+	}
+	query := r.URL.Query()
+	query.Set("namespace", namespace)
+	redirectToUIPath(w, r, "/ui/jobs/"+url.PathEscape(jobName)+rest, query)
+	return true
+}
+
 // redirectBaselineVariablePath serves /ui/variables/var/{path}@{namespace}
 // and its /edit form. The server rejects @ in variable paths, so no Wander
 // variable URL can carry one and the redirect cannot shadow a variable.

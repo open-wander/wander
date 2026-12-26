@@ -1117,8 +1117,16 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 		}
 
 		// Update group count
+		previous := group.Count
 		group.Count = int(*args.Count)
 		job.SubmitTime = now
+
+		// Scaling down stays possible whatever the job asks for already.
+		if group.Count > previous {
+			if err := job.ValidateTotalCount(); err != nil {
+				return structs.NewErrRPCCoded(400, err.Error())
+			}
+		}
 
 		// Block scaling event if there's an active deployment
 		deployment, err := snap.LatestDeploymentByJobID(ws, namespace, args.JobID)

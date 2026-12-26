@@ -1583,7 +1583,7 @@ function execTerminal(allocId, initialTask, initialCommand) {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
             const host = window.location.host;
             const cmd = encodeURIComponent(this.command || '/bin/sh');
-            return window.wanderScopeURL(`${protocol}//${host}/ui/allocations/${this.allocId}/exec/ws?task=${this.selectedTask}&command=${cmd}`);
+            return window.wanderScopeURL(`${protocol}//${host}/ui/allocations/${encodeURIComponent(this.allocId)}/exec/ws?task=${encodeURIComponent(this.selectedTask)}&command=${cmd}`);
         },
 
         // Connect to exec session via WebSocket

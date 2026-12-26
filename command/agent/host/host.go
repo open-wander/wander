@@ -6,6 +6,8 @@ package host
 import (
 	"io"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -75,19 +77,49 @@ func environment() map[string]string {
 	for _, e := range os.Environ() {
 		s := strings.SplitN(e, "=", 2)
 		k := s[0]
-		up := strings.ToUpper(k)
-		v := s[1]
-
-		_, redact := envRedactSet[k]
-		if redact ||
-			strings.Contains(up, "TOKEN") ||
-			strings.Contains(up, "SECRET") {
-			v = "<redacted>"
-		}
-
-		env[k] = v
+		env[k] = redactEnv(k, s[1])
 	}
 	return env
+}
+
+// secretEnvNameParts mark a variable's whole value as secret wherever they
+// appear in its name.
+var secretEnvNameParts = []string{
+	"TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL",
+	"API_KEY", "APIKEY", "ACCESS_KEY", "PRIVATE_KEY",
+}
+
+var (
+	// urlUserinfo is the user and password part of a URL, wherever the URL sits
+	// in a value.
+	urlUserinfo = regexp.MustCompile(`(://)[^/?#\s,]*@`)
+
+	// bareUserinfo is the same for a proxy written without a scheme.
+	bareUserinfo = regexp.MustCompile(`^()[^/?#\s,]*:[^/?#\s,]*@`)
+)
+
+// redactEnv hides what looks like a credential. Other values are kept, because
+// they are what a debug bundle is collected for.
+func redactEnv(name, value string) string {
+	upper := strings.ToUpper(name)
+
+	// A name ending in AUTH holds credentials, as CONSUL_HTTP_AUTH does, while
+	// SSH_AUTH_SOCK is only a path.
+	_, secret := envRedactSet[upper]
+	secret = secret || strings.HasSuffix(upper, "AUTH") ||
+		slices.ContainsFunc(secretEnvNameParts, func(part string) bool {
+			return strings.Contains(upper, part)
+		})
+	if secret {
+		return "<redacted>"
+	}
+
+	// Keep where the value points, and hide only who it signs in as.
+	value = urlUserinfo.ReplaceAllString(value, "${1}<redacted>@")
+	if strings.HasSuffix(upper, "PROXY") {
+		value = bareUserinfo.ReplaceAllString(value, "<redacted>@")
+	}
+	return value
 }
 
 // DefaultEnvDenyList is the default set of environment variables that are

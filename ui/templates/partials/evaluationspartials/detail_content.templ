@@ -2,6 +2,7 @@ package evaluationspartials
 
 import (
 	"fmt"
+	"net/url"
 	"time"
 	"github.com/open-wander/wander/ui/templates/components"
 )
@@ -93,7 +94,7 @@ templ DetailContent(eval EvaluationDetail) {
 				<div>
 					<label class="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">Job</label>
 					<a
-						href={ templ.SafeURL("/ui/jobs/" + eval.JobID) }
+						href={ templ.SafeURL("/ui/jobs/" + url.PathEscape(eval.JobID)) }
 						class="text-primary-600 hover:text-primary-700 font-medium"
 					>
 						{ eval.JobID }

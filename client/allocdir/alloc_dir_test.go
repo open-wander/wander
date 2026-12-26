@@ -488,10 +488,15 @@ func TestSameFile(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = f.Close() })
 
-	require.NoError(t, sameFile(f, a))
-	require.EqualError(t, sameFile(f, b), "file changed while it was opened")
+	stat := func(path string) os.FileInfo {
+		info, err := os.Lstat(path)
+		require.NoError(t, err)
+		return info
+	}
+	require.NoError(t, sameFile(f, stat(a)))
+	require.EqualError(t, sameFile(f, stat(b)), "file changed while it was opened")
 	// A symlink to the opened file is not the file itself.
-	require.EqualError(t, sameFile(f, filepath.Join(dir, "to-a")), "file changed while it was opened")
+	require.EqualError(t, sameFile(f, stat(filepath.Join(dir, "to-a"))), "file changed while it was opened")
 }
 
 func TestPathWithin(t *testing.T) {
@@ -639,7 +644,14 @@ func TestAllocDir_DetectContentType(t *testing.T) {
 	for _, file := range testFiles {
 		fileInfo, err := os.Stat(file)
 		require.Nil(err)
-		res := detectContentType(fileInfo, file)
+		var content io.Reader
+		if !fileInfo.IsDir() {
+			f, err := os.Open(file)
+			require.Nil(err)
+			t.Cleanup(func() { _ = f.Close() })
+			content = f
+		}
+		res := detectContentType(content, file)
 		require.Equal(expectedEncodings[file], res, "unexpected output for %v", file)
 	}
 }

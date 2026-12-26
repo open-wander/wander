@@ -197,7 +197,13 @@ func (a *AllocFS) Stream(alloc *Allocation, path, origin string, offset int64,
 				continue
 			}
 
-			frames <- &frame
+			// A caller that has cancelled no longer reads, so the send
+			// must not wait for it.
+			select {
+			case frames <- &frame:
+			case <-cancel:
+				return
+			}
 		}
 	}()
 
@@ -224,9 +230,12 @@ func queryClientNode(c *Client, alloc *Allocation, reqPath string, q *QueryOptio
 		r, err = nodeClient.rawQuery(reqPath, q)
 		if _, ok := err.(net.Error); err != nil && !ok {
 			// found a non networking error talking to client directly
+			c.closeNodeClient(nodeClient)
 			return nil, err
 		}
-
+		if r != nil {
+			r = &nodeBody{ReadCloser: r, release: func() { c.closeNodeClient(nodeClient) }}
+		}
 	}
 
 	// failed to query node, access through server directly
@@ -236,6 +245,28 @@ func queryClientNode(c *Client, alloc *Allocation, reqPath string, q *QueryOptio
 	}
 
 	return r, err
+}
+
+// nodeBody is a response body read straight from a client node. The client
+// made for that node is used once, so its connection is closed with the body
+// instead of being left idle, counting against the node's per-address limit.
+type nodeBody struct {
+	io.ReadCloser
+	release func()
+}
+
+func (b *nodeBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.release()
+	return err
+}
+
+// closeNodeClient closes the idle connections of a node client. A node client
+// that shares the caller's connection pool is left alone.
+func (c *Client) closeNodeClient(nodeClient *Client) {
+	if nodeClient.httpClient != c.httpClient {
+		nodeClient.Close()
+	}
 }
 
 // Logs streams the content of a tasks logs blocking on EOF.
@@ -316,7 +347,14 @@ func (a *AllocFS) Logs(alloc *Allocation, follow bool, task, logType, origin str
 				continue
 			}
 
-			frames <- &frame
+			// A caller that has cancelled no longer reads, so the send
+			// must not wait for it.
+			select {
+			case frames <- &frame:
+			case <-cancel:
+				close(frames)
+				return
+			}
 		}
 	}()
 

@@ -11,7 +11,7 @@ api: `/v1/client/allocation/<id>/restart` accepts `PUT` and `POST` only. Other m
 ```
 
 ```release-note:improvement
-config: The agent option `http_api_cors_allowed_origins` lists the origins whose browser requests may change state through the HTTP API. `"*"` turns the check off and logs a warning at start-up.
+config: The agent option `http_api_cors_allowed_origins` lists the origins whose browser requests may change state through the HTTP API. When it is set, only those origins receive CORS headers on the routes that send them; when it is unset, every origin may read those routes, as before. `"*"` turns the check off and logs a warning at start-up.
 ```
 
 ```release-note:bug

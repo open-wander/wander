@@ -48,7 +48,7 @@ func (h *EvaluationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		evalID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(path, "/ui/evaluations/"), "/"))
-		if err != nil || evalID == "" || strings.Contains(evalID, "/") {
+		if err != nil || !validGeneratedID(evalID) {
 			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}

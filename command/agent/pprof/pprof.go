@@ -18,6 +18,8 @@ import (
 	"runtime/trace"
 	"strings"
 	"time"
+
+	"github.com/open-wander/wander/command/agent/redact"
 )
 
 type ReqType string
@@ -44,10 +46,11 @@ func IsErrProfileNotFound(err error) bool {
 }
 
 // Cmdline responds with the running program's
-// command line, with arguments separated by NUL bytes.
+// command line, with arguments separated by NUL bytes and the values of secret
+// flags hidden.
 func Cmdline() ([]byte, map[string]string, error) {
 	var buf bytes.Buffer
-	fmt.Fprint(&buf, strings.Join(os.Args, "\x00"))
+	fmt.Fprint(&buf, strings.Join(redact.Args(os.Args), "\x00"))
 
 	return buf.Bytes(),
 		map[string]string{
@@ -85,10 +88,47 @@ func Profile(profile string, debug, gc int) ([]byte, map[string]string, error) {
 	return buf.Bytes(), headers, nil
 }
 
+// MaxCaptureSeconds is the longest CPU profile or trace that one request can
+// ask for. A capture is held in memory and is not stopped when its caller goes
+// away.
+const MaxCaptureSeconds = 600
+
+// maxTraceBytes bounds a trace, which grows with how busy the agent is.
+const maxTraceBytes = 256 << 20
+
+// limitedBuffer keeps at most limit bytes and calls full when more arrive.
+type limitedBuffer struct {
+	data     bytes.Buffer
+	limit    int
+	exceeded bool
+	full     func()
+}
+
+// Write accepts everything, because the tracer does not handle a failed write,
+// but keeps nothing once the limit has been reached.
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if !b.exceeded && b.data.Len()+len(p) <= b.limit {
+		return b.data.Write(p)
+	}
+	b.exceeded = true
+	b.full()
+	return len(p), nil
+}
+
+func checkCaptureSeconds(sec int) error {
+	if sec > MaxCaptureSeconds {
+		return fmt.Errorf("profile duration of %d seconds is longer than the limit of %d seconds", sec, MaxCaptureSeconds)
+	}
+	return nil
+}
+
 // CPUProfile generates a CPU Profile for a given duration
 func CPUProfile(ctx context.Context, sec int) ([]byte, map[string]string, error) {
 	if sec <= 0 {
 		sec = 1
+	}
+	if err := checkCaptureSeconds(sec); err != nil {
+		return nil, nil, err
 	}
 
 	var buf bytes.Buffer
@@ -114,16 +154,28 @@ func Trace(ctx context.Context, sec int) ([]byte, map[string]string, error) {
 		sec = 1
 	}
 
-	var buf bytes.Buffer
-	if err := trace.Start(&buf); err != nil {
+	if err := checkCaptureSeconds(sec); err != nil {
+		return nil, nil, err
+	}
+
+	// A full buffer ends the capture early.
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	buf := &limitedBuffer{limit: maxTraceBytes, full: stop}
+	if err := trace.Start(buf); err != nil {
 		return nil, nil, err
 	}
 
 	sleep(ctx, time.Duration(sec)*time.Second)
 
+	// Stop returns once the tracer has made its last write.
 	trace.Stop()
 
-	return buf.Bytes(),
+	if buf.exceeded {
+		return nil, nil, fmt.Errorf("trace is larger than the limit of %d bytes: ask for a shorter duration", maxTraceBytes)
+	}
+
+	return buf.data.Bytes(),
 		map[string]string{
 			"X-Content-Type-Options": "nosniff",
 			"Content-Type":           "application/octet-stream",

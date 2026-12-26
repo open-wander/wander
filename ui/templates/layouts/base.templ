@@ -55,7 +55,7 @@ templ BaseLayout(props BaseLayoutProps, content templ.Component) {
 			hx-ext="head-support"
 		>
 			<!-- HTMX Configuration -->
-			<meta name="htmx-config" content='{"historyCacheSize":20,"defaultSwapStyle":"innerHTML","defaultSwapDelay":0,"timeout":30000,"allowEval":false,"allowScriptTags":false}'/>
+			<meta name="htmx-config" content='{"historyCacheSize":0,"refreshOnHistoryMiss":true,"defaultSwapStyle":"innerHTML","defaultSwapDelay":0,"timeout":30000,"allowEval":false,"allowScriptTags":false}'/>
 			<!-- Main Content Container -->
 			<div id="app" class="h-full">
 				@content
