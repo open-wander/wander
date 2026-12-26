@@ -1840,7 +1840,9 @@ func (s *Server) setupNewWorkersLocked() error {
 
 	// build a clean backing array and call setupWorkersLocked like setupWorkers
 	// does in the normal startup path
-	s.workers = make([]*Worker, 0, s.config.NumSchedulers)
+	// The pool is small and append grows it, so no capacity is taken from a
+	// number that a request can set.
+	s.workers = nil
 	poolArgs := getSchedulerWorkerPoolArgsFromConfigLocked(s.config).Copy()
 	err := s.setupWorkersLocked(s.shutdownCtx, poolArgs)
 	if err != nil {

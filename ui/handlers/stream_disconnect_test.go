@@ -56,9 +56,9 @@ func TestBrowserDisconnectEndsUpstreamStream(t *testing.T) {
 			done := make(chan struct{})
 			handler := test.serve(newJobsTestHandler(t, backend.URL))
 			browser := &signallingRecorder{ResponseRecorder: httptest.NewRecorder(), delivered: make(chan struct{})}
+			request := httptest.NewRequest(http.MethodGet, test.path, nil).WithContext(ctx)
 			go func() {
 				defer close(done)
-				request := httptest.NewRequest(http.MethodGet, test.path, nil).WithContext(ctx)
 				handler.ServeHTTP(browser, request)
 			}()
 
