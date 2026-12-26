@@ -66,7 +66,7 @@ func (h *ACLManagementHandler) serveResource(
 		create(w, r)
 	case strings.HasPrefix(path, basePath+"/"):
 		identifier, err := url.PathUnescape(strings.TrimPrefix(path, basePath+"/"))
-		if err != nil || identifier == "" || strings.Contains(identifier, "/") {
+		if err != nil || !validGeneratedID(identifier) {
 			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}

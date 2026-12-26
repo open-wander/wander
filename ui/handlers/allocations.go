@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"cmp"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -646,6 +647,14 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if actualAllocID != "" && !validGeneratedID(actualAllocID) {
+		h.handler.RenderNotFound(w, r, NotFoundError{
+			Message:     "The allocation page you requested could not be found.",
+			RequestPath: r.URL.Path,
+		})
+		return
+	}
+
 	// Log the request
 	h.handler.logger.Debug("allocation detail request", "allocID", actualAllocID, "tab", tabName, "subAction", subAction, "htmx", IsHTMXFromRequest(r))
 
@@ -681,6 +690,13 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 
 	// Handle files sub-routes (list, preview, download)
 	if tabName == "files" && subAction != "" {
+		// htmx would swap a file's bytes into the page as markup whatever
+		// their content type, and a workload chooses those bytes.
+		if (subAction == "download" || subAction == "content") &&
+			(IsHTMXRequest(r) || !fileBytesDestinationAllowed(subAction, r.Header.Get("Sec-Fetch-Dest"))) {
+			http.Error(w, "File contents cannot be loaded into the page", http.StatusBadRequest)
+			return
+		}
 		switch subAction {
 		case "list":
 			h.FilesListHandler(w, r, actualAllocID)
@@ -713,7 +729,7 @@ func (h *AllocationsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	loadTaskRuntime := tabName == "" || tabName == "tasks"
 	allocDetail, fetchErr := h.getAllocationDetail(r, actualAllocID, token, loadTaskRuntime)
 	if fetchErr != nil {
-		h.renderAllocationFetchError(w, r, actualAllocID, fetchErr)
+		h.handler.renderAllocationFetchError(w, r, actualAllocID, fetchErr)
 		return
 	}
 	if taskView != "" && !scopeAllocationDetailToTask(&allocDetail, taskView) {
@@ -1051,7 +1067,7 @@ func (h *AllocationsHandler) enrichAllocationStats(client *api.Client, alloc *ap
 func (h *AllocationsHandler) renderLiveStats(w http.ResponseWriter, r *http.Request, allocID string) {
 	detail, err := h.getAllocationDetailWithRuntime(r, allocID, GetTokenFromRequest(r), false, true)
 	if err != nil {
-		h.renderAllocationFetchError(w, r, allocID, err)
+		h.handler.renderAllocationFetchError(w, r, allocID, err)
 		return
 	}
 	if err := RenderPartial(w, r, allocationspartials.LiveResourcePanel(detail)); err != nil {
@@ -1190,20 +1206,20 @@ func isMalformedAllocationIDError(allocID string, err error) bool {
 	return parseErr != nil
 }
 
-func (h *AllocationsHandler) renderAllocationFetchError(w http.ResponseWriter, r *http.Request, allocID string, err error) {
+func (h *Handler) renderAllocationFetchError(w http.ResponseWriter, r *http.Request, allocID string, err error) {
 	if apiResponseHasStatus(err, http.StatusNotFound) || isMalformedAllocationIDError(allocID, err) {
-		h.handler.RenderNotFound(w, r, NotFoundError{
+		h.RenderNotFound(w, r, NotFoundError{
 			Message:     fmt.Sprintf("Allocation %q was not found.", allocID),
 			RequestPath: r.URL.Path,
 			Suggestions: []template.HTML{`Go to <a href="/ui/allocations" class="underline">Allocations</a>`},
 		})
 		return
 	}
-	if h.handler.CheckClusterError(w, r, err) {
+	if h.CheckClusterError(w, r, err) {
 		return
 	}
-	h.handler.logger.Error("failed to fetch allocation from Wander API", "allocID", allocID, "error", err)
-	h.handler.RenderClusterUnavailable(w, r, ClusterUnavailableError{
+	h.logger.Error("failed to fetch allocation from Wander API", "allocID", allocID, "error", err)
+	h.RenderClusterUnavailable(w, r, ClusterUnavailableError{
 		Message: "Wander could not read the allocation from the cluster.",
 	})
 }
@@ -1214,7 +1230,7 @@ func (h *AllocationsHandler) renderTabContent(w http.ResponseWriter, r *http.Req
 	token := GetTokenFromRequest(r)
 	allocDetail, fetchErr := h.getAllocationDetail(r, allocID, token, tabName == "tasks")
 	if fetchErr != nil {
-		h.renderAllocationFetchError(w, r, allocID, fetchErr)
+		h.handler.renderAllocationFetchError(w, r, allocID, fetchErr)
 		return
 	}
 
@@ -1457,13 +1473,18 @@ func (h *AllocationsHandler) FilesPreviewHandler(w http.ResponseWriter, r *http.
 	}
 
 	offset, limit := filePreviewRange(fileInfo.Size, mode)
-	reader, err := client.AllocFS().ReadAt(alloc, allocationPath, offset, limit, queryOpts)
+	// Upstream reads a limit of nought as no limit, and the file may have grown
+	// since its size was taken.
+	if limit <= 0 {
+		limit = FilePreviewSize
+	}
+	reader, err := client.AllocFS().ReadAt(alloc, allocationPath, offset, limit, queryOpts.WithContext(r.Context()))
 	if err != nil {
 		h.renderFileReadError(w, r, allocID, path, err)
 		return
 	}
 	defer reader.Close()
-	content, err := io.ReadAll(reader)
+	content, err := io.ReadAll(io.LimitReader(reader, FilePreviewSize))
 	if err != nil {
 		h.renderFileReadError(w, r, allocID, path, err)
 		return
@@ -1477,6 +1498,27 @@ func (h *AllocationsHandler) FilesPreviewHandler(w http.ResponseWriter, r *http.
 		h.handler.logger.Error("failed to render file preview", "error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 	}
+}
+
+// fileBytesDestinationAllowed reports whether the browser may use a file's
+// bytes the way it says it will. An image preview is only ever an image, or a
+// page of its own when opened directly; a download must not become part of one.
+// A browser saving a shown image may fetch it again with the destination
+// "empty", so that is allowed for previews too.
+// Clients that are not browsers, and browsers on plain HTTP, send no
+// destination and are served as before.
+func fileBytesDestinationAllowed(action, destination string) bool {
+	if destination == "" {
+		return true
+	}
+	if action == "content" {
+		return destination == "image" || destination == "document" || destination == "empty"
+	}
+	switch destination {
+	case "script", "style", "frame", "iframe", "embed", "object", "worker", "sharedworker", "serviceworker":
+		return false
+	}
+	return true
 }
 
 // FilesDownloadHandler handles file download requests
@@ -1498,7 +1540,7 @@ func (h *AllocationsHandler) FilesDownloadHandler(w http.ResponseWriter, r *http
 	// Get ACL token from request
 	token := GetTokenFromRequest(r)
 
-	client, alloc, fileInfo, queryOpts, allocationPath, err := h.getAllocationFile(r, allocID, task, path, token)
+	client, alloc, _, queryOpts, allocationPath, err := h.getAllocationFile(r, allocID, task, path, token)
 	if err != nil {
 		h.renderFileReadError(w, r, allocID, path, err)
 		return
@@ -1510,13 +1552,14 @@ func (h *AllocationsHandler) FilesDownloadHandler(w http.ResponseWriter, r *http
 	}
 	defer reader.Close()
 
-	// Determine Content-Type based on file extension
-	contentType := getContentTypeForFile(fileName, isTextContentType(fileInfo.ContentType, path))
-
-	// Set headers for download
+	// A workload chooses both the bytes and the name, so the name must not
+	// choose a type that a browser would run or render on this origin.
 	w.Header().Set("Content-Disposition", downloadContentDisposition(fileName))
-	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// Added rather than set, so that the policy of the UI as a whole still applies.
+	w.Header().Add("Content-Security-Policy", "sandbox allow-downloads; default-src 'none'")
+	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 
 	if _, err := io.Copy(w, reader); err != nil {
 		h.handler.logger.Warn("file download interrupted", "allocID", allocID, "path", path, "error", err)
@@ -1583,15 +1626,11 @@ func (h *AllocationsHandler) FilesStreamHandler(w http.ResponseWriter, r *http.R
 	}
 	defer sse.Close()
 
-	cancel := make(chan struct{})
-	go func() {
-		select {
-		case <-r.Context().Done():
-		case <-sse.Done():
-		}
-		close(cancel)
-	}()
-	frames, streamErrors := client.AllocFS().Stream(alloc, allocationPath, "end", FilePreviewSize, cancel, queryOpts)
+	ctx, stopStream := context.WithCancel(r.Context())
+	defer stopStream()
+	// The upstream request carries the context too: cancelling is only noticed
+	// between frames, and a file that is not growing sends none.
+	frames, streamErrors := client.AllocFS().Stream(alloc, allocationPath, "end", FilePreviewSize, ctx.Done(), queryOpts.WithContext(ctx))
 	for frames != nil || streamErrors != nil {
 		select {
 		case <-r.Context().Done():
@@ -1618,7 +1657,9 @@ func (h *AllocationsHandler) FilesStreamHandler(w http.ResponseWriter, r *http.R
 			if streamErr == nil || streamErr == io.EOF {
 				continue
 			}
-			_ = sse.WriteJSON("error", map[string]string{"message": streamErr.Error()})
+			// The error can name internal addresses.
+			h.handler.logger.Warn("allocation file stream failed", "allocID", allocID, "path", path, "error", streamErr)
+			_ = sse.WriteJSON("error", map[string]string{"message": "The file stream ended unexpectedly"})
 			return
 		}
 	}
@@ -1629,81 +1670,6 @@ func downloadContentDisposition(fileName string) string {
 		fileName = "download"
 	}
 	return mime.FormatMediaType("attachment", map[string]string{"filename": fileName})
-}
-
-// getContentTypeForFile determines the appropriate MIME type based on file extension
-func getContentTypeForFile(fileName string, isText bool) string {
-	// Get extension
-	ext := ""
-	for i := len(fileName) - 1; i >= 0; i-- {
-		if fileName[i] == '.' {
-			ext = strings.ToLower(fileName[i+1:])
-			break
-		}
-	}
-
-	// Map common extensions to MIME types
-	mimeTypes := map[string]string{
-		// Text files
-		"txt":    "text/plain; charset=utf-8",
-		"log":    "text/plain; charset=utf-8",
-		"out":    "text/plain; charset=utf-8",
-		"err":    "text/plain; charset=utf-8",
-		"stdout": "text/plain; charset=utf-8",
-		"stderr": "text/plain; charset=utf-8",
-		"md":     "text/markdown; charset=utf-8",
-
-		// Config files
-		"json":  "application/json",
-		"yaml":  "application/x-yaml",
-		"yml":   "application/x-yaml",
-		"toml":  "application/toml",
-		"xml":   "application/xml",
-		"ini":   "text/plain; charset=utf-8",
-		"conf":  "text/plain; charset=utf-8",
-		"cfg":   "text/plain; charset=utf-8",
-		"env":   "text/plain; charset=utf-8",
-		"hcl":   "text/plain; charset=utf-8",
-		"tf":    "text/plain; charset=utf-8",
-		"nomad": "text/plain; charset=utf-8",
-
-		// Scripts
-		"sh":   "application/x-sh",
-		"bash": "application/x-sh",
-		"py":   "text/x-python",
-		"rb":   "text/x-ruby",
-		"js":   "application/javascript",
-		"ts":   "application/typescript",
-		"go":   "text/x-go",
-		"rs":   "text/x-rust",
-
-		// Web files
-		"html": "text/html; charset=utf-8",
-		"css":  "text/css; charset=utf-8",
-
-		// Certificates
-		"pem": "application/x-pem-file",
-		"crt": "application/x-x509-ca-cert",
-		"key": "application/x-pem-file",
-
-		// Binary
-		"db":  "application/octet-stream",
-		"exe": "application/octet-stream",
-		"bin": "application/octet-stream",
-		"so":  "application/octet-stream",
-		"dll": "application/octet-stream",
-		"a":   "application/octet-stream",
-	}
-
-	if contentType, ok := mimeTypes[ext]; ok {
-		return contentType
-	}
-
-	// Default based on text detection
-	if isText {
-		return "text/plain; charset=utf-8"
-	}
-	return "application/octet-stream"
 }
 
 // getTaskNames extracts task names from allocation detail
@@ -1955,6 +1921,22 @@ func isTextContentType(contentType, fileName string) bool {
 	return textExts[ext]
 }
 
+// setAllocationToast encodes the toast header, so that text taken from a job or
+// a request stays inside the message and cannot add events of its own.
+func setAllocationToast(w http.ResponseWriter, variant, title, message string) {
+	payload, err := json.Marshal(map[string]any{
+		"showToast": map[string]any{
+			"variant":  variant,
+			"title":    title,
+			"message":  message,
+			"duration": 5000,
+		},
+	})
+	if err == nil {
+		w.Header().Set("HX-Trigger", string(payload))
+	}
+}
+
 // Restart handles POST requests to restart an allocation.
 // Route: POST /ui/allocations/{id}/restart
 func (h *AllocationsHandler) Restart(w http.ResponseWriter, r *http.Request) {
@@ -1962,6 +1944,10 @@ func (h *AllocationsHandler) Restart(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/ui/allocations/")
 	path = strings.TrimSuffix(path, "/restart")
 	allocID := path
+	if !validGeneratedID(allocID) {
+		http.NotFound(w, r)
+		return
+	}
 
 	// Check permissions - need alloc-lifecycle capability to restart
 	perms := GetPermissionsFromRequest(r)
@@ -2025,7 +2011,7 @@ func (h *AllocationsHandler) Restart(w http.ResponseWriter, r *http.Request) {
 	} else if restartAll {
 		restartTarget = "all tasks in allocation " + shortIdentifier(allocID)
 	}
-	w.Header().Set("HX-Trigger", `{"showToast": {"variant": "success", "title": "Restart Requested", "message": "Restarted `+restartTarget+`.", "duration": 5000}}`)
+	setAllocationToast(w, "success", "Restart Requested", "Restarted "+restartTarget+".")
 	// Trigger a page refresh after a short delay to show updated status
 	w.Header().Set("HX-Refresh", "true")
 	w.WriteHeader(http.StatusOK)
@@ -2038,6 +2024,10 @@ func (h *AllocationsHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/ui/allocations/")
 	path = strings.TrimSuffix(path, "/stop")
 	allocID := path
+	if !validGeneratedID(allocID) {
+		http.NotFound(w, r)
+		return
+	}
 
 	// Check permissions - need alloc-lifecycle capability to stop
 	perms := GetPermissionsFromRequest(r)
@@ -2073,7 +2063,7 @@ func (h *AllocationsHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	alloc, _, err := client.Allocations().Info(allocID, queryOpts)
 	if err != nil {
 		h.handler.logger.Error("failed to fetch allocation for stop", "allocID", allocID, "error", err)
-		w.Header().Set("HX-Trigger", `{"showToast": {"variant": "error", "title": "Allocation Not Found", "message": "Unable to find allocation `+shortIdentifier(allocID)+`", "duration": 5000}}`)
+		setAllocationToast(w, "error", "Allocation Not Found", "Unable to find allocation "+shortIdentifier(allocID))
 		w.WriteHeader(http.StatusNotFound)
 		return
 	}
@@ -2091,7 +2081,7 @@ func (h *AllocationsHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	h.handler.logger.Info("allocation stopped successfully", "allocID", allocID, "evalID", stopResp.EvalID)
 
 	// Send HX-Trigger header to show toast notification with eval ID
-	w.Header().Set("HX-Trigger", `{"showToast": {"variant": "success", "title": "Allocation Stopped", "message": "The allocation `+shortIdentifier(allocID)+` has been stopped. Evaluation ID: `+shortIdentifier(stopResp.EvalID)+`", "duration": 5000}}`)
+	setAllocationToast(w, "success", "Allocation Stopped", "The allocation "+shortIdentifier(allocID)+" has been stopped. Evaluation ID: "+shortIdentifier(stopResp.EvalID))
 	// Trigger a page refresh after a short delay to show updated status
 	w.Header().Set("HX-Refresh", "true")
 	w.WriteHeader(http.StatusOK)

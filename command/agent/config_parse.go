@@ -246,6 +246,10 @@ func extraKeys(c *Config) error {
 	// stats is an unused key, continue to silently ignore it
 	helper.RemoveEqualFold(&c.Client.ExtraKeysHCL, "stats")
 
+	for range c.Client.HostVolumeRegisterAllowedPaths {
+		helper.RemoveEqualFold(&c.Client.ExtraKeysHCL, "host_volume_register_allowed_paths")
+	}
+
 	// Remove HostVolume extra keys
 	for _, hv := range c.Client.HostVolumes {
 		helper.RemoveEqualFold(&c.Client.ExtraKeysHCL, hv.Name)

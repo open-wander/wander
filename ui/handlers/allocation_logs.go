@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -61,7 +62,7 @@ func (h *AllocationLogsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	}
 
 	logsPath, ok := parseAllocationLogsPath(r.URL.Path)
-	if !ok {
+	if !ok || !validGeneratedID(logsPath.allocID) {
 		http.NotFound(w, r)
 		return
 	}
@@ -127,7 +128,13 @@ func (h *AllocationLogsHandler) LogsTab(w http.ResponseWriter, r *http.Request, 
 	}
 
 	// For full page loads, render the allocation detail page with logs tab active
-	allocDetail := h.getAllocationDetailForLogs(r, allocID, token)
+	// The page's links and tab requests are built from the allocation, so it
+	// is not rendered for an ID the cluster does not know.
+	allocDetail, err := h.getAllocationDetailForLogs(r, allocID, token)
+	if err != nil {
+		h.handler.renderAllocationFetchError(w, r, allocID, err)
+		return
+	}
 	allocDetail.ActiveTab = "logs"
 	allocDetail.ActiveTabContent = allocationspartials.LogsTabContent(props)
 
@@ -162,7 +169,7 @@ func (h *AllocationLogsHandler) LogsTab(w http.ResponseWriter, r *http.Request, 
 		breadcrumbs,
 	)
 
-	err := Render(w, r,
+	err = Render(w, r,
 		allocations.Detail(layoutProps, allocDetail),
 		allocationspartials.LogsTabContent(props),
 	)
@@ -299,11 +306,6 @@ func (h *AllocationLogsHandler) streamLogsFromNomad(sse *SSEHandler, r *http.Req
 	// the browser connection fails.
 	ctx, stopStreams := context.WithCancel(r.Context())
 	defer stopStreams()
-	cancel := make(chan struct{})
-	go func() {
-		<-ctx.Done()
-		close(cancel)
-	}()
 
 	logTypes := []string{logType}
 	if logType == "both" {
@@ -313,7 +315,9 @@ func (h *AllocationLogsHandler) streamLogsFromNomad(sse *SSEHandler, r *http.Req
 	events := make(chan allocationLogEvent, len(logTypes)*2)
 	var streams sync.WaitGroup
 	for _, streamType := range logTypes {
-		frames, errs := client.AllocFS().Logs(alloc, follow, task, streamType, origin, offset, cancel, queryOpts)
+		// The upstream request carries the context too: cancelling is only
+		// noticed between frames, and a quiet log sends none.
+		frames, errs := client.AllocFS().Logs(alloc, follow, task, streamType, origin, offset, ctx.Done(), queryOpts.WithContext(ctx))
 		streams.Add(1)
 		go func(streamType string, frames <-chan *api.StreamFrame, errs <-chan error) {
 			defer streams.Done()
@@ -471,19 +475,17 @@ func (h *AllocationLogsHandler) detectLogLevel(msg string) string {
 
 // getAllocationDetailForLogs fetches allocation details needed for the logs page.
 // Returns a minimal allocation detail structure for template rendering.
-func (h *AllocationLogsHandler) getAllocationDetailForLogs(r *http.Request, allocID, token string) allocationspartials.AllocationDetail {
+func (h *AllocationLogsHandler) getAllocationDetailForLogs(r *http.Request, allocID, token string) (allocationspartials.AllocationDetail, error) {
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
-		h.handler.logger.Warn("no Nomad client available for allocation detail")
-		return allocationspartials.AllocationDetail{ID: allocID}
+		return allocationspartials.AllocationDetail{}, errors.New("Wander API client is unavailable")
 	}
 
 	queryOpts := allocationQueryOptions(r, token)
 
 	alloc, _, err := client.Allocations().Info(allocID, queryOpts)
 	if err != nil {
-		h.handler.logger.Error("failed to fetch allocation for logs page", "allocID", allocID, "error", err)
-		return allocationspartials.AllocationDetail{ID: allocID}
+		return allocationspartials.AllocationDetail{}, err
 	}
 
 	// Build task list
@@ -511,7 +513,7 @@ func (h *AllocationLogsHandler) getAllocationDetailForLogs(r *http.Request, allo
 		Tasks:     tasks,
 		JobURL:    scopedUIURL("/ui/jobs/"+url.PathEscape(alloc.JobID), alloc.Namespace, queryOpts.Region),
 		NodeURL:   scopedUIURL("/ui/clients/"+url.PathEscape(alloc.NodeID), alloc.Namespace, queryOpts.Region),
-	}
+	}, nil
 }
 
 // getTasksForAllocation returns the list of tasks for an allocation.

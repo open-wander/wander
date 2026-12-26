@@ -46,7 +46,7 @@ func (h *DeploymentsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Handle /ui/deployments/{id} (detail page)
 	if strings.HasPrefix(path, "/ui/deployments/") {
 		deploymentID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(path, "/ui/deployments/"), "/"))
-		if err != nil || deploymentID == "" || strings.Contains(deploymentID, "/") {
+		if err != nil || !validGeneratedID(deploymentID) {
 			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}

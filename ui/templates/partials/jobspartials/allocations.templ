@@ -2,6 +2,7 @@ package jobspartials
 
 import (
 	"fmt"
+	"net/url"
 	"time"
 
 	"github.com/open-wander/wander/ui/templates/components"
@@ -88,7 +89,7 @@ templ AllocationsTabWithData(data AllocationsTabData) {
 					Page:     data.Pagination.Page,
 					PerPage:  data.Pagination.PerPage,
 					Total:    data.Pagination.Total,
-					BaseURL:  "/ui/jobs/" + data.JobID + "/allocations",
+					BaseURL:  "/ui/jobs/" + url.PathEscape(data.JobID) + "/allocations",
 					HxTarget: "#job-detail-panel",
 					HxSwap:   "innerHTML",
 				})
@@ -104,7 +105,7 @@ templ AllocationsTableBody(data AllocationsTabData) {
 	<tbody
 		id="allocations-table-body"
 		class="bg-white divide-y divide-neutral-200 dark:bg-neutral-900 dark:divide-neutral-700"
-		hx-get={ fmt.Sprintf("/ui/jobs/%s/allocations/poll?page=%d&per_page=%d", data.JobID, data.Pagination.Page, data.Pagination.PerPage) }
+		hx-get={ fmt.Sprintf("/ui/jobs/%s/allocations/poll?page=%d&per_page=%d", url.PathEscape(data.JobID), data.Pagination.Page, data.Pagination.PerPage) }
 		hx-trigger="every 5s"
 		hx-swap="outerHTML"
 		hx-indicator="#allocations-loading"

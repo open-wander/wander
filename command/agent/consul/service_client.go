@@ -5,6 +5,7 @@ package consul
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net"
@@ -516,6 +517,10 @@ type ServiceClient struct {
 	// isClientAgent specifies whether this Consul client is being used
 	// by a Nomad client.
 	isClientAgent bool
+
+	// unremovable records the IDs already reported as impossible to
+	// deregister. Only sync uses it.
+	unremovable map[string]bool
 }
 
 // checkStatusGetter is the consul-specific implementation of serviceregistration.CheckStatusGetter
@@ -818,6 +823,14 @@ func (c *ServiceClient) sync(reason syncReason) error {
 	// de-registering services.
 	inProbation := time.Now().Before(c.deregisterProbationExpiry)
 
+	// A failure to remove one entry is remembered and returned at the end, so
+	// that the sync is retried without holding up every other entry.
+	var deregErrs []error
+	deregFailed := func(id string, err error) {
+		metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
+		deregErrs = append(deregErrs, fmt.Errorf("failed to deregister %q from Consul: %w", id, err))
+	}
+
 	// Remove Nomad services in Consul but unknown to Nomad.
 	for id := range servicesInConsul {
 		if _, ok := c.services[id]; ok {
@@ -840,7 +853,11 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		}
 
 		// Ignore if this is a service for a Nomad managed sidecar proxy.
-		if maybeConnectSidecar(id) {
+		if c.hasParentService(id, servicesInConsul) {
+			continue
+		}
+
+		if !c.removable(id) {
 			continue
 		}
 
@@ -855,8 +872,9 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		// implicitly through the parent service.
 		if sidecar := getNomadSidecar(id, servicesInConsul); sidecar != nil {
 			if err := c.agentAPI.ServiceDeregisterOpts(sidecar.ID, &api.QueryOptions{Namespace: ns}); err != nil {
-				metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-				return err
+				// Consul objects to removing a parent before its sidecar.
+				deregFailed(sidecar.ID, err)
+				continue
 			}
 		}
 
@@ -867,8 +885,8 @@ func (c *ServiceClient) sync(reason syncReason) error {
 				continue
 			}
 
-			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-			return err
+			deregFailed(id, err)
+			continue
 		}
 		sdereg++
 		metrics.IncrCounter([]string{"client", "consul", "service_deregistrations"}, 1)
@@ -887,7 +905,7 @@ func (c *ServiceClient) sync(reason syncReason) error {
 					continue
 				}
 				metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-				return err
+				return errors.Join(append(deregErrs, err)...)
 			}
 			c.registered(id)
 			sreg++
@@ -901,7 +919,7 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		nsChecks, err := c.agentAPI.ChecksWithFilterOpts("", &api.QueryOptions{Namespace: normalizeNamespace(namespace)})
 		if err != nil {
 			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-			return fmt.Errorf("failed to query Consul checks: %w", err)
+			return errors.Join(append(deregErrs, fmt.Errorf("failed to query Consul checks: %w", err))...)
 		}
 		maps.Copy(checksInConsul, nsChecks)
 	}
@@ -932,6 +950,10 @@ func (c *ServiceClient) sync(reason syncReason) error {
 			continue
 		}
 
+		if !c.removable(id) {
+			continue
+		}
+
 		// Unknown Nomad managed check; remove
 		if err := c.agentAPI.CheckDeregisterOpts(id, &api.QueryOptions{Namespace: check.Namespace}); err != nil {
 			if isOldNomadService(check.ServiceID) {
@@ -939,8 +961,8 @@ func (c *ServiceClient) sync(reason syncReason) error {
 				continue
 			}
 
-			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-			return err
+			deregFailed(id, err)
+			continue
 		}
 		cdereg++
 		metrics.IncrCounter([]string{"client", "consul", "check_deregistrations"}, 1)
@@ -962,7 +984,7 @@ func (c *ServiceClient) sync(reason syncReason) error {
 				continue
 			}
 			metrics.IncrCounter([]string{"client", "consul", "sync_failure"}, 1)
-			return err
+			return errors.Join(append(deregErrs, err)...)
 		}
 		creg++
 		metrics.IncrCounter([]string{"client", "consul", "check_registrations"}, 1)
@@ -973,7 +995,42 @@ func (c *ServiceClient) sync(reason syncReason) error {
 		c.logger.Debug("sync complete", "registered_services", sreg, "deregistered_services", sdereg,
 			"registered_checks", creg, "deregistered_checks", cdereg)
 	}
-	return nil
+	return errors.Join(deregErrs...)
+}
+
+// removable reports whether id can be named in a deregistration request. The
+// Consul API client puts the ID into the URL path as it is, where "." and ".."
+// segments are normalised away, so such a request would name a different entry.
+// Slashes alone are kept: task group names may contain them.
+func (c *ServiceClient) removable(id string) bool {
+	for segment := range strings.SplitSeq(id, "/") {
+		if segment != "." && segment != ".." {
+			continue
+		}
+		if !c.unremovable[id] {
+			if c.unremovable == nil {
+				c.unremovable = make(map[string]bool)
+			}
+			c.unremovable[id] = true
+			c.logger.Warn("cannot deregister from Consul an ID with a dot path segment; remove it through Consul", "id", id)
+		}
+		return false
+	}
+	return true
+}
+
+// hasParentService reports whether id is the Connect sidecar of a service that
+// is wanted or still registered; the sidecar then goes when its parent does.
+// The suffix alone does not make a sidecar, as a service name and port label
+// can end the same way.
+func (c *ServiceClient) hasParentService(id string, inConsul map[string]*api.AgentService) bool {
+	if !maybeConnectSidecar(id) {
+		return false
+	}
+	parent := strings.TrimSuffix(id, sidecarSuffix)
+	_, wanted := c.services[parent]
+	_, registered := inConsul[parent]
+	return wanted || registered
 }
 
 // registrationAuth returns the token the service or check id registers with,
@@ -1855,8 +1912,8 @@ const (
 // service id; it could produce false negatives for non-Nomad managed services
 // (i.e. someone set the ID manually), but Nomad does not manage those anyway.
 //
-// It is important not to reference the parent service, which may or may not still
-// be tracked by Nomad internally.
+// The answer rests on the ID alone; hasParentService decides whether such an
+// ID is really a sidecar.
 //
 // For example if you have a Connect enabled service with the ID:
 //

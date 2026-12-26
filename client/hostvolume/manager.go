@@ -83,6 +83,10 @@ type ManagerConfig struct {
 	// Ops.PluginDir and runs the plugin's fingerprint.
 	Lookup PluginLookup
 
+	// RegisterAllowedPaths limits registration to paths at or below one of
+	// these directories. Empty allows any path.
+	RegisterAllowedPaths []string
+
 	// StaticName reports whether a static host_volume has the name.
 	StaticName func(name string) bool
 
@@ -1230,6 +1234,9 @@ func (m *Manager) AddRegistered(ctx context.Context, req RegisterRequest) (Volum
 	}
 	if res := statPath(rec.Path); res.status != hvstate.StatusReady {
 		return VolumeStatus{}, opErr(op, res.reason, res.message)
+	}
+	if !m.registerAllowed(rec.Path) {
+		return VolumeStatus{}, opErr(op, ReasonInvalidPath, "path is not under client.host_volume_register_allowed_paths")
 	}
 	if msg := m.registeredOverlap(rec.VolumeID, rec.Path); msg != "" {
 		return VolumeStatus{}, opErr(op, ReasonInvalidPath, msg)

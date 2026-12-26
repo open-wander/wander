@@ -458,6 +458,9 @@ func TestHTTP_FS_Stream_NoFollow_XSS(t *testing.T) {
 		require.NoError(t, err)
 		defer resp.Body.Close()
 
+		require.Equal(t, []string{"application/json"}, resp.Header.Values("Content-Type"))
+		require.Equal(t, []string{"nosniff"}, resp.Header.Values("X-Content-Type-Options"))
+
 		buf, err := io.ReadAll(resp.Body)
 		require.NoError(t, err)
 		expected := `{"Data":"PHNjcmlwdD5hbGVydChkb2N1bWVudC5kb21haW4pOzwvc2NyaXB0Pg==","File":"alloc/logs/web.stdout.0","Offset":40}`

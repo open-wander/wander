@@ -154,11 +154,32 @@ func (h *JobsAPIHandler) registerExistingJob(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusOK)
 }
 
-func splitJobReference(jobID, fallbackNamespace string) (string, string) {
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		return jobID[:idx], jobID[idx+1:]
+// splitJobReference returns the job and namespace a route ID stands for. Nomad
+// 1.6.5 addresses write them as id@namespace, but job IDs may contain '@' too.
+// Wander's own links name the job's namespace in the query, so a suffix that
+// disagrees with it is part of the ID and must not redirect the request to
+// another namespace. An empty or wildcard query namespace names none, so it
+// cannot disagree.
+func splitJobReference(r *http.Request, routeID string) (string, string) {
+	selected := GetNamespaceFromRequest(r)
+	jobName, suffix, ok := cutJobNamespace(routeID)
+	if !ok {
+		return routeID, selected
 	}
-	return jobID, fallbackNamespace
+	if query := r.URL.Query().Get("namespace"); query != "" && query != "*" && query != suffix {
+		return routeID, selected
+	}
+	return jobName, suffix
+}
+
+// cutJobNamespace splits a route ID at its last '@' when what follows could be
+// a namespace name.
+func cutJobNamespace(routeID string) (jobName, namespace string, ok bool) {
+	at := strings.LastIndex(routeID, "@")
+	if at < 1 || !validNamespaceName.MatchString(routeID[at+1:]) {
+		return "", "", false
+	}
+	return routeID[:at], routeID[at+1:], true
 }
 
 func jobWriteOptions(r *http.Request, namespace string) *api.WriteOptions {
@@ -200,7 +221,7 @@ func setToast(w http.ResponseWriter, message, toastType string) {
 }
 
 func (h *JobsAPIHandler) prepareJobAction(w http.ResponseWriter, r *http.Request, jobID, action string) (*api.Client, string, string, bool) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	perms := GetPermissionsFromRequest(r)
 	if perms != nil && !perms.CanSubmitJob(namespace) {
 		h.handler.logger.Warn("job action permission denied", "action", action, "jobID", jobID, "namespace", namespace)
@@ -254,13 +275,7 @@ type ScaleTaskGroupRequest struct {
 
 // ScaleTaskGroup handles scaling a task group in a job.
 func (h *JobsAPIHandler) ScaleTaskGroup(w http.ResponseWriter, r *http.Request, jobID, taskGroup string) {
-	// Parse namespace from job ID if provided (format: jobID@namespace)
-	namespace := GetNamespaceFromRequest(r)
-	jobName := jobID
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		jobName = jobID[:idx]
-		namespace = jobID[idx+1:]
-	}
+	jobName, namespace := splitJobReference(r, jobID)
 
 	// Check permissions - need scale-job capability
 	perms := GetPermissionsFromRequest(r)
@@ -344,7 +359,7 @@ type DispatchJobResponse struct {
 // DispatchJob handles dispatching a parameterized job.
 // Route: POST /api/jobs/{id}/dispatch
 func (h *JobsAPIHandler) DispatchJob(w http.ResponseWriter, r *http.Request, jobID string) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	perms := GetPermissionsFromRequest(r)
 	if perms != nil && !perms.HasCapability(namespace, acl.NamespaceCapabilityDispatchJob) {
 		h.handler.logger.Warn("dispatch permission denied", "jobID", jobID, "namespace", namespace)

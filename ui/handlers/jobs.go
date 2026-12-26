@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -343,12 +344,11 @@ func (h *JobsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	// recognized final segment as a tab so those child jobs remain addressable.
 	actualJobID, tabName := splitJobDetailPath(jobID)
 
-	// Parse namespace from job ID if provided (format: jobID@namespace)
-	namespace := GetNamespaceFromRequest(r)
-	jobName := actualJobID
-	if idx := strings.LastIndex(actualJobID, "@"); idx != -1 {
-		jobName = actualJobID[:idx]
-		namespace = actualJobID[idx+1:]
+	jobName, namespace := splitJobReference(r, actualJobID)
+	if jobName != actualJobID {
+		// The page adds its selected namespace to every link it makes, so the
+		// selection has to be the one the address names.
+		r = r.WithContext(context.WithValue(r.Context(), wanderNamespaceKey, namespace))
 	}
 
 	// Log the request
@@ -388,6 +388,13 @@ func (h *JobsHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if jobDetail == nil {
+		rest := ""
+		if tabName != "" {
+			rest = "/" + tabName
+		}
+		if redirectSplitJobPage(w, r, actualJobID, rest) {
+			return
+		}
 		// RenderNotFound, not a bare 404, so a navigation from a stale link
 		// still swaps in an error page with matching chrome and URL.
 		h.handler.RenderNotFound(w, r, NotFoundError{
@@ -1070,13 +1077,7 @@ func checkedUint64ToInt(value uint64) (int, bool) {
 
 // renderTabContent handles rendering individual tab content
 func (h *JobsHandler) renderTabContent(w http.ResponseWriter, r *http.Request, jobID, tabName string) {
-	// Parse namespace from job ID if provided (format: jobID@namespace)
-	namespace := GetNamespaceFromRequest(r)
-	jobName := jobID
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		jobName = jobID[:idx]
-		namespace = jobID[idx+1:]
-	}
+	jobName, namespace := splitJobReference(r, jobID)
 
 	// Only the overview needs summary and recent-allocation reads. Other tabs
 	// retain the single core job read before fetching their own data.
@@ -1169,7 +1170,7 @@ func (h *JobsHandler) jobTabContent(r *http.Request, jobID, tabName string, jobD
 }
 
 func (h *JobsHandler) getJobServices(r *http.Request, jobID string) ([]*api.ServiceRegistration, error) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
 		return nil, fmt.Errorf("Wander API client is unavailable")
@@ -1182,7 +1183,7 @@ func (h *JobsHandler) getJobServices(r *http.Request, jobID string) ([]*api.Serv
 }
 
 func (h *JobsHandler) getJobClients(r *http.Request, jobID string) ([]jobspartials.JobClient, error) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
 		return nil, fmt.Errorf("Wander API client is unavailable")
@@ -1264,7 +1265,7 @@ func (h *JobsHandler) renderJobTabError(w http.ResponseWriter, r *http.Request, 
 }
 
 func (h *JobsHandler) getJobVariables(r *http.Request, jobID string) ([]jobspartials.JobVariable, error) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
 		return nil, fmt.Errorf("Wander API client is unavailable")
@@ -1304,7 +1305,7 @@ func (h *JobsHandler) getJobVariables(r *http.Request, jobID string) ([]jobspart
 }
 
 func (h *JobsHandler) getLiveJobDefinition(r *http.Request, jobID string) (jobspartials.JobDefinition, error) {
-	jobName, _ := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, _ := splitJobReference(r, jobID)
 	client, job, queryOpts, err := h.fetchLiveJob(r, jobID)
 	if err != nil {
 		return jobspartials.JobDefinition{}, err
@@ -1356,7 +1357,7 @@ func (h *JobsHandler) getLiveJobDefinition(r *http.Request, jobID string) (jobsp
 }
 
 func (h *JobsHandler) fetchLiveJob(r *http.Request, jobID string) (*api.Client, *api.Job, *api.QueryOptions, error) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
 		return nil, nil, nil, fmt.Errorf("Wander API client is unavailable")
@@ -1373,13 +1374,7 @@ func (h *JobsHandler) fetchLiveJob(r *http.Request, jobID string) (*api.Client, 
 // getJobVersions fetches job version history from the Nomad API.
 // It returns a list of job versions sorted from newest to oldest.
 func (h *JobsHandler) getJobVersions(r *http.Request, jobID string) ([]jobspartials.JobVersion, error) {
-	// Parse namespace from job ID if provided (format: jobID@namespace)
-	namespace := GetNamespaceFromRequest(r)
-	jobName := jobID
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		jobName = jobID[:idx]
-		namespace = jobID[idx+1:]
-	}
+	jobName, namespace := splitJobReference(r, jobID)
 
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
@@ -1516,13 +1511,7 @@ func (h *JobsHandler) VersionDiff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse namespace from job ID if provided (format: jobID@namespace)
-	namespace := GetNamespaceFromRequest(r)
-	jobName := jobID
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		jobName = jobID[:idx]
-		namespace = jobID[idx+1:]
-	}
+	jobName, namespace := splitJobReference(r, jobID)
 
 	h.handler.logger.Debug("version diff request",
 		"jobID", jobName,
@@ -1574,7 +1563,7 @@ func (h *JobsHandler) ScaleTaskGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	jobID, namespace := splitJobReference(parts[0], GetNamespaceFromRequest(r))
+	jobID, namespace := splitJobReference(r, parts[0])
 	tgName := parts[1]
 
 	// Check permissions - need scale-job capability to scale task groups
@@ -1691,10 +1680,16 @@ func (h *JobsHandler) TaskGroup(w http.ResponseWriter, r *http.Request) {
 
 	taskGroup, err := h.getLiveTaskGroupDetail(r, jobID, tgName)
 	if err != nil {
+		if apiResponseHasStatus(err, http.StatusNotFound) &&
+			redirectSplitJobPage(w, r, jobID, "/taskgroups/"+url.PathEscape(tgName)) {
+			return
+		}
 		notFound := errors.Is(err, errTaskGroupNotFound) || apiResponseHasStatus(err, http.StatusNotFound)
 		h.handler.renderJobScopedReadError(w, r, GetNamespaceFromRequest(r), "read the task group", "task group", notFound, err)
 		return
 	}
+	// The page's links carry a namespace query, so they need the job ID itself.
+	jobID, _ = splitJobReference(r, jobID)
 	layoutProps := h.handler.BaseLayoutProps(r,
 		taskGroup.Name+" - Task Group - Wander",
 		"Task group detail for "+taskGroup.Name,
@@ -1794,7 +1789,7 @@ func (h *JobsHandler) getLiveTaskGroupDetail(r *http.Request, jobID, taskGroupNa
 				Max:     intValue64(group.Scaling.Max),
 			}
 		}
-		jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+		jobName, namespace := splitJobReference(r, jobID)
 		detail.Namespace = namespace
 		detail.Region = GetRegionFromRequest(r)
 		h.enrichTaskGroupRuntime(r, client, queryOpts, jobName, taskGroupName, &detail)
@@ -1853,13 +1848,7 @@ func paginateJobs(jobs []jobspartials.JobSummary, page, perPage int) []jobsparti
 
 // getJobAllocations fetches allocations for a specific job from the Nomad API.
 func (h *JobsHandler) getJobAllocations(r *http.Request, jobID string, page, perPage int) jobspartials.AllocationsTabData {
-	// Parse namespace from job ID if provided (format: jobID@namespace)
-	namespace := GetNamespaceFromRequest(r)
-	jobName := jobID
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		jobName = jobID[:idx]
-		namespace = jobID[idx+1:]
-	}
+	jobName, namespace := splitJobReference(r, jobID)
 
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
@@ -2045,7 +2034,7 @@ type RunJobRequest = JobDefinitionRequest
 func jobActionTarget(r *http.Request, action string) (string, string, string) {
 	path := strings.TrimPrefix(r.URL.Path, "/ui/jobs/")
 	routeID := strings.TrimSuffix(path, "/"+action)
-	jobName, namespace := splitJobReference(routeID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, routeID)
 	return routeID, jobName, namespace
 }
 
@@ -2346,11 +2335,7 @@ func (h *JobsHandler) RevertToVersion(w http.ResponseWriter, r *http.Request) {
 	jobID := parts[0]
 	versionStr := parts[1]
 
-	// Parse namespace from job ID if provided (format: jobID@namespace)
-	namespace := GetNamespaceFromRequest(r)
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		namespace = jobID[idx+1:]
-	}
+	jobName, namespace := splitJobReference(r, jobID)
 
 	// Check permissions - need submit-job capability to revert versions
 	perms := GetPermissionsFromRequest(r)
@@ -2371,12 +2356,6 @@ func (h *JobsHandler) RevertToVersion(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_ = json.NewEncoder(w).Encode(RevertToVersionResponse{Error: "Invalid version number"})
 		return
-	}
-
-	// Extract job name from job ID (remove namespace suffix)
-	jobName := jobID
-	if idx := strings.LastIndex(jobID, "@"); idx != -1 {
-		jobName = jobID[:idx]
 	}
 
 	// Log the revert operation
@@ -2446,7 +2425,7 @@ func (h *JobsHandler) RevertToVersion(w http.ResponseWriter, r *http.Request) {
 
 // getJobDeployments fetches deployments for a specific job from the Nomad API.
 func (h *JobsHandler) getJobDeployments(r *http.Request, jobID string) ([]jobspartials.JobDeployment, error) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	region := GetRegionFromRequest(r)
 	client := h.handler.NomadClientForRequest(r)
 	if client == nil {
@@ -2534,7 +2513,7 @@ func (h *JobsHandler) getJobDeployments(r *http.Request, jobID string) ([]jobspa
 
 // getJobEvaluations fetches evaluations for a specific job from the Nomad API.
 func (h *JobsHandler) getJobEvaluations(r *http.Request, jobID string) ([]jobspartials.JobEvaluation, error) {
-	jobName, namespace := splitJobReference(jobID, GetNamespaceFromRequest(r))
+	jobName, namespace := splitJobReference(r, jobID)
 	evaluations, err := h.fetchJobEvaluations(r, jobName, namespace, GetTokenFromRequest(r))
 	if err != nil {
 		return nil, fmt.Errorf("fetch job evaluations: %w", err)

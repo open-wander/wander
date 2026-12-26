@@ -59,8 +59,9 @@ func (h *CSIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		remainder := strings.Trim(strings.TrimPrefix(path, "/ui/csi/plugins/"), "/")
 		segments := strings.Split(remainder, "/")
-		pluginID, err := url.PathUnescape(segments[0])
-		if err != nil || pluginID == "" || len(segments) > 2 || (len(segments) == 2 && segments[1] != "allocations") {
+		// r.URL.Path is already decoded; decoding again would change the ID.
+		pluginID := segments[0]
+		if _, ok := apiPathSegment(pluginID); !ok || len(segments) > 2 || (len(segments) == 2 && segments[1] != "allocations") {
 			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}
@@ -88,8 +89,8 @@ func (h *CSIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		volumeID, err := url.PathUnescape(strings.Trim(strings.TrimPrefix(path, "/ui/csi/volumes/"), "/"))
-		if err != nil || volumeID == "" || strings.Contains(volumeID, "/") {
+		volumeID := strings.Trim(strings.TrimPrefix(path, "/ui/csi/volumes/"), "/")
+		if _, ok := apiPathSegment(volumeID); !ok {
 			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
 			return
 		}
@@ -487,7 +488,7 @@ func (h *CSIHandler) getVolumeDetail(r *http.Request, volumeID, namespace, token
 		"hasToken", token != "")
 
 	// Fetch volume from the API
-	vol, _, err := client.CSIVolumes().Info(volumeID, queryOpts)
+	vol, _, err := client.CSIVolumes().Info(url.PathEscape(volumeID), queryOpts)
 	if err != nil {
 		return nil, err
 	}
@@ -932,7 +933,7 @@ func (h *CSIHandler) getPluginDetail(r *http.Request, pluginID, token string) (*
 	}
 
 	query := resourceQueryOptions(token)
-	plugin, _, err := client.CSIPlugins().Info(pluginID, query)
+	plugin, _, err := client.CSIPlugins().Info(url.PathEscape(pluginID), query)
 	if err != nil {
 		return nil, err
 	}

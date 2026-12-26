@@ -4,7 +4,6 @@
 package agent
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -799,10 +798,7 @@ func (s *HTTPServer) JobsParseRequest(resp http.ResponseWriter, req *http.Reques
 	req.Body = http.MaxBytesReader(resp, req.Body, jobParseMaxBodyBytes)
 	args := &api.JobsParseRequest{}
 	if err := decodeBody(req, &args); err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			return nil, CodedError(400, fmt.Sprintf("request body exceeds the limit of %d bytes", tooLarge.Limit))
-		}
+		// decodeBody names the limit when the body is too large
 		return nil, CodedError(400, err.Error())
 	}
 	if args.JobHCL == "" {
@@ -1634,6 +1630,11 @@ func apiConnectGatewayProxyToStructs(in *api.ConsulGatewayProxy) *structs.Consul
 	bindAddresses := make(map[string]*structs.ConsulGatewayBindAddress)
 	if in.EnvoyGatewayBindAddresses != nil {
 		for k, v := range in.EnvoyGatewayBindAddresses {
+			if v == nil {
+				// Left for job validation to refuse.
+				bindAddresses[k] = nil
+				continue
+			}
 			bindAddresses[k] = &structs.ConsulGatewayBindAddress{
 				Address: v.Address,
 				Port:    v.Port,

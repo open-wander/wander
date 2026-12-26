@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/golang/snappy"
 	"github.com/gorilla/websocket"
@@ -284,6 +285,10 @@ func (s *HTTPServer) ClientGCRequest(resp http.ResponseWriter, req *http.Request
 	return nil, rpcErr
 }
 
+// maxAllocRestartBodyBytes bounds a restart request, which names at most one
+// task.
+const maxAllocRestartBodyBytes = 1 << 20
+
 func (s *HTTPServer) allocRestart(allocID string, resp http.ResponseWriter, req *http.Request) (any, error) {
 	if !(req.Method == http.MethodPost || req.Method == http.MethodPut) {
 		return nil, CodedError(405, ErrInvalidMethod)
@@ -301,9 +306,10 @@ func (s *HTTPServer) allocRestart(allocID string, resp http.ResponseWriter, req 
 		TaskName string
 		AllTasks bool
 	}
-	err := json.NewDecoder(req.Body).Decode(&reqBody)
+	body := http.MaxBytesReader(resp, req.Body, maxAllocRestartBodyBytes)
+	err := json.NewDecoder(body).Decode(&reqBody)
 	if err != nil && err != io.EOF {
-		return nil, err
+		return nil, bodyLimitError(err)
 	}
 	if reqBody.TaskName != "" {
 		args.TaskName = reqBody.TaskName
@@ -528,14 +534,41 @@ func (s *HTTPServer) allocExec(allocID string, resp http.ResponseWriter, req *ht
 	if err != nil {
 		return nil, fmt.Errorf("failed to upgrade connection: %v", err)
 	}
-
-	if err := readWsHandshake(conn.ReadJSON, req, &args.QueryOptions); err != nil {
+	if err := readExecHandshake(conn, req, &args.QueryOptions, execHandshakeTimeout); err != nil {
 		_ = conn.WriteMessage(websocket.CloseMessage,
 			websocket.FormatCloseMessage(toWsCode(400), err.Error()))
+		// The connection is hijacked, so nothing else will close it.
+		_ = conn.Close()
 		return nil, err
 	}
 
 	return s.execStreamImpl(conn, &args)
+}
+
+// maxExecWebsocketMessageBytes bounds one exec frame from a caller, which is
+// held in memory whole. The API client sends stdin in pieces of a few
+// kilobytes, so only a far larger frame than any session needs is refused.
+const maxExecWebsocketMessageBytes = 16 << 20
+
+// The handshake is one short message holding a token, read before the caller
+// is known, so it gets much less room and time than the session does.
+const (
+	maxExecHandshakeBytes = 1 << 20
+	execHandshakeTimeout  = time.Minute
+)
+
+// readExecHandshake reads the handshake under its own bounds, then leaves the
+// connection with the session's frame limit and no deadline.
+func readExecHandshake(conn *websocket.Conn, req *http.Request, q *structs.QueryOptions, timeout time.Duration) error {
+	conn.SetReadLimit(maxExecHandshakeBytes)
+	if err := conn.SetReadDeadline(time.Now().Add(timeout)); err != nil {
+		return err
+	}
+	if err := readWsHandshake(conn.ReadJSON, req, q); err != nil {
+		return err
+	}
+	conn.SetReadLimit(maxExecWebsocketMessageBytes)
+	return conn.SetReadDeadline(time.Time{})
 }
 
 // readWsHandshake reads the websocket handshake message and sets
@@ -730,6 +763,9 @@ func forwardExecInput(encoder *codec.Encoder, ws *websocket.Conn, errCh chan<- H
 		err = encoder.Encode(sf)
 		if err != nil {
 			errCh <- CodedError(500, err.Error())
+			// The session is gone. Frames already buffered would each report
+			// again, and nothing is left to receive them.
+			return
 		}
 	}
 }

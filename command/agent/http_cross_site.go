@@ -25,7 +25,6 @@ const maxEchoedValue = 256
 // can reach, without reading the answer, so CORS alone does not stop them.
 type crossSiteGuard struct {
 	protection *http.CrossOriginProtection
-	allowed    map[string]bool
 	allowAll   bool
 
 	// logLimiter keeps a hostile page from flooding the log.
@@ -35,7 +34,6 @@ type crossSiteGuard struct {
 func newCrossSiteGuard(origins []string) (*crossSiteGuard, error) {
 	g := &crossSiteGuard{
 		protection: http.NewCrossOriginProtection(),
-		allowed:    make(map[string]bool, len(origins)),
 		logLimiter: rate.NewLimiter(1, 10),
 	}
 	for _, origin := range origins {
@@ -49,7 +47,6 @@ func newCrossSiteGuard(origins []string) (*crossSiteGuard, error) {
 		if err := g.protection.AddTrustedOrigin(origin); err != nil {
 			return nil, fmt.Errorf("invalid http_api_cors_allowed_origins value %q: %w", origin, err)
 		}
-		g.allowed[origin] = true
 	}
 	return g, nil
 }
@@ -124,11 +121,6 @@ func validateOriginIPv6(host string) error {
 	return nil
 }
 
-// allows reports whether the configuration names the origin.
-func (g *crossSiteGuard) allows(origin string) bool {
-	return g.allowAll || g.allowed[origin]
-}
-
 // refuseCrossSiteWrites wraps the mux so that a browser cannot change state
 // from another origin. Requests without the Origin and Sec-Fetch-Site headers,
 // which is what non-browser clients send, always pass.
@@ -190,18 +182,4 @@ func boundEchoed(v string) string {
 		return v[:maxEchoedValue] + "..."
 	}
 	return v
-}
-
-// wrapVariableCORS grants the write methods in a preflight only to the
-// configured origins. Reads get the same headers under either policy.
-func (s *HTTPServer) wrapVariableCORS(f func(http.ResponseWriter, *http.Request)) http.Handler {
-	read := wrapCORS(f)
-	write := wrapCORSWithAllowedMethods(f, "HEAD", "GET", "PUT", "DELETE")
-	return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
-		if s.crossSite.allows(req.Header.Get("Origin")) {
-			write.ServeHTTP(resp, req)
-			return
-		}
-		read.ServeHTTP(resp, req)
-	})
 }

@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/shoenig/test/must"
 )
 
 func TestAllocationFilePreviewHeadTailAndCompleteDownload(t *testing.T) {
@@ -157,6 +159,10 @@ func TestAllocationFileStreamReportsMidstreamFailure(t *testing.T) {
 	body := response.Body.String()
 	if !strings.Contains(body, "event: file") || !strings.Contains(body, "event: error") {
 		t.Fatalf("stream did not preserve data and error events: %q", body)
+	}
+	// The cause can name internal addresses, so it stays in the log.
+	if !strings.Contains(body, "The file stream ended unexpectedly") {
+		t.Fatalf("stream error event carries the upstream error: %q", body)
 	}
 }
 
@@ -315,4 +321,94 @@ func writeAllocationFileTestError(w http.ResponseWriter, status int) bool {
 	}
 	http.Error(w, http.StatusText(status), status)
 	return true
+}
+
+// newAnyPathFileHandler serves one file under whatever name it is asked for.
+func newAnyPathFileHandler(t *testing.T, content, contentType string) *AllocationsHandler {
+	t.Helper()
+	_, handler := newRecordingCluster(t, map[string]string{
+		"/v1/allocation/alloc-1":     `{"ID":"alloc-1"}`,
+		"/v1/client/fs/stat/alloc-1": `{"Name":"f","ContentType":"` + contentType + `"}`,
+		"/v1/client/fs/cat/alloc-1":  content,
+	})
+	return NewAllocationsHandler(handler)
+}
+
+// A file a workload wrote must never arrive labelled as something a browser
+// would run or render, whatever the file is called.
+func TestAllocationFileDownloadIsInert(t *testing.T) {
+	handler := newAnyPathFileHandler(t, "alert(1)", "text/plain")
+
+	for _, name := range []string{"p.js", "p.html", "p.css", "p.xml", "p.txt", "p"} {
+		t.Run(name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			handler.FilesDownloadHandler(response,
+				httptest.NewRequest(http.MethodGet, "/ui/allocations/alloc-1/files/download?path="+name, nil), "alloc-1")
+
+			must.Eq(t, http.StatusOK, response.Code)
+			must.Eq(t, "alert(1)", response.Body.String())
+			must.Eq(t, "application/octet-stream", response.Header().Get("Content-Type"))
+			must.Eq(t, "nosniff", response.Header().Get("X-Content-Type-Options"))
+			must.Eq(t, "sandbox allow-downloads; default-src 'none'", response.Header().Get("Content-Security-Policy"))
+			must.Eq(t, "same-origin", response.Header().Get("Cross-Origin-Resource-Policy"))
+			must.StrHasPrefix(t, "attachment", response.Header().Get("Content-Disposition"))
+		})
+	}
+}
+
+// The download's own policy must not replace the one the UI sends with every
+// response.
+func TestAllocationFileDownloadKeepsTheUIPolicy(t *testing.T) {
+	handler := newAnyPathFileHandler(t, "x", "text/plain")
+	response := httptest.NewRecorder()
+	response.Header().Set("Content-Security-Policy", "default-src 'self'")
+
+	handler.FilesDownloadHandler(response,
+		httptest.NewRequest(http.MethodGet, "/ui/allocations/alloc-1/files/download?path=p.txt", nil), "alloc-1")
+
+	must.Eq(t, []string{"default-src 'self'", "sandbox allow-downloads; default-src 'none'"},
+		response.Header().Values("Content-Security-Policy"))
+}
+
+// Browsers say what they will do with a response; only the uses the file pages
+// make of these routes are served. Clients that send nothing keep working.
+func TestAllocationFileBytesByFetchDestination(t *testing.T) {
+	handler := newAnyPathFileHandler(t, "\x89PNG\r\n\x1a\npreview", "image/png")
+
+	tests := []struct {
+		action      string
+		destination string
+		want        int
+	}{
+		{action: "download", destination: "", want: http.StatusOK},
+		{action: "download", destination: "document", want: http.StatusOK},
+		{action: "download", destination: "empty", want: http.StatusOK},
+		{action: "download", destination: "script", want: http.StatusBadRequest},
+		{action: "download", destination: "style", want: http.StatusBadRequest},
+		{action: "download", destination: "iframe", want: http.StatusBadRequest},
+		{action: "download", destination: "frame", want: http.StatusBadRequest},
+		{action: "download", destination: "sharedworker", want: http.StatusBadRequest},
+		{action: "download", destination: "serviceworker", want: http.StatusBadRequest},
+		{action: "download", destination: "embed", want: http.StatusBadRequest},
+		{action: "download", destination: "object", want: http.StatusBadRequest},
+		{action: "download", destination: "worker", want: http.StatusBadRequest},
+		{action: "content", destination: "", want: http.StatusOK},
+		{action: "content", destination: "image", want: http.StatusOK},
+		{action: "content", destination: "document", want: http.StatusOK},
+		{action: "content", destination: "empty", want: http.StatusOK},
+		{action: "content", destination: "script", want: http.StatusBadRequest},
+	}
+
+	for _, test := range tests {
+		t.Run(test.action+" "+test.destination, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/ui/allocations/alloc-1/files/"+test.action+"?path=p.png", nil)
+			if test.destination != "" {
+				request.Header.Set("Sec-Fetch-Dest", test.destination)
+			}
+			response := httptest.NewRecorder()
+			handler.Detail(response, request)
+
+			must.Eq(t, test.want, response.Code)
+		})
+	}
 }

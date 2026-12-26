@@ -93,6 +93,101 @@ for the 1.6.5 deployment. Change the service executable from `nomad` to
 `wander`; do not rename or recreate the existing data directory during a
 rolling migration.
 
+### What the default configuration exposes
+
+The Linux packages install `/etc/wander.d/wander.hcl`, which runs one node as
+both server and client with `bind_addr = "0.0.0.0"`, and the packaged systemd
+unit runs the agent as root. ACLs and TLS are off. An agent with no
+`bind_addr` set also listens on every network interface.
+
+In that state anyone who can reach the HTTP port (4646) can do anything the API
+offers, including running jobs on the node and reading and writing variables.
+The web UI is served on the same port.
+
+To restrict it, before the node is reachable by others:
+
+- Listen on one address only. `bind_addr = "127.0.0.1"` keeps a single-node
+  install on the loopback interface. A cluster needs an address that its other
+  members can reach.
+- Restrict ports 4646, 4647 and 4648 with a firewall.
+- Enable ACLs with `acl { enabled = true }` and create the first management
+  token with `wander acl bootstrap`.
+- Enable TLS and set a gossip encryption key, as described in
+  [Protect the server ports](#protect-the-server-ports).
+
+A `-dev` agent listens on the loopback interface, with ACLs and TLS off. A
+`-dev-connect` agent listens on every interface. An agent in either mode that
+listens beyond the loopback interface without ACLs logs a warning at start.
+
+### Joining the cluster
+
+Joining needs no ACL token, with ACLs on or off. A client registers with the
+servers without one, and `/v1/agent/join` asks a server agent to join an address
+without one. What keeps other hosts out of the cluster is the gossip encryption
+key, for servers joining by gossip, and TLS with `verify_server_hostname`, for
+the RPC port. Set both, and restrict who can reach the agent ports. See
+[Protect the server ports](#protect-the-server-ports).
+
+### How settings from several sources combine
+
+The agent merges its defaults, the `-dev` preset, each configuration file in
+order and the command line. For most values a later source replaces an earlier
+one. Most on/off settings, such as `enable_debug`, `tls.rpc`,
+`tls.rpc_upgrade_mode` and `telemetry.require_token_for_metrics`, combine as
+"on if any source turns it on": `false` in a later file does not turn off a
+`true` from an earlier one. To turn such a setting off, remove the `true` from
+every source that sets it, then restart the agent. Lists differ by setting:
+`http_api_cors_allowed_origins` and `http_allowed_hosts` collect the entries of
+every source.
+
+### Optional restrictions
+
+These settings are off unless set.
+
+```hcl
+telemetry {
+  require_token_for_metrics = true
+}
+
+http_api_cors_allowed_origins = [
+  "https://dashboard.example.com",
+]
+```
+
+- `telemetry.require_token_for_metrics` makes `/v1/metrics` require a token with
+  `agent:read` when ACLs are enabled. Give scrapers such a token first.
+- `http_api_cors_allowed_origins` lists the browser origins, besides the agent's
+  own, that may read the routes that send CORS headers and may change state
+  through the API. Without it every origin may read those routes. See
+  [Cross-site writes through the HTTP API](#cross-site-writes-through-the-http-api).
+
+Servers refuse two older RPC connection modes on the server RPC port, plain RPC
+and the first multiplexing mode. Wander agents do not open connections in
+either mode. A tool that speaks one of them is refused, and the server logs a
+warning, until the server sets:
+
+```hcl
+limits {
+  rpc_legacy_modes = true
+}
+```
+
+The setting is read when the agent starts. An older agent ignores it.
+
+Add these keys only to an agent that runs this release, and remove them before a
+rollback: an older agent refuses to start when its configuration contains
+`telemetry { require_token_for_metrics }` or
+`client { host_volume_register_allowed_paths }`. The second is described in
+[Dynamic host volumes](dynamic-host-volumes.md).
+
+### The web UI and other services on the same host name
+
+The web UI keeps the ACL token in a browser cookie. Browsers do not separate
+cookies by port, so they send it to any service on the same host name. Serve the
+UI from a host name that no workload or other service shares, for example
+through a reverse proxy with its own name, rather than from the address of a
+client node that runs workloads.
+
 ### Protect the server ports
 
 ACLs authenticate callers of the API. They do not authenticate servers to each
@@ -555,7 +650,8 @@ The rule affects the following:
 - A web page on another origin that writes through the API, including variable
   writes through `/v1/var/`. This includes requests that only read but use
   `POST`, such as search, job parse, job validate and job plan. Cross-origin
-  `GET` requests behave as before.
+  `GET` requests behave as before unless origins are listed, as described
+  below.
 - A browser that reaches the agent over plain HTTP through a proxy that
   rewrites `Host`. List the origin that the browser uses.
 - Local development of a web application on another `localhost` port. List
@@ -578,10 +674,15 @@ with no path and no default port. Write a non-ASCII host in its punycode
 (`xn--`) form. The agent refuses to start with any other value, and
 `wander config validate` reports it.
 
-The option lifts the refusal for the listed origins. It does not widen the CORS
-response headers, except that a preflight for `PUT` or `DELETE` on `/v1/var/`
-is now granted only to a listed origin. The option does not cover the
-`alloc exec` WebSocket, which keeps accepting same-origin connections only.
+The option does two things for the listed origins. It lifts the refusal above,
+and it restricts the CORS response headers to them. The routes that send CORS
+headers are `/v1/vars`, `/v1/var/`, `/v1/client/fs/`, `/v1/client/allocation/`,
+`/v1/client/stats` and `/v1/client/metadata`. Without the option every origin
+may read them, as in 0.2.x. With it, a browser on an origin that is not listed
+cannot read the responses, so list every origin that reads these routes, not
+only those that write. A preflight for `PUT` or `DELETE` on `/v1/var/` is
+granted only to a listed origin. The option does not cover the `alloc exec`
+WebSocket, which keeps accepting same-origin connections only.
 
 `http_api_cors_allowed_origins = ["*"]` turns the check off, so that any web
 page can change state through the agent. The agent logs a warning at start.

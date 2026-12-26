@@ -138,6 +138,11 @@ func interpolateConnectGatewayProxy(taskEnv *TaskEnv, proxy *structs.ConsulGatew
 
 	m := make(map[string]*structs.ConsulGatewayBindAddress, len(proxy.EnvoyGatewayBindAddresses))
 	for k, v := range proxy.EnvoyGatewayBindAddresses {
+		// Admission refuses an empty entry, but a job stored by an earlier
+		// version may hold one, and it must not stop the agent.
+		if v == nil {
+			continue
+		}
 		m[taskEnv.ReplaceEnv(k)] = &structs.ConsulGatewayBindAddress{
 			Address: taskEnv.ReplaceEnv(v.Address),
 			Port:    v.Port,

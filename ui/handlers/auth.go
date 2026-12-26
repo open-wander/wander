@@ -2,7 +2,9 @@ package handlers
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -29,10 +31,18 @@ type ACLTokenInfo struct {
 	Unverified bool
 }
 
+// maxTokenCacheEntries bounds the cache, which callers who have not been
+// authenticated can add to.
+const maxTokenCacheEntries = 10000
+
+// tokenCacheKey is a digest, so that an entry costs the same whatever the
+// length of the token a request carried.
+type tokenCacheKey [sha256.Size]byte
+
 // TokenCache provides simple in-memory caching for validated tokens
 type TokenCache struct {
 	mu      sync.RWMutex
-	entries map[string]*tokenCacheEntry
+	entries map[tokenCacheKey]*tokenCacheEntry
 }
 
 type tokenCacheEntry struct {
@@ -50,7 +60,7 @@ var (
 func getTokenCache() *TokenCache {
 	tokenCacheOnce.Do(func() {
 		tokenCache = &TokenCache{
-			entries: make(map[string]*tokenCacheEntry),
+			entries: make(map[tokenCacheKey]*tokenCacheEntry),
 		}
 		// Start background cleanup goroutine
 		go tokenCache.cleanup()
@@ -63,7 +73,7 @@ func (c *TokenCache) Get(token string) (*ACLTokenInfo, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	entry, ok := c.entries[token]
+	entry, ok := c.entries[sha256.Sum256([]byte(token))]
 	if !ok {
 		return nil, false
 	}
@@ -81,7 +91,15 @@ func (c *TokenCache) Set(token string, info *ACLTokenInfo, ttl time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	c.entries[token] = &tokenCacheEntry{
+	key := tokenCacheKey(sha256.Sum256([]byte(token)))
+	if _, ok := c.entries[key]; !ok && len(c.entries) >= maxTokenCacheEntries {
+		// Any entry will do: losing one costs a single further lookup.
+		for victim := range c.entries {
+			delete(c.entries, victim)
+			break
+		}
+	}
+	c.entries[key] = &tokenCacheEntry{
 		info:      info,
 		expiresAt: time.Now().Add(ttl),
 	}
@@ -108,14 +126,14 @@ func (c *TokenCache) cleanup() {
 func (c *TokenCache) Delete(token string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	delete(c.entries, token)
+	delete(c.entries, sha256.Sum256([]byte(token)))
 }
 
 // Clear removes all entries from the cache
 func (c *TokenCache) Clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.entries = make(map[string]*tokenCacheEntry)
+	c.entries = make(map[tokenCacheKey]*tokenCacheEntry)
 }
 
 // ValidateToken validates a Nomad ACL token by calling the Nomad API.
@@ -388,7 +406,13 @@ func (h *Handler) GetTokenInfo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if tokenInfo.Error != nil {
-		response["error"] = tokenInfo.Error.Error()
+		message := tokenInfo.Error.Error()
+		// A wrapped error is a failure of our own call, which names internal
+		// addresses. It has been logged where it happened.
+		if errors.Unwrap(tokenInfo.Error) != nil {
+			message = "token validation is temporarily unavailable"
+		}
+		response["error"] = message
 	}
 
 	if tokenInfo.Token != nil {

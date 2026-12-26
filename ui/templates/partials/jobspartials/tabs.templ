@@ -457,7 +457,7 @@ templ versionRow(version JobVersion, jobID string) {
 						type="button"
 						class="text-sm text-primary-600 hover:text-primary-800 font-medium"
 						title={ fmt.Sprintf("View %d structured changes from version %d", version.Diff.Counts.Total(), version.Diff.OldVersion) }
-						hx-get={ fmt.Sprintf("/ui/jobs/%s/versions/%d/diff/%d", jobID, version.Version, version.Diff.OldVersion) }
+						hx-get={ fmt.Sprintf("/ui/jobs/%s/versions/%d/diff/%d", url.PathEscape(jobID), version.Version, version.Diff.OldVersion) }
 						hx-target="body"
 						hx-swap="beforeend"
 					>

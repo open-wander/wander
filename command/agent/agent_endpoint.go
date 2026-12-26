@@ -23,6 +23,7 @@ import (
 	cstructs "github.com/open-wander/wander/client/structs"
 	"github.com/open-wander/wander/command/agent/host"
 	"github.com/open-wander/wander/command/agent/pprof"
+	"github.com/open-wander/wander/command/agent/redact"
 	"github.com/open-wander/wander/nomad"
 	"github.com/open-wander/wander/nomad/structs"
 )
@@ -101,7 +102,53 @@ func (s *HTTPServer) AgentSelfRequest(resp http.ResponseWriter, req *http.Reques
 		self.Config.Telemetry.CirconusAPIToken = "<redacted>"
 	}
 
+	if self.Config != nil {
+		redactConfigCredentials(self.Config)
+	}
+
 	return self, nil
+}
+
+// redactConfigCredentials hides the credentials that can be embedded in other
+// settings. It is given a copy of the configuration, and replaces values rather
+// than writing into slices or structs that the copy may share.
+func redactConfigCredentials(config *Config) {
+	if config.Consul != nil {
+		consul := *config.Consul
+		consul.Auth = redact.UserPassword(consul.Auth)
+		config.Consul = &consul
+	}
+
+	// The URL is itself the permission to submit to the check.
+	if config.Telemetry != nil && config.Telemetry.CirconusCheckSubmissionURL != "" {
+		telemetry := *config.Telemetry
+		telemetry.CirconusCheckSubmissionURL = redact.Value
+		config.Telemetry = &telemetry
+	}
+
+	redactServerJoin := func(join *ServerJoin) *ServerJoin {
+		if join == nil {
+			return nil
+		}
+		out := *join
+		out.RetryJoin = redact.JoinAddrs(out.RetryJoin)
+		out.StartJoin = redact.JoinAddrs(out.StartJoin)
+		return &out
+	}
+
+	if config.Server != nil {
+		server := *config.Server
+		server.RetryJoin = redact.JoinAddrs(server.RetryJoin)
+		server.StartJoin = redact.JoinAddrs(server.StartJoin)
+		server.ServerJoin = redactServerJoin(server.ServerJoin)
+		config.Server = &server
+	}
+
+	if config.Client != nil {
+		client := *config.Client
+		client.ServerJoin = redactServerJoin(client.ServerJoin)
+		config.Client = &client
+	}
 }
 
 func (s *HTTPServer) AgentJoinRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
@@ -382,6 +429,10 @@ func (s *HTTPServer) agentPprof(reqType pprof.ReqType, resp http.ResponseWriter,
 	// default to 1 second
 	if seconds == 0 {
 		seconds = 1
+	}
+
+	if seconds > pprof.MaxCaptureSeconds {
+		return nil, CodedError(400, fmt.Sprintf("seconds is larger than the limit of %d", pprof.MaxCaptureSeconds))
 	}
 
 	// Create the request

@@ -2005,11 +2005,24 @@ func (a *ACL) ListAuthMethods(
 		return aclDisabled
 	}
 
+	// Anyone may list, so that they can log in. A token that does not resolve
+	// does not stop that either.
+	authErr := a.srv.Authenticate(a.ctx, args)
 	if done, err := a.srv.forward(
 		structs.ACLListAuthMethodsRPCMethod, args, args, reply); done {
 		return err
 	}
+	a.srv.MeasureRPCRate("acl", structs.RateMetricList, args)
 	defer metrics.MeasureSince([]string{"nomad", "acl", "list_auth_methods"}, time.Now())
+
+	// The hash covers the client secret, so an unkeyed digest of it would let
+	// the secret be guessed offline. Replication, which compares hashes, uses a
+	// management token.
+	management := false
+	if authErr == nil {
+		aclObj, err := a.srv.ResolveACL(args)
+		management = err == nil && aclObj != nil && aclObj.IsManagement()
+	}
 
 	// Set up and return the blocking query.
 	return a.srv.blockingRPC(&blockingOptions{
@@ -2031,7 +2044,11 @@ func (a *ACL) ListAuthMethods(
 			// Iterate all the results and add these to our reply object.
 			for raw := iter.Next(); raw != nil; raw = iter.Next() {
 				method := raw.(*structs.ACLAuthMethod)
-				reply.AuthMethods = append(reply.AuthMethods, method.Stub())
+				stub := method.Stub()
+				if !management {
+					stub.Hash = nil
+				}
+				reply.AuthMethods = append(reply.AuthMethods, stub)
 			}
 
 			// Use the index table to populate the query meta

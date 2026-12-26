@@ -4346,7 +4346,7 @@ func TestHTTP_JobsParse_Limits(t *testing.T) {
 		{
 			name: "body size",
 			req:  api.JobsParseRequest{JobHCL: strings.Repeat("#", jobParseMaxBodyBytes)},
-			err:  "request body exceeds the limit of 4194304 bytes",
+			err:  "request body is larger than the limit of 4194304 bytes",
 		},
 		{
 			name: "large job below the limits",

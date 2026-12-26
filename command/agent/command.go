@@ -356,6 +356,9 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 			c.Ui.Error(fmt.Sprintf("WARNING: Error when parsing TLS configuration: %v", err))
 		}
 	}
+	if warning := devExposureWarning(config); warning != "" {
+		c.Ui.Error(warning)
+	}
 	if !config.DevMode && (config.TLSConfig == nil ||
 		!config.TLSConfig.EnableHTTP || !config.TLSConfig.EnableRPC) {
 		c.Ui.Error("WARNING: mTLS is not configured - Wander is not secure without mTLS!")
@@ -1480,7 +1483,8 @@ General Options (clients and servers):
   -bind=<addr>
     The address the agent will bind to for all of its various network
     services. The individual services that run bind to individual
-    ports on this address. Defaults to the loopback 127.0.0.1.
+    ports on this address. Defaults to 0.0.0.0, every network interface.
+    A -dev agent defaults to the loopback 127.0.0.1.
 
   -config=<path>
     The path to either a single config file or a directory of config
@@ -1532,8 +1536,9 @@ General Options (clients and servers):
     list of mode configurations:
 
   -dev-connect
-    Start the agent in development mode, but bind to a public network
-    interface rather than localhost for using Consul Connect. This
+    Start the agent in development mode, but bind to all network interfaces
+    rather than localhost for using Consul Connect. ACLs and TLS are off, so
+    anyone who can reach the agent can run jobs on this host as root. This
     mode is supported only on Linux as root.
 
 Server Options:

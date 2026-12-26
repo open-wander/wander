@@ -35,6 +35,10 @@ func (h *ClientsAPIHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	clientID := parts[0]
+	if !validGeneratedID(clientID) {
+		http.Error(w, "Not found", http.StatusNotFound)
+		return
+	}
 	action := parts[1]
 
 	// Log the request

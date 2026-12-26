@@ -1894,7 +1894,10 @@ func (p *ConsulGatewayProxy) Validate() error {
 		return fmt.Errorf("Consul Gateway Proxy Envoy DNS Discovery type must be %s or %s", strictDNS, logicalDNS)
 	}
 
-	for _, bindAddr := range p.EnvoyGatewayBindAddresses {
+	for name, bindAddr := range p.EnvoyGatewayBindAddresses {
+		if bindAddr == nil {
+			return fmt.Errorf("Consul Gateway Proxy bind address %q must be set", name)
+		}
 		if err := bindAddr.Validate(); err != nil {
 			return err
 		}

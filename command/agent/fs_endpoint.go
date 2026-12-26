@@ -252,6 +252,11 @@ func (s *HTTPServer) Stream(resp http.ResponseWriter, req *http.Request) (any, e
 	}
 	s.parse(resp, req, &fsReq.QueryOptions.Region, &fsReq.QueryOptions)
 
+	// The payload is relayed from the client node, so the type is stated here
+	// rather than left for the content to decide.
+	resp.Header().Set("Content-Type", "application/json")
+	resp.Header().Set("X-Content-Type-Options", "nosniff")
+
 	// Make the request
 	return s.fsStreamImpl(resp, req, "FileSystem.Stream", fsReq, fsReq.AllocID)
 }

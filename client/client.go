@@ -623,6 +623,8 @@ func (c *Client) setupHostVolumes() error {
 		Store:  c.stateDB,
 		Ops:    c.hostVolumeOps,
 		NodeID: conf.Node.ID,
+
+		RegisterAllowedPaths: conf.HostVolumeRegisterAllowedPaths,
 		StaticName: func(name string) bool {
 			_, ok := c.GetConfig().StaticHostVolume(name)
 			return ok

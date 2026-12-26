@@ -107,6 +107,10 @@ type Config struct {
 	// stored. Empty means unavailable, as for HostVolumePluginDir.
 	HostVolumesDir string
 
+	// HostVolumeRegisterAllowedPaths limits dynamic host volume registration
+	// to these directories and what lies below them. Empty allows any path.
+	HostVolumeRegisterAllowedPaths []string
+
 	// CommonPluginDir is the directory that holds plugin executables, one
 	// subdirectory per kind. Empty means no such plugins are run (no
 	// data_dir and no explicit setting). Changes need an agent restart.
@@ -845,6 +849,7 @@ func (c *Config) Copy() *Config {
 	nc.VaultConfig = c.VaultConfig.Copy()
 	nc.TemplateConfig = c.TemplateConfig.Copy()
 	nc.ReservableCores = slices.Clone(c.ReservableCores)
+	nc.HostVolumeRegisterAllowedPaths = slices.Clone(c.HostVolumeRegisterAllowedPaths)
 	nc.Artifact = c.Artifact.Copy()
 	return &nc
 }

@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -954,6 +955,7 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 	if agentConfig.Client.HostVolumesDir != "" {
 		conf.HostVolumesDir = agentConfig.Client.HostVolumesDir
 	}
+	conf.HostVolumeRegisterAllowedPaths = slices.Clone(agentConfig.Client.HostVolumeRegisterAllowedPaths)
 	if agentConfig.Client.CommonPluginDir != "" {
 		conf.CommonPluginDir = agentConfig.Client.CommonPluginDir
 	}

@@ -37,6 +37,13 @@ func NewClientsHandler(h *Handler) *ClientsHandler {
 func (h *ClientsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 
+	if strings.HasPrefix(path, "/ui/clients/") {
+		if id := clientRouteID(path); id != "" && !validGeneratedID(id) {
+			h.handler.renderPageNotFound(w, r, "The page you requested could not be found.")
+			return
+		}
+	}
+
 	// Handle /ui/clients exactly (list page)
 	if path == "/ui/clients" {
 		if r.Method != http.MethodGet {

@@ -34,6 +34,7 @@ import (
 	wanderapi "github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/client"
 	"github.com/open-wander/wander/command/agent/event"
+	agentpprof "github.com/open-wander/wander/command/agent/pprof"
 	"github.com/open-wander/wander/helper/noxssrw"
 	"github.com/open-wander/wander/helper/tlsutil"
 	"github.com/open-wander/wander/nomad"
@@ -75,11 +76,11 @@ var (
 	// tag isn't enabled
 	stubHTML = "<html><p>Wander UI is disabled</p></html>"
 
-	// allowCORSWithMethods sets permissive CORS headers for a handler, used by
-	// wrapCORS and wrapCORSWithMethods
-	allowCORSWithMethods = func(methods ...string) *cors.Cors {
+	// allowCORSWithMethods sets CORS headers for a handler for the given
+	// origins, used by wrapCORS and wrapCORSWithAllowedMethods
+	allowCORSWithMethods = func(origins []string, methods ...string) *cors.Cors {
 		return cors.New(cors.Options{
-			AllowedOrigins:   []string{"*"},
+			AllowedOrigins:   origins,
 			AllowedMethods:   methods,
 			AllowedHeaders:   []string{"*"},
 			AllowCredentials: true,
@@ -253,10 +254,15 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 		// Hosts are not checked here: this listener is reached only in-process
 		// or over a UNIX socket inside the allocation, every request needs a
 		// token in a header, and workloads send whatever Host they like.
-		httpServer := http.Server{ // #nosec G112 -- serves only the in-process task API listener, which is never reachable over the network
-			Addr:     srv.Addr,
-			Handler:  newAuthMiddleware(srv, srv.refuseCrossSiteWrites(srv.mux)),
-			ErrorLog: newHTTPServerLogger(srv.logger),
+		//
+		// Tasks are untrusted callers of that socket, so a connection that
+		// sends no request is given up on.
+		httpServer := http.Server{
+			Addr:              srv.Addr,
+			Handler:           newAuthMiddleware(srv, srv.refuseCrossSiteWrites(srv.mux)),
+			ErrorLog:          newHTTPServerLogger(srv.logger),
+			ReadHeaderTimeout: httpReadHeaderTimeout,
+			IdleTimeout:       taskAPIIdleTimeout,
 		}
 
 		agent.taskAPIServer.SetServer(&httpServer)
@@ -486,11 +492,13 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.HandleFunc("/v1/acl/oidc/complete-auth", s.wrap(s.ACLOIDCCompleteAuthRequest))
 	s.mux.HandleFunc("/v1/acl/login", s.wrap(s.ACLLoginRequest))
 
-	s.mux.Handle("/v1/client/fs/", wrapCORS(s.wrap(s.FsRequest)))
+	corsOrigins, variableMethods := corsPolicy(s.agent.GetConfig().HTTPAPICORSAllowedOrigins)
+
+	s.mux.Handle("/v1/client/fs/", wrapCORS(corsOrigins, s.wrap(s.FsRequest)))
 	s.mux.HandleFunc("/v1/client/gc", s.wrap(s.ClientGCRequest))
-	s.mux.Handle("/v1/client/stats", wrapCORS(s.wrap(s.ClientStatsRequest)))
-	s.mux.Handle("/v1/client/allocation/", wrapCORS(s.wrap(s.ClientAllocRequest)))
-	s.mux.Handle("/v1/client/metadata", wrapCORS(s.wrap(s.NodeMetaRequest)))
+	s.mux.Handle("/v1/client/stats", wrapCORS(corsOrigins, s.wrap(s.ClientStatsRequest)))
+	s.mux.Handle("/v1/client/allocation/", wrapCORS(corsOrigins, s.wrap(s.ClientAllocRequest)))
+	s.mux.Handle("/v1/client/metadata", wrapCORS(corsOrigins, s.wrap(s.NodeMetaRequest)))
 
 	s.mux.HandleFunc("/v1/agent/self", s.wrap(s.AgentSelfRequest))
 	s.mux.HandleFunc("/v1/agent/join", s.wrap(s.AgentJoinRequest))
@@ -552,8 +560,8 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 	s.mux.HandleFunc("/v1/namespace", s.wrap(s.NamespaceCreateRequest))
 	s.mux.HandleFunc("/v1/namespace/", s.wrap(s.NamespaceSpecificRequest))
 
-	s.mux.Handle("/v1/vars", wrapCORS(s.wrap(s.VariablesListRequest)))
-	s.mux.Handle("/v1/var/", s.wrapVariableCORS(s.wrap(s.VariableSpecificRequest)))
+	s.mux.Handle("/v1/vars", wrapCORS(corsOrigins, s.wrap(s.VariablesListRequest)))
+	s.mux.Handle("/v1/var/", wrapCORSWithAllowedMethods(corsOrigins, s.wrap(s.VariableSpecificRequest), variableMethods...))
 
 	agentConfig := s.agent.GetConfig()
 	uiConfigEnabled := agentConfig.UI != nil && agentConfig.UI.Enabled
@@ -594,14 +602,43 @@ func (s *HTTPServer) registerHandlers(enableDebug bool) {
 			s.logger.Warn("enable_debug is set to true. This is insecure and should not be enabled in production")
 		}
 		s.mux.HandleFunc("/debug/pprof/", pprof.Index)
-		s.mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
-		s.mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+		s.mux.HandleFunc("/debug/pprof/cmdline", debugCmdline)
+		s.mux.HandleFunc("/debug/pprof/profile", limitCapture(pprof.Profile))
 		s.mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
-		s.mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
+		s.mux.HandleFunc("/debug/pprof/trace", limitCapture(pprof.Trace))
 	}
 
 	// Register enterprise endpoints.
 	s.registerEnterpriseHandlers()
+}
+
+// debugCmdline stands in for pprof.Cmdline, which returns the values of secret
+// flags.
+func debugCmdline(w http.ResponseWriter, _ *http.Request) {
+	data, headers, err := agentpprof.Cmdline()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	for name, value := range headers {
+		w.Header().Set(name, value)
+	}
+	_, _ = w.Write(data)
+}
+
+// limitCapture holds the standard library capture handlers to the same longest
+// duration as the agent API. A duration that does not parse is left for the
+// handler, which uses its own short default.
+func limitCapture(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		seconds, err := strconv.ParseFloat(r.FormValue("seconds"), 64)
+		if err == nil && seconds > agentpprof.MaxCaptureSeconds {
+			http.Error(w, fmt.Sprintf("profile duration is longer than the limit of %d seconds",
+				agentpprof.MaxCaptureSeconds), http.StatusBadRequest)
+			return
+		}
+		next(w, r)
+	}
 }
 
 // builtinAPI is a wrapper around serving the HTTP API to arbitrary listeners
@@ -766,6 +803,16 @@ func errCodeFromHandler(err error) (int, string) {
 	return code, errMsg
 }
 
+// writeErrorBody answers with an error's text. The text can come from a remote
+// node, so it is labelled to stop a browser reading it as a page. Where the
+// response has already started, the headers are ignored.
+func writeErrorBody(resp http.ResponseWriter, code int, message string) {
+	resp.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	resp.Header().Set("X-Content-Type-Options", "nosniff")
+	resp.WriteHeader(code)
+	_, _ = resp.Write([]byte(message))
+}
+
 // wrap is used to wrap functions to make them more convenient
 func (s *HTTPServer) wrap(handler func(resp http.ResponseWriter, req *http.Request) (any, error)) func(resp http.ResponseWriter, req *http.Request) {
 	f := func(resp http.ResponseWriter, req *http.Request) {
@@ -805,8 +852,7 @@ func (s *HTTPServer) wrap(handler func(resp http.ResponseWriter, req *http.Reque
 				}
 			}
 
-			resp.WriteHeader(code)
-			_, _ = resp.Write([]byte(errMsg))
+			writeErrorBody(resp, code, errMsg)
 			if isAPIClientError(code) {
 				s.logger.Debug("request failed", "method", req.Method, "path", reqURL, "error", err, "code", code)
 			} else {
@@ -863,8 +909,7 @@ func (s *HTTPServer) wrapNonJSON(handler func(resp http.ResponseWriter, req *htt
 		// Check for an error
 		if err != nil {
 			code, errMsg := errCodeFromHandler(err)
-			resp.WriteHeader(code)
-			_, _ = resp.Write([]byte(errMsg))
+			writeErrorBody(resp, code, errMsg)
 			if isAPIClientError(code) {
 				s.logger.Debug("request failed", "method", req.Method, "path", reqURL, "error", err, "code", code)
 			} else {
@@ -886,6 +931,17 @@ func isAPIClientError(code int) bool {
 	return 400 <= code && code <= 499
 }
 
+const (
+	// maxRequestBodyBytes bounds a JSON request body, which is read and held
+	// whole before the caller is known. Job files, the largest thing posted
+	// here, are orders of magnitude smaller.
+	maxRequestBodyBytes = 64 << 20
+
+	// taskAPIIdleTimeout is how long the task API keeps a connection that has
+	// no request in flight.
+	taskAPIIdleTimeout = 5 * time.Minute
+)
+
 // decodeBody is used to decode a JSON request body
 func decodeBody(req *http.Request, out any) error {
 
@@ -893,8 +949,18 @@ func decodeBody(req *http.Request, out any) error {
 		return errors.New("Request body is empty")
 	}
 
-	dec := json.NewDecoder(req.Body)
-	return dec.Decode(&out)
+	dec := json.NewDecoder(http.MaxBytesReader(nil, req.Body, maxRequestBodyBytes))
+	return bodyLimitError(dec.Decode(&out))
+}
+
+// bodyLimitError names the limit a request body ran into, and passes any other
+// error through.
+func bodyLimitError(err error) error {
+	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return CodedError(http.StatusRequestEntityTooLarge,
+			fmt.Sprintf("request body is larger than the limit of %d bytes", tooLarge.Limit))
+	}
+	return err
 }
 
 // setIndex is used to set the index response header
@@ -1180,16 +1246,27 @@ func (s *HTTPServer) wrapUntrustedContent(handler handlerFn) handlerFn {
 	}
 }
 
+// corsPolicy returns the origins that may read the CORS routes, and the
+// methods a preflight for a variable grants them. With no origins configured
+// every origin may read, as in earlier releases, but none is granted the write
+// methods. Listing origins restricts the CORS routes to them.
+func corsPolicy(configured []string) (origins, variableMethods []string) {
+	if len(configured) == 0 {
+		return []string{"*"}, []string{"HEAD", "GET"}
+	}
+	return configured, []string{"HEAD", "GET", "PUT", "DELETE"}
+}
+
 // wrapCORS wraps a HandlerFunc in allowCORS with read ("HEAD", "GET") methods
-// and returns a http.Handler
-func wrapCORS(f func(http.ResponseWriter, *http.Request)) http.Handler {
-	return wrapCORSWithAllowedMethods(f, "HEAD", "GET")
+// for the given origins and returns a http.Handler
+func wrapCORS(origins []string, f func(http.ResponseWriter, *http.Request)) http.Handler {
+	return wrapCORSWithAllowedMethods(origins, f, "HEAD", "GET")
 }
 
 // wrapCORSWithAllowedMethods wraps a HandlerFunc in an allowCORS with the given
-// method list and returns a http.Handler
-func wrapCORSWithAllowedMethods(f func(http.ResponseWriter, *http.Request), methods ...string) http.Handler {
-	return allowCORSWithMethods(methods...).Handler(http.HandlerFunc(f))
+// origins and method list and returns a http.Handler
+func wrapCORSWithAllowedMethods(origins []string, f func(http.ResponseWriter, *http.Request), methods ...string) http.Handler {
+	return allowCORSWithMethods(origins, methods...).Handler(http.HandlerFunc(f))
 }
 
 // authMiddleware implements the http.Handler interface to enforce

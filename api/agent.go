@@ -343,7 +343,14 @@ func (a *Agent) Monitor(stopCh <-chan struct{}, q *QueryOptions) (<-chan *Stream
 				continue
 			}
 
-			frames <- &frame
+			// A caller that has stopped no longer reads, so the send
+			// must not wait for it.
+			select {
+			case frames <- &frame:
+			case <-stopCh:
+				close(frames)
+				return
+			}
 		}
 	}()
 

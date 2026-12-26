@@ -379,20 +379,18 @@ func (d *AllocDir) List(path string) ([]*cstructs.AllocFileInfo, error) {
 		return nil, fmt.Errorf("Path escapes the alloc directory")
 	}
 
-	p := filepath.Join(d.AllocDir, path)
-	if _, err := d.checkProtected(path, p); err != nil {
+	loc, err := d.locate(path)
+	if err != nil {
 		return nil, err
 	}
-	finfos, err := os.ReadDir(p)
+	defer loc.Close()
+
+	finfos, err := loc.readDir()
 	if err != nil {
 		return []*cstructs.AllocFileInfo{}, err
 	}
 	files := make([]*cstructs.AllocFileInfo, len(finfos))
-	for idx, file := range finfos {
-		info, err := file.Info()
-		if err != nil {
-			return []*cstructs.AllocFileInfo{}, err
-		}
+	for idx, info := range finfos {
 		files[idx] = &cstructs.AllocFileInfo{
 			Name:     info.Name(),
 			IsDir:    info.IsDir(),
@@ -401,7 +399,7 @@ func (d *AllocDir) List(path string) ([]*cstructs.AllocFileInfo, error) {
 			ModTime:  info.ModTime(),
 		}
 	}
-	return files, err
+	return files, nil
 }
 
 // Stat returns information about the file at a path relative to the alloc dir
@@ -412,42 +410,44 @@ func (d *AllocDir) Stat(path string) (*cstructs.AllocFileInfo, error) {
 		return nil, fmt.Errorf("Path escapes the alloc directory")
 	}
 
-	p := filepath.Join(d.AllocDir, path)
-	if _, err := d.checkProtected(path, p); err != nil {
-		return nil, err
-	}
-	info, err := os.Stat(p)
+	loc, err := d.locate(path)
 	if err != nil {
 		return nil, err
 	}
+	defer loc.Close()
+	info := loc.info
 
-	contentType := detectContentType(info, p)
+	// Only a regular file is opened: a socket cannot be and a named pipe
+	// would block. Sniffing is best effort, so a failure is ignored.
+	var content io.Reader
+	if info.Mode().IsRegular() {
+		if f, err := loc.open(); err == nil {
+			defer f.Close()
+			content = f
+		}
+	}
 
+	p := filepath.Join(d.AllocDir, path)
 	return &cstructs.AllocFileInfo{
 		Size:        info.Size(),
-		Name:        info.Name(),
+		Name:        filepath.Base(p),
 		IsDir:       info.IsDir(),
 		FileMode:    info.Mode().String(),
 		ModTime:     info.ModTime(),
-		ContentType: contentType,
+		ContentType: detectContentType(content, p),
 	}, nil
 }
 
-// detectContentType tries to infer the file type by reading the first
-// 512 bytes of the file. Json file extensions are special cased.
-func detectContentType(fileInfo os.FileInfo, path string) string {
+// detectContentType tries to infer the file type from the first 512 bytes of
+// content, which is nil when there is nothing to read. Json file extensions are
+// special cased.
+func detectContentType(content io.Reader, path string) string {
 	contentType := "application/octet-stream"
-	if !fileInfo.IsDir() {
-		f, err := os.Open(path) // #nosec G304 -- path comes from Stat, which rejects paths escaping the alloc dir with PathEscapesAllocDir
-		// Best effort content type detection
-		// We ignore errors because this is optional information
+	if content != nil {
+		fileBytes := make([]byte, 512)
+		n, err := content.Read(fileBytes)
 		if err == nil {
-			fileBytes := make([]byte, 512)
-			n, err := f.Read(fileBytes)
-			if err == nil {
-				contentType = http.DetectContentType(fileBytes[:n])
-			}
-			_ = f.Close()
+			contentType = http.DetectContentType(fileBytes[:n])
 		}
 	}
 	// Special case json files
@@ -465,28 +465,18 @@ func (d *AllocDir) ReadAt(path string, offset int64) (io.ReadCloser, error) {
 		return nil, fmt.Errorf("Path escapes the alloc directory")
 	}
 
-	p := filepath.Join(d.AllocDir, path)
-	if _, err := d.checkProtected(path, p); err != nil {
-		return nil, err
-	}
-
-	f, err := os.Open(p) // #nosec G304 -- p is under the alloc dir: PathEscapesAllocDir rejects escaping paths and checkProtected refuses the secrets and private dirs
+	loc, err := d.locate(path)
 	if err != nil {
 		return nil, err
 	}
+	defer loc.Close()
 
-	// The task can swap a symlink between the check above and the open.
-	// Resolve again and require that the opened file is the one the
-	// resolved path names, so a swap to a protected file is refused.
-	resolved, err := d.checkProtected(path, p)
-	if err == nil {
-		err = sameFile(f, resolved)
-	}
+	f, err := loc.open()
 	if err != nil {
-		_ = f.Close()
 		return nil, err
 	}
 	if _, err := f.Seek(offset, 0); err != nil {
+		_ = f.Close()
 		return nil, fmt.Errorf("can't seek to offset %d: %v", offset, err)
 	}
 	return f, nil
@@ -559,24 +549,6 @@ func resolveExisting(p string) (string, error) {
 	}
 }
 
-// sameFile returns an error unless the open file f is the file at path.
-// path is already resolved, so Lstat does not follow a symlink put in its
-// place since.
-func sameFile(f *os.File, path string) error {
-	opened, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	current, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(opened, current) {
-		return errors.New("file changed while it was opened")
-	}
-	return nil
-}
-
 // BlockUntilExists blocks until the passed file relative the allocation
 // directory exists. The block can be cancelled with the passed context.
 func (d *AllocDir) BlockUntilExists(ctx context.Context, path string) (chan error, error) {
@@ -588,7 +560,7 @@ func (d *AllocDir) BlockUntilExists(ctx context.Context, path string) (chan erro
 
 	// Get the path relative to the alloc directory
 	p := filepath.Join(d.AllocDir, path)
-	if _, err := d.checkProtected(path, p); err != nil {
+	if err := d.checkWatchable(path); err != nil {
 		return nil, err
 	}
 	watcher := getFileWatcher(p)
@@ -616,7 +588,7 @@ func (d *AllocDir) ChangeEvents(ctx context.Context, path string, curOffset int6
 	}
 
 	p := filepath.Join(d.AllocDir, path)
-	if _, err := d.checkProtected(path, p); err != nil {
+	if err := d.checkWatchable(path); err != nil {
 		return nil, err
 	}
 
