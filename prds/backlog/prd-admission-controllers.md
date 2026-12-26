@@ -194,6 +194,11 @@ plugin binary so that I do not need a separate service or certificates.
   `VAULT_TOKEN`, never reaches it.
 - [ ] Optional `user` runs the plugin as another user. Startup fails with a
   fixed error if the server cannot switch to it.
+- [ ] A plugin never runs as root. Startup and reload fail with a fixed
+  error if it would, either through `user` or because `user` is unset and
+  the agent runs as root. The operations guide recommends a dedicated
+  unprivileged user, because the agent's own user can read the keyring,
+  the Raft data and the TLS keys in the data directory.
 - [ ] The handshake uses a Wander-owned cookie for admission plugins,
   separate from the inherited driver plugin handshake.
 - [ ] A plugin that does not complete its handshake within
@@ -205,7 +210,8 @@ plugin binary so that I do not need a separate service or certificates.
 - [ ] The server calls a plugin concurrently. The protocol documentation
   states that controllers must handle concurrent calls.
 - [ ] Plugin stderr is forwarded to the server log under the controller's
-  name.
+  name, with each line capped in length and the rate limited per
+  controller, so a plugin cannot flood the server log or forge its lines.
 
 ### US-003: Protocol `wander.admission.v1`
 **Description:** As a controller author, I want a small, versioned protocol
@@ -286,9 +292,11 @@ controllers cannot undo each other's checks or the built-in mutators.
   Today it overwrites counts after the validators ran, so a count rule
   would see the submitted count (say `1`) while the job keeps `50`, and a
   mutator's change to a count would be silently overwritten while the
-  audit record claims it applied. Side effect for maintainers to confirm:
-  built-in validation then checks the preserved counts against
-  `scaling.min/max`, which is slightly stricter than today.
+  audit record claims it applied. Side effect, accepted by the
+  maintainers: built-in validation then checks the preserved counts
+  against `scaling.min/max`, so a resubmission with `PreserveCounts` whose
+  new limits exclude the running count is refused. The upgrade guide says
+  so.
 - [ ] **Decision:** mutate and validate are never interleaved per
   controller, and there is no setting to choose a strategy. Per-controller
   interleaving would let a later controller undo an earlier check, and no
@@ -323,6 +331,11 @@ controllers cannot undo each other's checks or the built-in mutators.
 - [ ] The coarse ACL check moves ahead of the external stage so that an
   unauthorised caller cannot make the server send a job to a controller.
   Responses to unauthorised callers are unchanged: permission denied.
+- [ ] `Job.Validate` needs only `read-job`. When a controller is
+  configured, it calls controllers only for callers that hold `submit-job`
+  in the namespace. For other callers it runs the built-in validators and
+  returns a warning that the controllers were not run, so a read-only
+  token cannot send jobs to controllers.
 - [ ] `Job.Plan` gains the check that the request namespace matches the
   job's namespace, which `Register` and `Validate` already have, so a
   caller cannot pass the ACL check in one namespace with a job that claims
@@ -560,7 +573,9 @@ can see which controller changed or rejected what.
 - [ ] Rejections are not written to Raft: a rejected job has no Raft entry,
   and writing one per rejection would let anyone with `submit-job` load
   every server's log and snapshots. The handling server logs a rejection
-  at info level with the request ID, and the metrics count it. A
+  at info level with the request ID, the controller names and the
+  violation codes, never the violation messages, which may quote job
+  values. The metrics count it. A
   controller that needs a durable rejection record keeps its own, linked
   by the request ID.
 - [ ] Plan and Validate are dry runs: no Raft write, no event, a debug log
@@ -723,8 +738,10 @@ team or scaled apart from the servers.
 - [ ] By default the controller's certificate is verified against the CA the
   cluster's TLS configuration already trusts. A per-controller `ca_file` is
   optional. The system roots are never used.
-- [ ] Optional `server_name` and `pin_sha256` restrict the accepted
-  certificate.
+- [ ] `server_name` and `pin_sha256` restrict the accepted certificate.
+  When the controller is verified against the cluster CA, at least one of
+  them is required, because that CA also issues the client agents'
+  certificates.
 - [ ] Wander presents a client certificate, the server's own TLS
   certificate unless the block names another.
 - [ ] Without cluster TLS, a remote controller must name `ca_file`,
@@ -837,8 +854,9 @@ controller over a plugin.
 - **Leader only:** admission runs on the server that handles the write after
   forwarding, so each controller is called once per write.
 - **Behaviour changes with no controller configured:** none for Scale and
-  Dispatch. Small ones for maintainers to confirm: `PreserveCounts` moves
-  ahead of validation and can now fail with a retryable conflict (US-004),
+  Dispatch. Small ones, accepted by the maintainers: `PreserveCounts`
+  moves ahead of validation and can now fail with a retryable conflict
+  (US-004),
   `Job.Plan` gains the namespace check and `validateJobUpdate`,
   `Job.Scale` gains the `sentinel-override` check, and the
   `sentinel-override` and load-shedding checks move ahead of admission.
