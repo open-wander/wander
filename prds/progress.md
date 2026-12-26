@@ -2178,3 +2178,78 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 - PATTERN: authz - a namespace stored on an object can be wrong (scaling policy target comes from the job body, not the query namespace); derive it from the owning job
 - PATTERN: ci - the semgrep rule rpc-potentially-unauthenticated needs ResolveACL or ResolveClientOrACL in the endpoint body after forward; do not move it into a helper
 - PATTERN: compat - HTTP API defaults the namespace to default, so own-namespace rules for workload identities bite tasks that omit ?namespace=
+
+## 2026-12-26 — 24.10 /v1/jobs/parse bounds nesting depth and input size — DONE
+
+- PR #368 merged b2f059dc14 (server hardening batch). /v1/jobs/parse capped at 4 MiB and 10,000 nesting levels. Evaluation cost is still unbounded.
+
+## 2026-12-26 — 24.11 Node.UpdateStatus checks the node secret; no node connection without a session; recover on the streaming RPC path; three handlers return after failed authentication — DONE
+
+- PR #368 merged b2f059dc14 (server hardening batch). Node connection cached only with the node secret; no-session and panic paths fixed. A status update without the secret is still accepted with a warning (owner decision pending).
+
+## 2026-12-26 — 25.9 ACL state: workload-identity policy match, auth-method updates, event subscriptions on role or token change, ACL check before admission validators — DONE
+
+- PR #368 merged b2f059dc14 (server hardening batch).
+
+## 2026-12-26 — 25.12 Legacy RPC connection modes off by default behind limits.rpc_legacy_modes, after the regression suite runs with and without the patch on a local dev agent — DONE
+
+- PR #368 merged b2f059dc14 (server hardening batch). limits.rpc_legacy_modes, refused by default; rolling upgrade from 0.1.1 passed.
+
+## 2026-12-26 — 27.2 Core scheduler: the variable re-encryption follow-up evaluation is accepted and run — DONE
+
+- PR #368 merged b2f059dc14 (server hardening batch).
+
+## 2026-12-26 — 27.3 Server RPC: a core evaluation is accepted only from the leader itself — DONE
+
+- PR #368 merged b2f059dc14 (server hardening batch).
+
+## 2026-12-26 — 28.2 Server: evaluations supplied to Alloc.UpdateDesiredTransition are stored without a caller-supplied leader token; operator raft logs redacts credentials — DONE
+
+- PR #368 merged b2f059dc14 (server hardening batch). operator raft logs redacted; raft state and snapshot state left unredacted on purpose (no removal of functionality).
+- PATTERN: testing - make integration-upgrade-test cannot cross-compile on macOS; build pkg/integration/wander in Docker (needs ui/static/css/output.css), run integration/upgrade/fetch-release.sh, then go test -tags 'integration upgrade' -run '^TestUpgrade' in integration/
+- PATTERN: review - new files written by workers carried a HashiCorp copyright header; new files need the Open Wander header
+- PATTERN: review - .gitignore pattern 'consul' hides new files under command/agent/consul; add them with git add -f
+
+## 2026-12-26 — 25.1 Escape IDs in htmx URLs, response headers and the exec WebSocket URL — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.2 UI validates and escapes IDs before building internal API URLs — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.3 Task-written files and API errors are served with safe content types — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.4 UI stream and exec WebSocket: goroutine and connection leaks, write lock, frame limits — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.5 Size and resource limits: request bodies, pre-auth exec handshake, group count, file preview, task API server, trace profile, UI token cache, UI connection quota — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.6 Secrets and internals in agent responses and logs — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.7 Allocation directory: symlink races and case folding — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.8 Consul service client: one bad ID no longer stops sync, path escaping, sidecar-suffix deregistration — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.10 Smaller items: host volume register path, nil gateway bind address, -dev-connect bind, token cookie scope, policy edit with empty rules, preview highlighter, htmx history cache — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.11 Opt-in cross-origin allowlist http_api_cors_allowed_origins; today's grant stays the default — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-26 — 25.13 Docs only: bind-address help text and comment, join without a token, boolean merge across configuration sources, packaged default as a documented risk — DONE
+
+- Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
