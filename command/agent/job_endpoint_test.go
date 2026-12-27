@@ -2503,6 +2503,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						EnableTagOverride: true,
 						PortLabel:         "1234",
 						Address:           "group.example.com",
+						Kind:              "api-gateway",
 						Meta: map[string]string{
 							"servicemeta": "foobar",
 						},
@@ -2933,6 +2934,7 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 						PortLabel:         "1234",
 						AddressMode:       "auto",
 						Address:           "group.example.com",
+						Kind:              "api-gateway",
 						Meta: map[string]string{
 							"servicemeta": "foobar",
 						},

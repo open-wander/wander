@@ -1232,9 +1232,9 @@ func (c *ServiceClient) serviceRegs(
 	// This enables the consul UI to show that Nomad registered this service
 	meta["external-source"] = "nomad"
 
-	// Explicitly set the Consul service Kind in case this service represents
-	// one of the Connect gateway types.
-	kind := api.ServiceKindTypical
+	// Register the service with the kind the job sets, unless it is a Connect
+	// gateway, whose kind follows from its gateway block.
+	kind := api.ServiceKind(service.Kind)
 	switch {
 	case service.Connect.IsIngress():
 		kind = api.ServiceKindIngressGateway

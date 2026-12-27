@@ -9,10 +9,10 @@
 // Holds back what older servers cannot handle until every server of the region
 // runs a Wander version that can: named workload identities, which need the
 // renewal Raft command, and sticky volumes, the job ui block, Consul identities,
-// task secrets and template once and run_on_first_render, which are job
-// fields. A server that does not know a Raft
-// command would stop when it applied one, and one that does not know a field
-// drops it from its copy of the job.
+// task secrets, template once and run_on_first_render, and service kinds, which
+// are job fields. A server that does not know a Raft command would stop when it
+// applied one, and one that does not know a field drops it from its copy of the
+// job.
 // -------------------------------------------------------------------------------
 
 package nomad
@@ -46,6 +46,10 @@ var minWanderVersionSecrets = version.Must(version.NewVersion("0.3.0"))
 // once and change script run_on_first_render.
 var minWanderVersionTemplateOnce = version.Must(version.NewVersion("0.3.0"))
 
+// minWanderVersionServiceKind is the first Wander version that keeps a
+// service's kind.
+var minWanderVersionServiceKind = version.Must(version.NewVersion("0.3.0"))
+
 // minWanderVersionDrainAccessor is the first Wander version that a drain update
 // may be written for with an accessor ID in place of the caller's token. The
 // field is read from 0.3.0, but the gate ignores prerelease suffixes, so a 0.3.0
@@ -70,6 +74,10 @@ var ErrSecretsVersion = errors.New("job secrets refused")
 // template once and change script run_on_first_render yet.
 var ErrTemplateOnceVersion = errors.New("template once and run_on_first_render refused")
 
+// ErrServiceKindVersion is returned while a server of the region cannot keep a
+// service's kind yet.
+var ErrServiceKindVersion = errors.New("service kind refused")
+
 // ErrStickyVolumesVersion is returned while a server of the region cannot keep
 // the sticky field of a volume request yet.
 var ErrStickyVolumesVersion = errors.New("sticky volumes refused")
@@ -92,6 +100,7 @@ var versionGates = []versionGate{
 	{anyGroup(usesConsulIdentities), ErrConsulIdentityVersion, minWanderVersionConsulIdentity},
 	{anyGroup(usesSecrets), ErrSecretsVersion, minWanderVersionSecrets},
 	{anyGroup(usesTemplateOnce), ErrTemplateOnceVersion, minWanderVersionTemplateOnce},
+	{anyGroup(anyService(usesServiceKind)), ErrServiceKindVersion, minWanderVersionServiceKind},
 	{jobUsesUI, ErrJobUIVersion, minWanderVersionJobUI},
 	{anyGroup(usesNamedIdentities), ErrWorkloadIdentityVersion, minWanderVersionWorkloadIdentity},
 	{jobUsesStickyVolumes, ErrStickyVolumesVersion, minWanderVersionDynamicHostVolumes},
@@ -153,14 +162,26 @@ func anyGroup(uses func(*structs.TaskGroup) bool) func(*structs.Job) bool {
 	}
 }
 
+// anyService turns a check of one service into a check of a task group, true
+// when any group or task service passes it.
+func anyService(uses func(*structs.Service) bool) func(*structs.TaskGroup) bool {
+	return func(tg *structs.TaskGroup) bool {
+		for _, service := range tg.AllServices() {
+			if uses(service) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
 // usesConsulIdentities reports whether a group holds anything for Consul logins
 // that servers older than 0.3.0 drop or ignore: a task consul block, a service
 // identity, or a task's consul_default identity.
 func usesConsulIdentities(tg *structs.TaskGroup) bool {
-	for _, service := range tg.AllServices() {
-		if service.Identity != nil {
-			return true
-		}
+	hasServiceIdentity := anyService(func(s *structs.Service) bool { return s.Identity != nil })
+	if hasServiceIdentity(tg) {
+		return true
 	}
 	for _, task := range tg.Tasks {
 		if task != nil && (task.Consul != nil || task.GetIdentity(structs.ConsulTaskIdentityName) != nil) {
@@ -197,4 +218,10 @@ func usesTemplateOnce(tg *structs.TaskGroup) bool {
 		}
 	}
 	return false
+}
+
+// usesServiceKind reports whether a service sets a kind, which servers older
+// than 0.3.0 drop from the job.
+func usesServiceKind(s *structs.Service) bool {
+	return s.Kind != ""
 }

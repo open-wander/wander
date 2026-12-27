@@ -57,6 +57,7 @@ func parseService(o *ast.ObjectItem) (*api.Service, error) {
 		"on_update",
 		"provider",
 		"identity",
+		"kind",
 	}
 	if err := checkHCLKeys(o.Val, valid); err != nil {
 		return nil, err

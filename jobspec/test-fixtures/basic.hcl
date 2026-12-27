@@ -219,6 +219,7 @@ job "binstore-storagelocker" {
         tags        = ["foo", "bar"]
         canary_tags = ["canary", "bam"]
         port        = "http"
+        kind        = "api-gateway"
 
         check {
           name         = "check-name"

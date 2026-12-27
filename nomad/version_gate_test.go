@@ -7,15 +7,16 @@
 // Project: Wander
 //
 // Covers the gates that hold named workload identities, Consul identities, task
-// secrets and template once and run_on_first_render back until every server of
-// the region runs a Wander version that can handle them, on every RPC that
-// writes a job.
+// secrets, template once and run_on_first_render, and service kinds back until
+// every server of the region runs a Wander version that can handle them, on
+// every RPC that writes a job.
 // -------------------------------------------------------------------------------
 
 package nomad
 
 import (
 	"fmt"
+	"net/rpc"
 	"testing"
 	"time"
 
@@ -26,6 +27,32 @@ import (
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
 )
+
+// -------------------------------------------------------------------------
+// HELPERS
+// -------------------------------------------------------------------------
+
+// testRegionWithOlderServer starts a current server and joins a server that
+// advertises the Wander version older, then returns the current server and an
+// RPC client for it once both are members of the region.
+func testRegionWithOlderServer(t *testing.T, older string) (*Server, rpc.ClientCodec) {
+	t.Helper()
+
+	s1, cleanup1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	t.Cleanup(cleanup1)
+	s2, cleanup2 := TestServer(t, func(c *Config) {
+		c.BootstrapExpect = 0
+		c.NumSchedulers = 0
+		c.WanderVersion = older
+	})
+	t.Cleanup(cleanup2)
+	TestJoin(t, s1, s2)
+	testutil.WaitForLeader(t, s1.RPC)
+	testutil.WaitForResult(func() (bool, error) {
+		return len(s1.serf.Members()) == 2, fmt.Errorf("members: %d", len(s1.serf.Members()))
+	}, func(err error) { must.NoError(t, err) })
+	return s1, rpcClient(t, s1)
+}
 
 // -------------------------------------------------------------------------
 // GATE
@@ -48,20 +75,7 @@ func TestServer_WorkloadIdentityVersionGate(t *testing.T) {
 	})
 
 	t.Run("an older server blocks renewal and named identities", func(t *testing.T) {
-		s1, cleanup1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
-		defer cleanup1()
-		s2, cleanup2 := TestServer(t, func(c *Config) {
-			c.BootstrapExpect = 0
-			c.NumSchedulers = 0
-			c.WanderVersion = "0.1.2"
-		})
-		defer cleanup2()
-		TestJoin(t, s1, s2)
-		testutil.WaitForLeader(t, s1.RPC)
-		testutil.WaitForResult(func() (bool, error) {
-			return len(s1.serf.Members()) == 2, fmt.Errorf("members: %d", len(s1.serf.Members()))
-		}, func(err error) { must.NoError(t, err) })
-		codec := rpcClient(t, s1)
+		s1, codec := testRegionWithOlderServer(t, "0.1.2")
 
 		err := s1.checkWorkloadIdentityVersion()
 		must.ErrorIs(t, err, ErrWorkloadIdentityVersion)
@@ -120,20 +134,7 @@ func TestServer_WorkloadIdentityVersionGate(t *testing.T) {
 	})
 
 	t.Run("a 0.2.3 server blocks only Consul identities", func(t *testing.T) {
-		s1, cleanup1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
-		defer cleanup1()
-		s2, cleanup2 := TestServer(t, func(c *Config) {
-			c.BootstrapExpect = 0
-			c.NumSchedulers = 0
-			c.WanderVersion = "0.2.3"
-		})
-		defer cleanup2()
-		TestJoin(t, s1, s2)
-		testutil.WaitForLeader(t, s1.RPC)
-		testutil.WaitForResult(func() (bool, error) {
-			return len(s1.serf.Members()) == 2, fmt.Errorf("members: %d", len(s1.serf.Members()))
-		}, func(err error) { must.NoError(t, err) })
-		codec := rpcClient(t, s1)
+		_, codec := testRegionWithOlderServer(t, "0.2.3")
 
 		refused := `workload identities for Consul refused: all servers in region "global" must be running Wander 0.3.0 or later`
 		cases := []struct {
@@ -191,20 +192,7 @@ func TestServer_WorkloadIdentityVersionGate(t *testing.T) {
 func TestServer_SecretsVersionGate(t *testing.T) {
 	ci.Parallel(t)
 
-	s1, cleanup1 := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
-	defer cleanup1()
-	s2, cleanup2 := TestServer(t, func(c *Config) {
-		c.BootstrapExpect = 0
-		c.NumSchedulers = 0
-		c.WanderVersion = "0.2.3"
-	})
-	defer cleanup2()
-	TestJoin(t, s1, s2)
-	testutil.WaitForLeader(t, s1.RPC)
-	testutil.WaitForResult(func() (bool, error) {
-		return len(s1.serf.Members()) == 2, fmt.Errorf("members: %d", len(s1.serf.Members()))
-	}, func(err error) { must.NoError(t, err) })
-	codec := rpcClient(t, s1)
+	s1, codec := testRegionWithOlderServer(t, "0.2.3")
 	state := s1.fsm.State()
 
 	refused := `job secrets refused: all servers in region "global" must be running Wander 0.3.0 or later`
@@ -337,4 +325,75 @@ func TestServer_TemplateOnceVersionGate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestServer_ServiceKindVersionGate runs a current server alone and then beside
+// a 0.2.3 server. Alone it registers a job whose service sets a kind. Beside the
+// older server, which would drop the kind from its copy of the job, such a job
+// is refused whichever service sets it, while a job without one still registers.
+func TestServer_ServiceKindVersionGate(t *testing.T) {
+	ci.Parallel(t)
+
+	register := func(codec rpc.ClientCodec, job *structs.Job) error {
+		req := &structs.JobRegisterRequest{Job: job, Region: "global", Namespace: job.Namespace}
+		var resp structs.JobRegisterResponse
+		return msgpackrpc.CallWithCodec(codec, "Job.Register", req, &resp)
+	}
+
+	t.Run("a single current server registers it", func(t *testing.T) {
+		s, cleanup := TestServer(t, nil)
+		defer cleanup()
+		testutil.WaitForLeader(t, s.RPC)
+
+		job := mock.Job()
+		job.TaskGroups[0].Tasks[0].Services[0].Kind = "api-gateway"
+		must.NoError(t, register(rpcClient(t, s), job))
+	})
+
+	t.Run("a 0.2.3 server blocks it", func(t *testing.T) {
+		_, codec := testRegionWithOlderServer(t, "0.2.3")
+
+		refused := `service kind refused: all servers in region "global" must be running Wander 0.3.0 or later`
+		cases := []struct {
+			name   string
+			mutate func(*structs.TaskGroup)
+			err    string
+		}{
+			{
+				name:   "no kind",
+				mutate: func(*structs.TaskGroup) {},
+			},
+			{
+				name:   "task service",
+				mutate: func(tg *structs.TaskGroup) { tg.Tasks[0].Services[0].Kind = "api-gateway" },
+				err:    refused,
+			},
+			{
+				name: "group service",
+				mutate: func(tg *structs.TaskGroup) {
+					tg.Services = []*structs.Service{{Name: "gw", PortLabel: "http", Kind: "mesh-gateway"}}
+				},
+				err: refused,
+			},
+			{
+				name: "nomad service",
+				mutate: func(tg *structs.TaskGroup) {
+					tg.Tasks[0].Services = []*structs.Service{{Name: "web", PortLabel: "http", Provider: "nomad", Kind: "api-gateway"}}
+				},
+				err: refused,
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				job := mock.Job()
+				tc.mutate(job.TaskGroups[0])
+				err := register(codec, job)
+				if tc.err == "" {
+					must.NoError(t, err)
+					return
+				}
+				must.ErrorContains(t, err, tc.err)
+			})
+		}
+	})
 }

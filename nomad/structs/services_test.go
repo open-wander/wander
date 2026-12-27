@@ -466,6 +466,10 @@ func TestService_Hash(t *testing.T) {
 		try(t, func(s *svc) { s.EnableTagOverride = true })
 	})
 
+	t.Run("mod kind", func(t *testing.T) {
+		try(t, func(s *svc) { s.Kind = "api-gateway" })
+	})
+
 	t.Run("mod connect sidecar tags", func(t *testing.T) {
 		try(t, func(s *svc) { s.Connect.SidecarService.Tags = []string{"new", "tags"} })
 	})
@@ -1923,6 +1927,78 @@ func TestService_Validate(t *testing.T) {
 			name:  "consul service identity past the name length",
 			input: &Service{Name: "testservice", Identity: &WorkloadIdentity{Name: "consul-service_" + strings.Repeat("t", 140), Audience: []string{"consul.io"}, TTL: time.Hour}},
 		},
+		{
+			name:  "consul service kind mesh-gateway",
+			input: &Service{Name: "testservice", Kind: "mesh-gateway"},
+		},
+		{
+			name:  "consul service kind terminating-gateway",
+			input: &Service{Name: "testservice", Kind: "terminating-gateway"},
+		},
+		{
+			name:  "consul service kind ingress-gateway",
+			input: &Service{Name: "testservice", Kind: "ingress-gateway"},
+		},
+		{
+			name:  "consul service kind api-gateway",
+			input: &Service{Name: "testservice", Kind: "api-gateway"},
+		},
+		{
+			name:      "consul service kind connect-proxy",
+			input:     &Service{Name: "testservice", Kind: "connect-proxy"},
+			expErr:    true,
+			expErrStr: `Service kind must be empty, "mesh-gateway", "terminating-gateway", "ingress-gateway", or "api-gateway"; not "connect-proxy"`,
+		},
+		{
+			name:      "consul service kind typical",
+			input:     &Service{Name: "testservice", Kind: "typical"},
+			expErr:    true,
+			expErrStr: `Service kind must be empty, "mesh-gateway", "terminating-gateway", "ingress-gateway", or "api-gateway"; not "typical"`,
+		},
+		{
+			name:      "consul service kind in upper case",
+			input:     &Service{Name: "testservice", Kind: "API-GATEWAY"},
+			expErr:    true,
+			expErrStr: `Service kind must be empty, "mesh-gateway", "terminating-gateway", "ingress-gateway", or "api-gateway"; not "API-GATEWAY"`,
+		},
+		{
+			name:      "consul service kind interpolated",
+			input:     &Service{Name: "testservice", Kind: "${NOMAD_META_kind}"},
+			expErr:    true,
+			expErrStr: `Service kind must be empty, "mesh-gateway", "terminating-gateway", "ingress-gateway", or "api-gateway"; not "${NOMAD_META_kind}"`,
+		},
+		{
+			name:  "consul service sidecar without a kind",
+			input: &Service{Name: "testservice", Connect: &ConsulConnect{SidecarService: &ConsulSidecarService{}}},
+		},
+		{
+			name:      "consul service kind mesh-gateway with a sidecar",
+			input:     &Service{Name: "testservice", Kind: "mesh-gateway", Connect: &ConsulConnect{SidecarService: &ConsulSidecarService{}}},
+			expErr:    true,
+			expErrStr: `Service testservice kind "mesh-gateway" cannot have a Connect sidecar_service`,
+		},
+		{
+			name:      "consul service kind terminating-gateway with a sidecar",
+			input:     &Service{Name: "testservice", Kind: "terminating-gateway", Connect: &ConsulConnect{SidecarService: &ConsulSidecarService{}}},
+			expErr:    true,
+			expErrStr: `Service testservice kind "terminating-gateway" cannot have a Connect sidecar_service`,
+		},
+		{
+			name:      "consul service kind ingress-gateway with a sidecar",
+			input:     &Service{Name: "testservice", Kind: "ingress-gateway", Connect: &ConsulConnect{SidecarService: &ConsulSidecarService{}}},
+			expErr:    true,
+			expErrStr: `Service testservice kind "ingress-gateway" cannot have a Connect sidecar_service`,
+		},
+		{
+			name:      "consul service kind api-gateway with a sidecar",
+			input:     &Service{Name: "testservice", Kind: "api-gateway", Connect: &ConsulConnect{SidecarService: &ConsulSidecarService{}}},
+			expErr:    true,
+			expErrStr: `Service testservice kind "api-gateway" cannot have a Connect sidecar_service`,
+		},
+		{
+			name:  "nomad service with an unknown kind",
+			input: &Service{Name: "testservice", Provider: "nomad", Kind: "bogus"},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -2025,6 +2101,9 @@ func TestService_Equal(t *testing.T) {
 	assertDiff()
 
 	o.Identity = &WorkloadIdentity{Name: "consul-service_testtask-testservice-", Audience: []string{"consul.io"}}
+	assertDiff()
+
+	o.Kind = "api-gateway"
 	assertDiff()
 }
 

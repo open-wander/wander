@@ -617,6 +617,11 @@ type Service struct {
 	// Identity is the service's workload identity. The servers name every
 	// identity on a Consul service after the service when the job is admitted.
 	Identity *WorkloadIdentity
+
+	// Kind is the Consul service kind the service registers as: empty for an
+	// ordinary service, or a gateway kind for a gateway the job runs itself. A
+	// Connect gateway block sets the kind from the gateway instead.
+	Kind string
 }
 
 // IsConsul reports whether Consul provides the service. An unset provider
@@ -780,6 +785,22 @@ func (s *Service) validateCheckPort(c *ServiceCheck) error {
 // validateConsulService performs validation on a service which is using the
 // consul provider.
 func (s *Service) validateConsulService(mErr *multierror.Error) {
+	// connect-proxy is left out because Nomad registers sidecar proxies itself.
+	switch api.ServiceKind(s.Kind) {
+	case api.ServiceKindTypical:
+	case api.ServiceKindMeshGateway, api.ServiceKindTerminatingGateway,
+		api.ServiceKindIngressGateway, api.ServiceKindAPIGateway:
+		// Consul refuses to register a gateway with a sidecar service, and the
+		// allocation then waits on its sidecar without ever starting.
+		if s.Connect.HasSidecar() {
+			mErr.Errors = append(mErr.Errors, fmt.Errorf("Service %s kind %q cannot have a Connect sidecar_service", s.Name, s.Kind))
+		}
+	default:
+		mErr.Errors = append(mErr.Errors, fmt.Errorf("Service kind must be empty, %q, %q, %q, or %q; not %q",
+			api.ServiceKindMeshGateway, api.ServiceKindTerminatingGateway, api.ServiceKindIngressGateway,
+			api.ServiceKindAPIGateway, s.Kind))
+	}
+
 	// check checks
 	for _, c := range s.Checks {
 		// validat ethe check port
@@ -878,6 +899,10 @@ func (s *Service) Hash(allocID, taskName string, canary bool) string {
 	hashString(h, s.OnUpdate)
 	hashString(h, s.Namespace)
 
+	// An empty kind writes nothing, so services without one keep the hash they
+	// had before kinds existed and are not registered again on upgrade.
+	hashString(h, s.Kind)
+
 	// Don't hash the provider parameter, so we don't cause churn of all
 	// registered services when upgrading Nomad versions. The provider is not
 	// used at the level the hash is and therefore is not needed to tell
@@ -964,6 +989,10 @@ func (s *Service) Equal(o *Service) bool {
 	}
 
 	if s.OnUpdate != o.OnUpdate {
+		return false
+	}
+
+	if s.Kind != o.Kind {
 		return false
 	}
 

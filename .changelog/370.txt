@@ -1,0 +1,11 @@
+```release-note:improvement
+consul: Services accept `kind`, the Consul service kind to register them as, for a gateway the job runs itself
+```
+
+```release-note:breaking-change
+consul: A job is refused at submit if a Consul service sets `kind` to anything but a gateway kind, such as `connect-proxy`, or sets a gateway kind and has a Connect `sidecar_service`. Earlier releases ignored `kind` with a warning, so check job files for both before upgrading.
+```
+
+```release-note:note
+server: Jobs that set a service's `kind` are refused until every server in the region runs this release.
+```

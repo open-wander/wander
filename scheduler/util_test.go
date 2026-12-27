@@ -440,6 +440,14 @@ func TestTasksUpdated(t *testing.T) {
 	}
 	must.True(t, tasksUpdated(j11d1, j11d2, name).modified)
 
+	// Change a group and a task service's kind, which Consul takes in place
+	j12a := mock.Job()
+	j12a.TaskGroups[0].Services = []*structs.Service{{Name: "gw", PortLabel: "http"}}
+	j12b := j12a.Copy()
+	j12b.TaskGroups[0].Services[0].Kind = "api-gateway"
+	j12b.TaskGroups[0].Tasks[0].Services[0].Kind = "terminating-gateway"
+	must.False(t, tasksUpdated(j12a, j12b, name).modified)
+
 	j13 := mock.Job()
 	j13.TaskGroups[0].Networks[0].DynamicPorts[0].Label = "foobar"
 	must.True(t, tasksUpdated(j1, j13, name).modified)
