@@ -1,5 +1,21 @@
 ## UNRELEASED
 
+## 0.2.3 (December 16, 2026)
+
+IMPROVEMENTS:
+
+* docker: The Docker driver runs when the client agent is not root on a Linux host with cgroups v2. Earlier versions reported the driver as undetected with "Driver must run as root", so Docker jobs stayed pending. Without root the driver leaves container cgroups to Docker and refuses tasks that reserve CPU cores, and the agent logs a warning at startup. [[GH-251](https://github.com/open-wander/wander/pull/251)]
+
+## 0.2.2 (December 15, 2026)
+
+FEATURES:
+
+* jobspec: Job files accept a `ui` block with a description and links, which the web UI shows on the job page. The description is rendered as GitHub Flavored Markdown with raw HTML removed. A job with a `ui` block is refused until every server runs 0.2.2 or later. [[GH-245](https://github.com/open-wander/wander/pull/245)]
+
+IMPROVEMENTS:
+
+* build: The macOS binaries are signed with a Developer ID and notarised by Apple. [[GH-243](https://github.com/open-wander/wander/pull/243)]
+
 ## 0.2.1 (December 14, 2026)
 
 BUG FIXES:
