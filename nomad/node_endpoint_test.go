@@ -707,9 +707,10 @@ func TestClientEndpoint_UpdateStatus(t *testing.T) {
 
 	// Update the status
 	dereg := &structs.NodeUpdateStatusRequest{
-		NodeID: node.ID,
-		Status: structs.NodeStatusInit,
-		Region: "global",
+		NodeID:    node.ID,
+		Status:    structs.NodeStatusInit,
+		Region:    "global",
+		AuthToken: node.SecretID,
 	}
 	var resp2 structs.NodeUpdateResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", dereg, &resp2); err != nil {
@@ -795,9 +796,10 @@ func TestClientEndpoint_UpdateStatus_Vault(t *testing.T) {
 
 	// Update the status to be down
 	dereg := &structs.NodeUpdateStatusRequest{
-		NodeID: node.ID,
-		Status: structs.NodeStatusDown,
-		Region: "global",
+		NodeID:    node.ID,
+		Status:    structs.NodeStatusDown,
+		Region:    "global",
+		AuthToken: node.SecretID,
 	}
 	var resp2 structs.NodeUpdateResponse
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", dereg, &resp2); err != nil {
@@ -1018,9 +1020,10 @@ func TestClientEndpoint_UpdateStatus_HeartbeatRecovery(t *testing.T) {
 
 	// Update the status
 	dereg := &structs.NodeUpdateStatusRequest{
-		NodeID: node.ID,
-		Status: structs.NodeStatusInit,
-		Region: "global",
+		NodeID:    node.ID,
+		Status:    structs.NodeStatusInit,
+		Region:    "global",
+		AuthToken: node.SecretID,
 	}
 	var resp2 structs.NodeUpdateResponse
 	require.NoError(msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", dereg, &resp2))
@@ -1108,9 +1111,10 @@ func TestClientEndpoint_Register_GetEvals(t *testing.T) {
 
 	// Transition it to down and then ready
 	req := &structs.NodeUpdateStatusRequest{
-		NodeID: node.ID,
-		Status: structs.NodeStatusDown,
-		Region: "global",
+		NodeID:    node.ID,
+		Status:    structs.NodeStatusDown,
+		Region:    "global",
+		AuthToken: node.SecretID,
 	}
 	if err := msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", req, &resp); err != nil {
 		t.Fatalf("err: %v", err)
@@ -1820,9 +1824,10 @@ func TestClientEndpoint_Drain_Down(t *testing.T) {
 
 	// Mark the node as down
 	req := &structs.NodeUpdateStatusRequest{
-		NodeID: node.ID,
-		Status: structs.NodeStatusDown,
-		Region: "global",
+		NodeID:    node.ID,
+		Status:    structs.NodeStatusDown,
+		Region:    "global",
+		AuthToken: node.SecretID,
 	}
 	require.Nil(msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", req, &resp))
 

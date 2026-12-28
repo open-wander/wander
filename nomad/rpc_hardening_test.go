@@ -363,3 +363,64 @@ func TestRPC_CallerTriggeredWarningsAreBounded(t *testing.T) {
 	}
 	must.Eq(t, 1, strings.Count(logs.String(), "node status update without the node secret"))
 }
+
+// Only the node itself, or the leader's own heartbeat expiry, takes a node
+// out of service
+func TestNodeUpdateStatus_WithoutSecret(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	connPool := pool.NewPool(testlog.HCLogger(t), time.Minute, 2, nil)
+	defer connPool.Shutdown()
+	overNetwork := func(req *structs.NodeUpdateStatusRequest) error {
+		return connPool.RPC("global", s.config.RPCAddr, "Node.UpdateStatus", req, &structs.NodeUpdateResponse{})
+	}
+	inProcess := func(req *structs.NodeUpdateStatusRequest) error {
+		return s.RPC("Node.UpdateStatus", req, &structs.NodeUpdateResponse{})
+	}
+
+	tests := []struct {
+		name       string
+		status     string
+		withSecret bool
+		call       func(*structs.NodeUpdateStatusRequest) error
+		refused    bool
+	}{
+		{name: "down over the network", status: structs.NodeStatusDown, call: overNetwork, refused: true},
+		{name: "disconnected over the network", status: structs.NodeStatusDisconnected, call: overNetwork, refused: true},
+		{name: "initializing over the network", status: structs.NodeStatusInit, call: overNetwork, refused: true},
+		{name: "ready over the network", status: structs.NodeStatusReady, call: overNetwork},
+		{name: "down with the secret", status: structs.NodeStatusDown, withSecret: true, call: overNetwork},
+		{name: "down in process", status: structs.NodeStatusDown, call: inProcess},
+		{name: "disconnected in process", status: structs.NodeStatusDisconnected, call: inProcess},
+	}
+	for i, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			node := mock.Node()
+			must.NoError(t, s.fsm.State().UpsertNode(structs.MsgTypeTestSetup, uint64(1000+i), node))
+
+			req := &structs.NodeUpdateStatusRequest{
+				NodeID:       node.ID,
+				Status:       test.status,
+				WriteRequest: structs.WriteRequest{Region: "global"},
+			}
+			if test.withSecret {
+				req.AuthToken = node.SecretID
+			}
+			err := test.call(req)
+
+			got, lookupErr := s.fsm.State().NodeByID(nil, node.ID)
+			must.NoError(t, lookupErr)
+			if test.refused {
+				must.ErrorContains(t, err, structs.ErrPermissionDenied.Error())
+				must.Eq(t, node.Status, got.Status)
+				return
+			}
+			must.NoError(t, err)
+			must.Eq(t, test.status, got.Status)
+		})
+	}
+}
