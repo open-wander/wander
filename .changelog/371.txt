@@ -1,0 +1,7 @@
+```release-note:security
+server: A node status update that sets a node to down, disconnected or initializing is refused unless the caller presents the node's secret. In earlier releases any caller that could reach the server RPC port could mark a node down by naming its ID. An update to ready without the secret is still accepted and is logged as a warning. The leader's own heartbeat expiry is not affected.
+```
+
+```release-note:note
+server: A server that loses leadership while a node's heartbeat expires can no longer hand that status change to the new leader. The new leader marks the node down when its own timer for the node expires, which can be up to the failover heartbeat period later.
+```

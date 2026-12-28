@@ -19,7 +19,7 @@ server: An evaluation of the core type is accepted only from the leader itself. 
 ```
 
 ```release-note:security
-server: A server keeps a connection for a client node only when the caller presents the node's secret. In earlier releases a caller that named a node ID in a status update or an allocation query could have its connection used for requests meant for that node. A status update without the node secret is still accepted and is logged as a warning.
+server: A server keeps a connection for a client node only when the caller presents the node's secret. In earlier releases a caller that named a node ID in a status update or an allocation query could have its connection used for requests meant for that node.
 ```
 
 ```release-note:security

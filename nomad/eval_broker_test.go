@@ -1549,9 +1549,10 @@ func TestEvalBroker_IntegrationTest(t *testing.T) {
 			status = structs.NodeStatusReady
 		}
 		statusReq := &structs.NodeUpdateStatusRequest{
-			NodeID: node.ID,
-			Status: status,
-			Region: "global",
+			NodeID:    node.ID,
+			Status:    status,
+			Region:    "global",
+			AuthToken: node.SecretID,
 		}
 		var statusResp structs.NodeUpdateResponse
 		err = msgpackrpc.CallWithCodec(codec, "Node.UpdateStatus", statusReq, &statusResp)

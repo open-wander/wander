@@ -600,15 +600,25 @@ func (n *Node) UpdateStatus(args *structs.NodeUpdateStatusRequest, reply *struct
 	// only cache the connection if it is not being forwarded from another
 	// server.
 	//
-	// The status change is not refused without the secret: a server that loses
-	// leadership while a heartbeat expires forwards its update with none. An
-	// in-process call has no connection and is not worth a warning.
+	// Without the secret, a caller on the network may only report a node
+	// ready, which older callers do; taking a node out of service is left to
+	// the node itself and to the leader's own heartbeat expiry, an in-process
+	// call with no connection. A server that loses leadership while a
+	// heartbeat expires forwards its update with no secret and is refused
+	// here: the new leader's own timer for that node expires instead.
 	if holdsNodeSecret(node, args.AuthToken) {
 		if !args.IsForwarded() && n.ctx.bindNodeID(args.NodeID) {
 			n.srv.addNodeConn(n.ctx)
 		}
-	} else if n.ctx != nil && n.srv.warnLimit.allow("node-status:"+args.NodeID) {
-		n.logger.Warn("node status update without the node secret", "node_id", args.NodeID, "status", args.Status)
+	} else if n.ctx != nil {
+		refuse := args.Status != structs.NodeStatusReady
+		if n.srv.warnLimit.allow("node-status:" + args.NodeID) {
+			n.logger.Warn("node status update without the node secret",
+				"node_id", args.NodeID, "status", args.Status, "refused", refuse)
+		}
+		if refuse {
+			return structs.ErrPermissionDenied
+		}
 	}
 
 	// Update the timestamp of when the node status was updated
