@@ -39,6 +39,7 @@ import (
 	"github.com/open-wander/wander/helper/stats"
 	"github.com/open-wander/wander/helper/tlsutil"
 	"github.com/open-wander/wander/lib/auth/oidc"
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/deploymentwatcher"
 	"github.com/open-wander/wander/nomad/drainer"
 	"github.com/open-wander/wander/nomad/state"
@@ -303,6 +304,11 @@ type Server struct {
 	// Nomad router.
 	statsFetcher *StatsFetcher
 
+	// admission runs the external admission controllers an operator
+	// configured. Every server runs them, not only the leader, so that a
+	// submission forwarded to any server meets the same rules.
+	admission *admission.Manager
+
 	// EnterpriseState is used to fill in state for Pro/Ent builds
 	EnterpriseState
 
@@ -444,6 +450,16 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 	// be done separately so that the server can stop all background processes
 	// when it shuts down itself.
 	s.oidcProviderCache = oidc.NewProviderCache()
+
+	// Start the external admission controllers before anything can be
+	// submitted. A controller that cannot be started is a configuration error:
+	// a server that came up admitting everything would be worse than one that
+	// did not come up at all.
+	if err := s.setupAdmission(); err != nil {
+		_ = s.Shutdown()
+		s.logger.Error("failed to start the admission controllers", "error", err)
+		return nil, fmt.Errorf("Failed to start the admission controllers: %v", err)
+	}
 
 	// Initialize the RPC layer
 	if err := s.setupRPC(tlsWrap); err != nil {
@@ -775,6 +791,10 @@ func (s *Server) Shutdown() error {
 		s.oidcProviderCache.Shutdown()
 	}
 
+	// Stop the admission controller plugins, letting the submissions already
+	// inside them be answered first.
+	s.admission.Shutdown()
+
 	return nil
 }
 
@@ -882,11 +902,36 @@ func (s *Server) Leave() error {
 	return nil
 }
 
+// ReloadAdmission applies an admission configuration on its own, without the
+// rest of a reload. The agent calls it before it touches anything else, so that
+// a controller whose binary has been replaced, whose plugin directory has been
+// made writable by others, or that cannot be handshaken with, refuses the
+// reload while the server is still whole.
+//
+// Calling it twice with the same configuration is free: the second call finds
+// nothing to do.
+func (s *Server) ReloadAdmission(cfg *config.AdmissionConfig) error {
+	if err := s.admission.Reload(cfg); err != nil {
+		s.logger.Error("error reloading the admission controllers", "error", err)
+		return err
+	}
+	return nil
+}
+
 // Reload handles a config reload specific to server-only configuration. Not
 // all config fields can handle a reload.
 func (s *Server) Reload(newConfig *Config) error {
 	if newConfig == nil {
 		return fmt.Errorf("Reload given a nil config")
+	}
+
+	// The admission configuration is reloaded first and on its own: a bad one
+	// stops the reload before anything else has changed, because a server
+	// running half of an admission policy is worse than one running the old
+	// one. The agent asks for this before it reloads anything of its own, so
+	// by here it has usually been applied already and this finds nothing to do.
+	if err := s.ReloadAdmission(newConfig.AdmissionConfig); err != nil {
+		return err
 	}
 
 	var mErr multierror.Error
@@ -2266,3 +2311,25 @@ will be deleted.
 
 Please see https://openwander.org/wander/guides/outage.html for more information.
 `
+
+// setupAdmission creates the admission controller manager and starts the
+// configured controllers.
+func (s *Server) setupAdmission() error {
+	manager, err := admission.NewManager(admission.ManagerConfig{
+		Logger:    s.logger,
+		Admission: s.config.AdmissionConfig,
+		DataDir:   s.config.DataDir,
+	})
+	if err != nil {
+		return err
+	}
+	s.admission = manager
+	return manager.Start()
+}
+
+// Admission returns the admission controller manager, which is nil-safe: with
+// no controller configured every method on it reports that there is nothing to
+// do.
+func (s *Server) Admission() *admission.Manager {
+	return s.admission
+}

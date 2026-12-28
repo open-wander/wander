@@ -84,7 +84,15 @@ serve a network listener unchanged.
   map or a list that is `null`; add the field itself.
 - **No stdout.** go-plugin uses stdout for its handshake. Anything written to
   stderr reaches the server log under the controller's configured name, line by
-  line and rate limited.
+  line, sanitised, length capped and rate limited.
+
+A controller also starts with an empty environment: it gets the handshake
+variables and whatever the operator put in the controller's `env` block, and
+nothing from the server's own environment. Anything a controller needs —
+a configuration file path, an endpoint, a credential — has to be configured
+for it. The server verifies the binary against its configured `sha256`,
+executes its own copy of the file it hashed, and may run it as another user,
+which is never root.
 
 The `conformance` package checks all of those but the last two, along with the
 protocol version negotiation. It calls the controller as a server does: the job

@@ -38,6 +38,7 @@
     "jobconv/...",
     "jobspec/...",
     "lib/...",
+    "nomad/admission/...",
     "nomad/deploymentwatcher/...",
     "nomad/drainer/...",
     "nomad/state/...",

@@ -60,6 +60,13 @@ func PluginMap(impl proto.AdmissionServiceServer) map[string]plugin.Plugin {
 	}
 }
 
+// MaxMessageSize is the largest message the plugin side of the protocol
+// accepts or sends. The server bounds its own calls with the controller's
+// configured max_message_size, which is the limit that matters; this one only
+// has to be large enough not to be the one that bites first, because gRPC
+// defaults to 4 MiB on the receiving side and a large job is bigger than that.
+const MaxMessageSize = 256 * 1024 * 1024
+
 // Serve runs a controller as a plugin binary. It does not return.
 //
 // A controller author's main function is this call and nothing else. The
@@ -71,7 +78,13 @@ func Serve(impl proto.AdmissionServiceServer, logger hclog.Logger) {
 	plugin.Serve(&plugin.ServeConfig{
 		HandshakeConfig: Handshake,
 		Plugins:         PluginMap(impl),
-		GRPCServer:      plugin.DefaultGRPCServer,
-		Logger:          logger,
+		GRPCServer: func(opts []grpc.ServerOption) *grpc.Server {
+			opts = append(opts,
+				grpc.MaxRecvMsgSize(MaxMessageSize),
+				grpc.MaxSendMsgSize(MaxMessageSize),
+			)
+			return grpc.NewServer(opts...)
+		},
+		Logger: logger,
 	})
 }
