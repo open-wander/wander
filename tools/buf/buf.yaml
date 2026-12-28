@@ -20,6 +20,7 @@ lint:
       - plugins/base/proto/base.proto
       - plugins/drivers/proto/driver.proto
     PACKAGE_DIRECTORY_MATCH:
+      - admission/proto/admission.proto
       - client/logmon/proto/logmon.proto
       - drivers/docker/docklog/proto/docker_logger.proto
       - drivers/shared/executor/proto/executor.proto
