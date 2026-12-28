@@ -5,6 +5,7 @@ package nomad
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -15,7 +16,9 @@ import (
 	"github.com/open-wander/wander/acl"
 	protocol "github.com/open-wander/wander/admission"
 	"github.com/open-wander/wander/admission/proto"
+	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
+	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/helper/uuid"
 	"github.com/open-wander/wander/nomad/admission"
@@ -1042,4 +1045,353 @@ func TestJobEndpoint_Plan_ControllersRunOnADryRun(t *testing.T) {
 	must.ErrorContains(t, err, "nope")
 	must.Eq(t, 1, controller.Validations)
 	must.True(t, controller.LastRequest.GetContext().GetDryRun())
+}
+
+// warningController takes every operation and only ever has advice.
+func warningController(name string, warnings ...string) *admission.TestController {
+	return &admission.TestController{
+		ControllerName: name,
+		Roles:          []string{protocol.RoleValidate},
+		ValidateFunc: func(context.Context, *proto.ValidateRequest) (*proto.ValidateResponse, error) {
+			return &proto.ValidateResponse{Warnings: warnings}, nil
+		},
+	}
+}
+
+// scalableJob is a job in the state store with a group that can be scaled.
+func scalableJob(t *testing.T, s *Server) *structs.Job {
+	t.Helper()
+
+	job := mock.Job()
+	must.NoError(t, s.State().UpsertJob(structs.MsgTypeTestSetup, 1000, nil, job))
+	return job
+}
+
+// scaleRequest asks for a count on the job's first group, or for none at all
+// when count is nil.
+func scaleRequest(s *Server, job *structs.Job, count *int64) *structs.JobScaleRequest {
+	return &structs.JobScaleRequest{
+		JobID:  job.ID,
+		Target: map[string]string{structs.ScalingTargetGroup: job.TaskGroups[0].Name},
+		Count:  count,
+		Meta:   map[string]any{"why": "the queue grew"},
+		WriteRequest: structs.WriteRequest{
+			Region:    s.Region(),
+			Namespace: job.Namespace,
+		},
+	}
+}
+
+// TestJobEndpoint_Scale_ControllersSeeTheCandidate checks that a controller is
+// shown the job with the new count on it, told what the scale asked for, and
+// that its advice reaches the caller.
+func TestJobEndpoint_Scale_ControllersSeeTheCandidate(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	controller := warningController("quota", "the group is close to its quota")
+	withExternalControllers(t, j, controller)
+
+	job := scalableJob(t, s)
+	previous := int64(job.TaskGroups[0].Count)
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Scale(scaleRequest(s, job, pointer.Of(previous+3)), &resp))
+
+	must.Eq(t, 1, controller.Validations)
+	must.StrContains(t, resp.Warnings, "quota: the group is close to its quota")
+
+	request := controller.LastRequest
+	must.Eq(t, protocol.OperationScale, request.GetOperation())
+
+	// The job the controller saw carries the count the scale asked for, not
+	// the one the cluster is running.
+	var seen api.Job
+	must.NoError(t, json.Unmarshal(request.GetJobJson(), &seen))
+	must.Eq(t, int(previous+3), *seen.TaskGroups[0].Count)
+
+	// The stored version is sent alongside, so a controller can tell which way
+	// the count moved without trusting the details alone.
+	var stored api.Job
+	must.NoError(t, json.Unmarshal(request.GetExistingJobJson(), &stored))
+	must.Eq(t, int(previous), *stored.TaskGroups[0].Count)
+
+	groups := request.GetScale().GetGroups()
+	must.SliceLen(t, 1, groups)
+	must.Eq(t, job.TaskGroups[0].Name, groups[0].GetGroup())
+	must.Eq(t, previous, groups[0].GetPreviousCount())
+	must.Eq(t, previous+3, groups[0].GetCount())
+	must.StrContains(t, string(request.GetScale().GetMetaJson()), "the queue grew")
+
+	// And the scale went through.
+	out, err := s.State().JobByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.Eq(t, int(previous+3), out.TaskGroups[0].Count)
+}
+
+// TestJobEndpoint_Scale_ControllerRefusesTheScale checks that a refusal stops
+// the scale before it reaches Raft.
+func TestJobEndpoint_Scale_ControllerRefusesTheScale(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j,
+		refusingController("hours", "org.no_scaling_at_night", "not outside office hours"))
+
+	job := scalableJob(t, s)
+	previous := job.TaskGroups[0].Count
+
+	var resp structs.JobRegisterResponse
+	err := j.Scale(scaleRequest(s, job, pointer.Of(int64(previous+1))), &resp)
+	must.ErrorContains(t, err, "org.no_scaling_at_night")
+	must.ErrorContains(t, err, "not outside office hours")
+
+	code, _, ok := structs.CodeFromRPCCodedErr(err)
+	must.True(t, ok)
+	must.Eq(t, http.StatusBadRequest, code)
+
+	out, err := s.State().JobByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.Eq(t, previous, out.TaskGroups[0].Count)
+}
+
+// TestJobEndpoint_Scale_NoCountSkipsTheControllers checks that a scale request
+// that only records an event does not ask anybody: there is no candidate job
+// to show, because nothing about the job changes.
+func TestJobEndpoint_Scale_NoCountSkipsTheControllers(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	controller := refusingController("hours", "org.refused", "never")
+	withExternalControllers(t, j, controller)
+
+	job := scalableJob(t, s)
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Scale(scaleRequest(s, job, nil), &resp))
+	must.Eq(t, 0, controller.Validations)
+	must.Eq(t, "", resp.Warnings)
+}
+
+// TestJobEndpoint_Scale_MutatorsAreNotRun checks that a controller holding
+// only the mutate role is left out of a scale: the count is the only thing the
+// request asked to change, and a patch here would change a stored job behind
+// the operator's back.
+func TestJobEndpoint_Scale_MutatorsAreNotRun(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	controller := mutatingController("labeller",
+		`[{"op":"add","path":"/Meta/patched","value":"yes"}]`)
+	withExternalControllers(t, j, controller)
+
+	job := scalableJob(t, s)
+	previous := job.TaskGroups[0].Count
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Scale(scaleRequest(s, job, pointer.Of(int64(previous+1))), &resp))
+
+	must.Eq(t, 0, controller.Mutations)
+	out, err := s.State().JobByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.Eq(t, "", out.Meta["patched"])
+}
+
+// TestJobEndpoint_Scale_OperationIsHonoured checks that a controller that did
+// not list scale among its operations is not asked about one.
+func TestJobEndpoint_Scale_OperationIsHonoured(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	controller := refusingController("registers-only", "org.refused", "never")
+	controller.Operations = []string{protocol.OperationRegister}
+	withExternalControllers(t, j, controller)
+
+	job := scalableJob(t, s)
+	previous := job.TaskGroups[0].Count
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Scale(scaleRequest(s, job, pointer.Of(int64(previous+1))), &resp))
+	must.Eq(t, 0, controller.Validations)
+}
+
+// parameterizedJob is a dispatchable job in the state store.
+func parameterizedJob(t *testing.T, s *Server) *structs.Job {
+	t.Helper()
+
+	job := mock.BatchJob()
+	job.ParameterizedJob = &structs.ParameterizedJobConfig{
+		Payload:      structs.DispatchPayloadOptional,
+		MetaOptional: []string{"owner"},
+	}
+	must.NoError(t, s.State().UpsertJob(structs.MsgTypeTestSetup, 1000, nil, job))
+	return job
+}
+
+// TestJobEndpoint_Dispatch_ControllersSeeTheChild checks that a controller is
+// shown the child job as Wander derived it, with the dispatch details beside
+// it, and that its advice reaches the caller.
+func TestJobEndpoint_Dispatch_ControllersSeeTheChild(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	controller := warningController("payloads", "the payload is larger than usual")
+	withExternalControllers(t, j, controller)
+
+	parent := parameterizedJob(t, s)
+	payload := []byte("the input data")
+
+	var resp structs.JobDispatchResponse
+	must.NoError(t, j.Dispatch(&structs.JobDispatchRequest{
+		JobID:   parent.ID,
+		Payload: payload,
+		Meta:    map[string]string{"owner": "platform"},
+		WriteRequest: structs.WriteRequest{
+			Region:    s.Region(),
+			Namespace: parent.Namespace,
+		},
+	}, &resp))
+
+	must.Eq(t, 1, controller.Validations)
+	must.StrContains(t, resp.Warnings, "payloads: the payload is larger than usual")
+
+	request := controller.LastRequest
+	must.Eq(t, protocol.OperationDispatch, request.GetOperation())
+	must.Eq(t, parent.ID, request.GetDispatch().GetParentJobId())
+	must.Eq(t, int64(len(payload)), request.GetDispatch().GetPayloadSize())
+	must.Eq(t, "platform", request.GetDispatch().GetMeta()["owner"])
+
+	// The child has already been given its own identity and its parent's meta
+	// when the controller sees it, so a controller reads the job the cluster
+	// would actually run.
+	var seen api.Job
+	must.NoError(t, json.Unmarshal(request.GetJobJson(), &seen))
+	must.Eq(t, resp.DispatchedJobID, *seen.ID)
+	must.Eq(t, parent.ID, *seen.ParentID)
+	must.Eq(t, "platform", seen.Meta["owner"])
+
+	// The child has no previous version of its own.
+	must.SliceEmpty(t, request.GetExistingJobJson())
+}
+
+// TestJobEndpoint_Dispatch_ControllerRefusesTheChild checks that a refusal
+// stops the dispatch before it reaches Raft.
+func TestJobEndpoint_Dispatch_ControllerRefusesTheChild(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j,
+		refusingController("meta", "org.owner_required", "every child needs an owner"))
+
+	parent := parameterizedJob(t, s)
+
+	var resp structs.JobDispatchResponse
+	err := j.Dispatch(&structs.JobDispatchRequest{
+		JobID: parent.ID,
+		WriteRequest: structs.WriteRequest{
+			Region:    s.Region(),
+			Namespace: parent.Namespace,
+		},
+	}, &resp)
+	must.ErrorContains(t, err, "org.owner_required")
+
+	code, _, ok := structs.CodeFromRPCCodedErr(err)
+	must.True(t, ok)
+	must.Eq(t, http.StatusBadRequest, code)
+	must.Eq(t, "", resp.DispatchedJobID)
+
+	// No child was written.
+	children, err := s.State().JobsByIDPrefix(nil, parent.Namespace, parent.ID)
+	must.NoError(t, err)
+	for raw := children.Next(); raw != nil; raw = children.Next() {
+		must.Eq(t, "", raw.(*structs.Job).ParentID)
+	}
+}
+
+// TestJobEndpoint_Dispatch_MutatorsAreNotRun checks that a controller holding
+// only the mutate role is left out of a dispatch: a patch on a child could not
+// be told apart from one on the parent that was already admitted.
+func TestJobEndpoint_Dispatch_MutatorsAreNotRun(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	controller := mutatingController("labeller",
+		`[{"op":"add","path":"/Meta/patched","value":"yes"}]`)
+	withExternalControllers(t, j, controller)
+
+	parent := parameterizedJob(t, s)
+
+	var resp structs.JobDispatchResponse
+	must.NoError(t, j.Dispatch(&structs.JobDispatchRequest{
+		JobID: parent.ID,
+		WriteRequest: structs.WriteRequest{
+			Region:    s.Region(),
+			Namespace: parent.Namespace,
+		},
+	}, &resp))
+
+	must.Eq(t, 0, controller.Mutations)
+	out, err := s.State().JobByID(nil, parent.Namespace, resp.DispatchedJobID)
+	must.NoError(t, err)
+	must.Eq(t, "", out.Meta["patched"])
+}
+
+// TestJobEndpoint_Dispatch_OperationIsHonoured checks that a controller that
+// did not list dispatch among its operations is not asked about one.
+func TestJobEndpoint_Dispatch_OperationIsHonoured(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	controller := refusingController("registers-only", "org.refused", "never")
+	controller.Operations = []string{protocol.OperationRegister}
+	withExternalControllers(t, j, controller)
+
+	parent := parameterizedJob(t, s)
+
+	var resp structs.JobDispatchResponse
+	must.NoError(t, j.Dispatch(&structs.JobDispatchRequest{
+		JobID: parent.ID,
+		WriteRequest: structs.WriteRequest{
+			Region:    s.Region(),
+			Namespace: parent.Namespace,
+		},
+	}, &resp))
+	must.Eq(t, 0, controller.Validations)
+	must.NotEq(t, "", resp.DispatchedJobID)
 }

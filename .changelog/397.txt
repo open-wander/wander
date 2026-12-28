@@ -1,0 +1,7 @@
+```release-note:improvement
+jobs: Scaling a group and dispatching a child job ask the configured external admission controllers to validate the job about to be written, so a rule enforced at registration cannot be sidestepped. Neither runs the built-in mutators or validators, so with no controller configured both behave exactly as before.
+```
+
+```release-note:improvement
+api: The dispatch response carries a `Warnings` field, and `job dispatch` prints warnings on stderr.
+```

@@ -59,14 +59,18 @@ var guardedFields = []string{
 	"ModifyIndex",
 	"JobModifyIndex",
 	"SubmitTime",
+	// A dispatched job's payload is the data the dispatcher sent, not policy
+	// material. It is never shown to a controller, so it is guarded on every
+	// operation rather than only on a dispatch: a revert registers a stored
+	// child job, which carries one.
+	"Payload",
 }
 
 // dispatchGuardedFields are guarded on a dispatch as well. The server builds a
-// dispatched job's payload, its parameters and its dispatch meta from the
-// parent and the request; a controller rewriting them would make the child
-// something other than what was dispatched.
+// dispatched job's parameters and its dispatch meta from the parent and the
+// request; a controller rewriting them would make the child something other
+// than what was dispatched. The payload is guarded on every operation.
 var dispatchGuardedFields = []string{
-	"Payload",
 	"ParameterizedJob",
 	"Meta",
 }
@@ -102,7 +106,6 @@ var mutableJobFields = []string{
 	"Periodic",
 	"ParameterizedJob",
 	"UI",
-	"Payload",
 	"Meta",
 	"VaultNamespace",
 }
@@ -116,7 +119,13 @@ var comparedFields = []string{
 	"Region",
 	"VaultToken",
 	"ConsulToken",
+	"Payload",
 }
+
+// notSentFields are the guarded fields a controller is never shown. What comes
+// back for one of them has to be empty: anything else is the controller putting
+// a value there, not the caller's own value surviving.
+var notSentFields = []string{"VaultToken", "ConsulToken", "Payload"}
 
 // patchOperations are the operations RFC 6902 defines. Anything else is a
 // patch the server does not understand, which is not something to guess at.
@@ -387,6 +396,12 @@ func jobJSON(job *structs.Job) ([]byte, error) {
 	sent := job.Copy()
 	sent.VaultToken = ""
 	sent.ConsulToken = ""
+	// The dispatch payload never goes to a controller; the protocol carries its
+	// size instead. It is whatever the dispatcher sent, which is as likely to
+	// be a secret as a template's data, and no rule about a job needs to read
+	// it. It is put back after a patch, because the document it was taken out
+	// of is the one a patch applies to.
+	sent.Payload = nil
 	return json.Marshal(sent)
 }
 
@@ -406,10 +421,11 @@ func compareGuardedFields(controller, operation string, before, after *structs.J
 		if !was.IsValid() || !is.IsValid() {
 			return fmt.Errorf("admission: no job field named %q to compare", name)
 		}
-		// The tokens are taken out of what a controller is sent, so what comes
-		// back has to be empty rather than what the caller submitted.
-		if name == "VaultToken" || name == "ConsulToken" {
-			if is.String() != "" {
+		// What is taken out of the job a controller is sent has to come back
+		// empty rather than as what the caller submitted. Len covers both a
+		// string token and the payload's bytes.
+		if slices.Contains(notSentFields, name) {
+			if is.Len() != 0 {
 				return rejected(controller, CodePatchRefused,
 					"the patch set %s, which a controller may not set", name)
 			}

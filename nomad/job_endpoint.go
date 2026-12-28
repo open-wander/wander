@@ -1238,6 +1238,13 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 	}
 
 	if args.Count != nil {
+		// The job as it is stored, kept so a controller can compare the
+		// candidate against the version the cluster is running.
+		var storedJob *structs.Job
+		if j.external.Enabled() {
+			storedJob = job.Copy()
+		}
+
 		// Further validation for count-based scaling event
 		if group.Scaling != nil {
 			if *args.Count < group.Scaling.Min {
@@ -1277,6 +1284,35 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 
 		if err := j.srv.refuseJobVersion(job); err != nil {
 			return err
+		}
+
+		// Only the operator's own controllers are asked about a scale, and
+		// only to validate. The built-in hooks belong to registration: the
+		// stored job has already been through them, and a count change is not
+		// the moment to canonicalise it again or to re-derive its implicit
+		// constraints. A controller never mutates a scale either, because the
+		// count is the only thing the request asked to change.
+		if j.external.Enabled() {
+			rctx, err := j.requestContext(args, admission.OperationScale, args.PolicyOverride, false)
+			if err != nil {
+				return err
+			}
+			rctx.ExistingJob = storedJob
+			rctx.Scale = &admission.ScaleDetails{
+				Group:         groupName,
+				PreviousCount: prevCount,
+				Count:         args.Count,
+				Message:       args.Message,
+				Error:         args.Error,
+				Meta:          args.Meta,
+			}
+			scaleWarnings, err := j.external.Validate(rctx, job)
+			if err != nil {
+				return admissionStatusError(err)
+			}
+			if len(scaleWarnings) > 0 {
+				reply.Warnings = helper.MergeMultierrorWarnings(scaleWarnings...)
+			}
 		}
 
 		// Commit the job update
@@ -2327,6 +2363,31 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 
 	if err := j.srv.refuseJobVersion(dispatchJob); err != nil {
 		return err
+	}
+
+	// The child job is shown to the operator's own controllers once Wander has
+	// finished deriving it, so a controller sees the job the cluster would
+	// actually run. Only validators run: the parent has already been through
+	// the built-in hooks, and a mutator here could not be told apart from a
+	// mutator on the parent. No existing version is sent, because this child
+	// has none; the parent is named in the dispatch details instead.
+	if j.external.Enabled() {
+		rctx, err := j.requestContext(args, admission.OperationDispatch, false, false)
+		if err != nil {
+			return err
+		}
+		rctx.Dispatch = &admission.DispatchDetails{
+			ParentJobID: parameterizedJob.ID,
+			Meta:        args.Meta,
+			PayloadSize: len(args.Payload),
+		}
+		dispatchWarnings, err := j.external.Validate(rctx, dispatchJob)
+		if err != nil {
+			return admissionStatusError(err)
+		}
+		if len(dispatchWarnings) > 0 {
+			reply.Warnings = helper.MergeMultierrorWarnings(dispatchWarnings...)
+		}
 	}
 
 	regReq := &structs.JobRegisterRequest{

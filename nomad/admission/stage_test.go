@@ -617,3 +617,75 @@ func TestStage_WarningsNameTheController(t *testing.T) {
 	must.Eq(t, "chatty: the image tag is not pinned", warnings[0].Error())
 	must.Eq(t, "chatty: a second thing with a newline", warnings[1].Error())
 }
+
+// TestStage_TheDispatchPayloadIsNeverSent covers what a controller is given for
+// a dispatched child. The payload is whatever the dispatcher sent, as likely to
+// be a secret as a template's data, and the protocol carries its size instead.
+func TestStage_TheDispatchPayloadIsNeverSent(t *testing.T) {
+	ci.Parallel(t)
+
+	controller := &TestController{ControllerName: "nosy"}
+	stage := TestStage(testLogger(t), controller)
+
+	const secret = "a-dispatch-payload-nobody-else-may-read"
+
+	parent := mock.Job()
+	parent.Canonicalize()
+	parent.Payload = []byte(secret)
+
+	child := mock.Job()
+	child.Canonicalize()
+	child.Dispatched = true
+	child.ParentID = parent.ID
+	child.Payload = []byte(secret)
+
+	rctx := registerContext()
+	rctx.Operation = OperationDispatch
+	rctx.ExistingJob = parent
+	rctx.Dispatch = &DispatchDetails{
+		ParentJobID: parent.ID,
+		PayloadSize: len(secret),
+	}
+
+	_, err := stage.Validate(rctx, child)
+	must.NoError(t, err)
+
+	request := controller.LastRequest
+	must.NotNil(t, request)
+
+	// Neither the child nor the version it is compared against carries it.
+	must.StrNotContains(t, string(request.GetJobJson()), secret)
+	must.StrNotContains(t, string(request.GetExistingJobJson()), secret)
+	must.StrNotContains(t, request.String(), secret)
+
+	var sent api.Job
+	must.NoError(t, json.Unmarshal(request.GetJobJson(), &sent))
+	must.SliceEmpty(t, sent.Payload)
+
+	// The size is what a rule about payloads has to work from.
+	must.Eq(t, int64(len(secret)), request.GetDispatch().GetPayloadSize())
+	must.Eq(t, parent.ID, request.GetDispatch().GetParentJobId())
+
+	// The job the server goes on to write still has its payload.
+	must.Eq(t, []byte(secret), child.Payload)
+}
+
+// TestApplyPatch_ThePayloadSurvivesAPatch covers the other half: the payload is
+// taken out of the document a patch applies to, so it has to be put back, or a
+// mutated dispatch child would be written without the data it was dispatched
+// with.
+func TestApplyPatch_ThePayloadSurvivesAPatch(t *testing.T) {
+	ci.Parallel(t)
+
+	const secret = "a-dispatch-payload-nobody-else-may-read"
+
+	before := mock.Job()
+	before.Canonicalize()
+	before.Payload = []byte(secret)
+
+	after, err := applyPatch("c", registerContext(), before,
+		[]byte(`[{"op":"add","path":"/Meta","value":{"owner":"platform"}}]`), 0)
+	must.NoError(t, err)
+	must.Eq(t, []byte(secret), after.Payload)
+	must.Eq(t, "platform", after.Meta["owner"])
+}
