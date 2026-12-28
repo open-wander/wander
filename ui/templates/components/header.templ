@@ -1,5 +1,7 @@
 package components
 
+import "net/url"
+
 // HeaderProps contains parameters for the page header component
 type HeaderProps struct {
 	CurrentPath         string
@@ -94,7 +96,7 @@ templ Header(props HeaderProps) {
 							for _, region := range props.AvailableRegions {
 								@DropdownItemComponent(DropdownItem{
 									Label:    region.Name,
-									HxPost:   "/api/region/select?region=" + region.Name,
+									HxPost:   "/api/region/select?region=" + url.QueryEscape(region.Name),
 									HxTarget: "body",
 									HxSwap:   "none",
 								})

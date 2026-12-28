@@ -542,3 +542,39 @@ func TestHostGuard_RefusalLog(t *testing.T) {
 	must.StrContains(t, buf.String(), "method=MMM")
 	must.StrNotContains(t, buf.String(), strings.Repeat("M", maxEchoedValue+1))
 }
+
+// OPTIONS * names no path, and the standard library answers it ahead of every
+// handler unless the server says otherwise.
+func TestHTTP_Host_ServerOptions(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name    string
+		allowed []string
+		host    string
+		status  int
+		body    string
+	}{
+		{name: "no list", host: foreignHost, status: http.StatusOK},
+		{name: "listed host", allowed: []string{listedHost}, host: listedHost, status: http.StatusOK},
+		{name: "unknown host", allowed: []string{listedHost}, host: foreignHost,
+			status: http.StatusMisdirectedRequest, body: hostRefusal},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			httpTest(t, func(c *Config) {
+				c.HTTPAllowedHosts = tc.allowed
+			}, func(s *TestAgent) {
+				status, body := rawDo(t, s.Server.Addr, "OPTIONS * HTTP/1.1\r\nHost: "+tc.host+
+					"\r\nAccept-Encoding: gzip\r\nContent-Length: 4\r\nConnection: close\r\n\r\nbody")
+				must.EqOp(t, tc.status, status, must.Sprint(body))
+				if tc.body == "" {
+					must.EqOp(t, "", body)
+					return
+				}
+				must.StrContains(t, body, tc.body)
+			})
+		})
+	}
+}

@@ -141,3 +141,27 @@ func TestExecWebSocketDenialUsesAllocationNamespaceAndScope(t *testing.T) {
 		t.Fatalf("denial = %d %q, want 403 alloc-exec", response.StatusCode, body)
 	}
 }
+
+func TestExecWebSocketRefusesForeignOrigin(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"ID":"allocation-id","Namespace":"default"}`))
+	}))
+	defer backend.Close()
+
+	server := httptest.NewServer(NewExecHandler(newJobsTestHandler(t, backend.URL)))
+	defer server.Close()
+
+	endpoint := "ws" + strings.TrimPrefix(server.URL, "http") + "/ui/allocations/allocation-id/exec/ws?task=web"
+	header := http.Header{"Origin": {"http://evil.example.com"}}
+	connection, response, err := websocket.DefaultDialer.Dial(endpoint, header)
+	if connection != nil {
+		_ = connection.Close()
+	}
+	if err == nil || response == nil {
+		t.Fatalf("foreign origin was not refused with an HTTP response: %v", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", response.StatusCode)
+	}
+}

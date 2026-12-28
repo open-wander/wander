@@ -4,6 +4,7 @@
 package paginator
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/hashicorp/go-bexpr"
@@ -59,10 +60,12 @@ type expressionFilter struct {
 
 	fullRead func(any) bool
 	view     func(any) (any, error)
+
+	expression string
 }
 
 func newExpressionFilter(expression string, opts []Option) (*expressionFilter, error) {
-	f := &expressionFilter{}
+	f := &expressionFilter{expression: expression}
 	for _, opt := range opts {
 		opt(f)
 	}
@@ -77,16 +80,22 @@ func newExpressionFilter(expression string, opts []Option) (*expressionFilter, e
 	return f, err
 }
 
-func (f *expressionFilter) Evaluate(raw any) (bool, error) {
+func (f *expressionFilter) Evaluate(raw any) (match bool, err error) {
 	evaluator := f.list
 	if f.fullRead != nil && f.fullRead(raw) {
 		evaluator = f.full
 	}
 	if f.view != nil {
-		var err error
 		if raw, err = f.view(raw); err != nil {
 			return false, err
 		}
 	}
+	// The library panics on some expressions it accepts, such as "is empty"
+	// applied to a struct, and the expression is the caller's.
+	defer func() {
+		if p := recover(); p != nil {
+			match, err = false, fmt.Errorf("filter %q cannot be evaluated: %v", f.expression, p)
+		}
+	}()
 	return evaluator.Evaluate(raw)
 }

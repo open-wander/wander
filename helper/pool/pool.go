@@ -365,8 +365,13 @@ func (p *ConnPool) getNewConn(region string, addr net.Addr) (*Conn, error) {
 		_ = tcp.SetNoDelay(true)
 	}
 
+	// ReloadTLS can replace the wrapper while this connection is being made
+	p.Lock()
+	tlsWrap := p.tlsWrap
+	p.Unlock()
+
 	// Check if TLS is enabled
-	if p.tlsWrap != nil {
+	if tlsWrap != nil {
 		// Switch the connection into TLS mode
 		if _, err := conn.Write([]byte{byte(RpcTLS)}); err != nil {
 			_ = conn.Close()
@@ -374,7 +379,7 @@ func (p *ConnPool) getNewConn(region string, addr net.Addr) (*Conn, error) {
 		}
 
 		// Wrap the connection in a TLS client
-		tlsConn, err := p.tlsWrap(region, conn)
+		tlsConn, err := tlsWrap(region, conn)
 		if err != nil {
 			_ = conn.Close()
 			return nil, err

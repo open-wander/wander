@@ -4,6 +4,7 @@
 package nomad
 
 import (
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -218,5 +219,241 @@ func TestCSIVolumeEndpoint_WriteVolumeNamespaceACL(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A claim records the allocation as a user of the volume, so the allocation has
+// to belong to the namespace the volume is claimed in.
+func TestCSIVolumeEndpoint_ClaimAllocNamespace(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, root, shutdown := TestACLServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+	codec := rpcClient(t, srv)
+	store := srv.fsm.State()
+
+	dev, prod := mock.Namespace(), mock.Namespace()
+	dev.Name, prod.Name = "dev", "prod"
+	must.NoError(t, store.UpsertNamespaces(1000, []*structs.Namespace{dev, prod}))
+
+	node := mock.Node()
+	node.CSINodePlugins = map[string]*structs.CSIInfo{
+		"minnie": {PluginID: "minnie", Healthy: true, NodeInfo: &structs.CSINodeInfo{}},
+	}
+	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1001, node))
+
+	newAlloc := func(index uint64, ns string) *structs.Allocation {
+		alloc := mock.BatchAlloc()
+		alloc.Namespace, alloc.Job.Namespace = ns, ns
+		alloc.NodeID = node.ID
+		must.NoError(t, store.UpsertJobSummary(index, mock.JobSummary(alloc.JobID)))
+		must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, index+1, []*structs.Allocation{alloc}))
+		return alloc
+	}
+	devAlloc := newAlloc(1002, "dev")
+	prodAlloc := newAlloc(1004, "prod")
+
+	token := mock.CreatePolicyAndToken(t, store, 1006, "dev-mount",
+		mock.NamespacePolicy("dev", "", []string{acl.NamespaceCapabilityCSIMountVolume})+
+			mock.PluginPolicy("read"))
+
+	index := uint64(1100)
+
+	cases := []struct {
+		name    string
+		token   string
+		allocID string
+		nodeID  string
+		state   structs.CSIVolumeClaimState
+		wantErr string
+		claimed bool
+	}{
+		{name: "matching namespace", token: token.SecretID, allocID: devAlloc.ID, claimed: true},
+		{name: "matching namespace with node ID", token: token.SecretID, allocID: devAlloc.ID, nodeID: node.ID, claimed: true},
+		{name: "other namespace", token: token.SecretID, allocID: prodAlloc.ID, wantErr: structs.ErrPermissionDenied.Error()},
+		{name: "other namespace with node ID", token: token.SecretID, allocID: prodAlloc.ID, nodeID: node.ID, wantErr: structs.ErrPermissionDenied.Error()},
+		{name: "other namespace with management token", token: root.SecretID, allocID: prodAlloc.ID, wantErr: structs.ErrPermissionDenied.Error()},
+		{name: "missing allocation with node ID", token: token.SecretID, allocID: uuid.Generate(), nodeID: node.ID, wantErr: structs.ErrUnknownAllocationPrefix},
+		{name: "release of missing allocation", token: token.SecretID, allocID: uuid.Generate(), nodeID: node.ID, state: structs.CSIVolumeClaimStateReadyToFree},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			index++
+			vol := &structs.CSIVolume{
+				ID:        uuid.Generate(),
+				Namespace: "dev",
+				PluginID:  "minnie",
+				RequestedCapabilities: []*structs.CSIVolumeCapability{{
+					AccessMode:     structs.CSIVolumeAccessModeMultiNodeSingleWriter,
+					AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
+				}},
+			}
+			must.NoError(t, store.UpsertCSIVolume(index, []*structs.CSIVolume{vol}))
+
+			req := &structs.CSIVolumeClaimRequest{
+				VolumeID:       vol.ID,
+				AllocationID:   tc.allocID,
+				NodeID:         tc.nodeID,
+				Claim:          structs.CSIVolumeClaimWrite,
+				State:          tc.state,
+				AccessMode:     structs.CSIVolumeAccessModeMultiNodeSingleWriter,
+				AttachmentMode: structs.CSIVolumeAttachmentModeFilesystem,
+				WriteRequest:   structs.WriteRequest{Region: "global", Namespace: "dev", AuthToken: tc.token},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "CSIVolume.Claim", req, &structs.CSIVolumeClaimResponse{})
+			if tc.wantErr != "" {
+				must.ErrorContains(t, err, tc.wantErr)
+			} else {
+				must.NoError(t, err)
+			}
+
+			got, err := store.CSIVolumeByID(nil, "dev", vol.ID)
+			must.NoError(t, err)
+			if tc.claimed {
+				must.MapContainsKey(t, got.WriteClaims, tc.allocID)
+			} else {
+				must.MapNotContainsKey(t, got.WriteClaims, tc.allocID)
+			}
+		})
+	}
+}
+
+// snapshotClientCSI records the snapshot requests that reach the controller.
+type snapshotClientCSI struct {
+	*MockClientCSI
+	lock     sync.Mutex
+	requests []cstructs.ClientCSIControllerCreateSnapshotRequest
+}
+
+func (c *snapshotClientCSI) ControllerCreateSnapshot(req *cstructs.ClientCSIControllerCreateSnapshotRequest, resp *cstructs.ClientCSIControllerCreateSnapshotResponse) error {
+	c.lock.Lock()
+	c.requests = append(c.requests, *req)
+	c.lock.Unlock()
+	return c.MockClientCSI.ControllerCreateSnapshot(req, resp)
+}
+
+func (c *snapshotClientCSI) take() []cstructs.ClientCSIControllerCreateSnapshotRequest {
+	c.lock.Lock()
+	defer c.lock.Unlock()
+	requests := c.requests
+	c.requests = nil
+	return requests
+}
+
+// The volume's stored secrets only go to the driver that provides the volume.
+func TestCSIVolumeEndpoint_CreateSnapshot_PluginDriver(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, shutdown := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+	})
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+
+	fake := &snapshotClientCSI{MockClientCSI: newMockClientCSI()}
+	c, cleanup := client.TestClientWithRPCs(t,
+		func(c *cconfig.Config) {
+			c.Servers = []string{srv.config.RPCAddr.String()}
+		},
+		map[string]any{"CSI": fake},
+	)
+	defer cleanup()
+
+	var nodeResp structs.NodeUpdateResponse
+	must.NoError(t, c.RPC("Node.Register",
+		&structs.NodeRegisterRequest{Node: c.Node(), WriteRequest: structs.WriteRequest{Region: "global"}},
+		&nodeResp))
+	testutil.WaitForResult(func() (bool, error) {
+		return len(srv.connectedNodes()) == 1, nil
+	}, func(error) {
+		t.Fatal("should have a client")
+	})
+
+	controller := func(id, provider string) *structs.CSIInfo {
+		return &structs.CSIInfo{
+			PluginID: id,
+			Provider: provider,
+			Healthy:  true,
+			ControllerInfo: &structs.CSIControllerInfo{
+				SupportsCreateDeleteSnapshot: true,
+			},
+			RequiresControllerPlugin: true,
+		}
+	}
+	node := c.UpdateConfig(func(c *cconfig.Config) {
+		c.Node.CSIControllerPlugins = map[string]*structs.CSIInfo{
+			"minnie":       controller("minnie", "driver.example"),
+			"minnie-again": controller("minnie-again", "driver.example"),
+			"mickey":       controller("mickey", "other.example"),
+			"nameless":     controller("nameless", ""),
+		}
+	}).Node
+	store := srv.fsm.State()
+	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1000, node))
+	must.NoError(t, store.UpsertCSIVolume(1001, []*structs.CSIVolume{{
+		ID:         "test-volume0",
+		Namespace:  structs.DefaultNamespace,
+		PluginID:   "minnie",
+		ExternalID: "vol-12345",
+		Secrets:    structs.CSISecrets{"stored": "secretvalue"},
+	}, {
+		// its plugin has been retired; the volume still records its driver
+		ID:         "test-volume1",
+		Namespace:  structs.DefaultNamespace,
+		PluginID:   "retired",
+		Provider:   "driver.example",
+		ExternalID: "vol-67890",
+		Secrets:    structs.CSISecrets{"stored": "secretvalue"},
+	}}))
+
+	codec := rpcClient(t, srv)
+
+	cases := []struct {
+		name     string
+		volume   string
+		pluginID string
+		sentTo   string
+		wantErr  string
+	}{
+		{name: "no plugin ID", sentTo: "minnie"},
+		{name: "the volume's plugin", pluginID: "minnie", sentTo: "minnie"},
+		{name: "same driver under another ID", pluginID: "minnie-again", sentTo: "minnie-again"},
+		{name: "another driver", pluginID: "mickey", wantErr: "is not the volume's driver"},
+		{name: "plugin without a driver name", pluginID: "nameless", wantErr: "is not the volume's driver"},
+		{name: "unknown plugin", pluginID: "nobody", wantErr: "no such plugin"},
+		{name: "retired plugin, same driver", volume: "test-volume1", pluginID: "minnie", sentTo: "minnie"},
+		{name: "retired plugin, another driver", volume: "test-volume1", pluginID: "mickey", wantErr: "is not the volume's driver"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fake.take()
+			if tc.volume == "" {
+				tc.volume = "test-volume0"
+			}
+			req := &structs.CSISnapshotCreateRequest{
+				Snapshots: []*structs.CSISnapshot{{
+					Name:           "snap",
+					SourceVolumeID: tc.volume,
+					PluginID:       tc.pluginID,
+				}},
+				WriteRequest: structs.WriteRequest{Region: "global", Namespace: structs.DefaultNamespace},
+			}
+			err := msgpackrpc.CallWithCodec(codec, "CSIVolume.CreateSnapshot", req, &structs.CSISnapshotCreateResponse{})
+			sent := fake.take()
+			if tc.wantErr != "" {
+				must.ErrorContains(t, err, tc.wantErr)
+				must.SliceEmpty(t, sent)
+				return
+			}
+			must.NoError(t, err)
+			must.Len(t, 1, sent)
+			must.Eq(t, tc.sentTo, sent[0].PluginID)
+			must.Eq(t, "secretvalue", sent[0].Secrets["stored"])
+		})
 	}
 }

@@ -161,7 +161,13 @@ func (v *Variable) validateValue(val VariableAssignment) (diags hcl.Diagnostics)
 // Value returns the last found value from the list of variable settings.
 func (v *Variable) Value() (cty.Value, hcl.Diagnostics) {
 	if len(v.Values) == 0 {
-		return cty.UnknownVal(v.Type), hcl.Diagnostics{&hcl.Diagnostic{
+		// An untyped variable has no type to be unknown in, and evaluating a
+		// value of the nil type panics.
+		ty := v.Type
+		if ty == cty.NilType {
+			ty = cty.DynamicPseudoType
+		}
+		return cty.UnknownVal(ty), hcl.Diagnostics{&hcl.Diagnostic{
 			Severity: hcl.DiagError,
 			Summary:  fmt.Sprintf("Unset variable %q", v.Name),
 			Detail: "A used variable must be set or have a default value; see " +

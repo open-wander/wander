@@ -8,8 +8,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net"
 	"path"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -908,6 +910,86 @@ func TestServer_Reload_TLSUpgradeMode(t *testing.T) {
 				must.Error(t, err)
 			}
 			must.Eq(t, tc.listenerKept, listener == s1.rpcListener)
+		})
+	}
+}
+
+// Not parallel: a reload closes a listener and binds the same port again, which
+// another test server's connection can take in between.
+func TestServer_Reload_TLSConnections_PortTaken(t *testing.T) {
+	const (
+		cafile  = "../helper/tlsutil/testdata/nomad-agent-ca.pem"
+		foocert = "../helper/tlsutil/testdata/regionFoo-client-nomad.pem"
+		fookey  = "../helper/tlsutil/testdata/regionFoo-client-nomad-key.pem"
+	)
+
+	testCases := []struct {
+		name string
+		// releaseAfter is how long the port stays taken; zero keeps it taken
+		releaseAfter time.Duration
+		expectErr    bool
+		// revert reloads the configuration from before the failed reload
+		revert bool
+	}{
+		{name: "port freed during the retries", releaseAfter: 300 * time.Millisecond},
+		{name: "port stays taken", expectErr: true},
+		{name: "port stays taken, old configuration put back", expectErr: true, revert: true},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			s1, cleanupS1 := TestServer(t, nil)
+			defer cleanupS1()
+
+			blocker, err := net.ListenTCP("tcp", &net.TCPAddr{IP: net.ParseIP("127.0.0.1")})
+			must.NoError(t, err)
+			defer blocker.Close()
+
+			// The reload binds the configured address once the old listener
+			// has closed
+			addr := s1.config.RPCAddr
+			taken := blocker.Addr().(*net.TCPAddr)
+			s1.config.RPCAddr = taken
+
+			if tc.releaseAfter > 0 {
+				time.AfterFunc(tc.releaseAfter, func() { _ = blocker.Close() })
+			}
+
+			oldConfig := s1.GetConfig().Copy()
+			newConfig := s1.GetConfig().Copy()
+			newConfig.TLSConfig = &config.TLSConfig{
+				EnableRPC: true,
+				CAFile:    cafile,
+				CertFile:  foocert,
+				KeyFile:   fookey,
+			}
+			err = s1.Reload(newConfig)
+			if tc.expectErr {
+				// The multierror Reload returns does not unwrap
+				must.ErrorContains(t, err, syscall.EADDRINUSE.Error())
+
+				must.NoError(t, blocker.Close())
+				if tc.revert {
+					// Nothing differs from what the server had before, and
+					// it still has to bind again
+					must.NoError(t, s1.Reload(oldConfig))
+					must.Eq(t, taken.String(), s1.rpcListener.Addr().String())
+					var resp struct{}
+					must.NoError(t, msgpackrpc.CallWithCodec(rpcClient(t, s1), "Status.Ping", struct{}{}, &resp))
+					s1.config.RPCAddr = addr
+					return
+				}
+				// The same configuration again, once the port is free
+				must.NoError(t, s1.Reload(newConfig))
+			} else {
+				must.NoError(t, err)
+			}
+			must.Eq(t, taken.String(), s1.rpcListener.Addr().String())
+
+			var resp struct{}
+			codec := rpcClientWithTLS(t, s1, newConfig.TLSConfig)
+			must.NoError(t, msgpackrpc.CallWithCodec(codec, "Status.Ping", struct{}{}, &resp))
+			s1.config.RPCAddr = addr
 		})
 	}
 }

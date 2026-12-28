@@ -1,0 +1,27 @@
+```release-note:security
+csi: A new volume claim is refused when the allocation is in a different namespace from the volume. In earlier releases a token with `csi-mount-volume` in one namespace could record a claim on that namespace's volume for an allocation of another namespace.
+```
+
+```release-note:security
+csi: `CSIVolume.CreateSnapshot` accepts a plugin ID other than the volume's only when that plugin runs the driver the volume records. In earlier releases the volume's stored secrets were sent to whichever plugin the request named.
+```
+
+```release-note:bug
+server: The node drainer's loop stops when leadership is established again. In earlier releases the old loop kept running beside the new one.
+```
+
+```release-note:bug
+server: A TLS reload no longer races with connections being accepted. If the RPC listener cannot be bound again, the reload tries five times, and the next reload binds it again whichever configuration it brings. In earlier releases the server stayed without an RPC listener until it was restarted.
+```
+
+```release-note:bug
+api: A list filter that the filter library cannot evaluate, such as `is empty` on a structure, returns a 400 naming the filter instead of a 500.
+```
+
+```release-note:bug
+jobspec: A job file that uses an unset variable with no type inside a `for` expression returns an error instead of crashing the parser.
+```
+
+```release-note:bug
+agent: `OPTIONS *` goes through the `http_allowed_hosts` check when the list is set.
+```
