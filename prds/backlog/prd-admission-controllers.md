@@ -770,8 +770,9 @@ controller over a plugin.
   configuration, as an ordered list, and reload on SIGHUP.
 - FR-2: A controller is a plugin binary (phase 1) or a remote gRPC service
   over mutual TLS (phase 2). Both speak `wander.admission.v1`.
-- FR-3: Plugin binaries are checksum-verified on the opened file that is
-  then executed, before every start; they start with an empty environment
+- FR-3: Before every start, the server copies the opened plugin binary into
+  a runtime directory only the agent can write to, verifies the checksum of
+  the copy and executes the copy. Plugins start with an empty environment
   plus configured entries, and are supervised.
 - FR-4: Controller files, `plugin_dir` and every directory above it that
   are writable by group or others, or owned by anyone other than root or
@@ -808,8 +809,10 @@ controller over a plugin.
   a record exists.
 - FR-12: Each server publishes a fingerprint of its admission configuration
   and warns about peers that differ.
-- FR-13: With no controller configured, admission behaves exactly as
-  before.
+- FR-13: With no controller configured, no controller is called, no
+  admission record is written, and admission behaves as before except for
+  the changes listed under "Behaviour changes with no controller
+  configured" in section 7.
 
 ## 6. Non-goals
 
@@ -853,8 +856,8 @@ controller over a plugin.
   response would drop them, which is why the protocol uses patches.
 - **Leader only:** admission runs on the server that handles the write after
   forwarding, so each controller is called once per write.
-- **Behaviour changes with no controller configured:** none for Scale and
-  Dispatch. Small ones, accepted by the maintainers: `PreserveCounts`
+- **Behaviour changes with no controller configured:** none for Dispatch.
+  Small ones elsewhere, accepted by the maintainers: `PreserveCounts`
   moves ahead of validation and can now fail with a retryable conflict
   (US-004),
   `Job.Plan` gains the namespace check and `validateJobUpdate`,
