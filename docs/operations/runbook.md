@@ -624,6 +624,47 @@ one. After that point, recover with a snapshot taken before the upgrade.
 0.3.0 adds the optional `http_allowed_hosts` setting, which is off unless set.
 See [Allowed Host names](#allowed-host-names).
 
+### Check before you upgrade
+
+Each of these can stop a running job or script from working after the upgrade.
+The full list is under "Breaking changes" and "Security" in the
+[changelog](../../CHANGELOG.md).
+
+Set these on the clients before upgrading them. 0.2.3 accepts both settings:
+
+- **Templates that read Consul.** A template in a task without a Consul token
+  of its own no longer reads Consul with the client's token. If any job relies
+  on that, set `use_client_consul_token = true` in the client `template` block.
+  See [Workload identity](workload-identity.md).
+- **Templates that call `plugin` or `writeToFile`.** A client `template` block
+  that does not set `function_denylist` now keeps the default denylist, which
+  blocks both functions. To keep allowing them, set `function_denylist = []` in
+  that block.
+
+Check these in job files, tasks and policies:
+
+- **Consul services that set `kind`.** Earlier releases ignored the field with
+  a warning. A job is now refused at submit if `kind` is not a gateway kind, or
+  if it is a gateway kind on a service with a Connect `sidecar_service`.
+- **Tasks that read services with their workload identity.** The identity can
+  read service registrations in its own namespace only. To read another
+  namespace, attach an ACL policy to the job that grants `read-job` there. The
+  HTTP API uses the `default` namespace when a request names none, so a task in
+  another namespace must name its own. Templates are not affected.
+
+Check these in scripts:
+
+- **`wander operator api` with a piped body.** The body is read only when `-X`
+  is `POST`, `PUT` or `PATCH`. Add `-X POST` to commands that relied on the
+  body alone.
+- **Listing root keys.** With ACLs enabled, `wander operator root keyring list`
+  and `GET /v1/operator/keyring/keys` always need a management token.
+- **Parsed command output.** The `Build` column of `server members` and the
+  `Version` column of `node status -verbose` are now `Wander Version` and show
+  the Wander release. The `-json` and `-t` output is unchanged.
+
+The sections below cover the changes to the HTTP API.
+
 ### Cross-site writes through the HTTP API
 
 The HTTP API now refuses a request that changes state when a browser sends it
