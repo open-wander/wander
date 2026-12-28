@@ -152,9 +152,14 @@ type Server struct {
 	// to this server
 	serverRpcAdvertise net.Addr
 
-	// rpcTLS is the TLS config for incoming TLS requests
-	rpcTLS    *tls.Config
-	rpcCancel context.CancelFunc
+	// tlsState is the TLS configuration that incoming connections are judged
+	// by. A reload replaces it while they are being served.
+	tlsState atomic.Pointer[serverTLSState]
+
+	// rpcListenerDown is set when a TLS reload closed the RPC listener and
+	// could not bind it again.
+	rpcListenerDown atomic.Bool
+	rpcCancel       context.CancelFunc
 
 	// streamingRpcs is the registry holding our streaming RPC handlers.
 	streamingRpcs *structs.StreamingRpcRegistry
@@ -313,6 +318,19 @@ type Server struct {
 	warnLimit *logLimiter
 }
 
+// serverTLSState pairs the operator's TLS configuration with the incoming TLS
+// config built from it, so that they are replaced together.
+type serverTLSState struct {
+	config   *config.TLSConfig
+	incoming *tls.Config
+}
+
+// Retries for binding the RPC address again during a TLS reload
+const (
+	rpcRelistenAttempts = 5
+	rpcRelistenBackoff  = 200 * time.Millisecond
+)
+
 // NewServer is used to construct a new Nomad server from the
 // configuration, potentially returning an error
 func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntries consul.ConfigAPI, consulACLs consul.ACLsAPI) (*Server, error) {
@@ -369,11 +387,12 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 		evalBroker:              evalBroker,
 		reapCancelableEvalsCh:   make(chan struct{}),
 		blockedEvals:            NewBlockedEvals(evalBroker, logger),
-		rpcTLS:                  incomingTLS,
 		aclCache:                aclCache,
 		workersEventCh:          make(chan any, 1),
 		warnLimit:               newLogLimiter(),
 	}
+
+	s.tlsState.Store(&serverTLSState{config: config.TLSConfig, incoming: incomingTLS})
 
 	s.shutdownCtx, s.shutdownCancel = context.WithCancel(context.Background())
 	s.shutdownCh = s.shutdownCtx.Done()
@@ -537,13 +556,15 @@ func (s *Server) startRPCListener() {
 
 // createRPCListener creates the server's RPC listener
 func (s *Server) createRPCListener() (*net.TCPListener, error) {
-	s.listenerCh = make(chan struct{})
 	listener, err := net.ListenTCP("tcp", s.config.RPCAddr)
 	if err != nil {
 		s.logger.Error("failed to initialize TLS listener", "error", err)
 		return listener, err
 	}
 
+	// Only a listener that exists gets a listen loop to close this, so a
+	// failed bind leaves the previous, already closed, channel in place
+	s.listenerCh = make(chan struct{})
 	s.rpcListener = listener
 	return listener, nil
 }
@@ -641,18 +662,15 @@ func (s *Server) reloadTLSConnections(newTLSConfig *config.TLSConfig) error {
 	s.tlsWrap = tlsWrap
 	s.tlsWrapLock.Unlock()
 
-	// Keeping configuration in sync is important for other places that require
-	// access to config information, such as rpc.go, where we decide on what kind
-	// of network connections to accept depending on the server configuration
-	s.config.TLSConfig = newTLSConfig
-
 	// Kill any old listeners
 	s.rpcCancel()
 
-	s.rpcTLS = incomingTLS
+	// What kind of network connections to accept depends on this
+	s.tlsState.Store(&serverTLSState{config: newTLSConfig, incoming: incomingTLS})
 	s.connPool.ReloadTLS(tlsWrap)
 
-	if err := s.rpcListener.Close(); err != nil {
+	// An earlier reload that could not bind again leaves the listener closed
+	if err := s.rpcListener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 		s.logger.Error("unable to close rpc listener", "error", err)
 		return err
 	}
@@ -660,12 +678,31 @@ func (s *Server) reloadTLSConnections(newTLSConfig *config.TLSConfig) error {
 	// Wait for the old listener to exit
 	<-s.listenerCh
 
-	// Create the new listener with the update TLS config
-	listener, err := s.createRPCListener()
-	if err != nil {
-		_ = listener.Close()
-		return err
+	// Create the new listener with the update TLS config. It binds the address
+	// the old one has just released, which something else can hold for a
+	// moment, and without a listener the server serves nothing.
+	for attempt := 1; ; attempt++ {
+		_, err := s.createRPCListener()
+		if err == nil {
+			break
+		}
+		if attempt == rpcRelistenAttempts {
+			// The next reload binds again whatever configuration it brings,
+			// so putting the old one back recovers the server too.
+			s.rpcListenerDown.Store(true)
+			return fmt.Errorf("failed to re-create RPC listener: %w", err)
+		}
+		select {
+		case <-time.After(rpcRelistenBackoff):
+		case <-s.shutdownCh:
+			return fmt.Errorf("failed to re-create RPC listener: %w", err)
+		}
 	}
+	s.rpcListenerDown.Store(false)
+
+	// Kept for Reload to compare the next configuration with. Recorded only
+	// now, so that reloading the same configuration tries again after a failure.
+	s.config.TLSConfig = newTLSConfig
 
 	// Start the new RPC listener
 	s.startRPCListener()
@@ -874,7 +911,7 @@ func (s *Server) Reload(newConfig *Config) error {
 		s.logger.Error("error checking whether to reload TLS configuration", "error", err)
 	}
 
-	if shouldReloadTLS {
+	if shouldReloadTLS || s.rpcListenerDown.Load() {
 		if err := s.reloadTLSConnections(newConfig.TLSConfig); err != nil {
 			s.logger.Error("error reloading server TLS configuration", "error", err)
 			_ = multierror.Append(&mErr, err)

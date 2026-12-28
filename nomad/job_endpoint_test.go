@@ -5403,6 +5403,11 @@ func TestJobEndpoint_ListJobs_PaginationFiltering(t *testing.T) {
 				"job-03",
 			},
 		},
+		{
+			name:          "test13 go-bexpr operator which cannot apply to the field",
+			filter:        `Update is empty`,
+			expectedError: `400,failed to read result page: filter "Update is empty" cannot be evaluated`,
+		},
 	}
 
 	for _, tc := range cases {

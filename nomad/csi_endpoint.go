@@ -547,10 +547,7 @@ func (v *CSIVolume) Claim(args *structs.CSIVolumeClaimRequest, reply *structs.CS
 
 	isNewClaim := args.Claim != structs.CSIVolumeClaimGC &&
 		args.State == structs.CSIVolumeClaimStateTaken
-	// COMPAT(1.0): the NodeID field was added after 0.11.0 and so we
-	// need to ensure it's been populated during upgrades from 0.11.0
-	// to later patch versions. Remove this block in 1.0
-	if isNewClaim && args.NodeID == "" {
+	if isNewClaim {
 		state := v.srv.fsm.State()
 		ws := memdb.NewWatchSet()
 		alloc, err := state.AllocByID(ws, args.AllocationID)
@@ -561,7 +558,19 @@ func (v *CSIVolume) Claim(args *structs.CSIVolumeClaimRequest, reply *structs.CS
 			return fmt.Errorf("%s: %s",
 				structs.ErrUnknownAllocationPrefix, args.AllocationID)
 		}
-		args.NodeID = alloc.NodeID
+
+		// the rights checked above are for the volume's namespace, so they
+		// do not extend to another namespace's allocation
+		if alloc.Namespace != args.RequestNamespace() {
+			return structs.ErrPermissionDenied
+		}
+
+		// COMPAT(1.0): the NodeID field was added after 0.11.0 and so we
+		// need to ensure it's been populated during upgrades from 0.11.0
+		// to later patch versions. Remove this in 1.0
+		if args.NodeID == "" {
+			args.NodeID = alloc.NodeID
+		}
 	}
 
 	_, index, err := v.srv.raftApply(structs.CSIVolumeClaimRequestType, args)
@@ -1565,6 +1574,16 @@ func (v *CSIVolume) CreateSnapshot(args *structs.CSISnapshotCreateRequest, reply
 		if !plugin.HasControllerCapability(structs.CSIControllerSupportsCreateDeleteSnapshot) {
 			multierror.Append(&mErr,
 				fmt.Errorf("plugin %q does not support snapshot", pluginID))
+			continue
+		}
+
+		// The volume's stored secrets are sent with the request, so another
+		// plugin ID is only accepted if it runs the volume's driver. The
+		// volume records its driver, so this holds when the plugin it was
+		// registered with is gone.
+		if pluginID != vol.PluginID && (vol.Provider == "" || vol.Provider != plugin.Provider) {
+			multierror.Append(&mErr,
+				fmt.Errorf("snapshot plugin %q is not the volume's driver", pluginID))
 			continue
 		}
 

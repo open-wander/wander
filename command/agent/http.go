@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/pprof"
@@ -206,13 +207,16 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 
 		// Create HTTP server with timeouts. The host check is outermost, so
 		// that it sees every request before the mux cleans or redirects its
-		// path.
+		// path. That includes OPTIONS *, which the library would otherwise
+		// answer itself. The cross-site check never refuses OPTIONS.
 		httpServer := http.Server{
 			Addr:              srv.Addr,
-			Handler:           srv.refuseUnknownHosts(handlers.CompressHandler(srv.refuseCrossSiteWrites(srv.mux))),
+			Handler:           srv.refuseUnknownHosts(answerServerOptions(handlers.CompressHandler(srv.refuseCrossSiteWrites(srv.mux)))),
 			ConnState:         makeConnState(config.TLSConfig.EnableHTTP, handshakeTimeout, maxConns, srv.logger),
 			ErrorLog:          newHTTPServerLogger(srv.logger),
 			ReadHeaderTimeout: readHeaderTimeout(config.TLSConfig.EnableHTTP, handshakeTimeout),
+
+			DisableGeneralOptionsHandler: true,
 		}
 
 		go func() {
@@ -277,6 +281,22 @@ func NewHTTPServers(agent *Agent, config *Config) ([]*HTTPServer, error) {
 	}
 
 	return srvs, nil
+}
+
+// answerServerOptions answers OPTIONS * as the standard library does. The mux
+// would refuse it.
+func answerServerOptions(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(resp http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodOptions || req.RequestURI != "*" {
+			next.ServeHTTP(resp, req)
+			return
+		}
+		resp.Header().Set("Content-Length", "0")
+		// Draining a small body keeps the connection usable.
+		if req.ContentLength != 0 {
+			_, _ = io.Copy(io.Discard, http.MaxBytesReader(resp, req.Body, 4<<10))
+		}
+	})
 }
 
 // readHeaderTimeout returns the request header read timeout for an agent HTTP

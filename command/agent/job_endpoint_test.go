@@ -416,6 +416,25 @@ func TestHTTP_JobsParse_HCLVar(t *testing.T) {
 	})
 }
 
+func TestHTTP_JobsParse_UnsetUntypedVariable(t *testing.T) {
+	ci.Parallel(t)
+	httpTest(t, nil, func(s *TestAgent) {
+		buf := encodeReq(api.JobsParseRequest{JobHCL: `
+variable "x" {}
+locals { y = [for a in var.x : a] }
+job "j" {}`})
+		req, err := http.NewRequest(http.MethodPost, "/v1/jobs/parse", buf)
+		must.NoError(t, err)
+
+		_, err = s.Server.JobsParseRequest(httptest.NewRecorder(), req)
+		must.ErrorContains(t, err, `Unset variable "x"`)
+
+		var coded HTTPCodedError
+		must.True(t, errors.As(err, &coded))
+		must.Eq(t, http.StatusBadRequest, coded.Code())
+	})
+}
+
 func TestHTTP_JobsParse_ACL(t *testing.T) {
 	ci.Parallel(t)
 

@@ -64,3 +64,23 @@ func TestConnPool_ConnListener(t *testing.T) {
 	_, ok := <-c
 	must.False(t, ok)
 }
+
+func TestConnPool_ReloadTLSWhileDialling(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	must.NoError(t, err)
+	defer func() { _ = ln.Close() }()
+
+	p := newTestPool(t)
+	defer func() { _ = p.Shutdown() }()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.ReloadTLS(nil)
+	}()
+
+	conn, err := p.getNewConn("global", ln.Addr())
+	must.NoError(t, err)
+	_ = conn.session.Close()
+	<-done
+}

@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"fmt"
+	"encoding/json"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -440,7 +440,11 @@ func (h *ACLManagementHandler) renderComponents(w http.ResponseWriter, r *http.R
 func (h *ACLManagementHandler) redirectAfterMutation(w http.ResponseWriter, r *http.Request, target, message string) {
 	if IsHTMXFromRequest(r) {
 		w.Header().Set("HX-Redirect", target)
-		w.Header().Set("HX-Trigger", fmt.Sprintf(`{"showToast":{"message":%q,"type":"success"}}`, message))
+		// Go quoting is not JSON; marshalling strings cannot fail.
+		trigger, _ := json.Marshal(map[string]map[string]string{
+			"showToast": {"message": message, "type": "success"},
+		})
+		w.Header().Set("HX-Trigger", string(trigger))
 		w.WriteHeader(http.StatusOK)
 		return
 	}

@@ -235,3 +235,31 @@ func writeJSON(t *testing.T, w http.ResponseWriter, value any) {
 	t.Helper()
 	must.NoError(t, json.NewEncoder(w).Encode(value))
 }
+
+func TestACLRedirectAfterMutationTriggerIsJSON(t *testing.T) {
+	cases := []struct{ name, message string }{
+		{"plain", "Token deleted successfully"},
+		{"quotes", `Role "a\\b" deleted`},
+		{"control characters", "bell\a and escape\x1b"},
+		{"unprintable rune", "tag \U000E0001"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			handler := NewACLManagementHandler(NewHandler(hclog.NewNullLogger()))
+			request := managementRequest(http.MethodPost, aclTokensPath, nil)
+			request.Header.Set("HX-Request", "true")
+			response := httptest.NewRecorder()
+			handler.redirectAfterMutation(response, request, aclTokensPath, tc.message)
+
+			var trigger struct {
+				ShowToast struct {
+					Message string `json:"message"`
+					Type    string `json:"type"`
+				} `json:"showToast"`
+			}
+			must.NoError(t, json.Unmarshal([]byte(response.Header().Get("HX-Trigger")), &trigger))
+			must.Eq(t, tc.message, trigger.ShowToast.Message)
+			must.Eq(t, "success", trigger.ShowToast.Type)
+		})
+	}
+}
