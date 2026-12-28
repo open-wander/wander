@@ -121,10 +121,12 @@ Enterprise.
 
 Implementation notes: `go-plugin` is upgraded from v1.4.10 to v1.5.2 in A.4 for
 `ClientConfig.SkipHostEnv`, which is what keeps the server's own environment —
-`VAULT_TOKEN` included — out of a controller process. Until A.6 lands,
-`convertServerConfig` refuses to start a server that has controllers
-configured, so no commit on `main` can accept an admission block and then
-enforce nothing; removing that guard is part of A.6.
+`VAULT_TOKEN` included — out of a controller process. Until A.6, a temporary
+guard in `convertServerConfig` refused to start a server that had controllers
+configured, so no commit on `main` could accept an admission block and then
+enforce nothing; A.6 removed it. `github.com/evanphx/json-patch/v5`
+(BSD-3-Clause) is added in A.6 for RFC 6902 patches; its licence record is part
+of A.12.
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
@@ -132,9 +134,9 @@ enforce nothing; removing that guard is part of A.6.
 | A.2 | Job conversion package | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | DONE (2026-12-28) | Section 7. Move `ApiJobToStructJob` out of `command/agent` into `jobconv/`, which `nomad/` can import, with no behaviour change, and add a strict variant that errors instead of dropping or panicking |
 | A.3 | Controller configuration and path checks | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | DONE (2026-12-28) | US-001, FR-4. The server `admission` block, validation, merge order across `-config` files, the configuration fingerprint, and the `StrictModes`-style walk over `plugin_dir` and its parents |
 | A.4 | Plugin binary runtime | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | DONE (2026-12-28) | US-002, FR-3. Copy the opened binary, hash the copy, execute the copy; empty environment; never root; supervision with backoff; `Describe` and protocol negotiation; selective restart on reload |
-| A.5 | Pipeline order, built-in hooks only | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | TODO | US-004. Request context on the hook interfaces, request checks ahead of admission, `PreserveCounts` before the mutators with a retryable conflict, `Job.Plan` namespace check and `validateJobUpdate`, `revert` set server-side |
-| A.6 | External stage and mutation guards | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | TODO | US-004 steps 4 and 8, US-006, US-007, US-009. Adapters, the request a controller receives, the guarded field list with a round-trip copy-back test, failure policy and HTTP status codes |
-| A.7 | Scale and Dispatch | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | TODO | US-005. External validators only, dedicated scale and dispatch request fields, `Warnings` on the dispatch response, no controllers for periodic launches or deployment auto-revert |
+| A.5 | Pipeline order, built-in hooks only | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | DONE (2026-12-29) | US-004. Request context on the hook interfaces, request checks ahead of admission, `PreserveCounts` before the mutators with a retryable conflict, `Job.Plan` namespace check and `validateJobUpdate`, `revert` set server-side |
+| A.6 | External stage and mutation guards | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | DONE (2026-12-29) | US-004 steps 4 and 8, US-006, US-007, US-009. Adapters, the request a controller receives, the guarded field list with a round-trip copy-back test, failure policy and HTTP status codes |
+| A.7 | Scale and Dispatch | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | DONE (2026-12-29) | US-005. External validators only, dedicated scale and dispatch request fields, `Warnings` on the dispatch response, no controllers for periodic launches or deployment auto-revert |
 | A.8 | Admission audit record | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | TODO | US-008, FR-11. Record without values, its own state table, snapshot type and `JobAdmission` event topic, eviction and purge, the 0.4.0 version gate, and the `wander.admission` metrics |
 | A.9 | Configuration consistency across servers | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | TODO | US-010, FR-12. The `wander_admission` gossip tag, `SetTags` on reload, and a warning for a same-region peer whose fingerprint differs |
 | A.10 | Admission summary: API and CLI | [prd-admission-controllers.md](backlog/prd-admission-controllers.md) | TODO | US-014. `GET /v1/job/:job_id/admission`, `api.Jobs().Admission`, the `job inspect` stderr note and `-admission`, and the plan response summary |
