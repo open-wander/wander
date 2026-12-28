@@ -6,7 +6,6 @@
 package execplugin
 
 import (
-	"io/fs"
 	"os/exec"
 	"syscall"
 )
@@ -14,12 +13,6 @@ import (
 // execBitMeaningful is false on Windows: the execute bit does not exist, so
 // no external plugins are discovered there.
 const execBitMeaningful = false
-
-// owner reports no owner on Windows, where no plugin is ever discovered.
-// Callers that need one treat the file as untrusted.
-func owner(fs.FileInfo) (int, bool) {
-	return 0, false
-}
 
 // configureProcess keeps the default kill behaviour on Windows, where no
 // plugin is ever discovered.

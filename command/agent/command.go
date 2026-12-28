@@ -476,6 +476,22 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		return false
 	}
 
+	// Admission controllers sit in the path of every job write, so a
+	// configuration error stops the agent rather than leaving a server that
+	// enforces different rules from its peers.
+	if err := config.Server.Admission.Canonicalize(); err != nil {
+		c.Ui.Error(err.Error())
+		return false
+	}
+	admissionWarnings, err := config.Server.Admission.Validate()
+	if err != nil {
+		c.Ui.Error(err.Error())
+		return false
+	}
+	for _, warning := range admissionWarnings {
+		c.Ui.Warn(warning.Error())
+	}
+
 	if !config.DevMode {
 		// Ensure that we have the directories we need to run.
 		if config.Server.Enabled && config.DataDir == "" {
