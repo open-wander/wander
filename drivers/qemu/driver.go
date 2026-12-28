@@ -551,7 +551,8 @@ func (d *Driver) StartTask(cfg *drivers.TaskConfig) (*drivers.TaskHandle, *drive
 			)
 		}
 	}
-	d.logger.Debug("starting QEMU VM command ", "args", strings.Join(args, " "))
+	// The args can hold secret values, so only the binary and image are logged
+	d.logger.Debug("starting QEMU VM", "command", absPath, "image_path", driverConfig.ImagePath)
 
 	pluginLogFile := filepath.Join(cfg.TaskDir().Dir, fmt.Sprintf("%s-executor.out", cfg.Name))
 	executorConfig := &executor.ExecutorConfig{

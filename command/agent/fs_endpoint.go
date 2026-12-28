@@ -338,6 +338,7 @@ func (s *HTTPServer) Logs(resp http.ResponseWriter, req *http.Request) (any, err
 	} else {
 		resp.Header().Set("Content-Type", "application/json")
 	}
+	resp.Header().Set("X-Content-Type-Options", "nosniff")
 
 	// Make the request
 	return s.fsStreamImpl(resp, req, "FileSystem.Logs", fsReq, fsReq.AllocID)

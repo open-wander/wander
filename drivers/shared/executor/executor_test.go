@@ -220,6 +220,40 @@ func TestExecutor_Start_Wait(t *testing.T) {
 	}
 }
 
+// A task's args can hold secret values. The executor's log is kept in the task
+// directory, so launching a task logs the command and not the args.
+func TestExecutor_Launch_LogsCommandOnly(t *testing.T) {
+	ci.Parallel(t)
+	for name, factory := range executorFactories {
+		t.Run(name, func(t *testing.T) {
+			testExecCmd := testExecutorCommand(t)
+			execCmd, allocDir := testExecCmd.command, testExecCmd.allocDir
+			execCmd.Cmd = "/bin/echo"
+			execCmd.Args = []string{"--password=hunter2"}
+			factory.configureExecCmd(t, execCmd)
+			defer allocDir.Destroy()
+
+			logFile := filepath.Join(t.TempDir(), "executor.out")
+			out, err := os.Create(logFile)
+			require.NoError(t, err)
+			defer out.Close()
+
+			executor := factory.new(hclog.New(&hclog.LoggerOptions{Output: out, Level: hclog.Trace}), 0)
+			defer executor.Shutdown("", 0)
+
+			_, err = executor.Launch(execCmd)
+			require.NoError(t, err)
+			_, err = executor.Wait(context.Background())
+			require.NoError(t, err)
+
+			logged, err := os.ReadFile(logFile)
+			require.NoError(t, err)
+			require.Contains(t, string(logged), "/bin/echo")
+			require.NotContains(t, string(logged), "hunter2")
+		})
+	}
+}
+
 func TestExecutor_Start_Wait_Children(t *testing.T) {
 	ci.Parallel(t)
 	for name, factory := range executorFactories {
