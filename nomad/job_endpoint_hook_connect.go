@@ -16,6 +16,7 @@ import (
 	"github.com/open-wander/wander/client/taskenv"
 	"github.com/open-wander/wander/helper/envoy"
 	"github.com/open-wander/wander/helper/uuid"
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -125,7 +126,7 @@ func (jobConnectHook) Name() string {
 	return "connect"
 }
 
-func (jobConnectHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+func (jobConnectHook) Mutate(_ *admission.RequestContext, job *structs.Job) (*structs.Job, []error, error) {
 	for _, g := range job.TaskGroups {
 		// TG isn't validated yet, but validation
 		// may depend on mutation results.
@@ -144,7 +145,7 @@ func (jobConnectHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
 	return job, nil, nil
 }
 
-func (jobConnectHook) Validate(job *structs.Job) ([]error, error) {
+func (jobConnectHook) Validate(_ *admission.RequestContext, job *structs.Job) ([]error, error) {
 	var warnings []error
 
 	for _, g := range job.TaskGroups {
