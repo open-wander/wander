@@ -562,6 +562,7 @@ func TestHTTP_FS_Logs_XSS(t *testing.T) {
 		resp, err := http.DefaultClient.Get(path)
 		require.NoError(t, err)
 		defer resp.Body.Close()
+		require.Equal(t, "nosniff", resp.Header.Get("X-Content-Type-Options"))
 
 		buf, err := io.ReadAll(resp.Body)
 		require.NoError(t, err)

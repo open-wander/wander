@@ -370,6 +370,7 @@ func TestHTTP_AgentMonitor(t *testing.T) {
 			}, func(err error) {
 				require.Fail(t, err.Error())
 			})
+			require.Equal(t, "nosniff", resp.Header().Get("X-Content-Type-Options"))
 		})
 	})
 

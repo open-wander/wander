@@ -69,6 +69,7 @@ func TestEventStream(t *testing.T) {
 		case <-time.After(1 * time.Second):
 			require.Fail(t, "waiting for request cancellation")
 		}
+		require.Equal(t, "nosniff", resp.Header().Get("X-Content-Type-Options"))
 	})
 }
 

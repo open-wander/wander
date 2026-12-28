@@ -259,6 +259,7 @@ func (s *HTTPServer) AgentMonitor(resp http.ResponseWriter, req *http.Request) (
 	} else {
 		resp.Header().Set("Content-Type", "application/json")
 	}
+	resp.Header().Set("X-Content-Type-Options", "nosniff")
 
 	s.parse(resp, req, &args.QueryOptions.Region, &args.QueryOptions)
 
