@@ -249,6 +249,9 @@ type Service struct {
 	Provider string `hcl:"provider,optional"`
 
 	Identity *WorkloadIdentity `hcl:"identity,block"`
+
+	// Kind is the Consul service kind, for a gateway the job runs itself.
+	Kind string `hcl:"kind,optional"`
 }
 
 const (

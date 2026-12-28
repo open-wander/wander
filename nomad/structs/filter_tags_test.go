@@ -231,7 +231,7 @@ var filterableFields = map[string]string{
 	"RestartPolicy":                "Mode",
 	"ScalingPolicy":                "ID Target Type",
 	"Secret":                       "Config Env Name Path Provider",
-	"Service":                      "AddressMode Name Namespace OnUpdate PortLabel Provider TaskName",
+	"Service":                      "AddressMode Kind Name Namespace OnUpdate PortLabel Provider TaskName",
 	"ServiceCheck": "AddressMode InitialStatus Method Name OnUpdate " +
 		"PortLabel Protocol TaskName Type",
 	"SidecarTask":         "Driver KillSignal Name User",

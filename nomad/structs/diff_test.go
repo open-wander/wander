@@ -3296,6 +3296,12 @@ func TestTaskGroupDiff(t *testing.T) {
 							},
 							{
 								Type: DiffTypeNone,
+								Name: "Kind",
+								Old:  "",
+								New:  "",
+							},
+							{
+								Type: DiffTypeNone,
 								Name: "Name",
 								Old:  "foo",
 								New:  "foo",
@@ -6419,6 +6425,12 @@ func TestTaskDiff(t *testing.T) {
 							},
 							{
 								Type: DiffTypeNone,
+								Name: "Kind",
+								Old:  "",
+								New:  "",
+							},
+							{
+								Type: DiffTypeNone,
 								Name: "Name",
 								Old:  "foo",
 								New:  "foo",
@@ -6576,6 +6588,10 @@ func TestTaskDiff(t *testing.T) {
 								Name: "EnableTagOverride",
 								Old:  "false",
 								New:  "false",
+							},
+							{
+								Type: DiffTypeNone,
+								Name: "Kind",
 							},
 							{
 								Type: DiffTypeNone,
@@ -7099,6 +7115,12 @@ func TestTaskDiff(t *testing.T) {
 								Name: "EnableTagOverride",
 								Old:  "false",
 								New:  "false",
+							},
+							{
+								Type: DiffTypeNone,
+								Name: "Kind",
+								Old:  "",
+								New:  "",
 							},
 							{
 								Type: DiffTypeNone,
@@ -8754,6 +8776,7 @@ func TestServicesDiff(t *testing.T) {
 					EnableTagOverride: true,
 					Tags:              []string{"prod"},
 					CanaryTags:        []string{"canary"},
+					Kind:              "mesh-gateway",
 				},
 			},
 			New: []*Service{
@@ -8765,6 +8788,7 @@ func TestServicesDiff(t *testing.T) {
 					EnableTagOverride: false,
 					Tags:              []string{"prod", "dev"},
 					CanaryTags:        []string{"qa"},
+					Kind:              "api-gateway",
 				},
 			},
 			Expected: []*ObjectDiff{
@@ -8789,6 +8813,12 @@ func TestServicesDiff(t *testing.T) {
 							Name: "EnableTagOverride",
 							Old:  "true",
 							New:  "false",
+						},
+						{
+							Type: DiffTypeEdited,
+							Name: "Kind",
+							Old:  "mesh-gateway",
+							New:  "api-gateway",
 						},
 						{
 							Type: DiffTypeEdited,
@@ -8886,6 +8916,10 @@ func TestServicesDiff(t *testing.T) {
 							New:  "false",
 						},
 						{
+							Type: DiffTypeNone,
+							Name: "Kind",
+						},
+						{
 							Type: DiffTypeAdded,
 							Name: "Name",
 							New:  "webapp",
@@ -8951,6 +8985,10 @@ func TestServicesDiff(t *testing.T) {
 							Type: DiffTypeAdded,
 							Name: "EnableTagOverride",
 							New:  "false",
+						},
+						{
+							Type: DiffTypeNone,
+							Name: "Kind",
 						},
 						{
 							Type: DiffTypeAdded,
@@ -9023,6 +9061,10 @@ func TestServicesDiff(t *testing.T) {
 							Name: "EnableTagOverride",
 							Old:  "false",
 							New:  "false",
+						},
+						{
+							Type: DiffTypeNone,
+							Name: "Kind",
 						},
 						{
 							Type: DiffTypeNone,
@@ -9100,6 +9142,10 @@ func TestServicesDiff(t *testing.T) {
 							Name: "EnableTagOverride",
 							Old:  "false",
 							New:  "false",
+						},
+						{
+							Type: DiffTypeNone,
+							Name: "Kind",
 						},
 						{
 							Type: DiffTypeNone,
@@ -9187,6 +9233,10 @@ func TestServicesDiff(t *testing.T) {
 							Name: "EnableTagOverride",
 							Old:  "false",
 							New:  "false",
+						},
+						{
+							Type: DiffTypeNone,
+							Name: "Kind",
 						},
 						{
 							Type: DiffTypeNone,

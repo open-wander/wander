@@ -294,6 +294,7 @@ func TestParse(t *testing.T) {
 											"canary": "boom",
 										},
 										PortLabel: "http",
+										Kind:      "api-gateway",
 										Checks: []api.ServiceCheck{
 											{
 												Name:        "check-name",

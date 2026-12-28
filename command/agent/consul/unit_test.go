@@ -208,6 +208,61 @@ func TestConsul_EnableTagOverride_Syncs(t *testing.T) {
 	r.Equal([]string{"tag1", "tag2"}, consulServiceDefUpdated.Tags) // jobspec tags should be set now
 }
 
+// TestConsul_ServiceKind asserts the kind a service is registered with in
+// Consul: the job's kind, typical when unset, and the gateway's own kind when
+// the service has a Connect gateway block.
+func TestConsul_ServiceKind(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name    string
+		kind    string
+		connect *structs.ConsulConnect
+		exp     api.ServiceKind
+	}{
+		{name: "unset", exp: api.ServiceKindTypical},
+		{name: "api gateway", kind: "api-gateway", exp: api.ServiceKindAPIGateway},
+		{name: "mesh gateway", kind: "mesh-gateway", exp: api.ServiceKindMeshGateway},
+		{
+			name:    "ingress gateway block over the job's kind",
+			kind:    "api-gateway",
+			connect: &structs.ConsulConnect{Gateway: &structs.ConsulGateway{Ingress: &structs.ConsulIngressConfigEntry{}}},
+			exp:     api.ServiceKindIngressGateway,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := setupFake(t)
+			ctx.Workload.Services[0].Kind = tc.kind
+			ctx.Workload.Services[0].Connect = tc.connect
+
+			must.NoError(t, ctx.ServiceClient.RegisterWorkload(ctx.Workload))
+			must.NoError(t, ctx.syncOnce(syncNewOps))
+			must.Eq(t, tc.exp, ctx.FakeConsul.lookupService("default", "taskname-service")[0].Kind)
+		})
+	}
+}
+
+// TestConsul_ChangeKind asserts that changing a running service's kind
+// registers it with Consul again under the new kind.
+func TestConsul_ChangeKind(t *testing.T) {
+	ci.Parallel(t)
+
+	ctx := setupFake(t)
+	must.NoError(t, ctx.ServiceClient.RegisterWorkload(ctx.Workload))
+	must.NoError(t, ctx.syncOnce(syncNewOps))
+	must.Eq(t, api.ServiceKindTypical, ctx.FakeConsul.lookupService("default", "taskname-service")[0].Kind)
+
+	origWorkload := ctx.Workload.Copy()
+	ctx.Workload.Services[0].Kind = "terminating-gateway"
+	must.NoError(t, ctx.ServiceClient.UpdateWorkload(origWorkload, ctx.Workload))
+	must.NoError(t, ctx.syncOnce(syncNewOps))
+
+	services := ctx.FakeConsul.lookupService("default", "taskname-service")
+	must.Len(t, 1, services)
+	must.Eq(t, api.ServiceKindTerminatingGateway, services[0].Kind)
+}
+
 // TestConsul_ChangePorts asserts that changing the ports on a service updates
 // it in Consul. Pre-0.7.1 ports were not part of the service ID and this was a
 // slightly different code path than changing tags.
