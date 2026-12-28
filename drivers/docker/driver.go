@@ -1314,7 +1314,8 @@ func (d *Driver) createContainerConfig(task *drivers.TaskConfig, driverConfig *T
 		if len(driverConfig.Args) != 0 {
 			cmd = append(cmd, driverConfig.Args...)
 		}
-		logger.Debug("setting container startup command", "command", strings.Join(cmd, " "))
+		// The args can hold secret values, so only the command is logged
+		logger.Debug("setting container startup command", "command", driverConfig.Command)
 		config.Cmd = cmd
 	} else if len(driverConfig.Args) != 0 {
 		config.Cmd = driverConfig.Args

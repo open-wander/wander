@@ -4,6 +4,7 @@
 package docker
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"math/rand"
@@ -1072,6 +1073,27 @@ func TestDockerDriver_CreateContainerConfig(t *testing.T) {
 	// Container name should be /<task_name>-<alloc_id> for backward compat
 	containerName := fmt.Sprintf("%s-%s", strings.Replace(task.Name, "/", "_", -1), task.AllocID)
 	require.Equal(t, containerName, c.Name)
+}
+
+// A task's args can hold secret values, so only the command is logged.
+func TestDockerDriver_CreateContainerConfig_LogsCommandOnly(t *testing.T) {
+	ci.Parallel(t)
+
+	task, cfg, _ := dockerTask(t)
+	cfg.Command = "/bin/example"
+	cfg.Args = []string{"--password=hunter2"}
+	require.NoError(t, task.EncodeConcreteDriverConfig(cfg))
+
+	dh := dockerDriverHarness(t, nil)
+	driver := dh.Impl().(*Driver)
+	var out bytes.Buffer
+	driver.logger = hclog.New(&hclog.LoggerOptions{Output: &out, Level: hclog.Trace})
+
+	c, err := driver.createContainerConfig(task, cfg, "org/repo:0.1")
+	require.NoError(t, err)
+	require.Equal(t, []string{"/bin/example", "--password=hunter2"}, c.Config.Cmd)
+	require.Contains(t, out.String(), "/bin/example")
+	require.NotContains(t, out.String(), "hunter2")
 }
 
 func TestDockerDriver_CreateContainerConfig_RuntimeConflict(t *testing.T) {

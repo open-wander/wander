@@ -1,0 +1,7 @@
+```release-note:security
+drivers: A task's arguments are no longer written to the driver logs. In earlier releases the `exec` and `java` drivers wrote them to `executor.out` in the task directory at every log level, where a token that may read the allocation's files could read them, and the `docker`, `qemu` and `raw_exec` drivers wrote them to the client log at debug or trace level. Files written by earlier releases keep them until the allocation is garbage collected.
+```
+
+```release-note:security
+api: The event stream, agent monitor and task log responses carry `X-Content-Type-Options: nosniff`.
+```
