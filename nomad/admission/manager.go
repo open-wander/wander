@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+	"time"
 
 	hclog "github.com/hashicorp/go-hclog"
 
@@ -370,4 +371,27 @@ func (m *Manager) Shutdown() {
 	if m.runtimeDir != "" {
 		_ = clearRuntimeDir(m.runtimeDir)
 	}
+}
+
+// TotalTimeout bounds one whole admission, however many controllers it runs.
+func (m *Manager) TotalTimeout() time.Duration {
+	if m == nil {
+		return config.DefaultAdmissionTotalTimeout
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.cfg == nil || m.cfg.TotalTimeout <= 0 {
+		return config.DefaultAdmissionTotalTimeout
+	}
+	return m.cfg.TotalTimeout
+}
+
+// clients is the running controllers as the external stage sees them.
+func (m *Manager) clients() []client {
+	controllers := m.Controllers()
+	out := make([]client, 0, len(controllers))
+	for _, c := range controllers {
+		out = append(out, c)
+	}
+	return out
 }

@@ -4,6 +4,7 @@
 package nomad
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dustin/go-humanize"
@@ -106,6 +107,13 @@ func (j *Job) admissionMutators(rctx *admission.RequestContext, job *structs.Job
 		job, w, err = mutator.Mutate(rctx, job)
 		j.logger.Trace("job mutate results", "mutator", mutator.Name(), "warnings", w, "error", err)
 		if err != nil {
+			// An admission error already says which controller refused and
+			// why; wrapping it would bury that under a second sentence and
+			// would hide the status code the caller should see.
+			var admissionErr *admission.Error
+			if errors.As(err, &admissionErr) {
+				return nil, nil, err
+			}
 			return nil, nil, fmt.Errorf("error in job mutator %s: %v", mutator.Name(), err)
 		}
 		warnings = append(warnings, w...)
@@ -131,8 +139,36 @@ func (j *Job) admissionValidators(rctx *admission.RequestContext, origJob *struc
 		warnings = append(warnings, w...)
 	}
 
-	return warnings, errs
+	if errs != nil {
+		// Wander will not accept this job whatever the operator's own
+		// controllers think of it, so they are not asked. A controller that
+		// rejects for its own reasons would otherwise be blamed for a job that
+		// was invalid to begin with.
+		return warnings, errs
+	}
 
+	// The operator's own controllers have the last word, and see the job as
+	// every built-in mutator left it.
+	if j.external.Enabled() {
+		w, err := j.external.Validate(rctx, job)
+		warnings = append(warnings, w...)
+		if err != nil {
+			return warnings, err
+		}
+	}
+
+	return warnings, nil
+}
+
+// admissionStatusError turns a refusal by admission control into an answer
+// with the right status on it: a job the rules say no to is the caller's to
+// fix, while a controller that could not be asked is the operator's.
+func admissionStatusError(err error) error {
+	var admissionErr *admission.Error
+	if errors.As(err, &admissionErr) {
+		return structs.NewErrRPCCoded(admissionErr.StatusCode(), admissionErr.Error())
+	}
+	return err
 }
 
 // jobCanonicalizer calls job.Canonicalize (sets defaults and initializes
@@ -383,12 +419,12 @@ func (j *Job) submissionController(args *structs.JobRegisterRequest) error {
 // operation is this endpoint's own: it is never read from a field of the
 // request, because a caller could then claim an operation the configured
 // controllers stay out of.
-func (j *Job) requestContext(args structs.RequestWithIdentity, operation string, policyOverride, dryRun bool) *admission.RequestContext {
+func (j *Job) requestContext(args structs.RequestWithIdentity, operation string, policyOverride, dryRun bool) (*admission.RequestContext, error) {
 	namespace := ""
 	if ns, ok := args.(interface{ RequestNamespace() string }); ok {
 		namespace = ns.RequestNamespace()
 	}
-	return &admission.RequestContext{
+	rctx := &admission.RequestContext{
 		RequestID:      uuid.Generate(),
 		Operation:      operation,
 		Namespace:      namespace,
@@ -398,6 +434,25 @@ func (j *Job) requestContext(args structs.RequestWithIdentity, operation string,
 		Identity:       args.GetIdentity(),
 		ACLsDisabled:   !j.srv.GetConfig().ACLEnabled,
 	}
+
+	// What a workload identity may do is in the policies attached to its job,
+	// which a controller has to be told along with who the caller is. Reading
+	// them costs a state read, so it only happens when there is somebody to
+	// tell. A workload whose policies cannot be resolved is not described as
+	// holding none: the request fails instead.
+	if claims := rctx.Identity.GetClaims(); claims != nil && j.external.Enabled() {
+		policies, err := j.srv.resolvePoliciesForClaims(claims)
+		if err != nil {
+			return nil, err
+		}
+		names := make([]string, 0, len(policies))
+		for _, policy := range policies {
+			names = append(names, policy.Name)
+		}
+		rctx.IdentityPolicies = names
+	}
+
+	return rctx, nil
 }
 
 // preserveTaskGroupCounts copies the counts of the stored job onto the

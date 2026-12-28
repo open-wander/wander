@@ -560,13 +560,6 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		if _, err := admission.Validate(); err != nil {
 			return nil, err
 		}
-		if admission.Enabled() {
-			// The pipeline that calls controllers is not in place yet. A
-			// server that accepted the configuration and then enforced
-			// nothing would be worse than one that refuses to start, because
-			// the operator would believe their rules were running.
-			return nil, fmt.Errorf("admission: external controllers are configured but this server cannot run them yet")
-		}
 		conf.AdmissionConfig = admission
 	}
 

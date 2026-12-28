@@ -4,6 +4,9 @@
 package admission
 
 import (
+	"context"
+	"time"
+
 	"github.com/open-wander/wander/admission"
 	"github.com/open-wander/wander/nomad/structs"
 )
@@ -55,10 +58,65 @@ type RequestContext struct {
 	// Identity is who authenticated, and is nil when ACLs are disabled.
 	Identity *structs.AuthenticatedIdentity
 
+	// IdentityPolicies is the names of the policies a workload identity
+	// resolves to. A controller is told what the caller may do and not only
+	// who it is, and for a workload identity the policies attached to its job
+	// are the only answer to that. An ACL token carries its own policy names,
+	// so this is empty for one.
+	IdentityPolicies []string
+
 	// ACLsDisabled distinguishes a cluster that does not use ACLs from a
 	// request that arrived without a token, which are very different things to
 	// a controller deciding what to allow.
 	ACLsDisabled bool
+
+	// ExistingJob is the stored version this request would replace, and nil
+	// for a job that does not exist yet. A controller is given it so that it
+	// can judge a change rather than only the job in front of it.
+	ExistingJob *structs.Job
+
+	// Scale and Dispatch carry what is particular to those operations, and are
+	// nil for every other one.
+	Scale    *ScaleDetails
+	Dispatch *DispatchDetails
+
+	// ControllersSkipped, when it is not empty, means the external controllers
+	// are not asked about this request at all, and says why. Job.Validate sets
+	// it for a caller who may read a job but not submit it: the controllers
+	// are an operator's rules, and running them for a caller who could not
+	// submit the job anyway tells that caller about the rules for nothing.
+	ControllersSkipped string
+
+	// deadline bounds one whole admission, mutators and validators together.
+	// It is set the first time a stage asks for it, so that the bound is on
+	// the admission rather than on each half of it.
+	deadline time.Time
+}
+
+// ScaleDetails is what a scale request asked for, as the controllers see it.
+type ScaleDetails struct {
+	Group         string
+	PreviousCount int64
+	Count         *int64
+	Message       string
+	Error         bool
+	Meta          map[string]any
+}
+
+// DispatchDetails is what a dispatch asked for.
+type DispatchDetails struct {
+	ParentJobID string
+	Meta        map[string]string
+	PayloadSize int
+}
+
+// withDeadline returns a context bounded by the remaining time for this whole
+// admission.
+func (r *RequestContext) withDeadline(total time.Duration) (context.Context, context.CancelFunc) {
+	if r.deadline.IsZero() {
+		r.deadline = time.Now().Add(total)
+	}
+	return context.WithDeadline(context.Background(), r.deadline)
 }
 
 // GetOperation is the operation, or the empty string for a nil context.

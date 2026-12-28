@@ -59,15 +59,30 @@ type Job struct {
 	// builtin admission controllers
 	mutators   []jobMutator
 	validators []jobValidator
+
+	// external is the operator's own controllers. It appears in mutators as
+	// well, and is kept here so that validation can run it after the built-in
+	// validators rather than among them.
+	external *admission.Stage
 }
 
 // NewJobEndpoints creates a new job endpoint with builtin admission controllers
 func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
+	external := admission.NewStage(s.Admission(), s.logger)
 	return &Job{
-		srv:    s,
-		ctx:    ctx,
-		logger: s.logger.Named("job"),
+		srv:      s,
+		ctx:      ctx,
+		logger:   s.logger.Named("job"),
+		external: external,
 		mutators: []jobMutator{
+			&jobCanonicalizer{srv: s},
+			// The operator's own controllers run early, so that the built-in
+			// mutators below run over whatever they made of the job and a
+			// controller cannot undo what Wander itself needs. The canonicalizer
+			// runs again after them because a controller may have added a block
+			// with fields left out; it is idempotent, so this costs nothing when
+			// no controller is configured.
+			external,
 			&jobCanonicalizer{srv: s},
 			jobConnectHook{},
 			jobExposeCheckHook{},
@@ -176,10 +191,14 @@ func (j *Job) register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	}
 
 	// Run admission controllers
-	rctx := j.requestContext(args, operation, args.PolicyOverride, false)
-	job, warnings, err := j.admissionControllers(rctx, args.Job)
+	rctx, err := j.requestContext(args, operation, args.PolicyOverride, false)
 	if err != nil {
 		return err
+	}
+	rctx.ExistingJob = existingJob
+	job, warnings, err := j.admissionControllers(rctx, args.Job)
+	if err != nil {
+		return admissionStatusError(err)
 	}
 	args.Job = job
 
@@ -619,15 +638,47 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 		return structs.ErrPermissionDenied
 	}
 
-	rctx := j.requestContext(args, admission.OperationValidate, false, true)
-	job, mutateWarnings, err := j.admissionMutators(rctx, args.Job)
+	rctx, err := j.requestContext(args, admission.OperationValidate, false, true)
 	if err != nil {
 		return err
+	}
+	if aclObj != nil && !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySubmitJob) {
+		// The controllers are the operator's rules for what may be submitted.
+		// Running them for a caller who could not submit the job anyway would
+		// tell that caller about the rules for nothing, so they are skipped and
+		// the answer says so.
+		rctx.ControllersSkipped = "the external admission controllers were not run, " +
+			"because this token may read jobs but not submit them"
+	}
+
+	job, mutateWarnings, err := j.admissionMutators(rctx, args.Job)
+	if err != nil {
+		return admissionStatusError(err)
 	}
 	args.Job = job
 
 	// Validate the job and capture any warnings
 	validateWarnings, err := j.admissionValidators(rctx, args.Job)
+
+	// A controller that could not be asked at all is the operator's problem
+	// rather than an answer about the job, so it is reported as an error on the
+	// request rather than as a validation failure: a clean result would mean
+	// the rules had been applied when they had not.
+	var admissionErr *admission.Error
+	if errors.As(err, &admissionErr) {
+		if len(admissionErr.Failures) > 0 {
+			return structs.NewErrRPCCoded(admissionErr.StatusCode(), admissionErr.Error())
+		}
+		// A refusal keeps this endpoint's shape: one entry per violation, each
+		// naming the controller and its code, as the built-in validators give
+		// one entry per problem.
+		var refusals multierror.Error
+		for _, violation := range admissionErr.Violations {
+			_ = multierror.Append(&refusals, errors.New(violation.String()))
+		}
+		err = refusals.ErrorOrNil()
+	}
+
 	if gateErr := j.srv.checkJobVersion(args.Job); gateErr != nil {
 		err = multierror.Append(err, gateErr)
 	}
@@ -1916,11 +1967,26 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		}
 	}
 
-	// Run admission controllers
-	rctx := j.requestContext(args, admission.OperationPlan, args.PolicyOverride, true)
-	job, warnings, err := j.admissionControllers(rctx, args.Job)
+	// Run admission controllers. A controller is given the stored version this
+	// plan would replace, as it is for a register, so that a dry run is
+	// answered by the same rules as the submission it stands for.
+	planSnap, err := j.srv.State().Snapshot()
 	if err != nil {
 		return err
+	}
+	storedJob, err := planSnap.JobByID(memdb.NewWatchSet(), args.RequestNamespace(), args.Job.ID)
+	if err != nil {
+		return err
+	}
+
+	rctx, err := j.requestContext(args, admission.OperationPlan, args.PolicyOverride, true)
+	if err != nil {
+		return err
+	}
+	rctx.ExistingJob = storedJob
+	job, warnings, err := j.admissionControllers(rctx, args.Job)
+	if err != nil {
+		return admissionStatusError(err)
 	}
 	args.Job = job
 

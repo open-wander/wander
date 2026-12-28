@@ -45,6 +45,7 @@ require (
 	github.com/docker/go-units v0.5.0
 	github.com/dustin/go-humanize v1.1.0
 	github.com/elazarl/go-bindata-assetfs v1.0.1
+	github.com/evanphx/json-patch/v5 v5.9.11
 	github.com/fatih/color v1.18.0
 	github.com/fsouza/go-dockerclient v1.13.3
 	github.com/golang-jwt/jwt/v5 v5.3.0

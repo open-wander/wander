@@ -253,10 +253,8 @@ func TestConfig_ParseAdmission_JSON(t *testing.T) {
 
 // TestConfig_AdmissionReachesTheServer checks that a server that configures no
 // controller is given none and publishes no fingerprint, so a peer can tell it
-// apart from one that disagrees, and that a server that does configure one
-// refuses to start while the pipeline that calls controllers is not in place.
-// The refusal goes away with the pipeline; enforcing nothing while the
-// operator believes their rules are running would be worse.
+// apart from one that disagrees, and that a configured block reaches the
+// server canonicalised and fingerprinted.
 func TestConfig_AdmissionReachesTheServer(t *testing.T) {
 	ci.Parallel(t)
 
@@ -273,13 +271,11 @@ func TestConfig_AdmissionReachesTheServer(t *testing.T) {
 	must.NoError(t, err)
 	agentConfig.Server.Admission = parsed.Server.Admission
 
-	_, err = convertServerConfig(agentConfig)
-	must.ErrorContains(t, err, "cannot run them yet")
+	withControllers, err := convertServerConfig(agentConfig)
+	must.NoError(t, err)
 
-	// The block itself is parsed, canonicalised and fingerprinted, which is
-	// what the pipeline will be given.
-	admission := parsed.Server.Admission
-	must.NoError(t, admission.Canonicalize())
+	// The block reaches the server parsed, canonicalised and fingerprinted.
+	admission := withControllers.AdmissionConfig
 	must.True(t, admission.Enabled())
 	must.SliceLen(t, 2, admission.Controllers)
 	must.Eq(t, 15*time.Second, admission.TotalTimeout)

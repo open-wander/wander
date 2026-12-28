@@ -595,3 +595,8 @@ func (c *Controller) pid() int {
 	}
 	return cfg.Pid
 }
+
+// MaxMessageSize bounds one message to or from this controller, as configured.
+func (c *Controller) MaxMessageSize() int64 {
+	return int64(c.Config().MaxMessageSize)
+}
