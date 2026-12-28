@@ -45,6 +45,7 @@ func (s *HTTPServer) EventStream(resp http.ResponseWriter, req *http.Request) (a
 		Index:  index,
 	}
 	resp.Header().Set("Content-Type", "application/json")
+	resp.Header().Set("X-Content-Type-Options", "nosniff")
 	resp.Header().Set("Cache-Control", "no-cache")
 
 	// Set region, namespace and authtoken to args
