@@ -683,7 +683,7 @@ func TestApplyPatch_ThePayloadSurvivesAPatch(t *testing.T) {
 	before.Canonicalize()
 	before.Payload = []byte(secret)
 
-	after, err := applyPatch("c", registerContext(), before,
+	after, _, err := applyPatch("c", registerContext(), before,
 		[]byte(`[{"op":"add","path":"/Meta","value":{"owner":"platform"}}]`), 0)
 	must.NoError(t, err)
 	must.Eq(t, []byte(secret), after.Payload)

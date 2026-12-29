@@ -4,6 +4,7 @@
 package state
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -1701,9 +1702,18 @@ func (s *StateStore) Nodes(ws memdb.WatchSet) (memdb.ResultIterator, error) {
 
 // UpsertJob is used to register a job or update a job definition
 func (s *StateStore) UpsertJob(msgType structs.MessageType, index uint64, sub *structs.JobSubmission, job *structs.Job) error {
+	return s.UpsertJobWithAdmission(msgType, index, sub, nil, job)
+}
+
+// UpsertJobWithAdmission registers a job and, in the same transaction, the
+// audit record of the external admission controllers that ran over it. The two
+// are written together so that no server ends up with a job version whose
+// record is missing, or with a record for a version it does not have. A nil
+// record means no controller was asked, and nothing is stored.
+func (s *StateStore) UpsertJobWithAdmission(msgType structs.MessageType, index uint64, sub *structs.JobSubmission, admission *structs.JobAdmissionRecord, job *structs.Job) error {
 	txn := s.db.WriteTxnMsgT(msgType, index)
 	defer txn.Abort()
-	if err := s.upsertJobImpl(index, sub, job, false, txn); err != nil {
+	if err := s.upsertJobImpl(index, sub, admission, job, false, txn); err != nil {
 		return err
 	}
 	return txn.Commit()
@@ -1712,11 +1722,11 @@ func (s *StateStore) UpsertJob(msgType structs.MessageType, index uint64, sub *s
 // UpsertJobTxn is used to register a job or update a job definition, like UpsertJob,
 // but in a transaction.  Useful for when making multiple modifications atomically
 func (s *StateStore) UpsertJobTxn(index uint64, sub *structs.JobSubmission, job *structs.Job, txn Txn) error {
-	return s.upsertJobImpl(index, sub, job, false, txn)
+	return s.upsertJobImpl(index, sub, nil, job, false, txn)
 }
 
 // upsertJobImpl is the implementation for registering a job or updating a job definition
-func (s *StateStore) upsertJobImpl(index uint64, sub *structs.JobSubmission, job *structs.Job, keepVersion bool, txn *txn) error {
+func (s *StateStore) upsertJobImpl(index uint64, sub *structs.JobSubmission, admission *structs.JobAdmissionRecord, job *structs.Job, keepVersion bool, txn *txn) error {
 	// Assert the namespace exists
 	if exists, err := s.namespaceExists(txn, job.Namespace); err != nil {
 		return err
@@ -1815,6 +1825,10 @@ func (s *StateStore) upsertJobImpl(index uint64, sub *structs.JobSubmission, job
 
 	if err := s.updateJobSubmission(index, sub, job.Namespace, job.ID, job.Version, txn); err != nil {
 		return fmt.Errorf("unable to update job submission: %v", err)
+	}
+
+	if err := s.updateJobAdmission(index, admission, job.Namespace, job.ID, job.Version, txn); err != nil {
+		return fmt.Errorf("unable to update job admission record: %v", err)
 	}
 
 	// Insert the job
@@ -1928,6 +1942,11 @@ func (s *StateStore) DeleteJobTxn(index uint64, namespace, jobID string, txn Txn
 	// Delete the job submission
 	if err := s.deleteJobSubmission(job, txn); err != nil {
 		return fmt.Errorf("deleting job submission failed: %v", err)
+	}
+
+	// Delete the admission records
+	if err := s.deleteJobAdmissions(index, job.Namespace, job.ID, txn); err != nil {
+		return fmt.Errorf("deleting job admission records failed: %v", err)
 	}
 
 	// Delete any remaining job scaling policies
@@ -2111,6 +2130,12 @@ func (s *StateStore) upsertJobVersion(index uint64, job *structs.Job, txn *txn) 
 	d := all[max]
 	if err := txn.Delete("job_version", d); err != nil {
 		return fmt.Errorf("failed to delete job %v (%d) from job_version", d.ID, d.Version)
+	}
+
+	// The admission record describes a job version, so it goes when the
+	// version it describes does. Nothing else would ever ask for it again.
+	if err := s.deleteJobAdmission(index, d.Namespace, d.ID, d.Version, txn); err != nil {
+		return err
 	}
 
 	return nil
@@ -4718,7 +4743,7 @@ func (s *StateStore) UpdateDeploymentStatus(msgType structs.MessageType, index u
 
 	// Upsert the job if necessary
 	if req.Job != nil {
-		if err := s.upsertJobImpl(index, nil, req.Job, false, txn); err != nil {
+		if err := s.upsertJobImpl(index, nil, nil, req.Job, false, txn); err != nil {
 			return err
 		}
 	}
@@ -4805,7 +4830,7 @@ func (s *StateStore) updateJobStabilityImpl(index uint64, namespace, jobID strin
 
 	copy := job.Copy()
 	copy.Stable = stable
-	return s.upsertJobImpl(index, nil, copy, true, txn)
+	return s.upsertJobImpl(index, nil, nil, copy, true, txn)
 }
 
 // UpdateDeploymentPromotion is used to promote canaries in a deployment and
@@ -5034,7 +5059,7 @@ func (s *StateStore) UpdateDeploymentAllocHealth(msgType structs.MessageType, in
 
 	// Upsert the job if necessary
 	if req.Job != nil {
-		if err := s.upsertJobImpl(index, nil, req.Job, false, txn); err != nil {
+		if err := s.upsertJobImpl(index, nil, nil, req.Job, false, txn); err != nil {
 			return err
 		}
 	}
@@ -5637,6 +5662,184 @@ func (s *StateStore) pruneJobSubmissions(namespace, jobID string, txn *txn) erro
 		}
 	}
 	return nil
+}
+
+// updateJobAdmission stores the audit record of the admission controllers that
+// ran over this job version. It is up to the server that admitted the job to
+// supply it, and as such admission may be nil, in which case nothing is stored.
+//
+// A record is written once per (namespace, job ID, version): a re-submission
+// that produces the same version keeps the record of the admission that
+// actually changed the job.
+func (s *StateStore) updateJobAdmission(index uint64, admission *structs.JobAdmissionRecord, namespace, jobID string, version uint64, txn *txn) error {
+	if admission == nil {
+		return nil
+	}
+
+	// Operate on a copy: the caller is the RPC that is still answering, and a
+	// job GC version bump must not reach into a stored record.
+	admission = admission.Copy()
+
+	switch {
+	case namespace == "":
+		return errors.New("job_admission requires a namespace")
+	case jobID == "":
+		return errors.New("job_admission requires a jobID")
+	default:
+		admission.Namespace = namespace
+		admission.JobID = jobID
+		admission.JobModifyIndex = index
+		admission.Version = version
+	}
+
+	// Cap before validating, so that a record from a server whose limits
+	// differ is trimmed to this server's rather than refused. Validate then
+	// rejects what capping cannot fix, which is a malformed record rather than
+	// an over-large one.
+	admission.Cap()
+	if err := admission.Validate(); err != nil {
+		return err
+	}
+
+	existing, err := txn.First(TableJobAdmission, indexID, namespace, jobID, version)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		// Already recorded for this version; manually avoid the potential for
+		// duplicates, as the job submission does.
+		return nil
+	}
+
+	admission.CreateIndex = index
+	admission.ModifyIndex = index
+
+	if err := txn.Insert(TableJobAdmission, admission); err != nil {
+		return err
+	}
+	if err := txn.Insert("index", &IndexEntry{TableJobAdmission, index}); err != nil {
+		return fmt.Errorf("index update failed: %v", err)
+	}
+
+	return s.pruneJobAdmissions(index, namespace, jobID, txn)
+}
+
+// pruneJobAdmissions keeps at most JobTrackedVersions records per job. Records
+// normally go when the job version they describe is evicted; this is the net
+// underneath that, for a record whose version never reached the version table.
+func (s *StateStore) pruneJobAdmissions(index uint64, namespace, jobID string, txn *txn) error {
+	limit := s.config.JobTrackedVersions
+
+	iter, err := txn.Get(TableJobAdmission, indexID+"_prefix", namespace, jobID)
+	if err != nil {
+		return err
+	}
+
+	stored := make([]*structs.JobAdmissionRecord, 0, limit+1)
+	for next := iter.Next(); next != nil; next = iter.Next() {
+		record := next.(*structs.JobAdmissionRecord)
+		// Scanning by prefix; collect exact matches only.
+		if record.Namespace == namespace && record.JobID == jobID {
+			stored = append(stored, record)
+		}
+	}
+
+	if len(stored) <= limit {
+		return nil
+	}
+
+	// Keep the most recently written records.
+	slices.SortFunc(stored, func(a, b *structs.JobAdmissionRecord) int {
+		return cmp.Or(
+			cmp.Compare(b.JobModifyIndex, a.JobModifyIndex),
+			cmp.Compare(b.Version, a.Version),
+		)
+	})
+
+	for _, record := range stored[limit:] {
+		if err := txn.Delete(TableJobAdmission, record); err != nil {
+			return err
+		}
+	}
+	if err := txn.Insert("index", &IndexEntry{TableJobAdmission, index}); err != nil {
+		return fmt.Errorf("index update failed: %v", err)
+	}
+	return nil
+}
+
+// deleteJobAdmission removes the record of one job version, if there is one.
+func (s *StateStore) deleteJobAdmission(index uint64, namespace, jobID string, version uint64, txn *txn) error {
+	existing, err := txn.First(TableJobAdmission, indexID, namespace, jobID, version)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		return nil
+	}
+	if err := txn.Delete(TableJobAdmission, existing); err != nil {
+		return fmt.Errorf("deleting job admission record failed: %v", err)
+	}
+	if err := txn.Insert("index", &IndexEntry{TableJobAdmission, index}); err != nil {
+		return fmt.Errorf("index update failed: %v", err)
+	}
+	return nil
+}
+
+// deleteJobAdmissions removes every record of a job, for a purge.
+func (s *StateStore) deleteJobAdmissions(index uint64, namespace, jobID string, txn *txn) error {
+	iter, err := txn.Get(TableJobAdmission, indexID+"_prefix", namespace, jobID)
+	if err != nil {
+		return err
+	}
+
+	var remove []*structs.JobAdmissionRecord
+	for next := iter.Next(); next != nil; next = iter.Next() {
+		record := next.(*structs.JobAdmissionRecord)
+		// Iterating by prefix; ensure an exact match.
+		if record.Namespace == namespace && record.JobID == jobID {
+			remove = append(remove, record)
+		}
+	}
+	if len(remove) == 0 {
+		return nil
+	}
+
+	for _, record := range remove {
+		if err := txn.Delete(TableJobAdmission, record); err != nil {
+			return err
+		}
+	}
+	if err := txn.Insert("index", &IndexEntry{TableJobAdmission, index}); err != nil {
+		return fmt.Errorf("index update failed: %v", err)
+	}
+	return nil
+}
+
+// JobAdmission returns what the external admission controllers did to a job
+// version. A version with no record is the normal case: either no controller
+// was configured, or none of them takes the operation that produced it.
+func (s *StateStore) JobAdmission(ws memdb.WatchSet, namespace, jobID string, version uint64) (*structs.JobAdmissionRecord, error) {
+	txn := s.db.ReadTxn()
+	watchCh, existing, err := txn.FirstWatch(TableJobAdmission, indexID, namespace, jobID, version)
+	if err != nil {
+		return nil, fmt.Errorf("job admission lookup failed: %v", err)
+	}
+	ws.Add(watchCh)
+	if existing != nil {
+		return existing.(*structs.JobAdmissionRecord), nil
+	}
+	return nil, nil
+}
+
+// JobAdmissions returns every stored admission record, for a snapshot.
+func (s *StateStore) JobAdmissions(ws memdb.WatchSet) (memdb.ResultIterator, error) {
+	txn := s.db.ReadTxn()
+	iter, err := txn.Get(TableJobAdmission, indexID)
+	if err != nil {
+		return nil, err
+	}
+	ws.Add(iter.WatchCh())
+	return iter, nil
 }
 
 // updateJobCSIPlugins runs on job update, and indexes the job in the plugin

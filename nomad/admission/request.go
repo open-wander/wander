@@ -91,6 +91,13 @@ type RequestContext struct {
 	// It is set the first time a stage asks for it, so that the bound is on
 	// the admission rather than on each half of it.
 	deadline time.Time
+
+	// started is when the first controller was asked, and results is what each
+	// one did, in the order they were first asked. They accumulate across the
+	// mutating and validating halves, because the audit record describes one
+	// admission rather than one call.
+	started time.Time
+	results []*structs.AdmissionControllerRecord
 }
 
 // ScaleDetails is what a scale request asked for, as the controllers see it.

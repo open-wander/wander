@@ -87,7 +87,7 @@ func TestApplyPatch_EmptyLeavesTheJobAlone(t *testing.T) {
 	before := mock.Job()
 	rctx := &RequestContext{Operation: OperationRegister}
 
-	after, err := applyPatch("c", rctx, before, nil, 0)
+	after, _, err := applyPatch("c", rctx, before, nil, 0)
 	must.NoError(t, err)
 	must.Eq(t, before, after)
 	must.True(t, before == after, must.Sprint("the job was copied for an empty patch"))
@@ -104,7 +104,7 @@ func TestApplyPatch_Applies(t *testing.T) {
 		{"op":"replace","path":"/Priority","value":99},
 		{"op":"add","path":"/Meta","value":{"owner":"platform"}}
 	]`)
-	after, err := applyPatch("c", rctx, before, patch, 0)
+	after, _, err := applyPatch("c", rctx, before, patch, 0)
 	must.NoError(t, err)
 	must.Eq(t, 99, after.Priority)
 	must.Eq(t, "platform", after.Meta["owner"])
@@ -139,7 +139,7 @@ func TestApplyPatch_RestoresWhatTheConversionDrops(t *testing.T) {
 	before.ConsulToken = "a-consul-token"
 
 	rctx := &RequestContext{Operation: OperationRegister}
-	after, err := applyPatch("c", rctx, before,
+	after, _, err := applyPatch("c", rctx, before,
 		[]byte(`[{"op":"replace","path":"/Priority","value":42}]`), 0)
 	must.NoError(t, err)
 
@@ -245,7 +245,7 @@ func TestApplyPatch_Refusals(t *testing.T) {
 			before := mock.Job()
 			before.Canonicalize()
 
-			after, err := applyPatch("naughty", &RequestContext{Operation: operation},
+			after, _, err := applyPatch("naughty", &RequestContext{Operation: operation},
 				before, []byte(tc.patch), 0)
 			must.Nil(t, after)
 
@@ -268,7 +268,7 @@ func TestApplyPatch_MetaIsFreeOutsideDispatch(t *testing.T) {
 
 	before := mock.Job()
 	before.Canonicalize()
-	after, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before,
+	after, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before,
 		[]byte(`[{"op":"add","path":"/Meta","value":{"owner":"platform"}}]`), 0)
 	must.NoError(t, err)
 	must.Eq(t, "platform", after.Meta["owner"])
@@ -286,7 +286,7 @@ func TestApplyPatch_TooManyOperations(t *testing.T) {
 
 	before := mock.Job()
 	before.Canonicalize()
-	_, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 0)
+	_, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 0)
 	must.ErrorContains(t, err, "above the limit of")
 }
 
@@ -297,7 +297,7 @@ func TestApplyPatch_PatchedJobTooLarge(t *testing.T) {
 	before.Canonicalize()
 	patch := []byte(`[{"op":"add","path":"/Meta","value":{"owner":"platform"}}]`)
 
-	_, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 16)
+	_, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 16)
 	must.ErrorContains(t, err, "above the controller's max_message_size")
 }
 
@@ -322,7 +322,7 @@ func TestApplyPatch_CopyCannotGrowTheDocument(t *testing.T) {
 	// The limit is above the size of the patch, so the patch itself is not what
 	// stops this: the growth is.
 	must.Less(t, 16384, len(patch))
-	_, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 16384)
+	_, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 16384)
 	must.ErrorContains(t, err, "the patch cannot be applied")
 	must.ErrorContains(t, err, "copy")
 }
@@ -336,7 +336,7 @@ func TestApplyPatch_PatchItselfTooLarge(t *testing.T) {
 	before.Canonicalize()
 	patch := []byte(`[{"op":"add","path":"/Meta","value":{"owner":"` + strings.Repeat("p", 2048) + `"}}]`)
 
-	_, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 1024)
+	_, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before, patch, 1024)
 	must.ErrorContains(t, err, "the patch is")
 	must.ErrorContains(t, err, "above the controller's max_message_size")
 }
@@ -389,7 +389,7 @@ func TestApplyPatch_OperationKeys(t *testing.T) {
 			before.Canonicalize()
 			id := before.ID
 
-			after, err := applyPatch("c", &RequestContext{Operation: OperationRegister},
+			after, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister},
 				before, []byte(tc.patch), 0)
 			must.ErrorContains(t, err, tc.err)
 			must.Nil(t, after)
@@ -433,7 +433,7 @@ func TestApplyPatch_PatchedJobIsNotAJob(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			ci.Parallel(t)
-			_, err := applyPatch("c", &RequestContext{Operation: OperationRegister},
+			_, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister},
 				before, []byte(tc.patch), 0)
 			must.ErrorContains(t, err, tc.want)
 		})
@@ -462,12 +462,12 @@ func TestApplyPatch_TokensAreNotVisibleOrSettable(t *testing.T) {
 
 	// The path check refuses a patch that names them, and the comparison after
 	// decoding catches anything that gets past it.
-	_, err = applyPatch("c", &RequestContext{Operation: OperationRegister}, before,
+	_, _, err = applyPatch("c", &RequestContext{Operation: OperationRegister}, before,
 		[]byte(`[{"op":"replace","path":"/VaultToken","value":"s.mine"}]`), 0)
 	must.ErrorContains(t, err, "changes VaultToken")
 
 	// A patch that changes nothing guarded leaves the tokens as they were.
-	after, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before,
+	after, _, err := applyPatch("c", &RequestContext{Operation: OperationRegister}, before,
 		[]byte(`[{"op":"replace","path":"/Priority","value":11}]`), 0)
 	must.NoError(t, err)
 	must.Eq(t, "s.averysecrettoken", after.VaultToken)

@@ -170,13 +170,13 @@ func guardedFor(operation string) []string {
 // somewhere a controller may not. It is deliberately done before the patch is
 // applied: the message then names the path the controller asked for rather
 // than a difference found afterwards.
-func checkPatch(controller, operation string, patch []byte) error {
+func checkPatch(controller, operation string, patch []byte) ([]patchOperation, error) {
 	var raw []json.RawMessage
 	if err := json.Unmarshal(patch, &raw); err != nil {
-		return rejected(controller, CodePatchRefused, "the patch is not an RFC 6902 document: %v", err)
+		return nil, rejected(controller, CodePatchRefused, "the patch is not an RFC 6902 document: %v", err)
 	}
 	if len(raw) > maxPatchOperations {
-		return rejected(controller, CodePatchRefused,
+		return nil, rejected(controller, CodePatchRefused,
 			"the patch has %d operations, above the limit of %d",
 			len(raw), maxPatchOperations)
 	}
@@ -191,29 +191,29 @@ func checkPatch(controller, operation string, patch []byte) error {
 		// An operation carrying both "path" and "PATH" would otherwise be
 		// checked against one and applied to the other.
 		if err := checkPatchMemberKeys(controller, i, member); err != nil {
-			return err
+			return nil, err
 		}
 		if err := json.Unmarshal(member, &operations[i]); err != nil {
-			return rejected(controller, CodePatchRefused,
+			return nil, rejected(controller, CodePatchRefused,
 				"operation %d cannot be read: %v", i, err)
 		}
 	}
 
 	for i, op := range operations {
 		if !slices.Contains(patchOperations, op.Op) {
-			return rejected(controller, CodePatchRefused,
+			return nil, rejected(controller, CodePatchRefused,
 				"operation %d is %q, which is not an RFC 6902 operation", i, op.Op)
 		}
 		if err := checkPatchPath(controller, guarded, i, op.Op, "path", op.Path); err != nil {
-			return err
+			return nil, err
 		}
 		if op.Op == "move" || op.Op == "copy" {
 			if err := checkPatchPath(controller, guarded, i, op.Op, "from", op.From); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
-	return nil
+	return operations, nil
 }
 
 // patchMemberKeys are the keys an RFC 6902 operation may carry. Anything else,
@@ -305,12 +305,13 @@ func unescapePointerToken(token string) string {
 // controller may not change is put back from the job as it was, and the few
 // guarded fields the conversion carries are compared as well: the path check
 // above is the first line, and this is the guarantee.
-func applyPatch(controller string, rctx *RequestContext, before *structs.Job, patch []byte, maxSize int64) (*structs.Job, error) {
+func applyPatch(controller string, rctx *RequestContext, before *structs.Job, patch []byte, maxSize int64) (*structs.Job, []structs.AdmissionChange, error) {
 	if emptyPatch(patch) {
-		return before, nil
+		return before, nil, nil
 	}
-	if err := checkPatch(controller, rctx.GetOperation(), patch); err != nil {
-		return nil, err
+	operations, err := checkPatch(controller, rctx.GetOperation(), patch)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	// The patch is bounded before it is applied and its growth is bounded
@@ -321,19 +322,19 @@ func applyPatch(controller string, rctx *RequestContext, before *structs.Job, pa
 	// "replace" can only insert what the patch itself carries, so bounding the
 	// patch bounds those.
 	if maxSize > 0 && int64(len(patch)) > maxSize {
-		return nil, rejected(controller, CodePatchRefused,
+		return nil, nil, rejected(controller, CodePatchRefused,
 			"the patch is %d bytes, above the controller's max_message_size of %d",
 			len(patch), maxSize)
 	}
 
 	document, err := jobJSON(before)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	decoded, err := jsonpatch.DecodePatch(patch)
 	if err != nil {
-		return nil, rejected(controller, CodePatchRefused, "the patch cannot be read: %v", err)
+		return nil, nil, rejected(controller, CodePatchRefused, "the patch cannot be read: %v", err)
 	}
 	options := jsonpatch.NewApplyOptions()
 	if maxSize > 0 {
@@ -341,31 +342,31 @@ func applyPatch(controller string, rctx *RequestContext, before *structs.Job, pa
 	}
 	patched, err := decoded.ApplyWithOptions(document, options)
 	if err != nil {
-		return nil, rejected(controller, CodePatchRefused, "the patch cannot be applied: %v", err)
+		return nil, nil, rejected(controller, CodePatchRefused, "the patch cannot be applied: %v", err)
 	}
 	if maxSize > 0 && int64(len(patched)) > maxSize {
-		return nil, rejected(controller, CodePatchRefused,
+		return nil, nil, rejected(controller, CodePatchRefused,
 			"the patched job is %d bytes, above the controller's max_message_size of %d",
 			len(patched), maxSize)
 	}
 
 	var patchedJob api.Job
 	if err := json.Unmarshal(patched, &patchedJob); err != nil {
-		return nil, rejected(controller, CodePatchRefused,
+		return nil, nil, rejected(controller, CodePatchRefused,
 			"the patched job is not a job any more: %v", err)
 	}
 
 	after, err := jobconv.ApiJobToStructJobStrict(&patchedJob)
 	if err != nil {
-		return nil, rejected(controller, CodePatchRefused, "%v", err)
+		return nil, nil, rejected(controller, CodePatchRefused, "%v", err)
 	}
 
 	if err := compareGuardedFields(controller, rctx.GetOperation(), before, after); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	restoreFields(before, after)
 
-	return after, nil
+	return after, patchChanges(operations, patched, document), nil
 }
 
 // checkRequestSize refuses a job that does not fit in one message to the

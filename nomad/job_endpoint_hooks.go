@@ -160,15 +160,130 @@ func (j *Job) admissionValidators(rctx *admission.RequestContext, origJob *struc
 	return warnings, nil
 }
 
-// admissionStatusError turns a refusal by admission control into an answer
-// with the right status on it: a job the rules say no to is the caller's to
-// fix, while a controller that could not be asked is the operator's.
-func admissionStatusError(err error) error {
+// admissionError turns a refusal by admission control into an answer with the
+// right status on it: a job the rules say no to is the caller's to fix, while a
+// controller that could not be asked is the operator's.
+//
+// The refusal is logged and counted here and nowhere else. It is never written
+// to Raft: a job that was not admitted has no version for a record to belong
+// to, and a refusal that a caller can provoke at will must not be able to grow
+// the Raft log.
+func (j *Job) admissionError(rctx *admission.RequestContext, err error) error {
 	var admissionErr *admission.Error
-	if errors.As(err, &admissionErr) {
-		return structs.NewErrRPCCoded(admissionErr.StatusCode(), admissionErr.Error())
+	if !errors.As(err, &admissionErr) {
+		return err
 	}
-	return err
+
+	// Codes only. A controller writes its message for whoever submitted the
+	// job and may quote a field of it, which the server log is the wrong place
+	// for.
+	fields := []any{
+		"request_id", rctx.GetRequestID(),
+		"operation", rctx.GetOperation(),
+		"namespace", rctx.GetNamespace(),
+		"controllers", admissionErr.Controllers(),
+		"codes", admissionErr.Codes(),
+	}
+	if rctx.IsDryRun() {
+		// A plan or a validate asked what would happen and was told. Nothing
+		// was refused that an operator needs to know about.
+		j.logger.Debug("admission controllers would refuse this job", fields...)
+	} else {
+		j.logger.Info("admission controllers refused a job", fields...)
+	}
+
+	return structs.NewErrRPCCoded(admissionErr.StatusCode(), admissionErr.Error())
+}
+
+// recordAdmission attaches the audit record of this admission to the register
+// request that is about to be written. Nothing is attached when no controller
+// was asked, so a cluster with none configured writes exactly what it wrote
+// before.
+func (j *Job) recordAdmission(rctx *admission.RequestContext, req *structs.JobRegisterRequest) {
+	record := rctx.Record(j.srv.Admission().PublishedFingerprint())
+	if record == nil {
+		return
+	}
+
+	if !j.srv.canRecordAdmission() {
+		// The controllers still ran and the job is still admitted; only the
+		// record waits for the region to finish upgrading. Logged rather than
+		// dropped silently, because an operator auditing a job version will
+		// otherwise find nothing and have no way to know why.
+		j.logger.Warn("not recording what the admission controllers did: a server of the region is older",
+			append(admissionLogFields(rctx, record, req.Job.ID),
+				"minimum_version", minWanderVersionAdmissionRecord.String())...)
+		return
+	}
+
+	req.Admission = record
+
+	// What the controllers did is logged by the server that handled the write,
+	// so that an operator has it even when nothing is reading the event stream
+	// and after the record has been evicted with its job version.
+	j.logger.Info("admission controllers admitted a job", admissionLogFields(rctx, record, req.Job.ID)...)
+}
+
+// logUnchangedAdmission is the line an admission leaves when the submission it
+// was for turned out to change nothing. There is no new job version for a
+// record to belong to, so nothing is written to Raft and nothing is streamed,
+// and the log is the only place the admission appears at all.
+func (j *Job) logUnchangedAdmission(rctx *admission.RequestContext, jobID string) {
+	record := rctx.Record(j.srv.Admission().PublishedFingerprint())
+	if record == nil {
+		return
+	}
+	j.logger.Info("admission controllers ran on a re-submission that changed nothing",
+		admissionLogFields(rctx, record, jobID)...)
+}
+
+// logDryRunAdmission is the line a plan or a validate leaves. A dry run writes
+// no job version, so it writes no record either, and it is answering a question
+// rather than reporting a decision: debug rather than info.
+func (j *Job) logDryRunAdmission(rctx *admission.RequestContext, jobID string) {
+	record := rctx.Record(j.srv.Admission().PublishedFingerprint())
+	if record == nil {
+		return
+	}
+	j.logger.Debug("admission controllers were asked about a job that was not written",
+		admissionLogFields(rctx, record, jobID)...)
+}
+
+// admissionLogFields describes one admission for the log: who ran, what each of
+// them decided, how much they changed and the codes of anything they refused.
+// Never a value, a patch or a message: a controller writes its message for
+// whoever submitted the job and may quote a field of it.
+func admissionLogFields(rctx *admission.RequestContext, record *structs.JobAdmissionRecord, jobID string) []any {
+	results := make([]string, 0, len(record.Controllers))
+	var changed int
+	var codes []string
+	for _, c := range record.Controllers {
+		results = append(results, c.Name+"="+c.Result)
+		changed += len(c.Changes) + c.ChangesDropped
+		codes = append(codes, c.Violations...)
+	}
+
+	fields := []any{
+		"request_id", record.RequestID,
+		"job", jobID,
+		"namespace", record.Namespace,
+		"operation", record.Operation,
+		"controllers", results,
+		"changed_fields", changed,
+	}
+	if len(codes) > 0 {
+		fields = append(fields, "codes", codes)
+	}
+	// Which token asked is in the log and not in the record, which is readable
+	// with read-job on the namespace. The request ID ties the two together for
+	// anyone who may read both.
+	if token := rctx.Identity.GetACLToken(); token != nil {
+		fields = append(fields, "accessor_id", token.AccessorID)
+		if token.Name != "" {
+			fields = append(fields, "token_name", token.Name)
+		}
+	}
+	return fields
 }
 
 // jobCanonicalizer calls job.Canonicalize (sets defaults and initializes

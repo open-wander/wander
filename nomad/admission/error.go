@@ -123,6 +123,47 @@ func (e *Error) Empty() bool {
 	return e == nil || (len(e.Violations) == 0 && len(e.Failures) == 0)
 }
 
+// Codes are the violation codes, for a log line. The messages are left out on
+// purpose: a controller writes them for the person who submitted the job and
+// may quote a field of it, and the server log is read by people who were not
+// given that job.
+func (e *Error) Codes() []string {
+	if e == nil {
+		return nil
+	}
+	codes := make([]string, 0, len(e.Violations))
+	for _, v := range e.Violations {
+		codes = append(codes, v.Code)
+	}
+	for range e.Failures {
+		codes = append(codes, CodeControllerUnavailable)
+	}
+	return codes
+}
+
+// Controllers are the controllers that had something to say, each named once.
+func (e *Error) Controllers() []string {
+	if e == nil {
+		return nil
+	}
+	var names []string
+	seen := make(map[string]struct{}, len(e.Violations)+len(e.Failures))
+	add := func(name string) {
+		if _, ok := seen[name]; ok {
+			return
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	for _, v := range e.Violations {
+		add(v.Controller)
+	}
+	for _, f := range e.Failures {
+		add(f.Controller)
+	}
+	return names
+}
+
 // rejected builds an error for a job the server itself refused on a
 // controller's behalf.
 func rejected(controller, code, format string, args ...any) *Error {

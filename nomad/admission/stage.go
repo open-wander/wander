@@ -99,14 +99,28 @@ func (s *Stage) Mutate(rctx *RequestContext, job *structs.Job) (*structs.Job, []
 			return nil, nil, err
 		}
 
+		entry := rctx.controllerRecord(c.Name(), c.FailurePolicy())
+
 		message := &proto.MutateRequest{Admission: request}
 		if err := checkRequestSize(c.Name(), message, c.MaxMessageSize()); err != nil {
+			// Nothing was sent, so there is no call to time: the job was
+			// refused on the controller's behalf.
+			entry.Result = structs.AdmissionResultRejected
+			emitRejection(rctx.Operation, 1)
 			return nil, nil, err
 		}
 
+		started := time.Now()
 		resp, err := c.Mutate(ctx, message)
+		took := time.Since(started)
+		entry.Duration += took
+
 		if err != nil {
+			entry.Result = structs.AdmissionResultFailed
+			emitCall(c.Name(), rctx.Operation, "mutate", structs.AdmissionResultFailed, took)
+
 			if c.FailurePolicy() == config.AdmissionFailurePolicyIgnore {
+				emitSkip(c.Name(), rctx.Operation, "failure_policy")
 				s.logger.Warn("ignoring a mutating controller that could not be asked",
 					"controller", c.Name(), "request_id", rctx.GetRequestID(), "error", err)
 				warnings = append(warnings, fmt.Errorf(
@@ -121,14 +135,23 @@ func (s *Stage) Mutate(rctx *RequestContext, job *structs.Job) (*structs.Job, []
 
 		warnings = append(warnings, controllerWarnings(c.Name(), resp.GetWarnings())...)
 
-		patched, err := applyPatch(c.Name(), rctx, job, resp.GetPatch(), c.MaxMessageSize())
+		patched, changes, err := applyPatch(c.Name(), rctx, job, resp.GetPatch(), c.MaxMessageSize())
 		if err != nil {
 			// A refused patch is not subject to the failure policy. The
 			// controller did answer; what it asked for is not allowed, and
 			// letting the job through would mean admitting a job the operator's
 			// own rules were meant to have shaped.
+			entry.Result = structs.AdmissionResultRejected
+			emitCall(c.Name(), rctx.Operation, "mutate", structs.AdmissionResultRejected, took)
+			emitRejection(rctx.Operation, 1)
 			return nil, nil, err
 		}
+
+		if len(changes) > 0 {
+			entry.Result = structs.AdmissionResultMutated
+			entry.Changes = append(entry.Changes, changes...)
+		}
+		emitCall(c.Name(), rctx.Operation, "mutate", entry.Result, took)
 		job = patched
 	}
 
@@ -154,14 +177,28 @@ func (s *Stage) Validate(rctx *RequestContext, job *structs.Job) ([]error, error
 	message := &proto.ValidateRequest{Admission: request}
 
 	refusal := &Error{}
+	refusers := 0
 	for _, c := range controllers {
+		entry := rctx.controllerRecord(c.Name(), c.FailurePolicy())
+
 		if err := checkRequestSize(c.Name(), message, c.MaxMessageSize()); err != nil {
+			// As in Mutate: nothing was sent, so there is no call to time.
+			entry.Result = structs.AdmissionResultRejected
+			emitRejection(rctx.Operation, 1)
 			return nil, err
 		}
 
+		started := time.Now()
 		resp, err := c.Validate(ctx, message)
+		took := time.Since(started)
+		entry.Duration += took
+
 		if err != nil {
+			entry.Result = structs.AdmissionResultFailed
+			emitCall(c.Name(), rctx.Operation, "validate", structs.AdmissionResultFailed, took)
+
 			if c.FailurePolicy() == config.AdmissionFailurePolicyIgnore {
+				emitSkip(c.Name(), rctx.Operation, "failure_policy")
 				s.logger.Warn("ignoring a validating controller that could not be asked",
 					"controller", c.Name(), "request_id", rctx.GetRequestID(), "error", err)
 				warnings = append(warnings, fmt.Errorf(
@@ -177,16 +214,34 @@ func (s *Stage) Validate(rctx *RequestContext, job *structs.Job) ([]error, error
 
 		warnings = append(warnings, controllerWarnings(c.Name(), resp.GetWarnings())...)
 		for _, v := range resp.GetViolations() {
+			code := sanitizeLog(v.GetCode())
 			refusal.Violations = append(refusal.Violations, Violation{
 				Controller: c.Name(),
-				Code:       sanitizeLog(v.GetCode()),
+				Code:       code,
 				Message:    sanitizeLog(v.GetMessage()),
 			})
+			entry.Violations = append(entry.Violations, code)
 		}
+
+		// The metric describes this call, while the record's entry describes
+		// everything the controller did: a controller that both mutates and
+		// validates has one entry for two calls, and a validate that found
+		// nothing wrong must not be counted as the mutation the same
+		// controller made a moment earlier.
+		result := structs.AdmissionResultPassed
+		if len(resp.GetViolations()) > 0 {
+			result = structs.AdmissionResultRejected
+			entry.Result = structs.AdmissionResultRejected
+			refusers++
+		}
+		emitCall(c.Name(), rctx.Operation, "validate", result, took)
 	}
 
 	if refusal.Empty() {
 		return warnings, nil
+	}
+	if refusers > 0 {
+		emitRejection(rctx.Operation, refusers)
 	}
 	return warnings, refusal
 }
@@ -226,10 +281,14 @@ func (s *Stage) selected(rctx *RequestContext, role string) ([]client, []error, 
 		if c.SkipsNamespace(rctx.Namespace) {
 			// Worth a warning: an operator who put a namespace in
 			// skip_namespaces to get out of trouble should see that it is still
-			// in force once the trouble is over.
+			// in force once the trouble is over. It is recorded too, so that a
+			// job admitted during the trouble says so afterwards.
 			warnings = append(warnings, fmt.Errorf(
 				"admission controller %q does not apply to namespace %q",
 				c.Name(), rctx.Namespace))
+			rctx.controllerRecord(c.Name(), c.FailurePolicy()).Result =
+				structs.AdmissionResultSkipped
+			emitSkip(c.Name(), rctx.Operation, "namespace")
 			continue
 		}
 		selected = append(selected, c)

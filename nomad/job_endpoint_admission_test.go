@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/hashicorp/go-hclog"
 	msgpackrpc "github.com/hashicorp/net-rpc-msgpackrpc"
 	"github.com/shoenig/test/must"
 
@@ -1394,4 +1395,491 @@ func TestJobEndpoint_Dispatch_OperationIsHonoured(t *testing.T) {
 	}, &resp))
 	must.Eq(t, 0, controller.Validations)
 	must.NotEq(t, "", resp.DispatchedJobID)
+}
+
+// recordingServer advertises a Wander version that keeps admission records, so
+// that a test exercises the write rather than the version gate. The gate names
+// the release after the one this landed in, so a development build of the
+// current release does not meet it.
+func recordingServer(t *testing.T, s *Server) {
+	t.Helper()
+
+	advertiseWanderVersion(t, s, minWanderVersionAdmissionRecord.String())
+	testutil.WaitForResult(func() (bool, error) {
+		return s.canRecordAdmission(), nil
+	}, func(error) {
+		t.Fatal("the server did not advertise a version that keeps admission records")
+	})
+}
+
+// TestJobEndpoint_Register_RecordsWhatTheControllersDid checks that an admitted
+// job leaves an audit record beside the version it produced, naming the fields
+// the controller changed and who asked.
+func TestJobEndpoint_Register_RecordsWhatTheControllersDid(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, mutatingController("labeller",
+		`[
+			{"op":"add","path":"/Meta/owner","value":"platform"},
+			{"op":"add","path":"/Meta/tier","value":"gold"}
+		]`))
+
+	// The mock job already has an owner, so one of those is a change and the
+	// other an addition. That is read off the job rather than off the patch:
+	// an RFC 6902 "add" over a field that is already there replaces it.
+	job := mock.Job()
+	must.MapContainsKey(t, job.Meta, "owner")
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.NotNil(t, record)
+
+	must.Eq(t, job.ID, record.JobID)
+	must.Eq(t, job.Namespace, record.Namespace)
+	must.Eq(t, uint64(0), record.Version)
+	must.Eq(t, admission.OperationRegister, record.Operation)
+	must.NotEq(t, "", record.RequestID)
+	must.True(t, record.Changed())
+
+	must.SliceLen(t, 1, record.Controllers)
+	controller := record.Controllers[0]
+	must.Eq(t, "labeller", controller.Name)
+	must.Eq(t, structs.AdmissionResultMutated, controller.Result)
+	must.Eq(t, []structs.AdmissionChange{
+		{Path: "/Meta/owner", Kind: structs.AdmissionChangeChanged},
+		{Path: "/Meta/tier", Kind: structs.AdmissionChangeAdded},
+	}, controller.Changes)
+
+	// ACLs are off on this server, which a controller and an auditor both need
+	// to be able to tell from an unauthenticated request.
+	must.Eq(t, structs.AdmissionCallerACLDisabled, record.Caller.Kind)
+}
+
+// TestJobEndpoint_Register_RecordsNothingWithoutControllers checks that a
+// cluster with no controller configured writes exactly what it wrote before.
+func TestJobEndpoint_Register_RecordsNothingWithoutControllers(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	job := mock.Job()
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, record)
+}
+
+// TestJobEndpoint_Register_RecordsNothingForAnUninterestedController checks
+// that a controller that does not take the operation leaves no record: there is
+// nothing to audit if nobody was asked.
+func TestJobEndpoint_Register_RecordsNothingForAnUninterestedController(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	controller := warningController("scales-only")
+	controller.Operations = []string{protocol.OperationScale}
+	withExternalControllers(t, j, controller)
+
+	job := mock.Job()
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, record)
+}
+
+// TestJobEndpoint_Register_RecordsASkippedController checks that a controller
+// skipped by skip_namespaces is recorded as skipped. An operator who used
+// skip_namespaces to get out of trouble needs to be able to find, afterwards,
+// which jobs went in while the rules were off.
+func TestJobEndpoint_Register_RecordsASkippedController(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	controller := refusingController("hours", "org.refused", "never")
+	controller.Skip = []string{structs.DefaultNamespace}
+	withExternalControllers(t, j, controller)
+
+	job := mock.Job()
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+	must.Eq(t, 0, controller.Validations)
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.NotNil(t, record)
+	must.SliceLen(t, 1, record.Controllers)
+	must.Eq(t, structs.AdmissionResultSkipped, record.Controllers[0].Result)
+	must.False(t, record.Changed())
+}
+
+// TestJobEndpoint_Register_RecordsNothingOnARefusal checks that a refusal never
+// reaches Raft. A caller who can provoke a refusal at will must not be able to
+// grow the Raft log by doing so.
+func TestJobEndpoint_Register_RecordsNothingOnARefusal(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j,
+		refusingController("owners", "org.needs_an_owner", "every job needs an owner"))
+
+	job := mock.Job()
+	var resp structs.JobRegisterResponse
+	must.ErrorContains(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp), "org.needs_an_owner")
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, record)
+
+	stored, err := s.State().JobByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.Nil(t, stored)
+}
+
+// TestJobEndpoint_Register_RecordsNothingForAnUnchangedResubmission checks that
+// submitting the same job again writes nothing: there is no new version for a
+// record to belong to.
+func TestJobEndpoint_Register_RecordsNothingForAnUnchangedResubmission(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, mutatingController("labeller",
+		`[{"op":"add","path":"/Meta/owner","value":"platform"}]`))
+
+	job := mock.Job()
+	request := func() *structs.JobRegisterRequest {
+		return &structs.JobRegisterRequest{
+			Job:          job.Copy(),
+			WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+		}
+	}
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(request(), &resp))
+	must.NoError(t, j.Register(request(), &resp))
+
+	// Still one version, and still one record.
+	versions, err := s.State().JobVersionsByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.SliceLen(t, 1, versions)
+
+	second, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 1)
+	must.NoError(t, err)
+	must.Nil(t, second)
+}
+
+// captureAdmissionLogs collects what the server logs from here on, so that a
+// test can check the line an admission leaves behind.
+func captureAdmissionLogs(t *testing.T, s *Server, level hclog.Level) *testlog.Buffer {
+	t.Helper()
+
+	logs := &testlog.Buffer{}
+	s.logger.RegisterSink(hclog.NewSinkAdapter(&hclog.LoggerOptions{
+		Level:  level,
+		Output: logs,
+	}))
+	return logs
+}
+
+// TestJobEndpoint_Register_LogsTheRecord checks that the server that handled
+// the write also logs what the controllers did. The record is evicted with the
+// job version it belongs to and the event stream may have nobody reading it,
+// so the log is the only lasting account of an admission.
+func TestJobEndpoint_Register_LogsTheRecord(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, mutatingController("labeller",
+		`[{"op":"add","path":"/Meta/tier","value":"gold"}]`))
+
+	logs := captureAdmissionLogs(t, s, hclog.Info)
+
+	job := mock.Job()
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	logged := logs.String()
+	must.StrContains(t, logged, "admission controllers admitted a job")
+	must.StrContains(t, logged, "labeller=mutated")
+	must.StrContains(t, logged, "changed_fields=1")
+	must.StrContains(t, logged, "job="+job.ID)
+
+	// Re-submitting the same job writes no version and so no record, which is
+	// worth a line of its own rather than silence.
+	logs = captureAdmissionLogs(t, s, hclog.Info)
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job.Copy(),
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+	must.StrContains(t, logs.String(), "re-submission that changed nothing")
+}
+
+// TestJobEndpoint_DryRun_LogsAtDebug checks that a plan and a validate leave a
+// line too. They write nothing at all, so without one an operator has no way
+// to see that the controllers were asked.
+func TestJobEndpoint_DryRun_LogsAtDebug(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, refusingController("auditor", "policy.denied", "no"))
+
+	logs := captureAdmissionLogs(t, s, hclog.Debug)
+
+	job := mock.Job()
+	var planResp structs.JobPlanResponse
+	must.Error(t, j.Plan(&structs.JobPlanRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &planResp))
+
+	var validateResp structs.JobValidateResponse
+	must.NoError(t, j.Validate(&structs.JobValidateRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &validateResp))
+
+	logged := logs.String()
+	must.StrContains(t, logged, "would refuse this job")
+	must.StrContains(t, logged, "not written")
+	must.StrContains(t, logged, "policy.denied")
+	must.StrNotContains(t, logged, "admitted a job")
+}
+
+// TestJobEndpoint_Register_HoldsTheRecordBackForAnOlderRegion checks the
+// version gate: a server that does not know the record drops it when it applies
+// the registration, so the record waits until every server keeps it. The
+// controllers still run and the job is still admitted.
+func TestJobEndpoint_Register_HoldsTheRecordBackForAnOlderRegion(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	advertiseWanderVersion(t, s, "0.3.0")
+	testutil.WaitForResult(func() (bool, error) {
+		return !s.canRecordAdmission(), nil
+	}, func(error) {
+		t.Fatal("the server kept advertising a version that records admission")
+	})
+
+	j := NewJobEndpoints(s, nil)
+	controller := mutatingController("labeller",
+		`[{"op":"add","path":"/Meta/owner","value":"platform"}]`)
+	withExternalControllers(t, j, controller)
+
+	job := mock.Job()
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          job,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	// The controller ran and the job carries what it asked for.
+	must.Eq(t, 1, controller.Mutations)
+	stored, err := s.State().JobByID(nil, job.Namespace, job.ID)
+	must.NoError(t, err)
+	must.Eq(t, "platform", stored.Meta["owner"])
+
+	// But no record was written.
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, record)
+}
+
+// TestJobEndpoint_Scale_RecordsWhatTheControllersDid checks that a scale leaves
+// a record of its own, under the scale operation.
+func TestJobEndpoint_Scale_RecordsWhatTheControllersDid(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, warningController("quota", "close to the quota"))
+
+	job := scalableJob(t, s)
+	previous := int64(job.TaskGroups[0].Count)
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Scale(scaleRequest(s, job, pointer.Of(previous+1)), &resp))
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 1)
+	must.NoError(t, err)
+	must.NotNil(t, record)
+	must.Eq(t, admission.OperationScale, record.Operation)
+	must.Eq(t, "quota", record.Controllers[0].Name)
+	must.Eq(t, structs.AdmissionResultPassed, record.Controllers[0].Result)
+	must.False(t, record.Changed())
+}
+
+// TestJobEndpoint_Dispatch_RecordsWhatTheControllersDid checks that a dispatched
+// child gets its own record, against the child rather than the parent.
+func TestJobEndpoint_Dispatch_RecordsWhatTheControllersDid(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, warningController("payloads", "a large payload"))
+
+	parent := parameterizedJob(t, s)
+
+	var resp structs.JobDispatchResponse
+	must.NoError(t, j.Dispatch(&structs.JobDispatchRequest{
+		JobID: parent.ID,
+		WriteRequest: structs.WriteRequest{
+			Region:    s.Region(),
+			Namespace: parent.Namespace,
+		},
+	}, &resp))
+
+	record, err := s.State().JobAdmission(nil, parent.Namespace, resp.DispatchedJobID, 0)
+	must.NoError(t, err)
+	must.NotNil(t, record)
+	must.Eq(t, admission.OperationDispatch, record.Operation)
+	must.Eq(t, resp.DispatchedJobID, record.JobID)
+
+	// The parent is not touched: it was admitted when it was registered.
+	parentRecord, err := s.State().JobAdmission(nil, parent.Namespace, parent.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, parentRecord)
+}
+
+// TestJobEndpoint_PlanAndValidate_RecordNothing checks that a dry run leaves no
+// record. Nothing was written for a record to describe, and a caller who may
+// plan a job could otherwise fill the Raft log by planning it repeatedly.
+func TestJobEndpoint_PlanAndValidate_RecordNothing(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	controller := warningController("advisor", "mind the gap")
+	withExternalControllers(t, j, controller)
+
+	job := mock.Job()
+
+	var planResp structs.JobPlanResponse
+	must.NoError(t, j.Plan(&structs.JobPlanRequest{
+		Job:          job.Copy(),
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &planResp))
+
+	var validateResp structs.JobValidateResponse
+	must.NoError(t, j.Validate(&structs.JobValidateRequest{
+		Job:          job.Copy(),
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &validateResp))
+
+	must.Greater(t, 0, controller.Validations)
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, record)
+}
+
+// TestJobEndpoint_Register_RefusesASuppliedRecord checks that a caller cannot
+// write their own audit record. A record is the admitting server's account of
+// what its controllers did, and a job that no controller touched must not be
+// able to arrive carrying one.
+func TestJobEndpoint_Register_RefusesASuppliedRecord(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	job := mock.Job()
+
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job: job,
+		Admission: &structs.JobAdmissionRecord{
+			RequestID: "forged",
+			Operation: admission.OperationRegister,
+			Controllers: []*structs.AdmissionControllerRecord{{
+				Name:   "a-controller-that-does-not-exist",
+				Result: structs.AdmissionResultPassed,
+			}},
+		},
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, record)
 }

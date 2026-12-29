@@ -46,6 +46,7 @@ func TestManager_NilIsSafe(t *testing.T) {
 	must.False(t, m.Enabled())
 	must.Nil(t, m.Controllers())
 	must.Eq(t, "", m.Fingerprint())
+	must.Eq(t, "", m.PublishedFingerprint())
 	must.Eq(t, "", m.GossipFingerprint())
 	m.Shutdown()
 }
@@ -80,6 +81,10 @@ func TestManager_StartAndCall(t *testing.T) {
 	must.NoError(t, m.Start())
 	must.NotEq(t, "", m.Fingerprint())
 	must.Eq(t, 16, len(m.GossipFingerprint()))
+	// What leaves the server is the published digest, not the one that covers
+	// the values in env.
+	must.NotEq(t, m.Fingerprint(), m.PublishedFingerprint())
+	must.StrHasPrefix(t, m.GossipFingerprint(), m.PublishedFingerprint())
 
 	controllers := m.Controllers()
 	must.Len(t, 1, controllers)

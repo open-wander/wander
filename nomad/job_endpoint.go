@@ -130,6 +130,12 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 func (j *Job) register(args *structs.JobRegisterRequest, reply *structs.JobRegisterResponse, operation string) error {
 	defer metrics.MeasureSince([]string{"nomad", "job", "register"}, time.Now())
 
+	// The admission record is the admitting server's own account of what its
+	// controllers did. Dropped here so that a caller speaking the RPC protocol
+	// directly cannot supply one and have it stored as though a controller had
+	// approved the job. The HTTP API has no field for it at all.
+	args.Admission = nil
+
 	// Validate the arguments
 	if args.Job == nil {
 		return fmt.Errorf("missing job for registration")
@@ -198,7 +204,7 @@ func (j *Job) register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	rctx.ExistingJob = existingJob
 	job, warnings, err := j.admissionControllers(rctx, args.Job)
 	if err != nil {
-		return admissionStatusError(err)
+		return j.admissionError(rctx, err)
 	}
 	args.Job = job
 
@@ -435,6 +441,11 @@ func (j *Job) register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		// Pre-register a deployment if necessary.
 		args.Deployment = j.multiregionCreateDeployment(job, eval)
 
+		// What the controllers did, written with the job version it describes.
+		// An unchanged re-submission does not reach here and so records
+		// nothing: there is no new version for a record to belong to.
+		j.recordAdmission(rctx, args)
+
 		// Commit this update via Raft
 		_, index, err := j.srv.raftApply(structs.JobRegisterRequestType, args)
 		if err != nil {
@@ -452,6 +463,10 @@ func (j *Job) register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 
 	} else {
 		reply.JobModifyIndex = existingJob.JobModifyIndex
+
+		// A re-submission that changes nothing writes no job version, and so
+		// no record and no event. The controllers did run, so it is logged.
+		j.logUnchangedAdmission(rctx, args.Job.ID)
 	}
 
 	// used for multiregion start
@@ -653,12 +668,13 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 
 	job, mutateWarnings, err := j.admissionMutators(rctx, args.Job)
 	if err != nil {
-		return admissionStatusError(err)
+		return j.admissionError(rctx, err)
 	}
 	args.Job = job
 
 	// Validate the job and capture any warnings
 	validateWarnings, err := j.admissionValidators(rctx, args.Job)
+	j.logDryRunAdmission(rctx, args.Job.ID)
 
 	// A controller that could not be asked at all is the operator's problem
 	// rather than an answer about the job, so it is reported as an error on the
@@ -1239,8 +1255,13 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 
 	if args.Count != nil {
 		// The job as it is stored, kept so a controller can compare the
-		// candidate against the version the cluster is running.
-		var storedJob *structs.Job
+		// candidate against the version the cluster is running. scaleContext
+		// outlives the admission so that what the controllers did is written
+		// with the job version they shaped.
+		var (
+			storedJob    *structs.Job
+			scaleContext *admission.RequestContext
+		)
 		if j.external.Enabled() {
 			storedJob = job.Copy()
 		}
@@ -1297,6 +1318,7 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 			if err != nil {
 				return err
 			}
+			scaleContext = rctx
 			rctx.ExistingJob = storedJob
 			rctx.Scale = &admission.ScaleDetails{
 				Group:         groupName,
@@ -1308,7 +1330,7 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 			}
 			scaleWarnings, err := j.external.Validate(rctx, job)
 			if err != nil {
-				return admissionStatusError(err)
+				return j.admissionError(rctx, err)
 			}
 			if len(scaleWarnings) > 0 {
 				reply.Warnings = helper.MergeMultierrorWarnings(scaleWarnings...)
@@ -1316,16 +1338,17 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 		}
 
 		// Commit the job update
-		_, jobModifyIndex, err := j.srv.raftApply(
-			structs.JobRegisterRequestType,
-			structs.JobRegisterRequest{
-				Job:            job,
-				EnforceIndex:   true,
-				JobModifyIndex: job.ModifyIndex,
-				PolicyOverride: args.PolicyOverride,
-				WriteRequest:   args.WriteRequest,
-			},
-		)
+		scaleReq := structs.JobRegisterRequest{
+			Job:            job,
+			EnforceIndex:   true,
+			JobModifyIndex: job.ModifyIndex,
+			PolicyOverride: args.PolicyOverride,
+			WriteRequest:   args.WriteRequest,
+		}
+		if scaleContext != nil {
+			j.recordAdmission(scaleContext, &scaleReq)
+		}
+		_, jobModifyIndex, err := j.srv.raftApply(structs.JobRegisterRequestType, scaleReq)
 		if err != nil {
 			j.logger.Error("job register for scale failed", "error", err)
 			return err
@@ -2022,9 +2045,10 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 	rctx.ExistingJob = storedJob
 	job, warnings, err := j.admissionControllers(rctx, args.Job)
 	if err != nil {
-		return admissionStatusError(err)
+		return j.admissionError(rctx, err)
 	}
 	args.Job = job
+	j.logDryRunAdmission(rctx, args.Job.ID)
 
 	// Set the warning message
 	reply.Warnings = helper.MergeMultierrorWarnings(warnings...)
@@ -2371,11 +2395,13 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 	// the built-in hooks, and a mutator here could not be told apart from a
 	// mutator on the parent. No existing version is sent, because this child
 	// has none; the parent is named in the dispatch details instead.
+	var dispatchContext *admission.RequestContext
 	if j.external.Enabled() {
 		rctx, err := j.requestContext(args, admission.OperationDispatch, false, false)
 		if err != nil {
 			return err
 		}
+		dispatchContext = rctx
 		rctx.Dispatch = &admission.DispatchDetails{
 			ParentJobID: parameterizedJob.ID,
 			Meta:        args.Meta,
@@ -2383,7 +2409,7 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 		}
 		dispatchWarnings, err := j.external.Validate(rctx, dispatchJob)
 		if err != nil {
-			return admissionStatusError(err)
+			return j.admissionError(rctx, err)
 		}
 		if len(dispatchWarnings) > 0 {
 			reply.Warnings = helper.MergeMultierrorWarnings(dispatchWarnings...)
@@ -2393,6 +2419,9 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 	regReq := &structs.JobRegisterRequest{
 		Job:          dispatchJob,
 		WriteRequest: args.WriteRequest,
+	}
+	if dispatchContext != nil {
+		j.recordAdmission(dispatchContext, regReq)
 	}
 
 	// Commit this update via Raft

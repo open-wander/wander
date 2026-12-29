@@ -74,6 +74,16 @@ var minWanderVersionDispatchPriority = version.Must(version.NewVersion("0.4.0"))
 // limit on allocations.
 var minWanderVersionNodeMaxAllocs = version.Must(version.NewVersion("0.4.0"))
 
+// minWanderVersionAdmissionRecord is the first Wander version that knows the
+// audit record of the external admission controllers. A server that does not
+// know the field drops it when it applies the registration, so the record would
+// exist on some servers of the region and not on others. It names the release
+// this landed in, as the gates of that release above do.
+//
+// Unlike the gates above, this one refuses nothing: the controllers still run
+// and the job is still admitted, only the record is held back.
+var minWanderVersionAdmissionRecord = version.Must(version.NewVersion("0.4.0"))
+
 // ErrWorkloadIdentityVersion is returned while a server of the region cannot
 // handle named workload identities yet.
 var ErrWorkloadIdentityVersion = errors.New("named workload identities refused")
@@ -144,6 +154,13 @@ var versionGates = []versionGate{
 // region and version, unless every server advertises Wander 0.2.0 or later.
 func (s *Server) checkWorkloadIdentityVersion() error {
 	return s.checkMinimumVersion(ErrWorkloadIdentityVersion, minWanderVersionWorkloadIdentity)
+}
+
+// canRecordAdmission reports whether every server of the region keeps the audit
+// record of the external admission controllers.
+func (s *Server) canRecordAdmission() bool {
+	return ServersMeetMinimumWanderVersion(
+		s.serf.Members(), s.Region(), minWanderVersionAdmissionRecord)
 }
 
 // checkMinimumVersion returns refused, naming the region and minimum, unless

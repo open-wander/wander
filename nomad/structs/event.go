@@ -31,6 +31,7 @@ const (
 	TopicACLAuthMethod  Topic = "ACLAuthMethod"
 	TopicACLBindingRule Topic = "ACLBindingRule"
 	TopicService        Topic = "Service"
+	TopicJobAdmission   Topic = "JobAdmission"
 	TopicAll            Topic = "*"
 
 	TypeNodeRegistration              = "NodeRegistration"
@@ -113,6 +114,13 @@ func (j *EventJson) Copy() *EventJson {
 // JobEvent holds a newly updated Job.
 type JobEvent struct {
 	Job *Job
+}
+
+// JobAdmissionEvent holds the audit record of a job that external admission
+// controllers ran over. It carries no job and no field values, only what the
+// controllers did.
+type JobAdmissionEvent struct {
+	Admission *JobAdmissionRecord
 }
 
 // EvaluationEvent holds a newly updated Eval.
