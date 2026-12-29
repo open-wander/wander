@@ -154,6 +154,7 @@ const (
 	DynamicHostVolumeRemoveRequestType       MessageType = 104
 	DynamicHostVolumeClaimDeleteRequestType  MessageType = 105
 	AllocSigningKeysRequestType              MessageType = 106
+	ScalingPolicyNamespacesRequestType       MessageType = 107
 )
 
 const (
@@ -1182,6 +1183,12 @@ type AllocSigningKeysRequest struct {
 	AllocID string
 	KeyIDs  []string
 
+	WriteRequest
+}
+
+// ScalingPolicyNamespacesRequest files every scaling policy under the namespace
+// of the job that holds it.
+type ScalingPolicyNamespacesRequest struct {
 	WriteRequest
 }
 
@@ -6343,6 +6350,25 @@ func (j *Job) GetScalingPolicies() []*ScalingPolicy {
 	ret = append(ret, j.GetEntScalingPolicies()...)
 
 	return ret
+}
+
+// HasMisfiledScalingPolicy returns whether a scaling policy of this job targets
+// another namespace than the job's. That happens when the namespace comes from
+// the request and not from the job file.
+func (j *Job) HasMisfiledScalingPolicy() bool {
+	return slices.ContainsFunc(j.GetScalingPolicies(), func(p *ScalingPolicy) bool {
+		return len(p.Target) > 0 && p.Target[ScalingTargetNamespace] != j.Namespace
+	})
+}
+
+// CorrectScalingPolicyNamespaces makes the scaling policies of this job target
+// the job's own namespace.
+func (j *Job) CorrectScalingPolicyNamespaces() {
+	for _, p := range j.GetScalingPolicies() {
+		if len(p.Target) > 0 && p.Target[ScalingTargetNamespace] != j.Namespace {
+			p.Target[ScalingTargetNamespace] = j.Namespace
+		}
+	}
 }
 
 // UsesDeployments returns a boolean indicating whether the job configuration
