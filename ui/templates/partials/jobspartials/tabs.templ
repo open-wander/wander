@@ -28,6 +28,7 @@ type JobDefinition struct {
 	Version     uint64 // Current version number
 	ModifyIndex uint64 // Job modify index used for optimistic concurrency
 	CanEdit     bool   // Whether the request identity can submit this job
+	Admission   *JobAdmissionSummary
 }
 
 // DefinitionTab renders the job definition tab with CodeMirror editor
@@ -174,6 +175,7 @@ templ DefinitionTab(def JobDefinition) {
 		<div class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
 			Version: <span class="font-mono">{ fmt.Sprintf("%d", def.Version) }</span>
 		</div>
+		@AdmissionNotice(def.Admission)
 		<!-- Error message -->
 		<template x-if="error">
 			<div class="mb-4 p-3 bg-danger-50 border border-danger-200 rounded-md">
@@ -265,6 +267,7 @@ templ DefinitionTab(def JobDefinition) {
 								<h4 class="text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Changes</h4>
 								<pre class="text-xs font-mono whitespace-pre-wrap text-neutral-800 dark:text-neutral-200 max-h-64 overflow-y-auto" x-text="planResult.diff || 'No changes detected'"></pre>
 							</div>
+							@PlanAdmissionPanel()
 							<!-- Warnings if any -->
 							<template x-if="planResult.warnings.length > 0">
 								<div class="mt-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4">

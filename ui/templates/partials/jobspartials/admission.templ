@@ -1,0 +1,223 @@
+package jobspartials
+
+import "fmt"
+
+// AdmissionMarker says what a controller did to the field on one line of the
+// stored job.
+type AdmissionMarker struct {
+	Kind       string // "added" or "changed"
+	Controller string
+}
+
+// Label renders a marker the way the Definition tab shows it.
+func (m AdmissionMarker) Label() string {
+	if m.Controller == "" {
+		return m.Kind
+	}
+	return fmt.Sprintf("%s by %s", m.Kind, m.Controller)
+}
+
+// AdmissionLine is one line of the stored job, with the marker that applies to
+// the field the line carries.
+type AdmissionLine struct {
+	Text   string
+	Marker AdmissionMarker
+}
+
+// Marked reports whether a controller provided the field on this line.
+func (l AdmissionLine) Marked() bool { return l.Marker.Controller != "" || l.Marker.Kind != "" }
+
+// AdmissionField is one job field an admission controller changed, naming the
+// controller answerable for it.
+type AdmissionField struct {
+	Path       string
+	Kind       string
+	Controller string
+}
+
+// JobAdmissionSummary is what the external admission controllers did to one
+// job version. It never carries a value, only which fields changed.
+type JobAdmissionSummary struct {
+	Controllers []string         // controllers that reported a result
+	Changed     []AdmissionField // fields a controller added or changed
+	Removed     []AdmissionField // fields a controller removed, which the stored job no longer has
+	Lines       []AdmissionLine  // the stored job, annotated; empty when it could not be rendered
+	Unmatched   []AdmissionField // changed fields the annotated job has no line for
+	Dropped     int              // changes the record's caps left out
+
+	// OnStoredJob says that the editor below the notice is already showing the
+	// stored job, because this version was submitted through the API or by
+	// Terraform, or its source did not survive a snapshot restore. There is
+	// then no submitted source to tell apart from what the cluster runs.
+	OnStoredJob bool
+}
+
+// Count is how many fields the controllers changed.
+func (s *JobAdmissionSummary) Count() int {
+	if s == nil {
+		return 0
+	}
+	return len(s.Changed) + len(s.Removed)
+}
+
+// Notice is the headline the Definition tab shows.
+func (s *JobAdmissionSummary) Notice() string {
+	count := s.Count()
+	field := "fields were"
+	if count == 1 {
+		field = "field was"
+	}
+	return fmt.Sprintf("%d %s changed by admission controllers", count, field)
+}
+
+// AdmissionNotice reports that controllers shaped this job version and offers
+// the stored job with markers beside the submitted source.
+templ AdmissionNotice(summary *JobAdmissionSummary) {
+	if summary != nil {
+		<div
+			class="mb-4 rounded-md border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-950/40"
+			x-data={ fmt.Sprintf("{ showAdmitted: %t }", summary.OnStoredJob) }
+			data-testid="admission-notice"
+		>
+			<div class="flex items-start gap-3 p-3">
+				<svg class="mt-0.5 h-5 w-5 shrink-0 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+				</svg>
+				<div class="min-w-0 grow">
+					<p class="text-sm font-medium text-primary-900 dark:text-primary-100" data-testid="admission-headline">
+						{ summary.Notice() }
+					</p>
+					if len(summary.Controllers) > 0 {
+						<p class="mt-1 text-sm text-primary-800 dark:text-primary-200">
+							Controllers that ran: { joinNames(summary.Controllers) }
+						</p>
+					}
+					if summary.OnStoredJob {
+						<p class="mt-1 text-sm text-primary-800 dark:text-primary-200">
+							This version has no submitted source, so the definition below is the stored job: what the cluster runs, controllers included.
+						</p>
+					} else {
+						<p class="mt-1 text-sm text-primary-800 dark:text-primary-200">
+							The source below is what was submitted. The stored job is what the cluster runs.
+						</p>
+					}
+					if summary.Dropped > 0 {
+						<p class="mt-1 text-sm text-primary-800 dark:text-primary-200">
+							{ fmt.Sprintf("%d further changes were not recorded, because the record reached its size limit.", summary.Dropped) }
+						</p>
+					}
+					if len(summary.Removed) > 0 {
+						<div class="mt-3">
+							<p class="text-sm font-medium text-primary-900 dark:text-primary-100">Removed by a controller</p>
+							<ul class="mt-1 space-y-0.5" data-testid="admission-removed">
+								for _, field := range summary.Removed {
+									<li class="font-mono text-xs text-primary-800 dark:text-primary-200">
+										{ field.Path }
+										<span class="font-sans">{ fmt.Sprintf("— removed by %s", field.Controller) }</span>
+									</li>
+								}
+							</ul>
+						</div>
+					}
+					<button
+						type="button"
+						@click="showAdmitted = !showAdmitted"
+						class="mt-3 inline-flex items-center rounded-md border border-primary-300 dark:border-primary-700 bg-white dark:bg-neutral-800 px-3 py-1.5 text-sm font-medium text-primary-700 dark:text-primary-200 hover:bg-primary-50 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+						data-testid="admission-toggle"
+						:aria-expanded="showAdmitted ? 'true' : 'false'"
+					>
+						<span x-text="showAdmitted ? 'Hide the marked job' : 'Show the marked job'">Show the marked job</span>
+					</button>
+				</div>
+			</div>
+			<div x-show="showAdmitted" x-cloak class="border-t border-primary-200 dark:border-primary-800 p-3" data-testid="admission-stored-job">
+				@AdmissionMarkedJob(summary)
+			</div>
+		</div>
+	}
+}
+
+// AdmissionMarkedJob renders the stored job with a marker on every line a
+// controller provided, falling back to the field list when the job could not
+// be annotated.
+templ AdmissionMarkedJob(summary *JobAdmissionSummary) {
+	if len(summary.Lines) > 0 {
+		<div class="overflow-x-auto rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+			<pre class="max-h-96 overflow-y-auto p-3 text-xs leading-5"><code>
+				for _, line := range summary.Lines {
+					if line.Marked() {
+						<span class="block bg-primary-100 dark:bg-primary-900/40" data-testid="admission-marked-line">{ line.Text }<span class="ml-2 rounded-sm bg-primary-200 dark:bg-primary-800 px-1 font-sans text-[0.65rem] uppercase tracking-wide text-primary-900 dark:text-primary-100">{ line.Marker.Label() }</span></span>
+					} else {
+						<span class="block text-neutral-700 dark:text-neutral-300">{ line.Text }</span>
+					}
+				}
+			</code></pre>
+		</div>
+		if len(summary.Unmatched) > 0 {
+			<p class="mt-2 text-xs font-medium text-neutral-600 dark:text-neutral-300">
+				Changed fields the stored job no longer has a line for
+			</p>
+			<ul class="mt-1 space-y-0.5" data-testid="admission-unmatched">
+				for _, field := range summary.Unmatched {
+					<li class="font-mono text-xs text-neutral-700 dark:text-neutral-300">
+						{ field.Path }
+						<span class="font-sans">{ fmt.Sprintf("— %s by %s", field.Kind, field.Controller) }</span>
+					</li>
+				}
+			</ul>
+		}
+	} else {
+		<ul class="space-y-0.5" data-testid="admission-changed">
+			for _, field := range summary.Changed {
+				<li class="font-mono text-xs text-neutral-700 dark:text-neutral-300">
+					{ field.Path }
+					<span class="font-sans">{ fmt.Sprintf("— %s by %s", field.Kind, field.Controller) }</span>
+				</li>
+			}
+		</ul>
+	}
+	<p class="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
+		Field values are not recorded, only which fields changed.
+	</p>
+}
+
+// joinNames renders a list of controller names for prose.
+func joinNames(names []string) string {
+	out := ""
+	for i, name := range names {
+		switch {
+		case i == 0:
+			out = name
+		case i == len(names)-1:
+			out += " and " + name
+		default:
+			out += ", " + name
+		}
+	}
+	return out
+}
+
+// PlanAdmissionPanel renders what the admission controllers did to a planned
+// job beside the diff. The plan response carries the summary, so the panel is
+// driven entirely by the Alpine state.
+templ PlanAdmissionPanel() {
+	<template x-if="planResult.admission && planResult.admission.changes && planResult.admission.changes.length > 0">
+		<div class="mt-4 rounded-lg border border-primary-200 dark:border-primary-800 bg-primary-50 dark:bg-primary-950/40 p-4" data-testid="plan-admission">
+			<h4 class="mb-2 text-sm font-medium text-primary-900 dark:text-primary-100">
+				<span x-text="planResult.admission.changes.length"></span>
+				<span x-text="planResult.admission.changes.length === 1 ? 'field set by admission controllers' : 'fields set by admission controllers'"></span>
+			</h4>
+			<ul class="space-y-0.5">
+				<template x-for="change in planResult.admission.changes" :key="change.path">
+					<li class="font-mono text-xs text-primary-900 dark:text-primary-100">
+						<span x-text="change.path"></span>
+						<span class="font-sans text-primary-700 dark:text-primary-300" x-text="'— ' + change.label"></span>
+					</li>
+				</template>
+			</ul>
+			<p class="mt-2 text-xs text-primary-700 dark:text-primary-300">
+				Field values are not recorded, only which fields changed.
+			</p>
+		</div>
+	</template>
+}

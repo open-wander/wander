@@ -1334,26 +1334,46 @@ func (h *JobsHandler) getLiveJobDefinition(r *http.Request, jobID string) (jobsp
 	definition.JSONContent = string(jobJSON)
 	definition.Content = definition.JSONContent
 
-	submissionVersion, supported := checkedUint64ToInt(version)
-	if !supported {
-		return definition, nil
-	}
-	submission, _, err := client.Jobs().Submission(jobName, submissionVersion, queryOpts)
-	if err == nil && submission != nil && submission.Source != "" {
-		definition.Format = submission.Format
-		if strings.HasPrefix(definition.Format, "hcl") {
-			definition.Format = "hcl"
-			definition.HCLContent = submission.Source
-			definition.Variables = submission.Variables
-			definition.Content = definition.HCLContent
-		} else if definition.Format == "json" {
-			definition.JSONContent = submission.Source
-			definition.Content = definition.JSONContent
+	// The submitted source is read first, because what the admission notice has
+	// to say depends on whether there is one: with no source the tab is already
+	// showing the stored job, and telling an operator to compare it with a
+	// submission that is not there would be nonsense.
+	submitted := false
+	if submissionVersion, supported := checkedUint64ToInt(version); supported {
+		submission, _, err := client.Jobs().Submission(jobName, submissionVersion, queryOpts)
+		if err == nil && submission != nil && submission.Source != "" {
+			submitted = true
+			definition.Format = submission.Format
+			if strings.HasPrefix(definition.Format, "hcl") {
+				definition.Format = "hcl"
+				definition.HCLContent = submission.Source
+				definition.Variables = submission.Variables
+				definition.Content = definition.HCLContent
+			} else if definition.Format == "json" {
+				definition.JSONContent = submission.Source
+				definition.Content = definition.JSONContent
+			}
 		}
-		return definition, nil
 	}
 
+	definition.Admission = h.getJobAdmissionSummary(
+		client, jobName, version, queryOpts, jobJSON, !submitted)
+
 	return definition, nil
+}
+
+// getJobAdmissionSummary reads what the external admission controllers did to
+// this job version. A server without the endpoint, a version with no record
+// and an identity without read-job all mean no summary rather than a failed
+// tab, so the error is deliberately dropped.
+func (h *JobsHandler) getJobAdmissionSummary(client *api.Client, jobName string, version uint64, queryOpts *api.QueryOptions, document []byte, onStoredJob bool) *jobspartials.JobAdmissionSummary {
+	admission, _, err := client.Jobs().Admission(jobName, &version, queryOpts)
+	if err != nil {
+		h.handler.logger.Debug("admission record unavailable",
+			"job", jobName, "version", version, "error", err)
+		return nil
+	}
+	return buildJobAdmissionSummary(admission, document, onStoredJob)
 }
 
 func (h *JobsHandler) fetchLiveJob(r *http.Request, jobID string) (*api.Client, *api.Job, *api.QueryOptions, error) {
@@ -2020,12 +2040,29 @@ type PlanJobRequest = JobDefinitionRequest
 
 // PlanJobResponse represents the response from plan endpoint
 type PlanJobResponse struct {
-	Created   uint64   `json:"created"`
-	Updated   uint64   `json:"updated"`
-	Destroyed uint64   `json:"destroyed"`
-	Diff      string   `json:"diff"`
-	Warnings  []string `json:"warnings,omitempty"`
-	Error     string   `json:"error,omitempty"`
+	Created   uint64         `json:"created"`
+	Updated   uint64         `json:"updated"`
+	Destroyed uint64         `json:"destroyed"`
+	Diff      string         `json:"diff"`
+	Warnings  []string       `json:"warnings,omitempty"`
+	Admission *PlanAdmission `json:"admission,omitempty"`
+	Error     string         `json:"error,omitempty"`
+}
+
+// PlanAdmission is what the external admission controllers did to the planned
+// job, rendered beside the diff. It carries no value, only which fields a
+// controller provided.
+type PlanAdmission struct {
+	Controllers []string             `json:"controllers,omitempty"`
+	Changes     []PlanAdmissionField `json:"changes,omitempty"`
+}
+
+// PlanAdmissionField is one planned field a controller changed.
+type PlanAdmissionField struct {
+	Path       string `json:"path"`
+	Kind       string `json:"kind"`
+	Controller string `json:"controller"`
+	Label      string `json:"label"`
 }
 
 // RunJobRequest represents the request body for the run endpoint.
@@ -2684,7 +2721,30 @@ func (h *JobsHandler) buildPlanResponse(planResp *api.JobPlanResponse) PlanJobRe
 		response.Diff = "No changes detected"
 	}
 
+	response.Admission = buildPlanAdmission(planResp.Admission)
+
 	return response
+}
+
+// buildPlanAdmission projects the dry run's admission summary onto the plan
+// response. A plan with no controller configured carries none.
+func buildPlanAdmission(admission *api.JobAdmission) *PlanAdmission {
+	if !admission.Changed() {
+		return nil
+	}
+	result := &PlanAdmission{Controllers: admissionControllerNames(admission.Record)}
+	for _, change := range admission.Changes {
+		if change == nil {
+			continue
+		}
+		result.Changes = append(result.Changes, PlanAdmissionField{
+			Path:       change.Path,
+			Kind:       change.Kind,
+			Controller: change.Controller,
+			Label:      fmt.Sprintf("%s by %s", change.Kind, change.Controller),
+		})
+	}
+	return result
 }
 
 // formatJobDiff converts a JobDiff structure to a human-readable string format.
