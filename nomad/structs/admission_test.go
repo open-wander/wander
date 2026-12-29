@@ -391,3 +391,73 @@ func TestJobAdmissionRecord_Summaries(t *testing.T) {
 	must.Nil(t, missing.Codes())
 	must.Nil(t, missing.ControllerNames())
 }
+
+// TestJobAdmissionRecord_FieldChanges checks the per-field view an API reader
+// gets: one entry per field, the net effect over the whole admission, and the
+// controller answerable for the value the cluster is running.
+func TestJobAdmissionRecord_FieldChanges(t *testing.T) {
+	ci.Parallel(t)
+
+	record := &JobAdmissionRecord{
+		Controllers: []*AdmissionControllerRecord{
+			{
+				Name: "first",
+				Changes: []AdmissionChange{
+					{Path: "/Meta/owner", Kind: AdmissionChangeAdded},
+					{Path: "/Meta/tier", Kind: AdmissionChangeChanged},
+					{Path: "/Meta/scratch", Kind: AdmissionChangeAdded},
+					{Path: "/Priority", Kind: AdmissionChangeChanged},
+				},
+			},
+			{
+				Name: "second",
+				Changes: []AdmissionChange{
+					// A field the first controller added and this one edited
+					// was still added: it was not in the submitted job.
+					{Path: "/Meta/owner", Kind: AdmissionChangeChanged},
+					// Added then removed again: the submitted job and the
+					// stored one agree, so there is nothing to report.
+					{Path: "/Meta/scratch", Kind: AdmissionChangeRemoved},
+					{Path: "/Meta/tier", Kind: AdmissionChangeRemoved},
+				},
+			},
+			// A controller that refused changes no fields.
+			{Name: "third", Result: AdmissionResultRejected, Violations: []string{"org.no"}},
+		},
+	}
+
+	must.Eq(t, []*JobAdmissionFieldChange{
+		{Path: "/Meta/owner", Kind: AdmissionChangeAdded, Controller: "second"},
+		{Path: "/Meta/tier", Kind: AdmissionChangeRemoved, Controller: "second"},
+		{Path: "/Priority", Kind: AdmissionChangeChanged, Controller: "first"},
+	}, record.FieldChanges())
+
+	must.Nil(t, (*JobAdmissionRecord)(nil).FieldChanges())
+	must.Nil(t, NewJobAdmissionResult(nil))
+
+	result := NewJobAdmissionResult(record)
+	must.Eq(t, record, result.Record)
+	must.SliceLen(t, 3, result.Changes)
+}
+
+// TestJobAdmissionRecord_FieldChanges_RemovedThenAdded checks the other order:
+// a field one controller removed and another put back was changed, because the
+// submitted job had it and so does the stored one.
+func TestJobAdmissionRecord_FieldChanges_RemovedThenAdded(t *testing.T) {
+	ci.Parallel(t)
+
+	record := &JobAdmissionRecord{
+		Controllers: []*AdmissionControllerRecord{
+			{Name: "first", Changes: []AdmissionChange{
+				{Path: "/Meta/owner", Kind: AdmissionChangeRemoved},
+			}},
+			{Name: "second", Changes: []AdmissionChange{
+				{Path: "/Meta/owner", Kind: AdmissionChangeAdded},
+			}},
+		},
+	}
+
+	must.Eq(t, []*JobAdmissionFieldChange{
+		{Path: "/Meta/owner", Kind: AdmissionChangeChanged, Controller: "second"},
+	}, record.FieldChanges())
+}

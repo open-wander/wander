@@ -849,6 +849,28 @@ type EvalOptions struct {
 	ForceReschedule bool
 }
 
+// JobAdmissionRequest queries what the external admission controllers did to a
+// job version.
+type JobAdmissionRequest struct {
+	JobID string
+
+	// Version is the job version to describe. HasVersion tells a request for
+	// version zero from one that did not ask for a version at all and wants
+	// the job as it runs now, because zero is a real version.
+	Version    uint64
+	HasVersion bool
+
+	QueryOptions
+}
+
+// JobAdmissionResponse contains the admission record of a job version, which is
+// nil when no controller was asked about that version.
+type JobAdmissionResponse struct {
+	Admission *JobAdmissionResult
+
+	QueryMeta
+}
+
 // JobSubmissionRequest is used to query a JobSubmission object associated with a
 // job at a specific version.
 type JobSubmissionRequest struct {
@@ -1800,6 +1822,12 @@ type JobPlanResponse struct {
 	// Warnings contains any warnings about the given job. These may include
 	// deprecation warnings.
 	Warnings string
+
+	// Admission is what the external admission controllers did to the job
+	// during the dry run, and is nil when none was asked. The diff above is of
+	// the job as they left it, so this is what tells a reader which part of
+	// that diff is theirs.
+	Admission *JobAdmissionResult
 
 	WriteMeta
 }

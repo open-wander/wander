@@ -97,7 +97,7 @@ func TestMetrics_DualRoleControllerIsCountedPerCall(t *testing.T) {
 		"wander.admission.calls{call=validate,controller=both,operation=register,result=mutated}")
 
 	// One entry for the controller, which still says what it did to the job.
-	record := rctx.Record("fingerprint")
+	record := rctx.Record("fingerprint", "web")
 	must.Len(t, 1, record.Controllers)
 	must.Eq(t, structs.AdmissionResultMutated, record.Controllers[0].Result)
 }

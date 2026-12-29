@@ -200,7 +200,7 @@ func (j *Job) admissionError(rctx *admission.RequestContext, err error) error {
 // was asked, so a cluster with none configured writes exactly what it wrote
 // before.
 func (j *Job) recordAdmission(rctx *admission.RequestContext, req *structs.JobRegisterRequest) {
-	record := rctx.Record(j.srv.Admission().PublishedFingerprint())
+	record := rctx.Record(j.srv.Admission().PublishedFingerprint(), req.Job.ID)
 	if record == nil {
 		return
 	}
@@ -229,7 +229,7 @@ func (j *Job) recordAdmission(rctx *admission.RequestContext, req *structs.JobRe
 // record to belong to, so nothing is written to Raft and nothing is streamed,
 // and the log is the only place the admission appears at all.
 func (j *Job) logUnchangedAdmission(rctx *admission.RequestContext, jobID string) {
-	record := rctx.Record(j.srv.Admission().PublishedFingerprint())
+	record := rctx.Record(j.srv.Admission().PublishedFingerprint(), jobID)
 	if record == nil {
 		return
 	}
@@ -241,7 +241,7 @@ func (j *Job) logUnchangedAdmission(rctx *admission.RequestContext, jobID string
 // no job version, so it writes no record either, and it is answering a question
 // rather than reporting a decision: debug rather than info.
 func (j *Job) logDryRunAdmission(rctx *admission.RequestContext, jobID string) {
-	record := rctx.Record(j.srv.Admission().PublishedFingerprint())
+	record := rctx.Record(j.srv.Admission().PublishedFingerprint(), jobID)
 	if record == nil {
 		return
 	}

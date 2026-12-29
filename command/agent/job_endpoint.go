@@ -109,6 +109,9 @@ func (s *HTTPServer) JobSpecificRequest(resp http.ResponseWriter, req *http.Requ
 	case strings.HasSuffix(path, "/submission"):
 		jobID := strings.TrimSuffix(path, "/submission")
 		return s.jobSubmissionCRUD(resp, req, jobID)
+	case strings.HasSuffix(path, "/admission"):
+		jobID := strings.TrimSuffix(path, "/admission")
+		return s.jobAdmissionCRUD(resp, req, jobID)
 	default:
 		return s.jobCRUD(resp, req, path)
 	}
@@ -370,6 +373,49 @@ func (s *HTTPServer) jobSubmissionQuery(resp http.ResponseWriter, req *http.Requ
 	}
 
 	return out.Submission, nil
+}
+
+func (s *HTTPServer) jobAdmissionCRUD(resp http.ResponseWriter, req *http.Request, jobID string) (*structs.JobAdmissionResult, error) {
+	args := structs.JobAdmissionRequest{JobID: jobID}
+
+	// No version means the job as it runs now. Zero is a real version, so an
+	// absent parameter cannot simply default to it.
+	if raw := req.URL.Query().Get("version"); raw != "" {
+		version, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			return nil, CodedError(400, "Unable to parse job admission version parameter")
+		}
+		args.Version = version
+		args.HasVersion = true
+	}
+
+	switch req.Method {
+	case http.MethodGet:
+		return s.jobAdmissionQuery(resp, req, &args)
+	default:
+		return nil, CodedError(405, ErrInvalidMethod)
+	}
+}
+
+func (s *HTTPServer) jobAdmissionQuery(resp http.ResponseWriter, req *http.Request, args *structs.JobAdmissionRequest) (*structs.JobAdmissionResult, error) {
+	if s.parse(resp, req, &args.Region, &args.QueryOptions) {
+		return nil, nil
+	}
+
+	var out structs.JobAdmissionResponse
+	if err := s.agent.RPC("Job.GetJobAdmission", args, &out); err != nil {
+		return nil, err
+	}
+
+	setMeta(resp, &out.QueryMeta)
+	if out.Admission == nil {
+		// Either no controller was asked about this version, or the version
+		// has been evicted. Both mean there is nothing to report, which a
+		// reader has to be able to tell from an error.
+		return nil, CodedError(404, "job admission record not found")
+	}
+
+	return out.Admission, nil
 }
 
 func (s *HTTPServer) jobCRUD(resp http.ResponseWriter, req *http.Request, jobID string) (any, error) {

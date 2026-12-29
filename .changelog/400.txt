@@ -1,0 +1,3 @@
+```release-note:improvement
+api: `GET /v1/job/:job_id/admission` returns what the admission controllers changed for a job version, the latest by default and 404 for a version with no record, and `Jobs().Admission` in the `api` package reads it. `job inspect` notes on stderr when a controller changed the version it printed, left out for `-json` and `-t`; `job inspect -admission` prints the record; and `job plan` shows the same summary for its dry run.
+```

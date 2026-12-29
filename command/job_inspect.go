@@ -36,6 +36,11 @@ Inspect Options:
   -version <job version>
     Display the job at the given job version.
 
+  -admission
+    Display what the external admission controllers did to this version of the
+    job instead of the job itself: which controllers ran, and which fields they
+    changed. Field values are never shown.
+
   -json
     Output the job in its JSON format.
 
@@ -52,9 +57,10 @@ func (c *JobInspectCommand) Synopsis() string {
 func (c *JobInspectCommand) AutocompleteFlags() complete.Flags {
 	return mergeAutocompleteFlags(c.Meta.AutocompleteFlags(FlagSetClient),
 		complete.Flags{
-			"-version": complete.PredictAnything,
-			"-json":    complete.PredictNothing,
-			"-t":       complete.PredictAnything,
+			"-version":   complete.PredictAnything,
+			"-admission": complete.PredictNothing,
+			"-json":      complete.PredictNothing,
+			"-t":         complete.PredictAnything,
 		})
 }
 
@@ -76,12 +82,13 @@ func (c *JobInspectCommand) AutocompleteArgs() complete.Predictor {
 func (c *JobInspectCommand) Name() string { return "job inspect" }
 
 func (c *JobInspectCommand) Run(args []string) int {
-	var json bool
+	var json, admissionOnly bool
 	var tmpl, versionStr string
 
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
 	flags.BoolVar(&json, "json", false, "")
+	flags.BoolVar(&admissionOnly, "admission", false, "")
 	flags.StringVar(&tmpl, "t", "", "")
 	flags.StringVar(&versionStr, "version", "", "")
 
@@ -141,12 +148,21 @@ func (c *JobInspectCommand) Run(args []string) int {
 		version = &v
 	}
 
+	if admissionOnly {
+		return c.inspectAdmission(client, namespace, jobID, version, json, tmpl)
+	}
+
 	// Prefix lookup matched a single job
 	job, err := getJob(client, namespace, jobID, version)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Error inspecting job: %s", err))
 		return 1
 	}
+
+	// A note rather than part of the output: whatever a reader's tooling does
+	// with the job, it reads the job the cluster is running, which is what this
+	// command has always printed.
+	c.noteAdmission(client, namespace, jobID, version, json || len(tmpl) > 0)
 
 	// If output format is specified, format and output the data
 	if json || len(tmpl) > 0 {
@@ -179,6 +195,102 @@ func (c *JobInspectCommand) Run(args []string) int {
 	}
 	c.Ui.Output(out)
 	return 0
+}
+
+// inspectAdmission prints what the controllers did to this version of the job.
+func (c *JobInspectCommand) inspectAdmission(client *api.Client, namespace, jobID string, version *uint64, json bool, tmpl string) int {
+	admission, err := getJobAdmission(client, namespace, jobID, version)
+	if err != nil {
+		c.Ui.Error(fmt.Sprintf("Error inspecting job admission: %s", err))
+		return 1
+	}
+	if admission == nil {
+		if json || len(tmpl) > 0 {
+			out, err := Format(json, tmpl, admission)
+			if err != nil {
+				c.Ui.Error(err.Error())
+				return 1
+			}
+			c.Ui.Output(out)
+			return 0
+		}
+		c.Ui.Output("No admission controller ran over this version of the job.")
+		return 0
+	}
+
+	if json || len(tmpl) > 0 {
+		out, err := Format(json, tmpl, admission)
+		if err != nil {
+			c.Ui.Error(err.Error())
+			return 1
+		}
+		c.Ui.Output(out)
+		return 0
+	}
+
+	c.Ui.Output(formatJobAdmission(admission))
+	return 0
+}
+
+// noteAdmission writes a one-line note to stderr when the controllers changed
+// this version of the job. It goes to stderr so that a script reading the job
+// off stdout is unaffected, and it is skipped entirely for -json and -t, whose
+// output a reader is parsing.
+//
+// Every failure is ignored: an older server has no such endpoint, a token may
+// read the job but not hold read-job on this path, and a version may have no
+// record. None of those is a reason to fail a command that was asked to print a
+// job and has printed it.
+func (c *JobInspectCommand) noteAdmission(client *api.Client, namespace, jobID string, version *uint64, quiet bool) {
+	if quiet {
+		return
+	}
+	admission, err := getJobAdmission(client, namespace, jobID, version)
+	if err != nil || !admission.Changed() {
+		return
+	}
+
+	controllers := make([]string, 0, len(admission.Changes))
+	seen := make(map[string]struct{}, len(admission.Changes))
+	for _, change := range admission.Changes {
+		if _, ok := seen[change.Controller]; ok {
+			continue
+		}
+		seen[change.Controller] = struct{}{}
+		controllers = append(controllers, change.Controller)
+	}
+
+	c.Ui.Warn(fmt.Sprintf(
+		"%d %s of this job version %s set by admission %s (%s); run with -admission to see which",
+		len(admission.Changes),
+		englishPlural(len(admission.Changes), "field", "fields"),
+		englishPlural(len(admission.Changes), "was", "were"),
+		englishPlural(len(controllers), "controller", "controllers"),
+		strings.Join(controllers, ", ")))
+}
+
+func englishPlural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// getJobAdmission reads the admission record of a job version, answering nil
+// when the version has none.
+func getJobAdmission(client *api.Client, namespace, jobID string, version *uint64) (*api.JobAdmission, error) {
+	var q *api.QueryOptions
+	if namespace != "" {
+		q = &api.QueryOptions{Namespace: namespace}
+	}
+	admission, _, err := client.Jobs().Admission(jobID, version, q)
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return admission, nil
 }
 
 // getJob retrieves the job optionally at a particular version.

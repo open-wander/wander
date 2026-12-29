@@ -71,15 +71,16 @@ func (r *RequestContext) Recorded() bool {
 
 // Record is the audit record of this admission, under the configuration
 // fingerprint the controllers ran with, or nil if no controller was asked. The
-// job identity is filled in by the caller, which knows the version that was
-// finally written.
-func (r *RequestContext) Record(fingerprint string) *structs.JobAdmissionRecord {
+// version is filled in where the record is stored, which is the only place that
+// knows which version the job ended up as.
+func (r *RequestContext) Record(fingerprint, jobID string) *structs.JobAdmissionRecord {
 	if !r.Recorded() {
 		return nil
 	}
 	record := &structs.JobAdmissionRecord{
 		RequestID:   r.RequestID,
 		Namespace:   r.Namespace,
+		JobID:       jobID,
 		Operation:   r.Operation,
 		Caller:      r.caller(),
 		Fingerprint: fingerprint,

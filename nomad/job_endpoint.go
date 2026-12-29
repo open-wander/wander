@@ -1403,6 +1403,74 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 	return nil
 }
 
+// GetJobAdmission returns what the external admission controllers did to a job
+// version, so that an operator reading a running job can tell which of its
+// fields they wrote and which the cluster put there.
+func (j *Job) GetJobAdmission(args *structs.JobAdmissionRequest, reply *structs.JobAdmissionResponse) error {
+	authErr := j.srv.Authenticate(j.ctx, args)
+	if done, err := j.srv.forward("Job.GetJobAdmission", args, args, reply); done {
+		return err
+	}
+	j.srv.MeasureRPCRate("job_admission", structs.RateMetricRead, args)
+	if authErr != nil {
+		return structs.ErrPermissionDenied
+	}
+	defer metrics.MeasureSince([]string{"nomad", "job", "get_job_admission"}, time.Now())
+
+	// A record names job fields and violation codes and never their values, so
+	// whoever may read the job may read what admission did to it.
+	if aclObj, err := j.srv.ResolveACL(args); err != nil {
+		return err
+	} else if aclObj != nil && !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityReadJob) {
+		return structs.ErrPermissionDenied
+	}
+
+	if args.JobID == "" {
+		return structs.NewErrRPCCoded(http.StatusBadRequest, "missing job ID")
+	}
+
+	opts := blockingOptions{
+		queryOpts: &args.QueryOptions,
+		queryMeta: &reply.QueryMeta,
+		run: func(ws memdb.WatchSet, state *state.StateStore) error {
+			version := args.Version
+			if !args.HasVersion {
+				// No version asked for means the job as it runs now, which has
+				// to be read rather than assumed: version zero is a real
+				// version and the job may be well past it.
+				job, err := state.JobByID(ws, args.RequestNamespace(), args.JobID)
+				if err != nil {
+					return err
+				}
+				if job == nil {
+					reply.Admission = nil
+					reply.Index = 0
+					j.srv.setQueryMeta(&reply.QueryMeta)
+					return nil
+				}
+				version = job.Version
+			}
+
+			record, err := state.JobAdmission(ws, args.RequestNamespace(), args.JobID, version)
+			if err != nil {
+				return err
+			}
+
+			reply.Admission = structs.NewJobAdmissionResult(record)
+			if record != nil {
+				// Tied to the index of the registration the record describes,
+				// so a watcher wakes when a new version is admitted.
+				reply.Index = record.ModifyIndex
+			} else {
+				reply.Index = 0
+			}
+
+			j.srv.setQueryMeta(&reply.QueryMeta)
+			return nil
+		}}
+	return j.srv.blockingRPC(&opts)
+}
+
 func (j *Job) GetJobSubmission(args *structs.JobSubmissionRequest, reply *structs.JobSubmissionResponse) error {
 	authErr := j.srv.Authenticate(j.ctx, args)
 	if done, err := j.srv.forward("Job.GetJobSubmission", args, args, reply); done {
@@ -2052,6 +2120,12 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 
 	// Set the warning message
 	reply.Warnings = helper.MergeMultierrorWarnings(warnings...)
+
+	// What the controllers did on the dry run. Reported rather than written:
+	// the diff below is of the job as they left it, and without this a reader
+	// cannot tell which part of that diff they asked for.
+	reply.Admission = structs.NewJobAdmissionResult(
+		rctx.Record(j.srv.Admission().Fingerprint(), args.Job.ID))
 
 	// Permissions that depend on the job as the admission controllers left it
 	if aclObj != nil {

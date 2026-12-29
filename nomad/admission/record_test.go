@@ -281,7 +281,7 @@ func TestRequestContext_Record(t *testing.T) {
 	// An admission that asked nobody leaves no record at all.
 	rctx := &RequestContext{RequestID: "r1", Operation: OperationRegister, Namespace: "default"}
 	must.False(t, rctx.Recorded())
-	must.Nil(t, rctx.Record("fp"))
+	must.Nil(t, rctx.Record("fp", "web"))
 
 	// A controller asked twice, once per role, appears once.
 	entry := rctx.controllerRecord("labeller", "fail")
@@ -295,7 +295,7 @@ func TestRequestContext_Record(t *testing.T) {
 	rctx.controllerRecord("auditor", "ignore").Result = structs.AdmissionResultPassed
 
 	must.True(t, rctx.Recorded())
-	record := rctx.Record("a1b2c3d4")
+	record := rctx.Record("a1b2c3d4", "web")
 	must.Eq(t, "r1", record.RequestID)
 	must.Eq(t, "default", record.Namespace)
 	must.Eq(t, OperationRegister, record.Operation)
@@ -304,9 +304,10 @@ func TestRequestContext_Record(t *testing.T) {
 	must.True(t, record.Changed())
 	must.Greater(t, 0, int64(record.Duration))
 
+	must.Eq(t, "web", record.JobID)
+
 	// Validate is what the state store will apply, so the built record has to
-	// pass it once the job identity is filled in.
-	record.JobID = "web"
+	// pass it as it stands.
 	must.NoError(t, record.Validate())
 }
 

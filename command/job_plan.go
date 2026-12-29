@@ -314,6 +314,13 @@ func (c *JobPlanCommand) outputPlannedJob(job *api.Job, resp *api.JobPlanRespons
 	if diff {
 		c.Ui.Output(fmt.Sprintf("%s\n",
 			c.Colorize().Color(strings.TrimSpace(formatJobDiff(resp.Diff, verbose)))))
+
+		// Beside the diff, because part of that diff may be the controllers'
+		// doing rather than the operator's, and nothing else in the output
+		// says so.
+		if summary := formatPlanAdmission(resp.Admission); summary != "" {
+			c.Ui.Output(fmt.Sprintf("%s\n", c.Colorize().Color(summary)))
+		}
 	}
 
 	// Print the scheduler dry-run output

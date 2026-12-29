@@ -1883,3 +1883,206 @@ func TestJobEndpoint_Register_RefusesASuppliedRecord(t *testing.T) {
 	must.NoError(t, err)
 	must.Nil(t, record)
 }
+
+// TestJobEndpoint_GetJobAdmission checks the read side of the audit record: a
+// version with a record answers with it and the per-field view, a version
+// without one answers with nothing, and no version asked for means the job as
+// it runs now.
+func TestJobEndpoint_GetJobAdmission(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	codec := rpcClient(t, s)
+	testutil.WaitForLeader(t, s.RPC)
+	recordingServer(t, s)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, mutatingController("labeller",
+		`[{"op":"add","path":"/Meta/tier","value":"gold"}]`))
+
+	job := mock.Job()
+
+	// Version 0 has no controllers behind it.
+	must.NoError(t, s.State().UpsertJob(structs.MsgTypeTestSetup, 1000, nil, job))
+
+	// Version 1 does.
+	next := job.Copy()
+	next.Priority = job.Priority + 1
+	var resp structs.JobRegisterResponse
+	must.NoError(t, j.Register(&structs.JobRegisterRequest{
+		Job:          next,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	query := func(version *uint64) structs.JobAdmissionResponse {
+		t.Helper()
+		args := &structs.JobAdmissionRequest{
+			JobID: job.ID,
+			QueryOptions: structs.QueryOptions{
+				Region:    s.Region(),
+				Namespace: job.Namespace,
+			},
+		}
+		if version != nil {
+			args.Version = *version
+			args.HasVersion = true
+		}
+		var out structs.JobAdmissionResponse
+		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.GetJobAdmission", args, &out))
+		return out
+	}
+
+	// No version asked for: the job as it runs now, which is version 1.
+	latest := query(nil)
+	must.NotNil(t, latest.Admission)
+	must.Eq(t, uint64(1), latest.Admission.Record.Version)
+	must.Eq(t, []*structs.JobAdmissionFieldChange{{
+		Path:       "/Meta/tier",
+		Kind:       structs.AdmissionChangeAdded,
+		Controller: "labeller",
+	}}, latest.Admission.Changes)
+	must.Greater(t, 0, latest.Index)
+
+	// Version zero is a real version, and it has no record.
+	zero := query(pointer.Of(uint64(0)))
+	must.Nil(t, zero.Admission)
+	must.Eq(t, uint64(0), zero.Index)
+
+	// So is a version that does not exist.
+	missing := query(pointer.Of(uint64(99)))
+	must.Nil(t, missing.Admission)
+
+	// Asking by version gives the same answer as asking for the latest.
+	explicit := query(pointer.Of(uint64(1)))
+	must.Eq(t, latest.Admission, explicit.Admission)
+}
+
+// TestJobEndpoint_GetJobAdmission_UnknownJob checks that a job that does not
+// exist is answered with no record rather than an error, as the submission
+// endpoint answers.
+func TestJobEndpoint_GetJobAdmission_UnknownJob(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	codec := rpcClient(t, s)
+	testutil.WaitForLeader(t, s.RPC)
+
+	var out structs.JobAdmissionResponse
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.GetJobAdmission",
+		&structs.JobAdmissionRequest{
+			JobID: "nothing-here",
+			QueryOptions: structs.QueryOptions{
+				Region:    s.Region(),
+				Namespace: structs.DefaultNamespace,
+			},
+		}, &out))
+	must.Nil(t, out.Admission)
+
+	// A request with no job at all is the caller's mistake.
+	err := msgpackrpc.CallWithCodec(codec, "Job.GetJobAdmission",
+		&structs.JobAdmissionRequest{
+			QueryOptions: structs.QueryOptions{
+				Region:    s.Region(),
+				Namespace: structs.DefaultNamespace,
+			},
+		}, &out)
+	must.ErrorContains(t, err, "missing job ID")
+}
+
+// TestJobEndpoint_GetJobAdmission_ACL checks that the record is readable by
+// whoever may read the job, and by nobody else. The record names fields and
+// codes and never their values, so read-job is the right bar.
+func TestJobEndpoint_GetJobAdmission_ACL(t *testing.T) {
+	ci.Parallel(t)
+
+	s, root, cleanup := TestACLServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	codec := rpcClient(t, s)
+	testutil.WaitForLeader(t, s.RPC)
+
+	job := mock.Job()
+	must.NoError(t, s.State().UpsertJob(structs.MsgTypeTestSetup, 1000, nil, job))
+
+	readJob := mock.CreatePolicyAndToken(t, s.State(), 1001, "read",
+		mock.NamespacePolicy(job.Namespace, "", []string{acl.NamespaceCapabilityReadJob}))
+	submitOnly := mock.CreatePolicyAndToken(t, s.State(), 1002, "submit",
+		mock.NamespacePolicy(job.Namespace, "", []string{acl.NamespaceCapabilitySubmitJob}))
+
+	call := func(token string) error {
+		var out structs.JobAdmissionResponse
+		return msgpackrpc.CallWithCodec(codec, "Job.GetJobAdmission",
+			&structs.JobAdmissionRequest{
+				JobID: job.ID,
+				QueryOptions: structs.QueryOptions{
+					Region:    s.Region(),
+					Namespace: job.Namespace,
+					AuthToken: token,
+				},
+			}, &out)
+	}
+
+	must.NoError(t, call(root.SecretID))
+	must.NoError(t, call(readJob.SecretID))
+	must.ErrorContains(t, call(submitOnly.SecretID), structs.ErrPermissionDenied.Error())
+	must.ErrorContains(t, call(""), structs.ErrPermissionDenied.Error())
+}
+
+// TestJobEndpoint_Plan_ReportsAdmission checks that a dry run says what the
+// controllers would do, so that a reader can tell which part of the plan diff
+// is theirs.
+func TestJobEndpoint_Plan_ReportsAdmission(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	withExternalControllers(t, j, mutatingController("labeller",
+		`[{"op":"add","path":"/Meta/tier","value":"gold"}]`))
+
+	job := mock.Job()
+	var resp structs.JobPlanResponse
+	must.NoError(t, j.Plan(&structs.JobPlanRequest{
+		Job:          job,
+		Diff:         true,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	must.NotNil(t, resp.Admission)
+	must.Eq(t, job.ID, resp.Admission.Record.JobID)
+	must.Eq(t, admission.OperationPlan, resp.Admission.Record.Operation)
+	must.Eq(t, []*structs.JobAdmissionFieldChange{{
+		Path:       "/Meta/tier",
+		Kind:       structs.AdmissionChangeAdded,
+		Controller: "labeller",
+	}}, resp.Admission.Changes)
+
+	// Nothing was written: the plan asked what would happen.
+	record, err := s.State().JobAdmission(nil, job.Namespace, job.ID, 0)
+	must.NoError(t, err)
+	must.Nil(t, record)
+}
+
+// TestJobEndpoint_Plan_ReportsNoAdmissionWithoutControllers checks that a plan
+// on a cluster with no controller configured is exactly as it was.
+func TestJobEndpoint_Plan_ReportsNoAdmissionWithoutControllers(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer cleanup()
+	testutil.WaitForLeader(t, s.RPC)
+
+	j := NewJobEndpoints(s, nil)
+	job := mock.Job()
+	var resp structs.JobPlanResponse
+	must.NoError(t, j.Plan(&structs.JobPlanRequest{
+		Job:          job,
+		Diff:         true,
+		WriteRequest: structs.WriteRequest{Region: s.Region(), Namespace: job.Namespace},
+	}, &resp))
+
+	must.Nil(t, resp.Admission)
+}

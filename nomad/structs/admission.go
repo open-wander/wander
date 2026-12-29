@@ -519,3 +519,112 @@ func capStrings(values []string, dropped, count, length int) ([]string, int) {
 	}
 	return kept, dropped
 }
+
+// JobAdmissionFieldChange is one job field the controllers changed, as a reader
+// wants it: what changed, how, and which controller is answerable for it. It
+// never carries the value, old or new.
+type JobAdmissionFieldChange struct {
+	// Path addresses the field, in the record's stable grammar.
+	Path string
+
+	// Kind is the net effect over the whole admission: a field one controller
+	// added and another then edited was added, because it was not in the job
+	// the operator submitted.
+	Kind string
+
+	// Controller is the last controller that wrote the field. A field two
+	// controllers changed in turn belongs to the second: that is the value the
+	// cluster is running.
+	Controller string
+}
+
+// JobAdmissionResult is an admission record together with the per-field view of
+// it. The record says what each controller did; the field list says, for each
+// field of the job, who is answerable for it. Both are needed: a controller
+// that refused leaves no fields behind, and a field two controllers wrote
+// appears once.
+type JobAdmissionResult struct {
+	Record  *JobAdmissionRecord
+	Changes []*JobAdmissionFieldChange
+}
+
+// NewJobAdmissionResult turns a record into the answer an API reader gets, or
+// nil for no record.
+func NewJobAdmissionResult(record *JobAdmissionRecord) *JobAdmissionResult {
+	if record == nil {
+		return nil
+	}
+	return &JobAdmissionResult{
+		Record:  record,
+		Changes: record.FieldChanges(),
+	}
+}
+
+// FieldChanges is one entry per field the controllers changed, in path order.
+//
+// A field that was added and then removed again during the one admission is
+// left out: the job that was submitted and the job that was stored agree about
+// it, and reporting it as changed would send an operator looking for a
+// difference that is not there.
+func (r *JobAdmissionRecord) FieldChanges() []*JobAdmissionFieldChange {
+	if r == nil {
+		return nil
+	}
+
+	type state struct {
+		first      string
+		last       string
+		controller string
+	}
+
+	fields := make(map[string]*state)
+	for _, c := range r.Controllers {
+		if c == nil {
+			continue
+		}
+		for _, change := range c.Changes {
+			existing, ok := fields[change.Path]
+			if !ok {
+				fields[change.Path] = &state{
+					first:      change.Kind,
+					last:       change.Kind,
+					controller: c.Name,
+				}
+				continue
+			}
+			existing.last = change.Kind
+			existing.controller = c.Name
+		}
+	}
+
+	changes := make([]*JobAdmissionFieldChange, 0, len(fields))
+	for path, s := range fields {
+		existedBefore := s.first != AdmissionChangeAdded
+		existsAfter := s.last != AdmissionChangeRemoved
+
+		var kind string
+		switch {
+		case !existedBefore && existsAfter:
+			kind = AdmissionChangeAdded
+		case existedBefore && !existsAfter:
+			kind = AdmissionChangeRemoved
+		case existedBefore && existsAfter:
+			kind = AdmissionChangeChanged
+		default:
+			// Added and removed again: the submitted job and the stored one
+			// agree, so there is nothing to report.
+			continue
+		}
+
+		changes = append(changes, &JobAdmissionFieldChange{
+			Path:       path,
+			Kind:       kind,
+			Controller: s.controller,
+		})
+	}
+
+	slices.SortFunc(changes, func(a, b *JobAdmissionFieldChange) int {
+		return strings.Compare(a.Path, b.Path)
+	})
+	return changes
+}
