@@ -2292,7 +2292,9 @@ func TestCoreScheduler_CSIPluginGC(t *testing.T) {
 	// Attempt the GC
 	index++
 	gc := srv.coreJobEval(structs.CoreJobCSIPluginGC, index)
+	before := srv.raft.AppliedIndex()
 	require.NoError(t, core.Process(gc))
+	require.Equal(t, before, srv.raft.AppliedIndex(), "a plugin in use should cause no Raft entry")
 
 	// Should not be gone (plugin in use)
 	ws := memdb.NewWatchSet()

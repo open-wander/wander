@@ -781,6 +781,13 @@ with `-namespace` or `NOMAD_NAMESPACE` got a scaling policy filed under
 - A job that lost its policy to a job of the same ID in another namespace gets
   it back. The correction also removes policies that no job holds.
 
+An agent stopped by SIGINT or SIGTERM now exits with status 130 or 143, where it
+used to exit with 1. The packaged systemd unit lists both as success, so a stop
+is no longer recorded as a failure. If you maintain your own unit, add
+`SuccessExitStatus=130 143` to get the same result. Without the line, the unit
+acts as before. With it, `Restart=on-failure` does not restart an agent that
+someone ends with `kill`.
+
 ### Roll back to 0.3.0
 
 The [rollback](#roll-back) steps apply until the servers log

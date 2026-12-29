@@ -1013,6 +1013,17 @@ func (c *Command) notify(send func() error) {
 	}
 }
 
+// signalExitStatus returns the status of an agent that stops because of a signal:
+// 128 plus the number of the signal, as a shell reports it. That tells a stop that
+// was asked for from a failure, which is 1. It is not 0, so that a service unit
+// with Restart=on-failure that does not list the status acts as it always has.
+func signalExitStatus(sig os.Signal) int {
+	if s, ok := sig.(syscall.Signal); ok {
+		return 128 + int(s)
+	}
+	return 1
+}
+
 // handleSignals blocks until we get an exit-causing signal
 func (c *Command) handleSignals() int {
 	signalCh := make(chan os.Signal, 4)
@@ -1026,9 +1037,11 @@ func (c *Command) handleSignals() int {
 	// Wait for a signal
 WAIT:
 	var sig os.Signal
+	stopStatus := 1
 	select {
 	case s := <-signalCh:
 		sig = s
+		stopStatus = signalExitStatus(s)
 	case <-winsvc.ShutdownChannel():
 		sig = os.Interrupt
 	case <-c.ShutdownCh:
@@ -1064,7 +1077,7 @@ WAIT:
 
 	// Bail fast if not doing a graceful leave
 	if !graceful {
-		return 1
+		return stopStatus
 	}
 
 	// Attempt a graceful leave
