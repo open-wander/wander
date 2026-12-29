@@ -43,7 +43,7 @@ func TestController_ForwardsStderr(t *testing.T) {
 	m, err := NewManager(ManagerConfig{
 		Logger:    logger,
 		Admission: testAdmissionConfig(t, pluginDir, ccfg),
-		DataDir:   t.TempDir(),
+		DataDir:   testDataDir(t),
 	})
 	must.NoError(t, err)
 	t.Cleanup(m.Shutdown)
@@ -87,7 +87,7 @@ func TestController_StderrIsBounded(t *testing.T) {
 	m, err := NewManager(ManagerConfig{
 		Logger:    logger,
 		Admission: testAdmissionConfig(t, pluginDir, ccfg),
-		DataDir:   t.TempDir(),
+		DataDir:   testDataDir(t),
 	})
 	must.NoError(t, err)
 	t.Cleanup(m.Shutdown)

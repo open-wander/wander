@@ -94,7 +94,7 @@ func stageBinary(pluginDir, plugin, want, runtimeDir, name string) (*stagedBinar
 			source, info.Size(), maxPluginSize)
 	}
 
-	if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
+	if err := ensureRuntimeDir(runtimeDir); err != nil {
 		return nil, err
 	}
 	dir, err := os.MkdirTemp(runtimeDir, name+".")
@@ -158,6 +158,21 @@ func removeStagedBinary(staged *stagedBinary) {
 	if staged != nil && staged.Dir != "" {
 		_ = os.RemoveAll(staged.Dir)
 	}
+}
+
+// ensureRuntimeDir makes the directory the staged copies live in. A controller
+// may run as another user, which has to be able to walk down to the copy and
+// execute it, so the directory is traversable but not listable: that user can
+// reach the staging directory it was told about and nothing else, and only the
+// agent can write anything here. The mode is set even when the directory
+// already exists, because an agent that ran before this left it unreachable.
+func ensureRuntimeDir(runtimeDir string) error {
+	// #nosec G301 -- a controller running as another user cannot reach its own binary without the execute bit, and the directory holds nothing but copies of files the operator put in plugin_dir
+	if err := os.MkdirAll(runtimeDir, 0o711); err != nil {
+		return err
+	}
+	// #nosec G302 -- as above: traversable by the user a controller runs as, writable only by the agent
+	return os.Chmod(runtimeDir, 0o711)
 }
 
 // clearRuntimeDir empties the directory the server stages plugin copies in. A

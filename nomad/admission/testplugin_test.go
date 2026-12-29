@@ -23,6 +23,7 @@ import (
 
 	"github.com/open-wander/wander/admission"
 	"github.com/open-wander/wander/admission/proto"
+	"github.com/open-wander/wander/helper/users"
 	"github.com/open-wander/wander/nomad/structs/config"
 )
 
@@ -199,12 +200,69 @@ func testControllerConfig(t *testing.T, name, plugin, sum string, spec testPlugi
 		Name:           name,
 		Plugin:         plugin,
 		SHA256:         sum,
+		User:           testPluginUser(t),
 		Env:            spec.env(),
 		Timeout:        5 * time.Second,
 		StartupTimeout: 30 * time.Second,
 		FailurePolicy:  config.AdmissionFailurePolicyFail,
 		MaxMessageSize: config.DefaultAdmissionMaxMessageSize,
 	}
+}
+
+// testPluginUser is the user the test controllers run as. A controller never
+// runs as root, so a test process that is root has to name a user for every
+// controller it configures, and CI runs this package under sudo. Left empty
+// otherwise, so that off CI a controller runs as the test process does, which
+// is how a server runs one.
+//
+// The account that invoked sudo is preferred because it certainly exists and
+// owns nothing the controller should not reach; nobody is the fallback for a
+// root shell that was not reached through sudo.
+func testPluginUser(t *testing.T) string {
+	t.Helper()
+	if os.Geteuid() != 0 {
+		return ""
+	}
+
+	for _, candidate := range []string{os.Getenv("SUDO_USER"), "nobody"} {
+		if candidate == "" || candidate == "root" {
+			continue
+		}
+		u, err := users.Lookup(candidate)
+		if err != nil || u.Uid == "0" || u.Gid == "0" {
+			continue
+		}
+		return candidate
+	}
+
+	t.Skip("running as root with no unprivileged account to run a controller as")
+	return ""
+}
+
+// testDataDir is the data directory a test manager stages its plugin copies
+// in. A controller running as another user has to be able to walk down to the
+// copy it is told to execute, and t.TempDir makes its directories 0700, so
+// under root the path is opened just far enough to be walked into: traversable
+// but not listable, and writable by nobody but the test process.
+func testDataDir(t *testing.T) string {
+	t.Helper()
+
+	dir := t.TempDir()
+	if os.Geteuid() != 0 {
+		return dir
+	}
+
+	base := filepath.Clean(os.TempDir())
+	if !strings.HasPrefix(dir, base+string(filepath.Separator)) {
+		// Not under the temporary directory after all; the one directory the
+		// test owns is all this may touch.
+		must.NoError(t, os.Chmod(dir, 0o711))
+		return dir
+	}
+	for p := dir; p != base; p = filepath.Dir(p) {
+		must.NoError(t, os.Chmod(p, 0o711))
+	}
+	return dir
 }
 
 func testAdmissionConfig(t *testing.T, pluginDir string, controllers ...*config.AdmissionControllerConfig) *config.AdmissionConfig {
@@ -223,7 +281,7 @@ func testManager(t *testing.T, cfg *config.AdmissionConfig) *Manager {
 	m, err := NewManager(ManagerConfig{
 		Logger:    testLogger(t),
 		Admission: cfg,
-		DataDir:   t.TempDir(),
+		DataDir:   testDataDir(t),
 	})
 	must.NoError(t, err)
 	t.Cleanup(m.Shutdown)

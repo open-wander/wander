@@ -143,3 +143,54 @@ func TestClearRuntimeDir(t *testing.T) {
 	// A directory that was never made is not a problem.
 	must.NoError(t, clearRuntimeDir(filepath.Join(dir, "nothing", "here")))
 }
+
+// TestStageBinary_ReachableByAnotherUser checks that every directory down to a
+// staged copy can be walked into by the user a controller runs as, and that
+// none of them can be written by anyone but the agent. Without this the `user`
+// setting cannot work: the plugin process could not reach its own binary.
+func TestStageBinary_ReachableByAnotherUser(t *testing.T) {
+	ci.Parallel(t)
+
+	pluginDir, sum := testPluginDir(t, "controller")
+	runtimeDir := filepath.Join(t.TempDir(), "admission")
+
+	staged, err := stageBinary(pluginDir, "controller", sum, runtimeDir, "controller")
+	must.NoError(t, err)
+	t.Cleanup(func() { removeStagedBinary(staged) })
+
+	for _, path := range []string{runtimeDir, staged.Dir, staged.Path} {
+		info, err := os.Stat(path)
+		must.NoError(t, err)
+		mode := info.Mode().Perm()
+
+		// Reachable: the execute bit for others, which on a directory is the
+		// right to walk into it and on the copy the right to run it.
+		must.NotEq(t, os.FileMode(0), mode&0o001,
+			must.Sprintf("%s has mode %04o, which another user cannot enter or execute", path, mode))
+
+		// Not writable by anyone else.
+		must.Eq(t, os.FileMode(0), mode&0o022,
+			must.Sprintf("%s has mode %04o, which someone else can write", path, mode))
+	}
+
+	// The runtime directory is not listable, so one controller's user cannot
+	// see another controller's staging directory.
+	info, err := os.Stat(runtimeDir)
+	must.NoError(t, err)
+	must.Eq(t, os.FileMode(0o711), info.Mode().Perm())
+}
+
+// TestEnsureRuntimeDir_FixesAnUnreachableDirectory covers the upgrade: a
+// directory an older agent left at 0700 is made reachable rather than leaving
+// every controller with a user unable to start.
+func TestEnsureRuntimeDir_FixesAnUnreachableDirectory(t *testing.T) {
+	ci.Parallel(t)
+
+	runtimeDir := filepath.Join(t.TempDir(), "admission")
+	must.NoError(t, os.MkdirAll(runtimeDir, 0o700))
+	must.NoError(t, ensureRuntimeDir(runtimeDir))
+
+	info, err := os.Stat(runtimeDir)
+	must.NoError(t, err)
+	must.Eq(t, os.FileMode(0o711), info.Mode().Perm())
+}
