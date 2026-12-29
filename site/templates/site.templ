@@ -10,6 +10,7 @@ func Pages() []Page {
 		{Output: "index.html", Component: HomePage()},
 		{Output: "wander/index.html", Component: HomePage()},
 		{Output: "wander/docs/index.html", Component: DocsPage()},
+		{Output: "wander/docs/migrate/index.html", Component: MigratePage()},
 		{Output: "wander/tutorials/index.html", Component: TutorialsPage()},
 		{Output: "wander/tutorials/getting-started/index.html", Component: GettingStartedPage()},
 		{Output: "wander/tutorials/run-first-job/index.html", Component: RunFirstJobPage()},
@@ -87,8 +88,8 @@ templ HomePage() {
 					<p class="eyebrow">Open workload orchestration</p>
 					<h1 class="mt-5 max-w-3xl text-5xl font-bold tracking-tight text-neutral-950 sm:text-6xl dark:text-white">An open-source workload orchestrator, continued from Nomad 1.6.5.</h1>
 					<p class="mt-6 max-w-2xl text-xl leading-8 text-neutral-600 dark:text-neutral-300">Wander deploys and manages containers and other workloads across a cluster. The server, client, CLI and web UI are one binary.</p>
-					<div class="mt-9 flex flex-col gap-3 sm:flex-row"><a class="button-primary" href="/wander/tutorials/getting-started/">Run Wander locally</a><a class="button-secondary" href="https://github.com/open-wander/wander/releases">Download 0.2.x</a></div>
-					<p class="mt-5 text-sm text-neutral-500 dark:text-neutral-400">Clusters running open-source Nomad 1.6.5 can migrate with a rolling upgrade.</p>
+					<div class="mt-9 flex flex-col gap-3 sm:flex-row"><a class="button-primary" href="/wander/tutorials/getting-started/">Run Wander locally</a><a class="button-secondary" href="https://github.com/open-wander/wander/releases">Download 0.3.x</a></div>
+					<p class="mt-5 text-sm text-neutral-500 dark:text-neutral-400">Coming from Nomad? <a href="/wander/docs/migrate/">Migrate a cluster to Wander</a>.</p>
 				</div>
 				<div class="surface relative overflow-hidden p-6 sm:p-8" aria-label="Illustration of workloads scheduled across a Wander cluster">
 					<div class="flex items-center justify-between"><span class="text-sm font-semibold">wander cluster</span><span class="rounded-full bg-success-100 px-3 py-1 text-xs font-semibold text-success-700 dark:bg-success-950 dark:text-success-300">healthy</span></div>
@@ -120,18 +121,19 @@ templ HomePage() {
 
 templ DocsPage() {
 	@Layout("Documentation — Wander", "Install, migrate, operate, and contribute to Wander.") {
-		<section class="border-b border-neutral-200 bg-neutral-50 py-16 dark:border-neutral-800 dark:bg-neutral-950"><div class="site-shell"><p class="eyebrow">Documentation</p><h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Wander documentation</h1><p class="mt-5 max-w-3xl text-xl leading-8 text-neutral-600 dark:text-neutral-300">Wander 0.2.3 is the current release. The operator guides in the repository are the detailed source for migration, upgrades, rollback, backup, and troubleshooting.</p></div></section>
+		<section class="border-b border-neutral-200 bg-neutral-50 py-16 dark:border-neutral-800 dark:bg-neutral-950"><div class="site-shell"><p class="eyebrow">Documentation</p><h1 class="mt-3 text-4xl font-bold tracking-tight sm:text-5xl">Wander documentation</h1><p class="mt-5 max-w-3xl text-xl leading-8 text-neutral-600 dark:text-neutral-300">Wander 0.3.0 is the current release. The operator guides in the repository are the detailed source for migration, upgrades, rollback, backup, and troubleshooting.</p></div></section>
 		<section class="py-16">
 			<div class="site-shell grid gap-6 md:grid-cols-2">
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="/wander/tutorials/getting-started/"><span class="eyebrow">First run</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Getting started</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Verify a release, start a development agent, and open the embedded UI.</p></a>
-				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/docs/operations/runbook.md"><span class="eyebrow">Operations</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Operator runbook</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Migration, upgrading from 0.1.x to 0.2.0, rollback, snapshots, known limitations, and troubleshooting.</p></a>
+				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="/wander/docs/migrate/"><span class="eyebrow">Migration</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Migrate from Nomad</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Upgrade Nomad 1.6.5 in place, or export a cluster on a later release and push it to Wander.</p></a>
+				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/docs/operations/runbook.md"><span class="eyebrow">Operations</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Operator runbook</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Migration, upgrading between Wander releases, rollback, snapshots, known limitations, and troubleshooting.</p></a>
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/docs/operations/dynamic-host-volumes.md"><span class="eyebrow">Storage</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Dynamic host volumes</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Client configuration, volume operations, plugins, ACLs, metrics, and troubleshooting.</p></a>
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/docs/operations/workload-identity.md"><span class="eyebrow">Security</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Workload identity and Vault login</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Identity tokens, the published keys, Vault and OpenBao setup, and moving jobs off the token workflow.</p></a>
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/releases"><span class="eyebrow">Install</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Release archives</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Download checksummed binaries and packages for supported operating systems.</p></a>
 				<a class="surface group p-7 no-underline hover:border-primary-400 hover:no-underline" href="https://github.com/open-wander/wander/blob/main/CONTRIBUTING.md"><span class="eyebrow">Project</span><h2 class="mt-3 text-2xl font-semibold text-neutral-900 group-hover:text-primary-700 dark:text-white">Contribute</h2><p class="mt-3 text-neutral-600 dark:text-neutral-300">Build and test Wander, report problems and send changes.</p></a>
 			</div>
 		</section>
-		<section class="pb-20"><div class="site-shell"><div class="rounded-3xl border border-warning-200 bg-warning-50 p-7 dark:border-warning-900 dark:bg-warning-950/40"><h2 class="text-xl font-semibold">Compatibility note</h2><p class="mt-3 max-w-4xl leading-7 text-neutral-700 dark:text-neutral-300">Wander supports new clusters and rolling migration from open-source Nomad 1.6.5. Newer Nomad state formats and Enterprise-only features are not supported migration sources.</p></div></div></section>
+		<section class="pb-20"><div class="site-shell"><div class="rounded-3xl border border-warning-200 bg-warning-50 p-7 dark:border-warning-900 dark:bg-warning-950/40"><h2 class="text-xl font-semibold">Compatibility note</h2><p class="mt-3 max-w-4xl leading-7 text-neutral-700 dark:text-neutral-300">Wander supports new clusters and rolling migration from open-source Nomad 1.6.5. A cluster on a later Nomad release is moved with an export and a push, because Wander cannot read its state. Enterprise-only features are not supported. See <a href="/wander/docs/migrate/">Migrate from Nomad</a>.</p></div></div></section>
 	}
 }
 
@@ -150,7 +152,7 @@ templ TutorialsPage() {
 			</div>
 		</section>
 		<section class="border-t border-neutral-200 bg-neutral-50 py-16 dark:border-neutral-800 dark:bg-neutral-950">
-			<div class="site-shell grid gap-8 lg:grid-cols-[.7fr_1.3fr]"><div><p class="eyebrow">Roadmap</p><h2 class="mt-3 text-3xl font-bold">Planned tutorials</h2><p class="mt-4 leading-7 text-neutral-600 dark:text-neutral-300">These will be written and tested against Wander's supported 1.6.5 compatibility boundary before publication.</p></div><ul class="grid gap-x-8 gap-y-3 text-neutral-700 sm:grid-cols-2 dark:text-neutral-300"><li>Production topology</li><li>Nomad 1.6.5 migration</li><li>ACL bootstrap and policies</li><li>Namespaces and variables</li><li>Services and Consul</li><li>Secrets and future OpenBao support</li><li>Host and CSI volumes</li><li>Backup, restore, and upgrades</li><li>Multi-region federation</li></ul></div>
+			<div class="site-shell grid gap-8 lg:grid-cols-[.7fr_1.3fr]"><div><p class="eyebrow">Roadmap</p><h2 class="mt-3 text-3xl font-bold">Planned tutorials</h2><p class="mt-4 leading-7 text-neutral-600 dark:text-neutral-300">These will be written and tested against Wander's supported 1.6.5 compatibility boundary before publication.</p></div><ul class="grid gap-x-8 gap-y-3 text-neutral-700 sm:grid-cols-2 dark:text-neutral-300"><li>Production topology</li><li>ACL bootstrap and policies</li><li>Namespaces and variables</li><li>Services and Consul</li><li>Secrets and future OpenBao support</li><li>Host and CSI volumes</li><li>Backup, restore, and upgrades</li><li>Multi-region federation</li></ul></div>
 		</section>
 	}
 }

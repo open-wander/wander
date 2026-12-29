@@ -13,16 +13,10 @@ const (
 	BusyboxImageEnvName = "BUSYBOX_IMAGE"
 )
 
+// TestDockerImage returns the full Docker Hub reference of a test image. The
+// registry is always named because podman does not assume docker.io.
 func TestDockerImage(name, tag string) string {
-	img := name + ":" + tag
-	if IsCI() {
-		// use our mirror to avoid rate-limiting in CI
-		img = "docker.mirror.hashicorp.services/" + img
-	} else {
-		// explicitly include docker.io for podman
-		img = "docker.io/" + img
-	}
-	return img
+	return "docker.io/" + name + ":" + tag
 }
 
 func TestBusyboxImage() string {
