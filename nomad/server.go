@@ -309,6 +309,12 @@ type Server struct {
 	// submission forwarded to any server meets the same rules.
 	admission *admission.Manager
 
+	// admissionWarned is the admission fingerprint each same-region peer was
+	// last reported as disagreeing about, so that a steady mismatch is logged
+	// once rather than on every gossip refresh.
+	admissionWarned   map[string]string
+	admissionWarnLock sync.Mutex
+
 	// EnterpriseState is used to fill in state for Pro/Ent builds
 	EnterpriseState
 
@@ -396,6 +402,7 @@ func NewServer(config *Config, consulCatalog consul.CatalogAPI, consulConfigEntr
 		aclCache:                aclCache,
 		workersEventCh:          make(chan any, 1),
 		warnLimit:               newLogLimiter(),
+		admissionWarned:         make(map[string]string),
 	}
 
 	s.tlsState.Store(&serverTLSState{config: config.TLSConfig, incoming: incomingTLS})
@@ -915,6 +922,13 @@ func (s *Server) ReloadAdmission(cfg *config.AdmissionConfig) error {
 		s.logger.Error("error reloading the admission controllers", "error", err)
 		return err
 	}
+	if err := s.setAdmissionGossipTag(); err != nil {
+		// The controllers themselves were reloaded; only the peers' view of
+		// this server is stale, which is worth a line rather than a failed
+		// reload.
+		s.logger.Error("error publishing the admission configuration fingerprint", "error", err)
+	}
+	s.warnAdmissionMismatch()
 	return nil
 }
 
@@ -1670,6 +1684,11 @@ func (s *Server) setupSerf(conf *serf.Config, ch chan serf.Event, path string) (
 		conf.Tags[wanderVersionTag] = s.config.WanderVersion
 	}
 	conf.Tags["revision"] = s.config.Revision
+	// Absent when no controller is configured, so that a peer can tell a
+	// server with no admission rules from one with different ones.
+	if fingerprint := s.admission.GossipFingerprint(); fingerprint != "" {
+		conf.Tags[wanderAdmissionTag] = fingerprint
+	}
 	conf.Tags["vsn"] = deprecatedAPIMajorVersionStr // for Nomad <= v1.2 compat
 	conf.Tags["raft_vsn"] = fmt.Sprintf("%d", s.config.RaftConfig.ProtocolVersion)
 	conf.Tags["id"] = s.config.NodeID
