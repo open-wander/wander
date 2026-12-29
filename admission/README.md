@@ -21,6 +21,19 @@ A controller has one or both of two roles.
 Wander never asks a controller what to do; it asks what the controller thinks.
 Policies — OPA, CEL, image signature checks, anything — live in the controller.
 
+A patch has to be a plain RFC 6902 document. Each operation carries only `op`,
+`path`, `from` and `value`, each at most once and spelled in lower case:
+anything else is refused rather than ignored, because a key that differs only in
+case would be read by Wander's check and by the library that applies the patch
+differently. A patch is also refused if it is larger than the controller's
+configured `max_message_size`, if it has more than 1,000 operations, or if
+applying it would grow the job past that size — a `copy` whose source contains
+its destination is the usual way that happens.
+
+A controller is never sent a dispatched job's payload; the request carries its
+size instead. The fields a patch may not reach are listed in
+[the operator guide](../docs/operations/admission-controllers.md#what-a-controller-may-not-change).
+
 ## Writing one
 
 Implement `proto.AdmissionServiceServer` and serve it:
@@ -134,3 +147,9 @@ and `meta`. A controller must be trusted like the server.
 controller reports the ones it speaks. A controller with no version in common
 with the server is a configuration error — it never sees a job. Supporting
 several versions at once lets a controller work across a Wander upgrade.
+
+## For operators
+
+Configuring controllers, the pipeline order, the failure policy, the recovery
+runbook and the security model are in the
+[operator guide](../docs/operations/admission-controllers.md).

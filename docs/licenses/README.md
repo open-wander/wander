@@ -182,3 +182,15 @@ v0.2.0 (MPL-2.0), which replaces `github.com/hashicorp/go-checkpoint` in the
 release binary. The change also moved `github.com/dustin/go-humanize` to v1.1.0
 and `github.com/mattn/go-isatty` to v0.0.24, both still MIT. The licences were
 read from the downloaded modules.
+
+External admission controllers apply RFC 6902 patches with
+`github.com/evanphx/json-patch/v5` v5.9.11 (BSD-3-Clause), recorded in
+`go-release-modules.csv` and `go-release-packages.csv` along with its only
+package outside the module root, `internal/json`. The licence was read from the
+downloaded module. BSD-3-Clause is compatible with MPL-2.0; the notice is
+retained with the other Go module notices. The same work moved the
+`github.com/hashicorp/go-plugin` replacement from `open-wander/go-plugin`
+v1.4.10-wander.1 to v1.5.2-wander.1 (MPL-2.0, unchanged), which carries the
+same fix on top of the upstream release that has `ClientConfig.SkipHostEnv`,
+the setting that keeps the server's own environment out of a controller
+process; both files record the new version.
