@@ -16,7 +16,9 @@ server calls no controller, writes no admission record, and publishes no
 admission gossip tag.
 
 The guide extends the [operator runbook](runbook.md). Controller authors want
-[the protocol guide](../../admission/README.md) instead.
+[the protocol guide](../../admission/README.md) instead, which also ships a
+one-file [example controller](../../admission/example/controller) to try the
+configuration below against.
 
 ## Read this before the first controller
 

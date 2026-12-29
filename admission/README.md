@@ -148,6 +148,37 @@ controller reports the ones it speaks. A controller with no version in common
 with the server is a configuration error — it never sees a job. Supporting
 several versions at once lets a controller work across a Wander upgrade.
 
+## A controller to try
+
+`example/controller` is a complete controller in one file. What it does comes
+from its environment, so one binary can pass everything through, refuse every
+job, or return a patch:
+
+```shell
+go build -o /opt/wander/admission/example ./example/controller
+sha256sum /opt/wander/admission/example
+```
+
+```hcl
+controller "example" {
+  plugin = "example"
+  sha256 = "..."
+  user   = "wander-admission"
+  env = {
+    WANDER_EXAMPLE_VIOLATION_CODE    = "example.refused"
+    WANDER_EXAMPLE_VIOLATION_MESSAGE = "the example controller refuses every job"
+  }
+}
+```
+
+It is an example, not a policy engine: its verdict is the same whatever job it
+is given. Its patch is not, because it may not be: a controller asked again
+about its own output has to answer with an empty patch, so the example applies
+`WANDER_EXAMPLE_PATCH` to the job it was given and returns it only when it
+would change something. A real controller decides from the job, and has to pass
+the same check. Wander's integration suite runs this one to rehearse the
+recovery runbook.
+
 ## For operators
 
 Configuring controllers, the pipeline order, the failure policy, the recovery
