@@ -59,3 +59,6 @@ vault {
   enabled = true
   address = "http://10.77.0.20:8200"
 }
+
+# --- a test cluster is not an installation, so the update service never sees it ---
+disable_update_check = true

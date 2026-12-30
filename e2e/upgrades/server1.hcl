@@ -21,3 +21,6 @@ server {
   # Self-elect, should be 3 or 5 for production
   bootstrap_expect = 3
 }
+
+# --- a test cluster is not an installation, so the update service never sees it ---
+disable_update_check = true

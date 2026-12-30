@@ -133,13 +133,12 @@ type Config struct {
 	// SyslogFacility is used to control the syslog facility used.
 	SyslogFacility string `hcl:"syslog_facility"`
 
-	// DisableUpdateCheck is used to disable the periodic update
-	// and security bulletin checking.
+	// DisableUpdateCheck turns off the daily check for new releases and
+	// security advisories. It is read when the agent starts.
 	DisableUpdateCheck *bool `hcl:"disable_update_check"`
 
-	// DisableAnonymousSignature is used to disable setting the
-	// anonymous signature when doing the update check and looking
-	// for security bulletins
+	// DisableAnonymousSignature leaves the agent ID and the cluster ID out of
+	// the update check. The check is then answered and not counted.
 	DisableAnonymousSignature bool `hcl:"disable_anonymous_signature"`
 
 	// RejectUnknownJobFields makes this agent refuse, with 400, a job register
@@ -1295,6 +1294,7 @@ func DevConfig(mode *devModeConfig) *Config {
 	conf.DevMode = true
 	conf.Server.BootstrapExpect = 1
 	conf.EnableDebug = true
+	conf.DisableUpdateCheck = new(true)
 	conf.DisableAnonymousSignature = true
 	conf.Consul.AutoAdvertise = new(true)
 	conf.Client.NetworkInterface = mode.iface
@@ -1426,14 +1426,11 @@ func DefaultConfig() *Config {
 			CollectionInterval: "1s",
 			collectionInterval: 1 * time.Second,
 		},
-		TLSConfig: &config.TLSConfig{},
-		Version:   version.GetVersion(),
-		Autopilot: config.DefaultAutopilotConfig(),
-		Audit:     &config.AuditConfig{},
-		// DisableUpdateCheck: pointer.Of(false),
-		// Setting this to true by default for now
-		// TODO: Remove this once we have a proper way to handle updates
-		DisableUpdateCheck: new(true),
+		TLSConfig:          &config.TLSConfig{},
+		Version:            version.GetVersion(),
+		Autopilot:          config.DefaultAutopilotConfig(),
+		Audit:              &config.AuditConfig{},
+		DisableUpdateCheck: new(false),
 		Limits:             config.DefaultLimits(),
 	}
 }

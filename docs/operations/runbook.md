@@ -798,6 +798,21 @@ starts, but its scaling policies drift from those of the other servers. In both
 cases, recover with a snapshot taken before the upgrade. A cluster without a job
 as described above never gets the entry.
 
+## Upgrade from 0.3.x to 0.4.0
+
+Agents check for new Wander releases about once a day, unless you turn the check
+off. In earlier releases the check was off by default. Each agent sends its
+version, operating system, architecture and role to
+`https://updates.openwander.org`, with a random ID, and logs a line when a newer
+release exists or a security advisory affects it.
+[Update check](update-check.md) lists every field and setting.
+
+- An existing `disable_update_check = true` still turns the check off.
+- To turn it off before the first check, add that line to the configuration of
+  each agent before you upgrade it. Earlier releases accept it too.
+- An agent without internet access works as before. The failed check is logged at
+  debug level.
+
 ## Roll back
 
 If a binary replacement fails before incompatible state has been written:

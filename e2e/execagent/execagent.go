@@ -37,6 +37,7 @@ var (
 
 	agentTemplate = template.Must(template.New("agent").Parse(`
 enable_debug = true
+disable_update_check = true
 log_level = "{{ or .LogLevel "DEBUG" }}"
 
 ports {
