@@ -1,0 +1,3 @@
+```release-note:bug
+plugins: Fixed a crash of the agent when an external plugin wrote a JSON line to stderr that was not a log entry. The line is now logged as plain text
+```
