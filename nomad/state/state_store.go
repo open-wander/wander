@@ -1724,6 +1724,10 @@ func (s *StateStore) upsertJobImpl(index uint64, sub *structs.JobSubmission, job
 		return fmt.Errorf("job %q is in nonexistent namespace %q", job.ID, job.Namespace)
 	}
 
+	if err := s.correctJobScalingPolicies(job, txn); err != nil {
+		return fmt.Errorf("unable to correct job scaling policies: %v", err)
+	}
+
 	// Upgrade path.
 	// Assert the node pool is set and exists.
 	if job.NodePool == "" {

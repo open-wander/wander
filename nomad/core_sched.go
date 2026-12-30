@@ -755,10 +755,26 @@ func (c *CoreScheduler) csiPluginGC(eval *structs.Evaluation) error {
 			continue
 		}
 
+		// Skip a plugin in use here. The delete would refuse it as well, but only
+		// after a Raft entry and an error in the log.
+		current, err := c.srv.State().CSIPluginByID(ws, plugin.ID)
+		if err != nil {
+			return err
+		}
+		if current != nil {
+			current, err = c.srv.State().CSIPluginDenormalize(ws, current.Copy())
+			if err != nil {
+				return err
+			}
+		}
+		if !current.IsEmpty() {
+			continue
+		}
+
 		req := &structs.CSIPluginDeleteRequest{ID: plugin.ID,
 			Region:    c.srv.Region(),
 			AuthToken: eval.LeaderACL}
-		err := c.srv.RPC("CSIPlugin.Delete", req, &structs.CSIPluginDeleteResponse{})
+		err = c.srv.RPC("CSIPlugin.Delete", req, &structs.CSIPluginDeleteResponse{})
 		if err != nil {
 			if strings.Contains(err.Error(), "plugin in use") {
 				continue

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -78,5 +80,36 @@ func TestOpenBaoRoleMatchesTutorial(t *testing.T) {
 	}
 	if !slices.Equal(role.TokenPolicies, []string{"hello-read"}) || !strings.Contains(OpenBaoPolicy, `"secret/data/hello"`) {
 		t.Fatalf("role policies %v do not match the tutorial policy", role.TokenPolicies)
+	}
+}
+
+// Every command on the migration page must name the export and push options the
+// guide documents, so the page cannot drift from it unnoticed.
+func TestMigratePageMatchesGuide(t *testing.T) {
+	guide, err := os.ReadFile("../../docs/operations/migrate-a-cluster.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flag := regexp.MustCompile(` -[a-z][a-z-]+`)
+	for _, command := range []string{migrateKeygenCommand, migrateSignKeygenCommand, migrateExportCommand, migratePushCommand, migratePushJobCommand} {
+		flags := flag.FindAllString(command, -1)
+		if len(flags) == 0 {
+			t.Fatalf("no options found in %q", command)
+		}
+		for _, f := range flags {
+			if !strings.Contains(string(guide), f) {
+				t.Errorf("option %q is not in the guide", f)
+			}
+		}
+	}
+
+	var output bytes.Buffer
+	if err := MigratePage().Render(context.Background(), &output); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"choose", "in-place", "export", "not-moved", "help"} {
+		if !strings.Contains(output.String(), `href="#`+id+`"`) || !strings.Contains(output.String(), `id="`+id+`"`) {
+			t.Errorf("section %q is not both linked and present", id)
+		}
 	}
 }

@@ -208,7 +208,12 @@ func buildResultURL(ctx contexts.Context, match api.FuzzyMatch, requestNamespace
 		}
 		return ""
 	case contexts.Nodes:
-		return scopedSearchResultURL("/ui/clients/"+escapedID, "", region, "", "")
+		// The fuzzy API reports the node name as the ID; the node ID is the only
+		// scope entry.
+		if len(match.Scope) >= 1 && match.Scope[0] != "" {
+			return scopedSearchResultURL("/ui/clients/"+url.PathEscape(match.Scope[0]), "", region, "", "")
+		}
+		return ""
 	case contexts.Evals:
 		return scopedSearchResultURL("/ui/evaluations/"+escapedID, namespace, region, "", "")
 	case contexts.Deployments:

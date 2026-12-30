@@ -39,6 +39,7 @@ func TestClient_SelfDrainConfig(t *testing.T) {
 		}
 	})
 	defer cleanupC1()
+	defer destroyAllocs(t, c1)
 
 	jobID := "service-job-" + uuid.Short()
 	sysJobID := "system-job-" + uuid.Short()
@@ -88,6 +89,7 @@ func TestClient_SelfDrain_FailLocal(t *testing.T) {
 		c.Drain = &config.DrainConfig{Deadline: 5 * time.Second}
 	})
 	defer cleanupC1()
+	defer destroyAllocs(t, c1)
 
 	jobID := "service-job-" + uuid.Short()
 	sysJobID := "system-job-" + uuid.Short()

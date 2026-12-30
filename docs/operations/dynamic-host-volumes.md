@@ -139,8 +139,9 @@ first write is a disaster-recovery action, not the first step. See also
 Wander writes new Raft records for dynamic host volumes and claims. Wander does
 not import or convert Raft state or snapshots from later Nomad versions, and a
 cluster that holds dynamic host volumes in another implementation cannot be
-migrated by restoring its snapshot. The only supported Nomad migration source is
-open-source Nomad 1.6.5, which has no dynamic host volumes. To bring directories
+migrated by restoring its snapshot. The only Nomad release that is upgraded in place is
+open-source Nomad 1.6.5, which has no dynamic host volumes. A cluster on a later
+release is moved with [`wander operator migrate`](migrate-a-cluster.md). To bring directories
 that already exist into Wander, register them as described below. Registering
 records the path and never moves or changes the data.
 

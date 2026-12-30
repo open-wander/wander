@@ -144,6 +144,7 @@ func TestTaskRunner_HostVolume_ShutdownDuringWait(t *testing.T) {
 
 			tr, err := NewTaskRunner(conf)
 			require.NoError(t, err)
+			stopLogsAtCleanup(t, tr)
 			go tr.Run()
 
 			waitForHookToWait(t, waiting)
@@ -411,6 +412,7 @@ func TestTaskRunner_HostVolume_CancelledWaitSkipsLaterHooks(t *testing.T) {
 	require.GreaterOrEqual(t, volumeIdx, 0)
 	// Directly after the volume hook, ahead of every other later hook.
 	tr.runnerHooks = slices.Insert(tr.runnerHooks, volumeIdx+1, interfaces.TaskHook(rec))
+	stopLogsAtCleanup(t, tr)
 	go tr.Run()
 
 	waitForHookToWait(t, waiting)

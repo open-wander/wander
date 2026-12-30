@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // FileEntry represents a file or directory in the allocation filesystem
@@ -463,27 +464,31 @@ func hashString(s string) int {
 
 // highlightContent applies syntax highlighting to content based on language
 func highlightContent(content, language string) string {
-	// Escape HTML entities first
-	escaped := escapeHTML(content)
-
-	// Apply language-specific highlighting
+	// These split the source into tokens, so they need it unescaped, and escape
+	// each token as they write it. The result is written to the page as it is.
 	switch language {
 	case "json":
-		return highlightJSON(escaped)
+		return highlightJSON(content)
 	case "hcl":
-		return highlightHCL(escaped)
+		return highlightHCL(content)
 	case "shell":
-		return highlightShell(escaped)
+		return highlightShell(content)
 	case "log":
-		return highlightLog(escaped)
+		return highlightLog(escapeHTML(content))
 	default:
-		return escaped
+		return escapeHTML(content)
 	}
 }
 
 // escapeHTML escapes HTML special characters
 func escapeHTML(s string) string {
 	var result strings.Builder
+	writeEscaped(&result, s)
+	return result.String()
+}
+
+// writeEscaped writes s with its HTML special characters escaped.
+func writeEscaped(result *strings.Builder, s string) {
 	for _, c := range s {
 		switch c {
 		case '&':
@@ -497,10 +502,26 @@ func escapeHTML(s string) string {
 		case '\'':
 			result.WriteString("&#39;")
 		default:
-			result.WriteString(string(c))
+			result.WriteRune(c)
 		}
 	}
-	return result.String()
+}
+
+// writeToken writes source text, escaped, in a span with the given class.
+func writeToken(result *strings.Builder, class, text string) {
+	result.WriteString(`<span class="`)
+	result.WriteString(class)
+	result.WriteString(`">`)
+	writeEscaped(result, text)
+	result.WriteString(`</span>`)
+}
+
+// writeRune writes the first character of text, escaped, and returns its size in
+// bytes, so that a character of several bytes stays whole.
+func writeRune(result *strings.Builder, text string) int {
+	_, size := utf8.DecodeRuneInString(text)
+	writeEscaped(result, text[:size])
+	return size
 }
 
 // highlightJSON applies JSON syntax highlighting
@@ -532,9 +553,9 @@ func highlightJSON(content string) string {
 				j++
 			}
 			if j < len(content) && content[j] == ':' {
-				result.WriteString(`<span class="cm-attribute">` + str + `</span>`)
+				writeToken(&result, "cm-attribute", str)
 			} else {
-				result.WriteString(`<span class="cm-string">` + str + `</span>`)
+				writeToken(&result, "cm-string", str)
 			}
 			continue
 		}
@@ -545,7 +566,7 @@ func highlightJSON(content string) string {
 			for i < len(content) && (content[i] >= '0' && content[i] <= '9' || content[i] == '.' || content[i] == 'e' || content[i] == 'E' || content[i] == '+' || content[i] == '-') {
 				i++
 			}
-			result.WriteString(`<span class="cm-number">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-number", content[start:i])
 			continue
 		}
 
@@ -568,14 +589,13 @@ func highlightJSON(content string) string {
 
 		// Punctuation
 		if c == '{' || c == '}' || c == '[' || c == ']' || c == ':' || c == ',' {
-			result.WriteString(`<span class="cm-punctuation">` + string(c) + `</span>`)
+			writeToken(&result, "cm-punctuation", string(c))
 			i++
 			continue
 		}
 
 		// Everything else (whitespace, etc.)
-		result.WriteString(string(c))
-		i++
+		i += writeRune(&result, content[i:])
 	}
 	return result.String()
 }
@@ -603,7 +623,7 @@ func highlightHCL(content string) string {
 			for i < len(content) && content[i] != '\n' {
 				i++
 			}
-			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-comment", content[start:i])
 			continue
 		}
 
@@ -616,8 +636,10 @@ func highlightHCL(content string) string {
 			}
 			if i+1 < len(content) {
 				i += 2
+			} else {
+				i = len(content)
 			}
-			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-comment", content[start:i])
 			continue
 		}
 
@@ -635,7 +657,7 @@ func highlightHCL(content string) string {
 			if i < len(content) {
 				i++
 			}
-			result.WriteString(`<span class="cm-string">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-string", content[start:i])
 			continue
 		}
 
@@ -647,7 +669,7 @@ func highlightHCL(content string) string {
 			for i < len(content) && (content[i] >= '0' && content[i] <= '9' || content[i] == '.' || content[i] >= 'A' && content[i] <= 'Z' || content[i] >= 'a' && content[i] <= 'z') {
 				i++
 			}
-			result.WriteString(`<span class="cm-number">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-number", content[start:i])
 			continue
 		}
 
@@ -659,23 +681,22 @@ func highlightHCL(content string) string {
 			}
 			word := content[start:i]
 			if hclKeywords[word] {
-				result.WriteString(`<span class="cm-keyword">` + word + `</span>`)
+				writeToken(&result, "cm-keyword", word)
 			} else {
-				result.WriteString(`<span class="cm-identifier">` + word + `</span>`)
+				writeToken(&result, "cm-identifier", word)
 			}
 			continue
 		}
 
 		// Punctuation
 		if c == '{' || c == '}' || c == '[' || c == ']' || c == '(' || c == ')' || c == '=' || c == ':' || c == ',' {
-			result.WriteString(`<span class="cm-punctuation">` + string(c) + `</span>`)
+			writeToken(&result, "cm-punctuation", string(c))
 			i++
 			continue
 		}
 
 		// Everything else
-		result.WriteString(string(c))
-		i++
+		i += writeRune(&result, content[i:])
 	}
 	return result.String()
 }
@@ -713,7 +734,7 @@ func highlightShell(content string) string {
 			for i < len(content) && content[i] != '\n' {
 				i++
 			}
-			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-comment", content[start:i])
 			continue
 		}
 
@@ -725,7 +746,7 @@ func highlightShell(content string) string {
 			for i < len(content) && content[i] != '\n' {
 				i++
 			}
-			result.WriteString(`<span class="cm-comment">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-comment", content[start:i])
 			continue
 		}
 
@@ -743,7 +764,7 @@ func highlightShell(content string) string {
 			if i < len(content) {
 				i++
 			}
-			result.WriteString(`<span class="cm-string">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-string", content[start:i])
 			continue
 		}
 
@@ -757,7 +778,7 @@ func highlightShell(content string) string {
 			if i < len(content) {
 				i++
 			}
-			result.WriteString(`<span class="cm-string">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-string", content[start:i])
 			continue
 		}
 
@@ -791,7 +812,7 @@ func highlightShell(content string) string {
 					i++
 				}
 			}
-			result.WriteString(`<span class="cm-attribute">` + content[start:i] + `</span>`)
+			writeToken(&result, "cm-attribute", content[start:i])
 			continue
 		}
 
@@ -803,23 +824,22 @@ func highlightShell(content string) string {
 			}
 			word := content[start:i]
 			if shellKeywords[word] {
-				result.WriteString(`<span class="cm-keyword">` + word + `</span>`)
+				writeToken(&result, "cm-keyword", word)
 			} else {
-				result.WriteString(`<span class="cm-identifier">` + word + `</span>`)
+				writeToken(&result, "cm-identifier", word)
 			}
 			continue
 		}
 
 		// Operators
 		if c == '|' || c == '&' || c == ';' || c == '>' || c == '<' {
-			result.WriteString(`<span class="cm-operator">` + string(c) + `</span>`)
+			writeToken(&result, "cm-operator", string(c))
 			i++
 			continue
 		}
 
 		// Everything else
-		result.WriteString(string(c))
-		i++
+		i += writeRune(&result, content[i:])
 	}
 	return result.String()
 }

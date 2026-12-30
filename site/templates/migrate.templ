@@ -1,0 +1,106 @@
+package templates
+
+// The commands on the migration page. They follow
+// docs/operations/migrate-a-cluster.md, which is the full reference.
+const (
+	migrateSnapshotCommand = `nomad operator snapshot save pre-wander.snap`
+
+	migrateKeygenCommand = `wander operator migrate keygen -out migrate-key.txt`
+
+	migrateSignKeygenCommand = `wander operator migrate keygen -signing -out migrate-sign.txt`
+
+	migrateExportCommand = `wander operator migrate export -source-address https://source.example:4646 \
+    -source-token-file source-token.txt -dry-run
+
+wander operator migrate export -source-address https://source.example:4646 \
+    -source-token-file source-token.txt \
+    -recipient age1pq1... -sign-key migrate-sign.txt -out cluster.age`
+
+	migratePushCommand = `VERIFY=wander-verify1...
+
+wander operator migrate push -identity migrate-key.txt -verify-key "$VERIFY" \
+    -dry-run cluster.age
+
+wander operator migrate push -identity migrate-key.txt -verify-key "$VERIFY" \
+    cluster.age`
+
+	migratePushJobCommand = `wander operator migrate push -identity migrate-key.txt -verify-key "$VERIFY" \
+    -job web cluster.age`
+)
+
+templ MigratePage() {
+	@Layout("Migrate from Nomad — Wander", "Move a Nomad cluster to Wander: a rolling upgrade from Nomad 1.6.5, or an export and push from a later release.") {
+		<div class="site-shell py-12 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-14">
+			<aside class="mb-10 lg:mb-0">
+				<nav class="sticky top-24 rounded-2xl border border-neutral-200 p-5 text-sm dark:border-neutral-800" aria-label="On this page">
+					<p class="font-semibold">On this page</p>
+					<ol class="mt-4 space-y-3 text-neutral-600 dark:text-neutral-400"><li><a href="#choose">Choose a method</a></li><li><a href="#in-place">From Nomad 1.6.5</a></li><li><a href="#export">From a later release</a></li><li><a href="#not-moved">What is not moved</a></li><li><a href="#help">Get help</a></li></ol>
+				</nav>
+			</aside>
+			<article class="prose-wander min-w-0">
+				<p class="eyebrow">Documentation · Migration</p>
+				<h1>Migrate from Nomad to Wander</h1>
+				<p class="lead">The method depends on the Nomad release the cluster runs. Open-source Nomad 1.6.5 is upgraded in place. A later release is exported and pushed to a new Wander cluster.</p>
+				<h2 id="choose">Choose a method</h2>
+				<p>Run <code>nomad server members</code> and <code>nomad node status -verbose</code> on the cluster to see the release of every server and client.</p>
+				<div class="overflow-x-auto">
+					<table>
+						<thead><tr><th scope="col"></th><th scope="col">Open-source Nomad 1.6.5</th><th scope="col">A later Nomad release</th></tr></thead>
+						<tbody>
+							<tr><th scope="row">Method</th><td>Replace the binary on one node at a time</td><td>Export the old cluster, push to a new one</td></tr>
+							<tr><th scope="row">Cluster state</th><td>Kept, with node IDs and ACL tokens</td><td>Created again from the export</td></tr>
+							<tr><th scope="row">Running allocations</th><td>Kept</td><td>Placed again on the new cluster</td></tr>
+							<tr><th scope="row">Wander release</th><td>Any stable release</td><td>0.3.0 or later</td></tr>
+						</tbody>
+					</table>
+				</div>
+				<div class="not-prose my-8 rounded-2xl border border-warning-200 bg-warning-50 p-5 text-neutral-800 dark:border-warning-900 dark:bg-warning-950/40 dark:text-neutral-200"><strong>Rehearse first.</strong> Test the migration, the rollback and your workloads in a separate environment before you change a production cluster. Wander does not provide Nomad Enterprise features.</div>
+				<h2 id="in-place">From Nomad 1.6.5: upgrade in place</h2>
+				<ol>
+					<li>Confirm that every server and client runs open-source Nomad 1.6.5, and that the cluster has a leader and a quorum.</li>
+					<li>
+						Save a snapshot and copy it off the cluster:
+						@CodeBlock(migrateSnapshotCommand)
+					</li>
+					<li>Keep the Nomad 1.6.5 binary and service definition for a rollback.</li>
+					<li>Replace the binary on one server, restart it, and wait for it to rejoin before you start the next. Never restart two voting servers at the same time.</li>
+					<li>When all servers run Wander, replace the clients in small batches.</li>
+					<li>Check the jobs, allocations, variables, ACL access, logs and the web UI.</li>
+				</ol>
+				<p>Never run Nomad and Wander at the same time against the same data directory. The <a href="https://github.com/open-wander/wander/blob/main/docs/operations/runbook.md#migrate-from-nomad-165">operator runbook</a> has the full procedure and the rollback.</p>
+				<h2 id="export">From a later release: export and push</h2>
+				<p>Wander cannot read the state of a later Nomad release. <code>wander operator migrate</code> reads the old cluster through its HTTP API, writes one encrypted file, and creates the objects on a Wander cluster that is already running. The export sends GET requests only and does not change the old cluster. Both clusters can run side by side while jobs move one at a time.</p>
+				<h3>1. Create the keys</h3>
+				<p>On the machine that will run the push, create the key pair that the export is encrypted to:</p>
+				@CodeBlock(migrateKeygenCommand)
+				<p>On the machine that will run the export, create the key that signs it:</p>
+				@CodeBlock(migrateSignKeygenCommand)
+				<p>Each command prints a public key. The export needs the one that starts with <code>age1pq1</code>. The push needs the one that starts with <code>wander-verify1</code>.</p>
+				<h3>2. Export the old cluster</h3>
+				<p>Put a management token of the old cluster in a file that only you can read. The dry run lists what the export would hold and what the token could not read:</p>
+				@CodeBlock(migrateExportCommand)
+				<p>If the old cluster has no TLS, run the export on one of its servers against <code>http://127.0.0.1:4646</code>. The token and the variable values then stay off the network.</p>
+				<h3>3. Push to the Wander cluster</h3>
+				<p>Point <code>WANDER_ADDR</code> and <code>WANDER_TOKEN</code> at the new cluster. Preview the push, then run it:</p>
+				@CodeBlock(migratePushCommand)
+				<p>This creates the namespaces, node pools, ACL policies and roles, variables and volume registrations. It registers no jobs. An object that already exists is reported as <code>present</code> and left as it is, so the push can be run again.</p>
+				<h3>4. Move the jobs</h3>
+				<p>Push CSI plugin jobs first. When the plugins are healthy, run the push from step 3 again to register their volumes. Then move the other jobs by name:</p>
+				@CodeBlock(migratePushJobCommand)
+				<p>Stop each job on the old cluster once it runs on the new one, so that it does not run twice.</p>
+				<h3>5. Delete the export and the keys</h3>
+				<p>The export holds every variable value of the old cluster. Delete it, the key files and the token file when every job has moved and been checked.</p>
+				<p>The <a href="https://github.com/open-wander/wander/blob/main/docs/operations/migrate-a-cluster.md">cluster migration guide</a> covers each step in full, with the options for TLS, passphrases and CSI secrets.</p>
+				<h2 id="not-moved">What the export does not move</h2>
+				<ul>
+					<li><strong>ACL tokens.</strong> The push lists the tokens to create again. Every new token has a new secret ID.</li>
+					<li><strong>CSI volume secrets.</strong> You supply them in a file when you push.</li>
+					<li><strong>Volume data.</strong> Only registrations are pushed. Data on host volumes has to be copied to the new clients.</li>
+					<li><strong>Running allocations.</strong> Each job starts again on the new cluster.</li>
+				</ul>
+				<h2 id="help">Get help</h2>
+				<p>Ask on <a href="https://discord.gg/PAptvZJdk3">Discord</a>, or <a href="https://github.com/open-wander/wander/issues">open an issue</a>. Remove tokens, variable values and addresses from any output you share.</p>
+			</article>
+		</div>
+	}
+}

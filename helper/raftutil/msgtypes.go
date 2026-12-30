@@ -74,4 +74,5 @@ var msgTypeNames = map[structs.MessageType]string{
 	structs.DynamicHostVolumeRemoveRequestType:           "DynamicHostVolumeRemoveRequestType",
 	structs.DynamicHostVolumeClaimDeleteRequestType:      "DynamicHostVolumeClaimDeleteRequestType",
 	structs.AllocSigningKeysRequestType:                  "AllocSigningKeysRequestType",
+	structs.ScalingPolicyNamespacesRequestType:           "ScalingPolicyNamespacesRequestType",
 }

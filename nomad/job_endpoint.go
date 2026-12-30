@@ -215,8 +215,24 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return err
 	}
 
+	// Only once nothing above has refused the job, as this writes to Raft
+	if args.Job.HasMisfiledScalingPolicy() {
+		if err := j.srv.correctScalingPolicyNamespaces(); err != nil {
+			return err
+		}
+		if snap, err = j.srv.State().Snapshot(); err != nil {
+			return err
+		}
+		if existingJob, err = snap.JobByID(ws, args.RequestNamespace(), args.Job.ID); err != nil {
+			return err
+		}
+	}
+	if err := correctScalingTargets(snap, args.Job); err != nil {
+		return err
+	}
+
 	// Ensure that all scaling policies have an appropriate ID
-	if err := propagateScalingPolicyIDs(existingJob, args.Job); err != nil {
+	if err := propagateScalingPolicyIDs(snap, existingJob, args.Job); err != nil {
 		return err
 	}
 
@@ -438,21 +454,33 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 
 // propagateScalingPolicyIDs propagates scaling policy IDs from existing job
 // to updated job, or generates random IDs in new job
-func propagateScalingPolicyIDs(old, new *structs.Job) error {
+func propagateScalingPolicyIDs(snap *state.StateSnapshot, old, new *structs.Job) error {
 
-	oldIDs := make(map[string]string)
+	oldPolicies := make(map[string]*structs.ScalingPolicy)
 	if old != nil {
 		// use the job-scoped key (includes type, group, and task) to uniquely
 		// identify policies in a job
 		for _, p := range old.GetScalingPolicies() {
-			oldIDs[p.JobKey()] = p.ID
+			oldPolicies[p.JobKey()] = p
 		}
 	}
 
 	// ignore any existing ID in the policy, they should be empty
 	for _, p := range new.GetScalingPolicies() {
-		if id, ok := oldIDs[p.JobKey()]; ok {
-			p.ID = id
+		if old, ok := oldPolicies[p.JobKey()]; ok {
+			p.ID = old.ID
+
+			// Without the indexes an unchanged job looks changed and gets a new
+			// version. That is wanted only when the stored policy is not the
+			// job's own, so that submitting the job again puts it right.
+			row, err := snap.ScalingPolicyByTargetAndType(nil, old.Target, old.Type)
+			if err != nil {
+				return err
+			}
+			if row != nil && !row.Diff(old) {
+				p.CreateIndex = old.CreateIndex
+				p.ModifyIndex = old.ModifyIndex
+			}
 		} else {
 			p.ID = uuid.Generate()
 		}
@@ -1875,8 +1903,12 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		return err
 	}
 
+	if err := correctScalingTargets(snap, args.Job); err != nil {
+		return err
+	}
+
 	// Ensure that all scaling policies have an appropriate ID
-	if err := propagateScalingPolicyIDs(oldJob, args.Job); err != nil {
+	if err := propagateScalingPolicyIDs(snap, oldJob, args.Job); err != nil {
 		return err
 	}
 

@@ -375,6 +375,8 @@ func (n *nomadFSM) Apply(log *raft.Log) any {
 		return n.applyDynamicHostVolumeClaimDelete(buf[1:], log.Index)
 	case structs.AllocSigningKeysRequestType:
 		return n.applyAllocSigningKeys(msgType, buf[1:], log.Index)
+	case structs.ScalingPolicyNamespacesRequestType:
+		return n.applyScalingPolicyNamespaces(log.Index)
 	}
 
 	// Check enterprise only message types.
@@ -1150,6 +1152,17 @@ func (n *nomadFSM) applyAllocSigningKeys(msgType structs.MessageType, buf []byte
 
 	if err := n.state.AddAllocSigningKeys(msgType, index, req.AllocID, req.KeyIDs); err != nil {
 		n.logger.Error("AddAllocSigningKeys failed", "error", err)
+		return err
+	}
+	return nil
+}
+
+// applyScalingPolicyNamespaces files scaling policies under the namespace of
+// their job. The request carries nothing the state needs.
+func (n *nomadFSM) applyScalingPolicyNamespaces(index uint64) any {
+	defer metrics.MeasureSince([]string{"nomad", "fsm", "scaling_policy_namespaces"}, time.Now())
+	if err := n.state.CorrectScalingPolicyNamespaces(index); err != nil {
+		n.logger.Error("CorrectScalingPolicyNamespaces failed", "error", err)
 		return err
 	}
 	return nil

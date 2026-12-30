@@ -11,9 +11,11 @@ Wander servers run on Linux. Wander clients run on Linux, macOS and Windows. The
 > replacement for the open-source HashiCorp Nomad 1.6.5 server and client
 > binaries. The release process tests clean installation, rolling server
 > replacement, state preservation, rollback, and workload continuity from that
-> exact version. Back up cluster state before migrating. Clusters using newer
-> Nomad versions, Enterprise-only features, or behavior outside the documented
-> 1.6.5 compatibility boundary are not supported migration sources.
+> exact version. Back up cluster state before migrating. A cluster on a later Nomad
+> release cannot be upgraded in place. Wander 0.3.0 and later move it with
+> `wander operator migrate`; see the
+> [cluster migration guide](docs/operations/migrate-a-cluster.md).
+> Enterprise-only features are not supported.
 
 * Website: https://openwander.org
 * Getting started, migration and upgrades: [Wander operator runbook](docs/operations/runbook.md)
@@ -51,7 +53,7 @@ Start with the [Wander operator runbook](docs/operations/runbook.md). Test backu
 
 The operator documentation is maintained in this repository, starting with the
 [Wander operator runbook](docs/operations/runbook.md). Operators preparing an
-installation, a Nomad 1.6.5 migration, or an upgrade from 0.1.x to 0.2.0
+installation, a Nomad 1.6.5 migration, or an upgrade between Wander releases
 should read it first. The
 [dynamic host volumes](docs/operations/dynamic-host-volumes.md),
 [workload identity](docs/operations/workload-identity.md) and

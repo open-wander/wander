@@ -35,6 +35,9 @@ LimitNOFILE=65536
 LimitNPROC=infinity
 Restart=on-failure
 RestartSec=2
+# The agent exits with 128 plus the signal number when it is stopped by SIGINT or
+# SIGTERM, which is not a failure.
+SuccessExitStatus=130 143
 
 TasksMax=infinity
 OOMScoreAdjust=-1000
