@@ -65,8 +65,14 @@ func (h *taskDirHook) Prestart(ctx context.Context, req *interfaces.TaskPrestart
 	h.runner.EmitEvent(structs.NewTaskEvent(structs.TaskSetup).SetMessage(structs.TaskBuildingTaskDir))
 
 	// Build the task directory structure
-	err := h.runner.taskDir.Build(fsi == drivers.FSIsolationChroot, chroot)
+	err := h.runner.taskDir.BuildContext(ctx, fsi == drivers.FSIsolationChroot, chroot)
 	if err != nil {
+		if ctx.Err() != nil {
+			// The task was killed or the agent is stopping, which is not a
+			// failure of the task. The hook is not marked as done, so a
+			// task that is restored completes the directory.
+			return nil
+		}
 		return err
 	}
 

@@ -4,6 +4,7 @@
 package allocdir
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -84,6 +85,14 @@ func newTaskDir(logger hclog.Logger, clientAllocDir, allocDir, taskName string) 
 // allows skipping chroot creation if the caller knows it has already been
 // done. client.alloc_dir will be skipped.
 func (t *TaskDir) Build(createChroot bool, chroot map[string]string) error {
+	return t.BuildContext(context.Background(), createChroot, chroot)
+}
+
+// BuildContext is Build with a context that interrupts the creation of the
+// chroot, which can take minutes on a host with a large /usr. It stops between
+// two files and returns the error of the context. Calling it again completes
+// the directory.
+func (t *TaskDir) BuildContext(ctx context.Context, createChroot bool, chroot map[string]string) error {
 	if err := os.MkdirAll(t.Dir, 0777); err != nil { // #nosec G301 -- the task dir is 0777 so tasks running as other users can use it
 		return err
 	}
@@ -148,7 +157,7 @@ func (t *TaskDir) Build(createChroot bool, chroot map[string]string) error {
 
 	// Build chroot if chroot filesystem isolation is going to be used
 	if createChroot {
-		if err := t.buildChroot(chroot); err != nil {
+		if err := t.buildChroot(ctx, chroot); err != nil {
 			return err
 		}
 	}
@@ -160,13 +169,17 @@ func (t *TaskDir) Build(createChroot bool, chroot map[string]string) error {
 // to their intended, relative location within the task directory. This
 // attempts hardlink and then defaults to copying. If the path exists on the
 // host and can't be embedded an error is returned.
-func (t *TaskDir) buildChroot(entries map[string]string) error {
-	return t.embedDirs(entries)
+func (t *TaskDir) buildChroot(ctx context.Context, entries map[string]string) error {
+	return t.embedDirs(ctx, entries)
 }
 
-func (t *TaskDir) embedDirs(entries map[string]string) error {
+func (t *TaskDir) embedDirs(ctx context.Context, entries map[string]string) error {
 	subdirs := make(map[string]string)
 	for source, dest := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
 		if _, ok := t.skip[source]; ok {
 			// source in skip list
 			continue
@@ -208,6 +221,10 @@ func (t *TaskDir) embedDirs(entries map[string]string) error {
 		}
 
 		for _, fileEntry := range dirEntries {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+
 			entry, err := fileEntry.Info()
 			if err != nil {
 				return fmt.Errorf("Couldn't read the file information %v: %v", entry, err)
@@ -254,7 +271,7 @@ func (t *TaskDir) embedDirs(entries map[string]string) error {
 
 	// Recurse on self to copy subdirectories.
 	if len(subdirs) != 0 {
-		return t.embedDirs(subdirs)
+		return t.embedDirs(ctx, subdirs)
 	}
 
 	return nil
