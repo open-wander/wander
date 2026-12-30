@@ -823,14 +823,14 @@ func TestVaultClientRenewUpdatesExpiration(t *testing.T) {
 
 	time.Sleep(1 * time.Second)
 
-	_, err = client.renew()
+	_, err = client.renew(context.Background())
 	require.NoError(t, err)
 	exp1 := client.currentExpiration
 	require.True(t, exp0.Before(exp1))
 
 	time.Sleep(1 * time.Second)
 
-	_, err = client.renew()
+	_, err = client.renew(context.Background())
 	require.NoError(t, err)
 	exp2 := client.currentExpiration
 	require.True(t, exp1.Before(exp2))

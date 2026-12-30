@@ -143,7 +143,10 @@ func responseWarnings(t *testing.T, obj any) string {
 
 func TestHTTP_JobUnknownFields_Warn(t *testing.T) {
 	ci.Parallel(t)
-	httpTest(t, nil, func(s *TestAgent) {
+	// Without a client the registered jobs are not placed. A client running as
+	// root would build a chroot from the host for them.
+	noClient := func(c *Config) { c.Client.Enabled = false }
+	httpTest(t, noClient, func(s *TestAgent) {
 		for _, ep := range unknownFieldsEndpoints {
 			for _, tc := range unknownFieldsCases {
 				t.Run(ep.name+"/"+tc.name, func(t *testing.T) {
