@@ -775,3 +775,29 @@ func TestKeyringEndpoint_ListPublic_Blocking(t *testing.T) {
 	}
 	must.SliceContains(t, ids, meta.KeyID)
 }
+
+// The keyring-rotate capability allows a rotation and nothing else about keys.
+func TestKeyringEndpoint_Rotate_Capability(t *testing.T) {
+	ci.Parallel(t)
+	srv, _, shutdown := TestACLServer(t, func(c *Config) { c.NumSchedulers = 0 })
+	defer shutdown()
+	testutil.WaitForLeader(t, srv.RPC)
+	codec := rpcClient(t, srv)
+
+	store := srv.fsm.State()
+	write := mock.CreatePolicyAndToken(t, store, 1001, "write", `operator { policy = "write" }`)
+	save := mock.CreatePolicyAndToken(t, store, 1003, "save", `operator { capabilities = ["snapshot-save"] }`)
+	rotate := mock.CreatePolicyAndToken(t, store, 1005, "rotate", `operator { capabilities = ["keyring-rotate"] }`)
+
+	call := func(token *structs.ACLToken) error {
+		req := &structs.KeyringRotateRootKeyRequest{WriteRequest: structs.WriteRequest{Region: "global", AuthToken: token.SecretID}}
+		return msgpackrpc.CallWithCodec(codec, "Keyring.Rotate", req, new(structs.KeyringRotateRootKeyResponse))
+	}
+	must.EqError(t, call(write), structs.ErrPermissionDenied.Error())
+	must.EqError(t, call(save), structs.ErrPermissionDenied.Error())
+	must.NoError(t, call(rotate))
+
+	list := &structs.KeyringListRootKeyMetaRequest{QueryOptions: structs.QueryOptions{Region: "global", AuthToken: rotate.SecretID}}
+	err := msgpackrpc.CallWithCodec(codec, "Keyring.List", list, new(structs.KeyringListRootKeyMetaResponse))
+	must.EqError(t, err, structs.ErrPermissionDenied.Error())
+}

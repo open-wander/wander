@@ -518,7 +518,7 @@ func (op *Operator) snapshotSave(conn io.ReadWriteCloser) {
 		}
 		handleFailure(code, err)
 		return
-	} else if aclObj != nil && !aclObj.IsManagement() {
+	} else if aclObj != nil && !aclObj.AllowOperatorSnapshotSave() {
 		handleFailure(403, structs.ErrPermissionDenied)
 		return
 	}

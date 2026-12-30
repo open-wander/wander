@@ -562,6 +562,7 @@ type Node struct {
 	CgroupParent          string
 	Drain                 bool
 	DrainStrategy         *DrainStrategy
+	MaxAllocs             int
 	SchedulingEligibility string
 	Status                string
 	StatusDescription     string

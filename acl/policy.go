@@ -113,6 +113,16 @@ const (
 	VariablesCapabilityDeny    = "deny"
 )
 
+const (
+	// The following are the fine-grained capabilities of an operator block.
+	// Only a management token had them before they existed, so no policy
+	// shorthand grants them: that would widen the tokens that already use it.
+
+	OperatorCapabilityDeny          = "deny"
+	OperatorCapabilitySnapshotSave  = "snapshot-save"
+	OperatorCapabilityKeyringRotate = "keyring-rotate"
+)
+
 // Policy represents a parsed HCL or JSON policy.
 type Policy struct {
 	Namespaces  []*NamespacePolicy  `hcl:"namespace,expand"`
@@ -186,7 +196,42 @@ type NodePolicy struct {
 }
 
 type OperatorPolicy struct {
-	Policy string
+	Policy       string
+	Capabilities []string
+}
+
+// UnknownCapabilities returns the capabilities this release does not know. They
+// grant nothing.
+func (p *OperatorPolicy) UnknownCapabilities() []string {
+	if p == nil {
+		return nil
+	}
+	var unknown []string
+	for _, capability := range p.Capabilities {
+		switch capability {
+		case OperatorCapabilityDeny, OperatorCapabilitySnapshotSave, OperatorCapabilityKeyringRotate:
+		default:
+			unknown = append(unknown, capability)
+		}
+	}
+	return unknown
+}
+
+// validate checks the operator block. Releases before 0.4.0 required policy and
+// ignored capabilities. A stored policy from then must still parse, or its
+// tokens would stop working, so unknown capabilities are only an error in a
+// block without policy, which those releases refused.
+func (p *OperatorPolicy) validate() error {
+	if p.Policy == "" && len(p.Capabilities) > 0 {
+		if unknown := p.UnknownCapabilities(); len(unknown) > 0 {
+			return fmt.Errorf("Invalid operator capability '%s'", unknown[0])
+		}
+		return nil
+	}
+	if !isPolicyValid(p.Policy) {
+		return fmt.Errorf("Invalid operator policy: %#v", p)
+	}
+	return nil
 }
 
 type QuotaPolicy struct {
@@ -549,8 +594,10 @@ func Parse(rules string) (*Policy, error) {
 		return nil, fmt.Errorf("Invalid node policy: %#v", p.Node)
 	}
 
-	if p.Operator != nil && !isPolicyValid(p.Operator.Policy) {
-		return nil, fmt.Errorf("Invalid operator policy: %#v", p.Operator)
+	if p.Operator != nil {
+		if err := p.Operator.validate(); err != nil {
+			return nil, err
+		}
 	}
 
 	if p.Quota != nil && !isPolicyValid(p.Quota.Policy) {

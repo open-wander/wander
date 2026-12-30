@@ -45,7 +45,7 @@ func (k *Keyring) Rotate(args *structs.KeyringRotateRootKeyRequest, reply *struc
 
 	if aclObj, err := k.srv.ResolveACL(args); err != nil {
 		return err
-	} else if aclObj != nil && !aclObj.IsManagement() {
+	} else if aclObj != nil && !aclObj.AllowOperatorKeyringRotate() {
 		return structs.ErrPermissionDenied
 	}
 

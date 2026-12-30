@@ -33,6 +33,25 @@ func (s *HTTPServer) ACLPoliciesRequest(resp http.ResponseWriter, req *http.Requ
 	return out.Policies, nil
 }
 
+// ACLPolicySelfRequest lists the policies of the request's token or workload
+// identity.
+func (s *HTTPServer) ACLPolicySelfRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
+	args := structs.ACLPolicySelfRequest{}
+	if s.parse(resp, req, &args.Region, &args.QueryOptions) {
+		return nil, nil
+	}
+
+	var out structs.ACLPolicySelfResponse
+	if err := s.agent.RPC("ACL.SelfPolicies", &args, &out); err != nil {
+		return nil, err
+	}
+	setMeta(resp, &out.QueryMeta)
+	if out.Policies == nil {
+		out.Policies = []*structs.ACLPolicySelfStub{}
+	}
+	return out.Policies, nil
+}
+
 func (s *HTTPServer) ACLPolicySpecificRequest(resp http.ResponseWriter, req *http.Request) (any, error) {
 	name := strings.TrimPrefix(req.URL.Path, "/v1/acl/policy/")
 	if len(name) == 0 {

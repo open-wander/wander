@@ -91,6 +91,8 @@ var basicConfig = &Config{
 		GCDiskUsageThreshold:  82,
 		GCInodeUsageThreshold: 91,
 		GCMaxAllocs:           50,
+		NodeMaxAllocs:         40,
+		DefaultIneligible:     new(true),
 		NoHostUUID:            new(false),
 		DisableRemoteExec:     true,
 		HostVolumes: []*structs.ClientHostVolumeConfig{

@@ -185,6 +185,15 @@ func (n *Node) Register(args *structs.NodeRegisterRequest, reply *structs.NodeUp
 		args.Node.NodePool = structs.NodePoolDefault
 	}
 
+	// An older server drops the limit from its copy of the node, so the servers
+	// would disagree about it. The client registers it again when it restarts.
+	if args.Node.MaxAllocs != 0 &&
+		!ServersMeetMinimumWanderVersion(n.srv.serf.Members(), n.srv.Region(), minWanderVersionNodeMaxAllocs) {
+		n.logger.Warn("ignoring the node's node_max_allocs until every server in the region is upgraded",
+			"node_id", args.Node.ID, "minimum_version", minWanderVersionNodeMaxAllocs)
+		args.Node.MaxAllocs = 0
+	}
+
 	// Set the timestamp when the node is registered
 	args.Node.StatusUpdatedAt = time.Now().Unix()
 

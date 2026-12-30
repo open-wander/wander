@@ -499,12 +499,37 @@ func (j *Jobs) Summary(jobID string, q *QueryOptions) (*JobSummary, *QueryMeta, 
 
 func (j *Jobs) Dispatch(jobID string, meta map[string]string,
 	payload []byte, idPrefixTemplate string, q *WriteOptions) (*JobDispatchResponse, *WriteMeta, error) {
-	var resp JobDispatchResponse
-	req := &JobDispatchRequest{
-		JobID:            jobID,
+	return j.DispatchOpts(jobID, &DispatchOptions{
 		Meta:             meta,
 		Payload:          payload,
 		IdPrefixTemplate: idPrefixTemplate,
+	}, q)
+}
+
+// DispatchOptions is what DispatchOpts sends with a dispatch.
+type DispatchOptions struct {
+	Meta             map[string]string
+	Payload          []byte
+	IdPrefixTemplate string
+
+	// Priority replaces the priority the dispatched job takes from its parent.
+	// Zero keeps the parent's.
+	Priority int
+}
+
+// DispatchOpts dispatches a new instance of a parameterized job, as Dispatch
+// does, with every option.
+func (j *Jobs) DispatchOpts(jobID string, opts *DispatchOptions, q *WriteOptions) (*JobDispatchResponse, *WriteMeta, error) {
+	if opts == nil {
+		opts = &DispatchOptions{}
+	}
+	var resp JobDispatchResponse
+	req := &JobDispatchRequest{
+		JobID:            jobID,
+		Meta:             opts.Meta,
+		Payload:          opts.Payload,
+		IdPrefixTemplate: opts.IdPrefixTemplate,
+		Priority:         opts.Priority,
 	}
 	wm, err := j.client.put("/v1/job/"+url.PathEscape(jobID)+"/dispatch", req, &resp, q)
 	if err != nil {
@@ -1511,6 +1536,10 @@ type JobDispatchRequest struct {
 	Payload          []byte
 	Meta             map[string]string
 	IdPrefixTemplate string
+
+	// Priority replaces the priority the dispatched job takes from its parent.
+	// Zero keeps the parent's.
+	Priority int
 }
 
 type JobDispatchResponse struct {

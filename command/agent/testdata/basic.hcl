@@ -97,6 +97,8 @@ client {
   gc_disk_usage_threshold  = 82
   gc_inode_usage_threshold = 91
   gc_max_allocs            = 50
+  node_max_allocs          = 40
+  default_ineligible       = true
   no_host_uuid             = false
   disable_remote_exec      = true
 

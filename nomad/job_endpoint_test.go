@@ -8489,3 +8489,52 @@ func TestJobEndpoint_Register_IgnoresCallerEval(t *testing.T) {
 		})
 	}
 }
+
+func TestJobEndpoint_Dispatch_Priority(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanup := TestServer(t, func(c *Config) {
+		c.NumSchedulers = 0
+		c.JobMaxPriority = 90
+	})
+	defer cleanup()
+	codec := rpcClient(t, s1)
+	testutil.WaitForLeader(t, s1.RPC)
+
+	parent := mock.BatchJob()
+	parent.Priority = 40
+	parent.ParameterizedJob = &structs.ParameterizedJobConfig{}
+	write := structs.WriteRequest{Region: "global", Namespace: parent.Namespace}
+	must.NoError(t, msgpackrpc.CallWithCodec(codec, "Job.Register",
+		&structs.JobRegisterRequest{Job: parent, WriteRequest: write}, new(structs.JobRegisterResponse)))
+
+	refused := "dispatch priority must be between [1, 90]"
+	cases := []struct {
+		priority, want int
+		err            string
+	}{
+		{priority: 0, want: 40},
+		{priority: 1, want: 1},
+		{priority: 90, want: 90},
+		{priority: 91, err: refused},
+		{priority: -1, err: refused},
+	}
+	for _, tc := range cases {
+		t.Run(fmt.Sprint(tc.priority), func(t *testing.T) {
+			var resp structs.JobDispatchResponse
+			err := msgpackrpc.CallWithCodec(codec, "Job.Dispatch",
+				&structs.JobDispatchRequest{JobID: parent.ID, Priority: tc.priority, WriteRequest: write}, &resp)
+			if tc.err != "" {
+				must.ErrorContains(t, err, tc.err)
+				return
+			}
+			must.NoError(t, err)
+			job, err := s1.fsm.State().JobByID(nil, parent.Namespace, resp.DispatchedJobID)
+			must.NoError(t, err)
+			must.Eq(t, tc.want, job.Priority)
+			eval, err := s1.fsm.State().EvalByID(nil, resp.EvalID)
+			must.NoError(t, err)
+			must.Eq(t, tc.want, eval.Priority)
+		})
+	}
+}

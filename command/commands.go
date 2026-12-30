@@ -179,6 +179,11 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 				Meta: meta,
 			}, nil
 		},
+		"acl policy self": func() (cli.Command, error) {
+			return &ACLPolicySelfCommand{
+				Meta: meta,
+			}, nil
+		},
 		"acl role": func() (cli.Command, error) {
 			return &ACLRoleCommand{
 				Meta: meta,
@@ -507,6 +512,11 @@ func Commands(metaPtr *Meta, agentUi cli.Ui) map[string]cli.CommandFactory {
 		},
 		"job status": func() (cli.Command, error) {
 			return &JobStatusCommand{
+				Meta: meta,
+			}, nil
+		},
+		"job start": func() (cli.Command, error) {
+			return &JobStartCommand{
 				Meta: meta,
 			}, nil
 		},

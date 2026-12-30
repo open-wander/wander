@@ -63,13 +63,48 @@ func TestCheckPolicyOverrideName(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var buf bytes.Buffer
 			logger := hclog.New(&hclog.LoggerOptions{Output: &buf, Level: hclog.Warn})
-			err := checkPolicyOverrideName(logger, tc.members, 0, &structs.ACLPolicy{Name: "p", Rules: tc.rules})
+			err := checkPolicyRules(logger, tc.members, 0, &structs.ACLPolicy{Name: "p", Rules: tc.rules})
 			if tc.wantErr != "" {
 				must.ErrorContains(t, err, tc.wantErr)
 			} else {
 				must.NoError(t, err)
 			}
 			must.Eq(t, tc.warn, strings.Contains(buf.String(), "deprecated capability name"))
+		})
+	}
+}
+
+func TestCheckPolicyRules_OperatorCapabilities(t *testing.T) {
+	ci.Parallel(t)
+
+	upgraded := []serf.Member{gateMember("a", "global", "0.4.0", serf.StatusAlive)}
+	mixed := append(upgraded[:1:1], gateMember("b", "eu", "0.3.1", serf.StatusAlive))
+	cases := []struct {
+		name    string
+		rules   string
+		members []serf.Member
+		err     string
+		warn    bool
+	}{
+		{name: "capabilities alone, upgraded", rules: `operator { capabilities = ["snapshot-save"] }`, members: upgraded},
+		{
+			name: "capabilities alone, old server", rules: `operator { capabilities = ["snapshot-save"] }`, members: mixed,
+			err: "needs every server in every region on Wander 0.4.0 or later",
+		},
+		{name: "with a policy, old server", rules: "operator {\n policy = \"read\"\n capabilities = [\"snapshot-save\"]\n}", members: mixed},
+		{name: "unknown with a policy", rules: "operator {\n policy = \"read\"\n capabilities = [\"license-read\"]\n}", members: upgraded, warn: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logger := hclog.New(&hclog.LoggerOptions{Output: &buf, Level: hclog.Warn})
+			err := checkPolicyRules(logger, tc.members, 0, &structs.ACLPolicy{Name: "p", Rules: tc.rules})
+			if tc.err != "" {
+				must.ErrorContains(t, err, tc.err)
+			} else {
+				must.NoError(t, err)
+			}
+			must.Eq(t, tc.warn, strings.Contains(buf.String(), "grant nothing"))
 		})
 	}
 }

@@ -20,10 +20,16 @@ import (
 // regions.
 var minWanderVersionPolicyOverride = version.Must(version.NewVersion("0.3.0"))
 
-// checkPolicyOverrideName refuses a policy that spells policy-override while
+// minWanderVersionOperatorCapabilities is the first Wander version that parses an
+// operator block with capabilities and no policy. Older ones refuse it, which
+// would break every token that has the policy.
+var minWanderVersionOperatorCapabilities = version.Must(version.NewVersion("0.4.0"))
+
+// checkPolicyRules refuses a policy that spells policy-override while
 // any server in any region is older than minWanderVersionPolicyOverride, and
-// logs a deprecation warning for the legacy name, which every version reads.
-func checkPolicyOverrideName(logger hclog.Logger, members []serf.Member, idx int, p *structs.ACLPolicy) error {
+// logs a deprecation warning for the legacy name, which every version reads. It
+// treats operator capabilities the same way.
+func checkPolicyRules(logger hclog.Logger, members []serf.Member, idx int, p *structs.ACLPolicy) error {
 	parsed, err := policy.Parse(p.Rules)
 	if err != nil {
 		return structs.NewErrRPCCodedf(http.StatusBadRequest, "policy %d invalid: %v", idx, err)
@@ -38,6 +44,16 @@ func checkPolicyOverrideName(logger hclog.Logger, members []serf.Member, idx int
 			"policy %d uses %q, which needs every server in every region on Wander %s or later; use %q until then",
 			idx, policy.NamespaceCapabilityPolicyOverride, minWanderVersionPolicyOverride,
 			policy.LegacyNamespaceCapabilityPolicyOverride))
+	}
+	if unknown := parsed.Operator.UnknownCapabilities(); len(unknown) > 0 {
+		logger.Warn("ACL policy uses operator capabilities that are not known and grant nothing",
+			"policy", p.Name, "capabilities", unknown)
+	}
+	if parsed.Operator != nil && parsed.Operator.Policy == "" &&
+		!ServersMeetMinimumWanderVersion(members, AllRegions, minWanderVersionOperatorCapabilities) {
+		return structs.NewErrRPCCoded(http.StatusBadRequest, fmt.Sprintf(
+			"policy %d has an operator block without policy, which needs every server in every region on Wander %s or later",
+			idx, minWanderVersionOperatorCapabilities))
 	}
 	return nil
 }

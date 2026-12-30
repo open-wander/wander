@@ -957,6 +957,10 @@ type JobDispatchRequest struct {
 	Meta    map[string]string
 	WriteRequest
 	IdPrefixTemplate string
+
+	// Priority replaces the priority the dispatched job takes from its parent.
+	// Zero keeps the parent's.
+	Priority int
 }
 
 // JobValidateRequest is used to validate a job
@@ -2245,6 +2249,10 @@ type Node struct {
 	// DrainStrategy determines the node's draining behavior.
 	// Will be non-nil only while draining.
 	DrainStrategy *DrainStrategy
+
+	// MaxAllocs is how many allocations may run on the node at once. Zero means
+	// no limit.
+	MaxAllocs int
 
 	// SchedulingEligibility determines whether this node will receive new
 	// placements.
@@ -13172,6 +13180,25 @@ type ACLPolicyListStub struct {
 	Hash        []byte
 	CreateIndex uint64
 	ModifyIndex uint64
+}
+
+// ACLPolicySelfStub is a policy of the caller, without its rules. JobACL is what
+// the policy is attached to, and is nil for a policy that only tokens and roles
+// use.
+type ACLPolicySelfStub struct {
+	ACLPolicyListStub
+	JobACL *JobACL
+}
+
+// ACLPolicySelfRequest is used to list the policies of the caller.
+type ACLPolicySelfRequest struct {
+	QueryOptions
+}
+
+// ACLPolicySelfResponse is the response to an ACLPolicySelfRequest.
+type ACLPolicySelfResponse struct {
+	Policies []*ACLPolicySelfStub
+	QueryMeta
 }
 
 // ACLPolicyListRequest is used to request a list of policies

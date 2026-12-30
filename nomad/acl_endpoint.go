@@ -111,7 +111,7 @@ func (a *ACL) UpsertPolicies(args *structs.ACLPolicyUpsertRequest, reply *struct
 		if err := policy.Validate(); err != nil {
 			return structs.NewErrRPCCodedf(http.StatusBadRequest, "policy %d invalid: %v", idx, err)
 		}
-		if err := checkPolicyOverrideName(a.logger, a.srv.Members(), idx, policy); err != nil {
+		if err := checkPolicyRules(a.logger, a.srv.Members(), idx, policy); err != nil {
 			return err
 		}
 		policy.SetHash()
@@ -358,6 +358,75 @@ func (a *ACL) requestACLToken(secretID string) (*structs.ACLToken, error) {
 	}
 
 	return snap.ACLTokenBySecretID(nil, secretID)
+}
+
+// SelfPolicies lists the policies of the caller: those of an ACL token and its
+// roles, or those attached to the job, group or task of a workload identity.
+func (a *ACL) SelfPolicies(args *structs.ACLPolicySelfRequest, reply *structs.ACLPolicySelfResponse) error {
+	if !a.srv.config.ACLEnabled {
+		return aclDisabled
+	}
+	authErr := a.srv.Authenticate(a.ctx, args)
+	if done, err := a.srv.forward("ACL.SelfPolicies", args, args, reply); done {
+		return err
+	}
+	a.srv.MeasureRPCRate("acl", structs.RateMetricList, args)
+	if authErr != nil {
+		return structs.ErrPermissionDenied
+	}
+	defer metrics.MeasureSince([]string{"nomad", "acl", "self_policies"}, time.Now())
+
+	token, claims := args.GetIdentity().GetACLToken(), args.GetIdentity().GetClaims()
+	if token == nil && claims == nil {
+		return structs.ErrPermissionDenied
+	}
+
+	return a.srv.blockingRPC(&blockingOptions{
+		queryOpts: &args.QueryOptions,
+		queryMeta: &reply.QueryMeta,
+		run: func(ws memdb.WatchSet, state *state.StateStore) error {
+			// Watches every policy, because any of them can become one of the
+			// caller's
+			iter, err := state.ACLPolicies(ws)
+			if err != nil {
+				return err
+			}
+
+			names := set.New[string](0)
+			if token != nil {
+				if names, err = a.policyNamesFromRoleLinks(token.Roles); err != nil {
+					return err
+				}
+				names.InsertSlice(token.Policies)
+			} else {
+				policies, err := a.srv.resolvePoliciesForClaims(claims)
+				if err != nil {
+					return err
+				}
+				for _, policy := range policies {
+					names.Insert(policy.Name)
+				}
+			}
+
+			reply.Policies = []*structs.ACLPolicySelfStub{}
+			for raw := iter.Next(); raw != nil; raw = iter.Next() {
+				if policy := raw.(*structs.ACLPolicy); names.Contains(policy.Name) {
+					reply.Policies = append(reply.Policies, &structs.ACLPolicySelfStub{
+						ACLPolicyListStub: *policy.Stub(),
+						JobACL:            policy.JobACL,
+					})
+				}
+			}
+
+			// A zero index would keep a blocking query from working
+			index, err := state.Index("acl_policy")
+			if err != nil {
+				return err
+			}
+			reply.Index = max(1, index)
+			return nil
+		},
+	})
 }
 
 // GetPolicies is used to get a set of policies
