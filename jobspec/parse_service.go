@@ -751,6 +751,8 @@ func parseSidecarTask(item *ast.ObjectItem) (*api.SidecarTask, error) {
 		KillTimeout: task.KillTimeout,
 		LogConfig:   task.LogConfig,
 		KillSignal:  task.KillSignal,
+		Identity:    task.Identity,
+		Identities:  task.Identities,
 	}
 
 	// Parse ShutdownDelay separatly to get pointer

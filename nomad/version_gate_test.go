@@ -397,3 +397,53 @@ func TestServer_ServiceKindVersionGate(t *testing.T) {
 		}
 	})
 }
+
+// Beside a 0.3.1 server, which would drop them from its copy of the job, a
+// max_run_duration and the identities of a sidecar_task are refused.
+func TestServer_0_4_0_VersionGates(t *testing.T) {
+	ci.Parallel(t)
+
+	_, codec := testRegionWithOlderServer(t, "0.3.1")
+	needs := ` refused: all servers in region "global" must be running Wander 0.4.0 or later`
+	withSidecar := func(st *structs.SidecarTask) *structs.Job {
+		job := mock.ConnectJob()
+		job.TaskGroups[0].Tasks[0].Services = nil
+		job.TaskGroups[0].Services[0].Connect.SidecarTask = st
+		return job
+	}
+	limited := mock.BatchJob()
+	limited.TaskGroups[0].MaxRunDuration = new(time.Hour)
+
+	cases := []struct {
+		name string
+		job  *structs.Job
+		err  string
+	}{
+		{name: "no limit", job: mock.BatchJob()},
+		{name: "limit", job: limited, err: "max_run_duration" + needs},
+		{name: "sidecar without identities", job: withSidecar(&structs.SidecarTask{User: "envoy"})},
+		{
+			name: "sidecar default identity",
+			job:  withSidecar(&structs.SidecarTask{Identity: &structs.WorkloadIdentity{Env: true}}),
+			err:  "sidecar_task identities" + needs,
+		},
+		{
+			name: "sidecar named identity",
+			job: withSidecar(&structs.SidecarTask{Identities: []*structs.WorkloadIdentity{
+				{Name: "billing", Audience: []string{"billing.example"}, TTL: time.Hour},
+			}}),
+			err: "sidecar_task identities" + needs,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &structs.JobRegisterRequest{Job: tc.job, WriteRequest: structs.WriteRequest{Region: "global", Namespace: tc.job.Namespace}}
+			err := msgpackrpc.CallWithCodec(codec, "Job.Register", req, new(structs.JobRegisterResponse))
+			if tc.err == "" {
+				must.NoError(t, err)
+				return
+			}
+			must.ErrorContains(t, err, tc.err)
+		})
+	}
+}

@@ -100,6 +100,18 @@ type SidecarTask struct {
 	LogConfig     *LogConfig        `mapstructure:"logs" hcl:"logs,block"`
 	ShutdownDelay *time.Duration    `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
 	KillSignal    string            `mapstructure:"kill_signal" hcl:"kill_signal,optional"`
+
+	// Identity and Identities are the workload identities of the task, in
+	// addition to those the servers give it. They hold what the fields of the
+	// same names in Task do.
+	Identity   *WorkloadIdentity `hcl:"identity,block"`
+	Identities []*WorkloadIdentity
+}
+
+// AddIdentity adds a parsed identity block to the sidecar task, as
+// Task.AddIdentity does.
+func (st *SidecarTask) AddIdentity(id *WorkloadIdentity) {
+	addIdentity(&st.Identity, &st.Identities, id)
 }
 
 func (st *SidecarTask) Canonicalize() {

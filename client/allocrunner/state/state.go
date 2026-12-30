@@ -105,3 +105,23 @@ type CSIVolumeStub struct {
 	ExternalNodeID   string
 	MountInfo        *csimanager.MountInfo
 }
+
+// MaxRun is what a client keeps about an allocation whose group sets
+// max_run_duration.
+type MaxRun struct {
+	// StartedAt is when the client first ran the allocation. The limit counts
+	// from it.
+	StartedAt time.Time
+
+	// Exceeded is set when the limit ended the allocation.
+	Exceeded bool
+}
+
+// Copy returns a copy of the record.
+func (m *MaxRun) Copy() *MaxRun {
+	if m == nil {
+		return nil
+	}
+	c := *m
+	return &c
+}

@@ -8100,3 +8100,35 @@ func TestSpread_Equal(t *testing.T) {
 		Apply: func(s *Spread) { s.SpreadTarget = nil },
 	}})
 }
+
+func TestTaskGroup_MaxRunLimit(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name     string
+		duration *time.Duration
+		jobType  string
+		limit    time.Duration
+		warning  string
+	}{
+		{name: "unset", jobType: JobTypeBatch},
+		{name: "zero", duration: new(time.Duration(0)), jobType: JobTypeService},
+		{name: "batch", duration: new(time.Hour), jobType: JobTypeBatch, limit: time.Hour},
+		{name: "sysbatch", duration: new(time.Hour), jobType: JobTypeSysBatch, limit: time.Hour},
+		{name: "negative", duration: new(-time.Hour), jobType: JobTypeBatch, warning: "max_run_duration is negative and is ignored"},
+		{name: "service", duration: new(time.Hour), jobType: JobTypeService, warning: "max_run_duration only applies to batch and sysbatch jobs and is ignored in a service job"},
+		{name: "system", duration: new(time.Hour), jobType: JobTypeSystem, warning: "is ignored in a system job"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tg := &TaskGroup{MaxRunDuration: tc.duration}
+			must.Eq(t, tc.limit, tg.Copy().MaxRunLimit(tc.jobType))
+			err := tg.Warnings(&Job{Type: tc.jobType})
+			if tc.warning == "" {
+				must.NoError(t, err)
+				return
+			}
+			must.ErrorContains(t, err, tc.warning)
+		})
+	}
+}

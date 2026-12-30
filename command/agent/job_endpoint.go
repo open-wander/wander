@@ -1109,6 +1109,10 @@ func ApiTgToStructsTG(job *structs.Job, taskGroup *api.TaskGroup, tg *structs.Ta
 		tg.StopAfterClientDisconnect = taskGroup.StopAfterClientDisconnect
 	}
 
+	if taskGroup.MaxRunDuration != nil {
+		tg.MaxRunDuration = taskGroup.MaxRunDuration
+	}
+
 	if taskGroup.MaxClientDisconnect != nil {
 		tg.MaxClientDisconnect = taskGroup.MaxClientDisconnect
 	}
@@ -1867,7 +1871,7 @@ func apiConnectSidecarTaskToStructs(in *api.SidecarTask) *structs.SidecarTask {
 	if in == nil {
 		return nil
 	}
-	return &structs.SidecarTask{
+	out := &structs.SidecarTask{
 		Name:          in.Name,
 		Driver:        in.Driver,
 		User:          in.User,
@@ -1880,6 +1884,15 @@ func apiConnectSidecarTaskToStructs(in *api.SidecarTask) *structs.SidecarTask {
 		KillTimeout:   in.KillTimeout,
 		LogConfig:     apiLogConfigToStructs(in.LogConfig),
 	}
+	if in.Identity != nil {
+		out.Identity = apiWorkloadIdentityToStructs(in.Identity)
+	}
+	for _, id := range in.Identities {
+		if id != nil {
+			out.Identities = append(out.Identities, apiWorkloadIdentityToStructs(id))
+		}
+	}
+	return out
 }
 
 func apiConsulToStructs(in *api.Consul) *structs.Consul {

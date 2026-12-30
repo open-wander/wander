@@ -3887,6 +3887,8 @@ func TestConversion_apiConnectSidecarTaskToStructs(t *testing.T) {
 		},
 		ShutdownDelay: &delay,
 		KillSignal:    "SIGTERM",
+		Identity:      &structs.WorkloadIdentity{Env: true},
+		Identities:    []*structs.WorkloadIdentity{{Name: "billing", Audience: []string{"billing.example"}, TTL: time.Hour}},
 	}, apiConnectSidecarTaskToStructs(&api.SidecarTask{
 		Name:   "name",
 		Driver: "driver",
@@ -3906,6 +3908,8 @@ func TestConversion_apiConnectSidecarTaskToStructs(t *testing.T) {
 		},
 		ShutdownDelay: &delay,
 		KillSignal:    "SIGTERM",
+		Identity:      &api.WorkloadIdentity{Env: true},
+		Identities:    []*api.WorkloadIdentity{{Name: "billing", Audience: []string{"billing.example"}, TTL: time.Hour}, nil},
 	}))
 }
 
@@ -4404,4 +4408,15 @@ func TestHTTP_JobsParse_Limits(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestJobs_ApiTgToStructsTG_MaxRunDuration(t *testing.T) {
+	ci.Parallel(t)
+
+	for _, limit := range []*time.Duration{nil, new(2 * time.Hour)} {
+		job := MockJob()
+		job.TaskGroups[0].MaxRunDuration = limit
+		job.Canonicalize()
+		must.Eq(t, limit, ApiJobToStructJob(job).TaskGroups[0].MaxRunDuration)
+	}
 }

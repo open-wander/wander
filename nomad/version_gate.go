@@ -58,6 +58,14 @@ var minWanderVersionServiceKind = version.Must(version.NewVersion("0.3.0"))
 // or later.
 var minWanderVersionDrainAccessor = version.Must(version.NewVersion("0.3.1"))
 
+// minWanderVersionSidecarIdentity is the first Wander version that keeps the
+// identities of a sidecar_task block.
+var minWanderVersionSidecarIdentity = version.Must(version.NewVersion("0.4.0"))
+
+// minWanderVersionMaxRunDuration is the first Wander version that keeps a
+// group's max_run_duration.
+var minWanderVersionMaxRunDuration = version.Must(version.NewVersion("0.4.0"))
+
 // ErrWorkloadIdentityVersion is returned while a server of the region cannot
 // handle named workload identities yet.
 var ErrWorkloadIdentityVersion = errors.New("named workload identities refused")
@@ -65,6 +73,14 @@ var ErrWorkloadIdentityVersion = errors.New("named workload identities refused")
 // ErrConsulIdentityVersion is returned while a server of the region cannot
 // keep Consul identities yet.
 var ErrConsulIdentityVersion = errors.New("workload identities for Consul refused")
+
+// ErrSidecarIdentityVersion is returned while a server of the region cannot
+// keep the identities of a sidecar_task block yet.
+var ErrSidecarIdentityVersion = errors.New("sidecar_task identities refused")
+
+// ErrMaxRunDurationVersion is returned while a server of the region cannot keep
+// a group's max_run_duration yet.
+var ErrMaxRunDurationVersion = errors.New("max_run_duration refused")
 
 // ErrSecretsVersion is returned while a server of the region cannot keep task
 // secrets yet.
@@ -97,6 +113,8 @@ type versionGate struct {
 // versionGates are checked in order, highest minimum first, so a job that uses
 // several gated things is refused with the version it needs.
 var versionGates = []versionGate{
+	{anyGroup(anyService(usesSidecarIdentities)), ErrSidecarIdentityVersion, minWanderVersionSidecarIdentity},
+	{anyGroup(usesMaxRunDuration), ErrMaxRunDurationVersion, minWanderVersionMaxRunDuration},
 	{anyGroup(usesConsulIdentities), ErrConsulIdentityVersion, minWanderVersionConsulIdentity},
 	{anyGroup(usesSecrets), ErrSecretsVersion, minWanderVersionSecrets},
 	{anyGroup(usesTemplateOnce), ErrTemplateOnceVersion, minWanderVersionTemplateOnce},
@@ -224,4 +242,20 @@ func usesTemplateOnce(tg *structs.TaskGroup) bool {
 // than 0.3.0 drop from the job.
 func usesServiceKind(s *structs.Service) bool {
 	return s.Kind != ""
+}
+
+// usesSidecarIdentities reports whether a service's sidecar_task block has
+// identities, which servers older than 0.4.0 drop from the job.
+func usesSidecarIdentities(s *structs.Service) bool {
+	if s.Connect == nil || s.Connect.SidecarTask == nil {
+		return false
+	}
+	st := s.Connect.SidecarTask
+	return st.Identity != nil || len(st.Identities) > 0
+}
+
+// usesMaxRunDuration reports whether a group sets max_run_duration, which
+// servers older than 0.4.0 drop from the job.
+func usesMaxRunDuration(tg *structs.TaskGroup) bool {
+	return tg.MaxRunDuration != nil
 }

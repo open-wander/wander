@@ -458,6 +458,7 @@ type TaskGroup struct {
 	ShutdownDelay             *time.Duration            `mapstructure:"shutdown_delay" hcl:"shutdown_delay,optional"`
 	StopAfterClientDisconnect *time.Duration            `mapstructure:"stop_after_client_disconnect" hcl:"stop_after_client_disconnect,optional"`
 	MaxClientDisconnect       *time.Duration            `mapstructure:"max_client_disconnect" hcl:"max_client_disconnect,optional"`
+	MaxRunDuration            *time.Duration            `mapstructure:"max_run_duration" hcl:"max_run_duration,optional"`
 	Scaling                   *ScalingPolicy            `hcl:"scaling,block"`
 	Consul                    *Consul                   `hcl:"consul,block"`
 }
@@ -728,7 +729,7 @@ type Task struct {
 	ScalingPolicies []*ScalingPolicy       `hcl:"scaling,block"`
 	Identity        *WorkloadIdentity      `hcl:"identity,block"`
 	Identities      []*WorkloadIdentity
-	Secrets         []*Secret              `hcl:"secret,block"`
+	Secrets         []*Secret `hcl:"secret,block"`
 }
 
 func (t *Task) Canonicalize(tg *TaskGroup, job *Job) {
@@ -1074,6 +1075,7 @@ const (
 	TaskLeaderDead             = "Leader Task Dead"
 	TaskBuildingTaskDir        = "Building Task Directory"
 	TaskClientReconnected      = "Reconnected"
+	TaskMaxRunDurationExceeded = "Max Run Duration Exceeded"
 )
 
 // TaskEvent is an event that effects the state of a task and contains meta-data
@@ -1202,10 +1204,14 @@ const WorkloadIdentityDefaultName = "default"
 // default-named block is the default identity, and every other block joins
 // Identities in order.
 func (t *Task) AddIdentity(id *WorkloadIdentity) {
+	addIdentity(&t.Identity, &t.Identities, id)
+}
+
+func addIdentity(defaultIdentity **WorkloadIdentity, named *[]*WorkloadIdentity, id *WorkloadIdentity) {
 	isDefault := id.Name == "" || id.Name == WorkloadIdentityDefaultName
-	if isDefault && t.Identity == nil {
-		t.Identity = id
+	if isDefault && *defaultIdentity == nil {
+		*defaultIdentity = id
 		return
 	}
-	t.Identities = append(t.Identities, id)
+	*named = append(*named, id)
 }

@@ -88,6 +88,10 @@ identity {
 The default identity's token reaches the task as `NOMAD_TOKEN` and
 `secrets/nomad_token`.
 
+A Connect `sidecar_task` accepts `identity` blocks too, since 0.4.0. They follow
+the same rules and add to the identities the servers give the sidecar for Consul.
+Use them when the sidecar authenticates to another service itself.
+
 ### Renewal
 
 The client renews a named identity at about half its remaining lifetime,

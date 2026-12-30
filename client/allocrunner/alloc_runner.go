@@ -37,6 +37,10 @@ import (
 	"github.com/open-wander/wander/plugins/drivers"
 )
 
+// allocMaxRunExceeded is the client description of an allocation that its
+// group's max_run_duration ended. Its client status is complete.
+const allocMaxRunExceeded = "allocation exceeded max_run_duration"
+
 // allocRunner is used to run all the tasks in a given allocation
 type allocRunner struct {
 	// id is the ID of the allocation. Can be accessed without a lock
@@ -137,6 +141,9 @@ type allocRunner struct {
 	// runnerHooks are alloc runner lifecycle hooks that should be run on state
 	// transitions.
 	runnerHooks []interfaces.RunnerHook
+
+	// maxRun is the runner hook that applies the group's max_run_duration
+	maxRun *maxRunHook
 
 	// hookResources holds the output from allocrunner hooks so that later
 	// allocrunner hooks or task runner hooks can read them
@@ -469,7 +476,13 @@ func (ar *allocRunner) Restore() error {
 
 	ar.taskCoordinator.Restore(states)
 
-	return nil
+	var firstStart time.Time
+	for _, ts := range states {
+		if !ts.StartedAt.IsZero() && (firstStart.IsZero() || ts.StartedAt.Before(firstStart)) {
+			firstStart = ts.StartedAt
+		}
+	}
+	return ar.maxRun.restore(firstStart)
 }
 
 // persistDeploymentStatus stores AllocDeploymentStatus.
@@ -789,7 +802,7 @@ func (ar *allocRunner) clientAlloc(taskStates map[string]*structs.TaskState) *st
 		// The client status is being forced
 		a.ClientStatus, a.ClientDescription = ar.state.ClientStatus, ar.state.ClientDescription
 	} else {
-		a.ClientStatus, a.ClientDescription = getClientStatus(taskStates)
+		a.ClientStatus, a.ClientDescription = ar.clientStatus(taskStates)
 	}
 
 	// If the allocation is terminal, make sure all required fields are properly
@@ -839,6 +852,48 @@ func (ar *allocRunner) clientAlloc(taskStates map[string]*structs.TaskState) *st
 	}
 
 	return a
+}
+
+// clientStatus is getClientStatus with the reason an allocation was ended for.
+func (ar *allocRunner) clientStatus(taskStates map[string]*structs.TaskState) (status, description string) {
+	status, description = getClientStatus(taskStates)
+	if status == structs.AllocClientStatusComplete && ar.maxRun.exceeded() {
+		description = allocMaxRunExceeded
+	}
+	return status, description
+}
+
+// endAtMaxRunDuration kills every task because the allocation has run for its
+// group's max_run_duration. Poststop tasks are killed first, so that the end of
+// the others does not start them.
+func (ar *allocRunner) endAtMaxRunDuration() {
+	if ar.isShuttingDown() || ar.Alloc().ServerTerminalStatus() {
+		return
+	}
+
+	var live []*taskrunner.TaskRunner
+	for _, tr := range ar.tasks {
+		if tr.TaskState().State != structs.TaskStateDead {
+			live = append(live, tr)
+		}
+	}
+	if len(live) == 0 {
+		return
+	}
+	ar.maxRun.markExceeded()
+
+	// Kill returns without waiting for the task when its context is done
+	noWait, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, tr := range live {
+		event := structs.NewTaskEvent(structs.TaskMaxRunDurationExceeded)
+		if tr.IsPoststopTask() {
+			_ = tr.Kill(noWait, event)
+		} else {
+			tr.EmitEvent(event)
+		}
+	}
+	ar.killTasks()
 }
 
 // getClientStatus takes in the task states for a given allocation and computes

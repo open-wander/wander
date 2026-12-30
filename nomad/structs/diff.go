@@ -276,6 +276,20 @@ func (tg *TaskGroup) Diff(other *TaskGroup, contextual bool) (*TaskGroupDiff, er
 		}
 	}
 
+	// MaxRunDuration diff
+	if oldPrimitiveFlat != nil && newPrimitiveFlat != nil {
+		if tg.MaxRunDuration == nil {
+			oldPrimitiveFlat["MaxRunDuration"] = ""
+		} else {
+			oldPrimitiveFlat["MaxRunDuration"] = fmt.Sprintf("%d", *tg.MaxRunDuration)
+		}
+		if other.MaxRunDuration == nil {
+			newPrimitiveFlat["MaxRunDuration"] = ""
+		} else {
+			newPrimitiveFlat["MaxRunDuration"] = fmt.Sprintf("%d", *other.MaxRunDuration)
+		}
+	}
+
 	// MaxClientDisconnect diff
 	if oldPrimitiveFlat != nil && newPrimitiveFlat != nil {
 		if tg.MaxClientDisconnect == nil {
@@ -1555,6 +1569,14 @@ func sidecarTaskDiff(old, new *SidecarTask, contextual bool) *ObjectDiff {
 	if lDiff != nil {
 		diff.Objects = append(diff.Objects, lDiff)
 	}
+
+	// Identity diffs, the named ones matched by name
+	if iDiff := idDiff(old.Identity, new.Identity, contextual); iDiff != nil {
+		diff.Objects = append(diff.Objects, iDiff)
+	}
+	diff.Objects = append(diff.Objects, keyedObjectDiffs(old.Identities, new.Identities,
+		func(wi *WorkloadIdentity) string { return wi.Name },
+		func(o, n *WorkloadIdentity) *ObjectDiff { return idDiff(o, n, contextual) })...)
 
 	return diff
 }

@@ -227,6 +227,7 @@ func TestParse(t *testing.T) {
 							},
 						},
 						StopAfterClientDisconnect: new(120 * time.Second),
+						MaxRunDuration:            new(6 * time.Hour),
 						MaxClientDisconnect:       new(120 * time.Hour),
 						ReschedulePolicy: &api.ReschedulePolicy{
 							Interval: new(12 * time.Hour),

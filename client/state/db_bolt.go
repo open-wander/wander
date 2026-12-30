@@ -39,6 +39,7 @@ allocations/
    |--> alloc          -> allocEntry{*structs.Allocation}
 	 |--> deploy_status  -> deployStatusEntry{*structs.AllocDeploymentStatus}
 	 |--> network_status -> networkStatusEntry{*structs.AllocNetworkStatus}
+	 |--> max_run -> maxRunEntry{*arstate.MaxRun}
 	 |--> acknowledged_state -> acknowledgedStateEntry{*arstate.State}
 	 |--> alloc_volumes -> allocVolumeStatesEntry{arstate.AllocVolumes}
 	 |--> consul_tokens -> allocConsulTokensEntry{*arstate.ConsulTokens}
@@ -104,6 +105,9 @@ var (
 
 	// acknowledgedStateKey is the key *arstate.State is stored under
 	acknowledgedStateKey = []byte("acknowledged_state")
+
+	// allocMaxRunKey is the key *arstate.MaxRun is stored under
+	allocMaxRunKey = []byte("max_run")
 
 	allocVolumeKey = []byte("alloc_volume")
 
@@ -433,6 +437,44 @@ func (s *BoltStateDB) GetNetworkStatus(allocID string) (*structs.AllocNetworkSta
 	}
 
 	return entry.NetworkStatus, nil
+}
+
+// maxRunEntry wraps values for MaxRun keys.
+type maxRunEntry struct {
+	MaxRun *arstate.MaxRun
+}
+
+// PutMaxRun stores what the client keeps about an allocation with a
+// max_run_duration.
+func (s *BoltStateDB) PutMaxRun(allocID string, record *arstate.MaxRun, opts ...WriteOption) error {
+	return s.updateWithOptions(opts, func(tx *boltdd.Tx) error {
+		allocBkt, err := getAllocationBucket(tx, allocID)
+		if err != nil {
+			return err
+		}
+		return allocBkt.Put(allocMaxRunKey, &maxRunEntry{MaxRun: record})
+	})
+}
+
+// GetMaxRun retrieves what PutMaxRun stored. It returns nil without an error
+// when there is nothing.
+func (s *BoltStateDB) GetMaxRun(allocID string) (*arstate.MaxRun, error) {
+	var entry maxRunEntry
+	err := s.db.View(func(tx *boltdd.Tx) error {
+		allAllocsBkt := tx.Bucket(allocationsBucketName)
+		if allAllocsBkt == nil {
+			return nil
+		}
+		allocBkt := allAllocsBkt.Bucket([]byte(allocID))
+		if allocBkt == nil {
+			return nil
+		}
+		return allocBkt.Get(allocMaxRunKey, &entry)
+	})
+	if err != nil && !boltdd.IsErrNotFound(err) {
+		return nil, err
+	}
+	return entry.MaxRun, nil
 }
 
 // PutAcknowledgedState stores an allocation's last acknowledged state or

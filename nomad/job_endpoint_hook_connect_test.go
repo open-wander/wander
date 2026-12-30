@@ -14,6 +14,7 @@ import (
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
+	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
@@ -1067,4 +1068,40 @@ func TestJobEndpointConnect_gatewayProxy(t *testing.T) {
 			EnvoyGatewayBindAddresses:       nil,
 		}, result)
 	})
+}
+
+// The identities of a sidecar_task block reach the injected task, whose
+// validation covers them, and a second admission does not repeat them.
+func TestJobEndpointConnect_sidecarTaskIdentities(t *testing.T) {
+	ci.Parallel(t)
+
+	s1, cleanup := TestServer(t, nil)
+	defer cleanup()
+	testutil.WaitForLeader(t, s1.RPC)
+	controllers := NewJobEndpoints(s1, nil)
+
+	billing := &structs.WorkloadIdentity{Name: "billing", Audience: []string{"billing.example"}, TTL: time.Hour, File: true}
+	newJob := func(identity *structs.WorkloadIdentity) *structs.Job {
+		job := mock.ConnectJob()
+		// The mock's task services use ports its bridge network does not have
+		job.TaskGroups[0].Tasks[0].Services = nil
+		job.TaskGroups[0].Services[0].Connect.SidecarTask = &structs.SidecarTask{Identities: []*structs.WorkloadIdentity{identity}}
+		return job
+	}
+
+	job := newJob(billing)
+
+	for range 2 {
+		admitted, _, err := controllers.admissionControllers(job)
+		must.NoError(t, err)
+		sidecar := getSidecarTaskForService(admitted.TaskGroups[0], admitted.TaskGroups[0].Services[0].Name)
+		must.NotNil(t, sidecar)
+		must.Len(t, 1, sidecar.Identities)
+		must.Eq(t, "billing", sidecar.Identities[0].Name)
+		job = admitted
+	}
+
+	// An identity without an audience is refused, as it is on any other task
+	_, _, err := controllers.admissionControllers(newJob(&structs.WorkloadIdentity{Name: "billing", TTL: time.Hour}))
+	must.ErrorContains(t, err, `Identity "billing" is invalid`)
 }
