@@ -646,6 +646,8 @@ func TestOperator_SnapshotSave_ACL(t *testing.T) {
 	testutil.WaitForLeader(t, s.RPC)
 
 	deniedToken := mock.CreatePolicyAndToken(t, s.fsm.State(), 1001, "test-invalid", mock.NodePolicy(acl.PolicyWrite))
+	writeToken := mock.CreatePolicyAndToken(t, s.fsm.State(), 1003, "test-write", `operator { policy = "write" }`)
+	saveToken := mock.CreatePolicyAndToken(t, s.fsm.State(), 1005, "test-save", `operator { capabilities = ["snapshot-save"] }`)
 
 	/////////  Actually run query now
 	cases := []struct {
@@ -655,6 +657,8 @@ func TestOperator_SnapshotSave_ACL(t *testing.T) {
 		err     error
 	}{
 		{"root", root.SecretID, 0, nil},
+		{"snapshot-save", saveToken.SecretID, 0, nil},
+		{"operator write alone", writeToken.SecretID, 403, structs.ErrPermissionDenied},
 		{"no_permission_token", deniedToken.SecretID, 403, structs.ErrPermissionDenied},
 		{"invalid token", uuid.Generate(), 403, structs.ErrPermissionDenied},
 		{"unauthenticated", "", 403, structs.ErrPermissionDenied},

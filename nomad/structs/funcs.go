@@ -158,11 +158,13 @@ func AllocsFit(node *Node, allocs []*Allocation, netIdx *NetworkIndex, checkDevi
 	var coreOverlap bool
 
 	// For each alloc, add the resources
+	var running int
 	for _, alloc := range allocs {
 		// Do not consider the resource impact of terminal allocations
 		if alloc.ClientTerminalStatus() {
 			continue
 		}
+		running++
 
 		cr := alloc.ComparableResources()
 		used.Add(cr)
@@ -175,6 +177,10 @@ func AllocsFit(node *Node, allocs []*Allocation, netIdx *NetworkIndex, checkDevi
 				reservedCores[core] = struct{}{}
 			}
 		}
+	}
+
+	if node.MaxAllocs > 0 && running > node.MaxAllocs {
+		return false, "allocations", used, nil
 	}
 
 	if coreOverlap {

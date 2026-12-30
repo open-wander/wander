@@ -341,6 +341,14 @@ type ClientConfig struct {
 	// before garbage collection is triggered.
 	GCMaxAllocs int `hcl:"gc_max_allocs"`
 
+	// NodeMaxAllocs is how many allocations may run on the node at once. Zero
+	// means no limit.
+	NodeMaxAllocs int `hcl:"node_max_allocs"`
+
+	// DefaultIneligible registers a new node as ineligible for scheduling. A
+	// node the servers already know keeps its eligibility.
+	DefaultIneligible *bool `hcl:"default_ineligible"`
+
 	// NoHostUUID disables using the host's UUID and will force generation of a
 	// random UUID.
 	NoHostUUID *bool `hcl:"no_host_uuid"`
@@ -2316,6 +2324,12 @@ func (a *ClientConfig) Merge(b *ClientConfig) *ClientConfig {
 	}
 	if b.GCInodeUsageThreshold != 0 {
 		result.GCInodeUsageThreshold = b.GCInodeUsageThreshold
+	}
+	if b.NodeMaxAllocs != 0 {
+		result.NodeMaxAllocs = b.NodeMaxAllocs
+	}
+	if b.DefaultIneligible != nil {
+		result.DefaultIneligible = b.DefaultIneligible
 	}
 	if b.GCMaxAllocs != 0 {
 		result.GCMaxAllocs = b.GCMaxAllocs

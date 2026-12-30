@@ -894,6 +894,11 @@ func getAllocatedResources(client *api.Client, runningAllocs []*api.Allocation, 
 		humanize.IBytes(uint64(disk*bytesPerMegabyte)),
 		humanize.IBytes(uint64(*total.DiskMB*bytesPerMegabyte))) // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 
+	if node.MaxAllocs > 0 {
+		resources[0] += "|Allocations"
+		resources[1] += fmt.Sprintf("|%d/%d", len(runningAllocs), node.MaxAllocs)
+	}
+
 	return resources
 }
 

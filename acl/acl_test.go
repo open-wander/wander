@@ -1180,3 +1180,49 @@ func TestACL_AllowVariableSearch_NamespaceMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestACL_OperatorCapabilities(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name               string
+		rules              []string
+		read, save, rotate bool
+		err                string
+	}{
+		{name: "write grants neither", rules: []string{`operator { policy = "write" }`}, read: true},
+		{name: "one capability", rules: []string{`operator { capabilities = ["snapshot-save"] }`}, save: true},
+		{
+			name:  "policies add up",
+			rules: []string{`operator { capabilities = ["snapshot-save"] }`, "operator {\n policy = \"read\"\n capabilities = [\"keyring-rotate\"]\n}"},
+			read:  true, save: true, rotate: true,
+		},
+		{name: "deny policy wins", rules: []string{`operator { capabilities = ["snapshot-save"] }`, `operator { policy = "deny" }`}},
+		{name: "deny capability wins", rules: []string{`operator { policy = "write" }`, `operator { capabilities = ["snapshot-save", "deny"] }`}},
+		{name: "unknown beside a policy grants nothing", rules: []string{"operator {\n policy = \"read\"\n capabilities = [\"license-read\"]\n}"}, read: true},
+		{name: "unknown alone", rules: []string{`operator { capabilities = ["license-read"] }`}, err: "Invalid operator capability 'license-read'"},
+		{name: "empty block", rules: []string{`operator { capabilities = [] }`}, err: "Invalid operator policy"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var policies []*Policy
+			for _, rules := range tc.rules {
+				p, err := Parse(rules)
+				if tc.err != "" {
+					must.ErrorContains(t, err, tc.err)
+					return
+				}
+				must.NoError(t, err)
+				policies = append(policies, p)
+			}
+			compiled, err := NewACL(false, policies)
+			must.NoError(t, err)
+			must.Eq(t, tc.read, compiled.AllowOperatorRead())
+			must.Eq(t, tc.save, compiled.AllowOperatorSnapshotSave())
+			must.Eq(t, tc.rotate, compiled.AllowOperatorKeyringRotate())
+		})
+	}
+
+	must.True(t, ManagementACL.AllowOperatorSnapshotSave())
+	must.True(t, ManagementACL.AllowOperatorKeyringRotate())
+}

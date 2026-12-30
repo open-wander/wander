@@ -841,6 +841,44 @@ apply it. A job that sets `max_run_duration`, or `identity` blocks in a
 0.4.0. Earlier releases ignored both with a warning, so check your job files for
 them before you start the upgrade.
 
+The client block has two new options. Upgrade the servers first: a server region
+with an older server in it ignores `node_max_allocs` until the client restarts
+after the upgrade.
+
+- `node_max_allocs` limits how many allocations may run on the node at once,
+  system jobs included. The default is 0, no limit. Lowering it does not stop
+  allocations that already run, but a job update can then move them.
+  `wander node status <id>` shows the limit.
+- `default_ineligible = true` registers a new node as ineligible for scheduling.
+  A node the servers already know keeps its eligibility, also when its agent
+  restarts. A node that was garbage collected counts as new.
+
+An ACL policy can grant two operations that needed a management token:
+
+```hcl
+operator {
+  policy       = "read"
+  capabilities = ["snapshot-save", "keyring-rotate"]
+}
+```
+
+- `snapshot-save` allows `wander operator snapshot save`. A snapshot contains every
+  ACL token, so treat a token with this capability like a management token.
+  Restoring a snapshot still needs a management token.
+- `keyring-rotate` allows `wander operator root keyring rotate`. The other keyring
+  commands still need a management token.
+- `policy = "write"` includes neither, unlike in Nomad, so that existing tokens do
+  not gain them in the upgrade.
+- If you leave out `policy`, every server in every region must run 0.4.0. Clients
+  on earlier releases refuse a token with such a policy, so keep `policy` in place
+  until they are upgraded.
+- Earlier releases ignored `capabilities` in an `operator` block. Check your
+  policies for it before the upgrade, because it takes effect then.
+
+`wander acl policy self` lists the policies of the current token or workload
+identity. It uses `GET /v1/acl/policy/self`, so a policy named `self` can no longer
+be read by name.
+
 ## Roll back
 
 If a binary replacement fails before incompatible state has been written:

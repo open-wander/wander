@@ -1020,6 +1020,13 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 	conf.Node.Meta = agentConfig.Client.Meta
 	conf.Node.NodeClass = agentConfig.Client.NodeClass
 	conf.Node.NodePool = agentConfig.Client.NodePool
+	if agentConfig.Client.NodeMaxAllocs < 0 {
+		return nil, errors.New("client.node_max_allocs must not be negative")
+	}
+	conf.Node.MaxAllocs = agentConfig.Client.NodeMaxAllocs
+	if ineligible := agentConfig.Client.DefaultIneligible; ineligible != nil && *ineligible {
+		conf.Node.SchedulingEligibility = structs.NodeSchedulingIneligible
+	}
 
 	// Set up the HTTP advertise address
 	conf.Node.HTTPAddr = agentConfig.AdvertiseAddrs.HTTP

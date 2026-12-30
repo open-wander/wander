@@ -3660,3 +3660,64 @@ func TestACL_Login(t *testing.T) {
 	must.Len(t, 0, completeAuthResp5.ACLToken.Roles)
 	must.Eq(t, structs.ACLManagementToken, completeAuthResp5.ACLToken.Type)
 }
+
+func TestACLEndpoint_SelfPolicies(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, root, cleanup := TestACLServer(t, nil)
+	defer cleanup()
+	codec := rpcClient(t, srv)
+	testutil.WaitForLeader(t, srv.RPC)
+	store := srv.fsm.State()
+
+	alloc := mock.Alloc()
+	workload, _, err := srv.encrypter.SignClaims(alloc.ToWorkloadIdentityClaims(nil, structs.TaskIdentityOwner("web"), nil, ""))
+	must.NoError(t, err)
+	alloc.SignedIdentities = map[string]string{"web": workload}
+	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 990, []*structs.Allocation{alloc}))
+
+	direct, viaRole, attached, other := mock.ACLPolicy(), mock.ACLPolicy(), mock.ACLPolicy(), mock.ACLPolicy()
+	attached.JobACL = &structs.JobACL{Namespace: alloc.Namespace, JobID: alloc.JobID}
+	must.NoError(t, store.UpsertACLPolicies(structs.MsgTypeTestSetup, 1000, []*structs.ACLPolicy{direct, viaRole, attached, other}))
+	role := mock.ACLRole()
+	role.Policies = []*structs.ACLRolePolicyLink{{Name: viaRole.Name}}
+	must.NoError(t, store.UpsertACLRoles(structs.MsgTypeTestSetup, 1001, []*structs.ACLRole{role}, false))
+	token := mock.ACLToken()
+	token.Policies = []string{direct.Name, "deleted-policy"}
+	token.Roles = []*structs.ACLTokenRoleLink{{ID: role.ID}}
+	must.NoError(t, store.UpsertACLTokens(structs.MsgTypeTestSetup, 1002, []*structs.ACLToken{token}))
+
+	cases := []struct {
+		name  string
+		token string
+		names []string
+		err   error
+	}{
+		{name: "token and its roles", token: token.SecretID, names: []string{direct.Name, viaRole.Name}},
+		{name: "workload identity", token: workload, names: []string{attached.Name}},
+		{name: "management", token: root.SecretID},
+		{name: "anonymous", token: ""},
+		{name: "unknown token", token: uuid.Generate(), err: structs.ErrPermissionDenied},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := &structs.ACLPolicySelfRequest{QueryOptions: structs.QueryOptions{Region: "global", AuthToken: tc.token}}
+			var resp structs.ACLPolicySelfResponse
+			err := msgpackrpc.CallWithCodec(codec, "ACL.SelfPolicies", req, &resp)
+			if tc.err != nil {
+				must.EqError(t, err, tc.err.Error())
+				return
+			}
+			must.NoError(t, err)
+			var names []string
+			for _, p := range resp.Policies {
+				names = append(names, p.Name)
+				if p.Name == attached.Name {
+					must.Eq(t, attached.JobACL, p.JobACL)
+				}
+			}
+			must.SliceContainsAll(t, tc.names, names)
+			must.Eq(t, 1000, resp.Index)
+		})
+	}
+}

@@ -73,8 +73,13 @@ type ACL struct {
 	agent    string
 	node     string
 	operator string
-	quota    string
-	plugin   string
+
+	// operatorCapabilities are the operator block's fine-grained capabilities.
+	// They have no effect while operator is deny.
+	operatorCapabilities capabilitySet
+
+	quota  string
+	plugin string
 }
 
 // maxPrivilege returns the policy which grants the most privilege
@@ -102,7 +107,7 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 	}
 
 	// Create the ACL object
-	acl := &ACL{}
+	acl := &ACL{operatorCapabilities: make(capabilitySet)}
 	nsTxn := iradix.New[capabilitySet]().Txn()
 	wnsTxn := iradix.New[capabilitySet]().Txn()
 
@@ -274,6 +279,12 @@ func NewACL(management bool, policies []*Policy) (*ACL, error) {
 		}
 		if policy.Operator != nil {
 			acl.operator = maxPrivilege(acl.operator, policy.Operator.Policy)
+			for _, capability := range policy.Operator.Capabilities {
+				if capability == OperatorCapabilityDeny {
+					acl.operator = PolicyDeny
+				}
+				acl.operatorCapabilities.Set(capability)
+			}
 		}
 		if policy.Quota != nil {
 			acl.quota = maxPrivilege(acl.quota, policy.Quota.Policy)
@@ -770,6 +781,24 @@ func (a *ACL) AllowOperatorWrite() bool {
 	default:
 		return false
 	}
+}
+
+// AllowOperatorSnapshotSave checks if a snapshot of the servers' state may be
+// saved
+func (a *ACL) AllowOperatorSnapshotSave() bool {
+	return a.allowOperatorCapability(OperatorCapabilitySnapshotSave)
+}
+
+// AllowOperatorKeyringRotate checks if the root key may be rotated
+func (a *ACL) AllowOperatorKeyringRotate() bool {
+	return a.allowOperatorCapability(OperatorCapabilityKeyringRotate)
+}
+
+func (a *ACL) allowOperatorCapability(capability string) bool {
+	if a.management {
+		return true
+	}
+	return a.operator != PolicyDeny && a.operatorCapabilities.Check(capability)
 }
 
 // AllowQuotaRead checks if read operations are allowed for all quotas

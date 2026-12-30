@@ -512,6 +512,24 @@ type ACLPolicyListStub struct {
 	ModifyIndex uint64
 }
 
+// ACLPolicySelfStub is a policy of the caller, without its rules. JobACL is what
+// the policy is attached to, or nil.
+type ACLPolicySelfStub struct {
+	ACLPolicyListStub
+	JobACL *JobACL
+}
+
+// Self lists the policies that apply to the request's ACL token or workload
+// identity. It lists none for a management token.
+func (a *ACLPolicies) Self(q *QueryOptions) ([]*ACLPolicySelfStub, *QueryMeta, error) {
+	var resp []*ACLPolicySelfStub
+	qm, err := a.client.query("/v1/acl/policy/self", &resp, q)
+	if err != nil {
+		return nil, nil, err
+	}
+	return resp, qm, nil
+}
+
 // ACLPolicy is used to represent an ACL policy
 type ACLPolicy struct {
 	Name        string

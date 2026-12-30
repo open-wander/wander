@@ -5100,3 +5100,51 @@ func TestNode_constructNodeServerInfoResponse_MissingNode(t *testing.T) {
 	require.NoError(t, nE.constructNodeServerInfoResponse(node.ID, snap, &reply))
 	must.NotNil(t, &reply)
 }
+
+// A server beside a 0.3.1 one, which drops the limit from its copy of the node,
+// registers the node without it. The eligibility a new node asks for is kept
+// either way, and a registration later on does not change it.
+func TestClientEndpoint_Register_MaxAllocsAndEligibility(t *testing.T) {
+	ci.Parallel(t)
+
+	register := func(t *testing.T, codec rpc.ClientCodec, node *structs.Node) {
+		t.Helper()
+		req := &structs.NodeRegisterRequest{Node: node.Copy(), WriteRequest: structs.WriteRequest{Region: "global"}}
+		must.NoError(t, msgpackrpc.CallWithCodec(codec, "Node.Register", req, new(structs.NodeUpdateResponse)))
+	}
+	newNode := func() *structs.Node {
+		node := mock.Node()
+		node.MaxAllocs = 7
+		node.SchedulingEligibility = structs.NodeSchedulingIneligible
+		return node
+	}
+
+	t.Run("current servers", func(t *testing.T) {
+		s, cleanup := TestServer(t, nil)
+		defer cleanup()
+		testutil.WaitForLeader(t, s.RPC)
+		codec, node := rpcClient(t, s), newNode()
+		register(t, codec, node)
+
+		out, err := s.fsm.State().NodeByID(nil, node.ID)
+		must.NoError(t, err)
+		must.Eq(t, 7, out.MaxAllocs)
+		must.Eq(t, structs.NodeSchedulingIneligible, out.SchedulingEligibility)
+
+		must.NoError(t, s.fsm.State().UpdateNodeEligibility(structs.MsgTypeTestSetup, out.ModifyIndex+1000, node.ID,
+			structs.NodeSchedulingEligible, 0, nil))
+		register(t, codec, node)
+		out, err = s.fsm.State().NodeByID(nil, node.ID)
+		must.NoError(t, err)
+		must.Eq(t, structs.NodeSchedulingEligible, out.SchedulingEligibility)
+	})
+
+	t.Run("beside a 0.3.1 server", func(t *testing.T) {
+		s, codec := testRegionWithOlderServer(t, "0.3.1")
+		node := newNode()
+		register(t, codec, node)
+		out, err := s.fsm.State().NodeByID(nil, node.ID)
+		must.NoError(t, err)
+		must.Eq(t, 0, out.MaxAllocs)
+	})
+}

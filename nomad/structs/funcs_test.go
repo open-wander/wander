@@ -1207,3 +1207,36 @@ func TestParsePortRanges(t *testing.T) {
 		})
 	}
 }
+
+func TestAllocsFit_MaxAllocs(t *testing.T) {
+	ci.Parallel(t)
+
+	node := &Node{
+		NodeResources:     &NodeResources{Cpu: NodeCpuResources{CpuShares: 4000}, Memory: NodeMemoryResources{MemoryMB: 4096}},
+		ReservedResources: &NodeReservedResources{},
+	}
+	running := func() *Allocation { return &Allocation{AllocatedResources: &AllocatedResources{}} }
+	ended := &Allocation{AllocatedResources: &AllocatedResources{}, ClientStatus: AllocClientStatusComplete}
+
+	for _, tc := range []struct {
+		name   string
+		limit  int
+		allocs []*Allocation
+		fit    bool
+	}{
+		{name: "no limit", allocs: []*Allocation{running(), running(), running()}, fit: true},
+		{name: "at the limit", limit: 2, allocs: []*Allocation{running(), running()}, fit: true},
+		{name: "ended ones do not count", limit: 2, allocs: []*Allocation{running(), ended, running()}, fit: true},
+		{name: "over the limit", limit: 2, allocs: []*Allocation{running(), running(), running()}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			node.MaxAllocs = tc.limit
+			fit, dimension, _, err := AllocsFit(node, tc.allocs, nil, false)
+			require.NoError(t, err)
+			require.Equal(t, tc.fit, fit)
+			if !tc.fit {
+				require.Equal(t, "allocations", dimension)
+			}
+		})
+	}
+}

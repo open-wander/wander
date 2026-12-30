@@ -2104,6 +2104,10 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 	if err := validateDispatchRequest(args, parameterizedJob); err != nil {
 		return err
 	}
+	if args.Priority != 0 && (args.Priority < structs.JobMinPriority || args.Priority > j.srv.config.JobMaxPriority) {
+		return structs.NewErrRPCCodedf(http.StatusBadRequest, "dispatch priority must be between [%d, %d]",
+			structs.JobMinPriority, j.srv.config.JobMaxPriority)
+	}
 
 	// Avoid creating new dispatched jobs for retry requests, by using the idempotency token
 	if args.IdempotencyToken != "" {
@@ -2152,6 +2156,9 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 	dispatchJob.Status = ""
 	dispatchJob.StatusDescription = ""
 	dispatchJob.DispatchIdempotencyToken = args.IdempotencyToken
+	if args.Priority != 0 {
+		dispatchJob.Priority = args.Priority
+	}
 
 	// Merge in the meta data
 	for k, v := range args.Meta {

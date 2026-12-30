@@ -66,6 +66,10 @@ Dispatch Options:
   -id-prefix-template
     Optional prefix template for dispatched job IDs.
 
+  -priority
+    Optional priority for the dispatched job, from 1 to the servers'
+    job_max_priority. It replaces the priority of the parameterized job.
+
   -verbose
     Display full information.
 `
@@ -82,6 +86,7 @@ func (c *JobDispatchCommand) AutocompleteFlags() complete.Flags {
 			"-meta":              complete.PredictAnything,
 			"-detach":            complete.PredictNothing,
 			"-idempotency-token": complete.PredictAnything,
+			"-priority":          complete.PredictAnything,
 			"-verbose":           complete.PredictNothing,
 		})
 }
@@ -117,6 +122,7 @@ func (c *JobDispatchCommand) Run(args []string) int {
 	var idempotencyToken string
 	var meta []string
 	var idPrefixTemplate string
+	var priority int
 
 	flags := c.Meta.FlagSet(c.Name(), FlagSetClient)
 	flags.Usage = func() { c.Ui.Output(c.Help()) }
@@ -125,6 +131,7 @@ func (c *JobDispatchCommand) Run(args []string) int {
 	flags.StringVar(&idempotencyToken, "idempotency-token", "", "")
 	flags.Var((*flaghelper.StringFlag)(&meta), "meta", "")
 	flags.StringVar(&idPrefixTemplate, "id-prefix-template", "", "")
+	flags.IntVar(&priority, "priority", 0, "")
 
 	if err := flags.Parse(args); err != nil {
 		return 1
@@ -195,7 +202,12 @@ func (c *JobDispatchCommand) Run(args []string) int {
 		IdempotencyToken: idempotencyToken,
 		Namespace:        namespace,
 	}
-	resp, _, err := client.Jobs().Dispatch(jobID, metaMap, payload, idPrefixTemplate, w)
+	resp, _, err := client.Jobs().DispatchOpts(jobID, &api.DispatchOptions{
+		Meta:             metaMap,
+		Payload:          payload,
+		IdPrefixTemplate: idPrefixTemplate,
+		Priority:         priority,
+	}, w)
 	if err != nil {
 		c.Ui.Error(fmt.Sprintf("Failed to dispatch job: %s", err))
 		return 1

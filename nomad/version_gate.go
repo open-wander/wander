@@ -66,6 +66,10 @@ var minWanderVersionSidecarIdentity = version.Must(version.NewVersion("0.4.0"))
 // group's max_run_duration.
 var minWanderVersionMaxRunDuration = version.Must(version.NewVersion("0.4.0"))
 
+// minWanderVersionNodeMaxAllocs is the first Wander version that keeps a node's
+// limit on allocations.
+var minWanderVersionNodeMaxAllocs = version.Must(version.NewVersion("0.4.0"))
+
 // ErrWorkloadIdentityVersion is returned while a server of the region cannot
 // handle named workload identities yet.
 var ErrWorkloadIdentityVersion = errors.New("named workload identities refused")
