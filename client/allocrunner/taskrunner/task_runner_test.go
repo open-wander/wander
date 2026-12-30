@@ -181,6 +181,18 @@ func runTestTaskRunner(t *testing.T, alloc *structs.Allocation, taskName string)
 	}
 }
 
+// stopLogsAtCleanup ends the log process of a task runner that the test shuts
+// down. Such a runner leaves the process running for the next agent, and none
+// comes after a test.
+func stopLogsAtCleanup(t *testing.T, tr *TaskRunner) {
+	t.Cleanup(func() {
+		tr.Shutdown()
+		if err := tr.stop(); err != nil {
+			t.Errorf("stop hooks failed: %v", err)
+		}
+	})
+}
+
 func TestTaskRunner_BuildTaskConfig_CPU_Memory(t *testing.T) {
 	ci.Parallel(t)
 
@@ -612,6 +624,7 @@ func TestTaskRunner_Restore_System(t *testing.T) {
 	// Run the first TaskRunner
 	origTR, err := NewTaskRunner(conf)
 	require.NoError(t, err)
+	stopLogsAtCleanup(t, origTR)
 	go origTR.Run()
 	defer origTR.Kill(context.Background(), structs.NewTaskEvent("cleanup"))
 
@@ -2373,6 +2386,7 @@ func TestTaskRunner_Template_BlockingPreStart(t *testing.T) {
 
 	tr, err := NewTaskRunner(conf)
 	require.NoError(t, err)
+	stopLogsAtCleanup(t, tr)
 	go tr.Run()
 	defer tr.Shutdown()
 

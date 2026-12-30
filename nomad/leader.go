@@ -391,6 +391,9 @@ func (s *Server) establishLeadership(stopCh chan struct{}) error {
 	// Retry dynamic host volumes left requested or pending
 	s.startDynamicHostVolumeReconciler(stopCh)
 
+	// File scaling policies under the namespace of their job
+	go s.repairScalingPolicyNamespaces(stopCh)
+
 	// Periodically unblock failed allocations
 	go s.periodicUnblockFailedEvals(stopCh)
 
