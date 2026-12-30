@@ -1,4 +1,4 @@
-## UNRELEASED
+## 0.3.1 (December 30, 2026)
 
 IMPROVEMENTS:
 
