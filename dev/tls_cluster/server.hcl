@@ -28,3 +28,6 @@ tls {
   verify_server_hostname = true
   verify_https_client    = true
 }
+
+# --- a test cluster is not an installation, so the update service never sees it ---
+disable_update_check = true

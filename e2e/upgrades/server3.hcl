@@ -27,3 +27,6 @@ ports {
   rpc  = 6647
   serf = 6648
 }
+
+# --- a test cluster is not an installation, so the update service never sees it ---
+disable_update_check = true

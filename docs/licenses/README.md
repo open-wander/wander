@@ -176,3 +176,9 @@ new major versions under the same licences: `go-textseg` v13 became v15.0.0
 and v17.0.1 (MIT), `vmihailenco/msgpack` v4 became v5.3.5 and
 `vmihailenco/tagparser` became v2.0.0 (both BSD-2-Clause), and `go-cty` moved
 to v1.19.0 (MIT). The licences were read from the downloaded modules.
+
+The update check uses the client package of `github.com/open-wander/updates`
+v0.2.0 (MPL-2.0), which replaces `github.com/hashicorp/go-checkpoint` in the
+release binary. The change also moved `github.com/dustin/go-humanize` to v1.1.0
+and `github.com/mattn/go-isatty` to v0.0.24, both still MIT. The licences were
+read from the downloaded modules.

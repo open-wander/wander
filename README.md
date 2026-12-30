@@ -57,7 +57,7 @@ installation, a Nomad 1.6.5 migration, or an upgrade between Wander releases
 should read it first. The
 [dynamic host volumes](docs/operations/dynamic-host-volumes.md),
 [workload identity](docs/operations/workload-identity.md) and
-[secret block](docs/operations/secrets.md) guides cover those features. The [cluster migration guide](docs/operations/migrate-a-cluster.md)
+[secret block](docs/operations/secrets.md) guides cover those features. [Update check](docs/operations/update-check.md) says what an agent sends and how to turn it off. The [cluster migration guide](docs/operations/migrate-a-cluster.md)
 covers moving a cluster that cannot be upgraded in place. The Wander website
 is built from [`site/`](site/README.md) and published at
 <https://openwander.org/wander/>.

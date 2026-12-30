@@ -195,6 +195,7 @@ name = "rehearsal-${index}"
 data_dir = "${phase_dir}/node-${index}/data"
 bind_addr = "127.0.0.1"
 log_level = "WARN"
+disable_update_check = true
 
 ports {
   http = $(http_port "${index}")
