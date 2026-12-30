@@ -416,7 +416,13 @@ func (c *consulACLsAPI) parallelRevoke(ctx context.Context, accessors []*structs
 	}()
 
 	// Wait for everything to complete
-	return g.Wait()
+	if err := g.Wait(); err != nil {
+		return err
+	}
+
+	// The handlers stop without an error when the context is cancelled. Report
+	// it, as the caller forgets the accessors that it takes to be revoked.
+	return ctx.Err()
 }
 
 func (c *consulACLsAPI) singleRevoke(ctx context.Context, accessor *structs.SITokenAccessor) error {
@@ -496,8 +502,8 @@ func (c *consulACLsAPI) bgRetryRevoke() {
 	nTokens := float32(len(toPurge))
 	metrics.IncrCounter([]string{"nomad", "consul", "distributed_tokens_revoked"}, nTokens)
 
-	// Reset the list of accessors to retry, since we just removed them all.
-	c.bgRetryRevocation = nil
+	// Keep the accessors that did not fit in this batch for the next one.
+	c.bgRetryRevocation = slices.Clone(c.bgRetryRevocation[toRevoke:])
 }
 
 func (c *consulACLsAPI) ListTokens() ([]string, error) {
