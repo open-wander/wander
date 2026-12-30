@@ -2,15 +2,16 @@
 
 ## Supported versions
 
-Security fixes are provided for the latest stable Wander 0.2.x release and
-the latest stable 0.1.x release. A release candidate may receive a fix before
+Security fixes are provided for the latest stable Wander 0.3.x release and
+the latest stable 0.2.x release. A release candidate may receive a fix before
 the stable release, but previews and superseded release candidates are not
 supported production versions.
 
 | Version | Supported |
 | --- | --- |
+| Latest 0.3.x release | Yes |
 | Latest 0.2.x release | Yes |
-| Latest 0.1.x release | Yes |
+| 0.1.x releases | No |
 | Current release candidate | Until superseded |
 | Preview releases and older candidates | No |
 
