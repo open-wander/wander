@@ -2169,6 +2169,23 @@ func TestTask_Validate_Resources(t *testing.T) {
 			},
 			err: "MemoryMaxMB value (10) should be larger than MemoryMB value (200",
 		},
+		{
+			name: "no memory limit",
+			res: &Resources{
+				CPU:         100,
+				MemoryMB:    200,
+				MemoryMaxMB: MemoryNoLimit,
+			},
+		},
+		{
+			name: "negative memory max other than no limit",
+			res: &Resources{
+				CPU:         100,
+				MemoryMB:    200,
+				MemoryMaxMB: -2,
+			},
+			err: "MemoryMaxMB value (-2) should be larger than MemoryMB value (200",
+		},
 	}
 
 	for i := range cases {
@@ -2183,6 +2200,27 @@ func TestTask_Validate_Resources(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A task without a limit counts with its reserved memory in a total, so that -1
+// never enters the sum.
+func TestAllocatedMemoryResources_NoLimit(t *testing.T) {
+	ci.Parallel(t)
+
+	limited := &AllocatedMemoryResources{MemoryMB: 256, MemoryMaxMB: 1024}
+	unlimited := &AllocatedMemoryResources{MemoryMB: 300, MemoryMaxMB: MemoryNoLimit}
+
+	total := new(AllocatedMemoryResources)
+	total.Add(limited)
+	total.Add(unlimited)
+	require.Equal(t, &AllocatedMemoryResources{MemoryMB: 556, MemoryMaxMB: 1324}, total)
+
+	total.Subtract(unlimited)
+	require.Equal(t, limited, total)
+
+	peak := new(AllocatedMemoryResources)
+	peak.Max(unlimited)
+	require.Equal(t, &AllocatedMemoryResources{MemoryMB: 300}, peak)
 }
 
 func TestNetworkResource_Copy(t *testing.T) {

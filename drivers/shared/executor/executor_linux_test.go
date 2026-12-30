@@ -22,6 +22,7 @@ import (
 	"github.com/open-wander/wander/drivers/shared/capabilities"
 	"github.com/open-wander/wander/helper/testlog"
 	"github.com/open-wander/wander/nomad/mock"
+	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/plugins/drivers"
 	tu "github.com/open-wander/wander/testutil"
 	"github.com/opencontainers/cgroups"
@@ -883,4 +884,37 @@ func TestUniversalExecutor_NoCgroup(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+}
+
+func TestExecutor_configureCgroups_memory(t *testing.T) {
+	ci.Parallel(t)
+
+	const mb = 1024 * 1024
+	cases := []struct {
+		name           string
+		memory         structs.AllocatedMemoryResources
+		hard, reserved int64
+	}{
+		{name: "memory only", memory: structs.AllocatedMemoryResources{MemoryMB: 64}, hard: 64 * mb},
+		{name: "memory max", memory: structs.AllocatedMemoryResources{MemoryMB: 64, MemoryMaxMB: 128}, hard: 128 * mb, reserved: 64 * mb},
+		{name: "no limit", memory: structs.AllocatedMemoryResources{MemoryMB: 64, MemoryMaxMB: structs.MemoryNoLimit}, hard: -1, reserved: 64 * mb},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := &lconfigs.Config{Cgroups: &cgroups.Cgroup{Resources: &cgroups.Resources{}}}
+			err := configureCgroups(cfg, &ExecCommand{
+				ResourceLimits: true,
+				Resources: &drivers.Resources{
+					NomadResources: &structs.AllocatedTaskResources{
+						Cpu:    structs.AllocatedCpuResources{CpuShares: 100},
+						Memory: tc.memory,
+					},
+					LinuxResources: &drivers.LinuxResources{CpusetCgroupPath: "/sys/fs/cgroup/nomad.slice/test.scope"},
+				},
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.hard, cfg.Cgroups.Resources.Memory)
+			require.Equal(t, tc.reserved, cfg.Cgroups.Resources.MemoryReservation)
+		})
+	}
 }

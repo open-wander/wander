@@ -152,6 +152,17 @@ func TestEnvironment_ReplaceEnv_Mixed(t *testing.T) {
 	}
 }
 
+// A program that sizes itself by the limit must not see -1.
+func TestEnvironment_MemoryNoLimit(t *testing.T) {
+	ci.Parallel(t)
+
+	a := mock.Alloc()
+	a.AllocatedResources.Tasks["web"].Memory = structs.AllocatedMemoryResources{MemoryMB: 256, MemoryMaxMB: structs.MemoryNoLimit}
+	env := NewBuilder(mock.Node(), a, a.Job.TaskGroups[0].Tasks[0], "global").Build().Map()
+	require.Equal(t, "256", env[MemLimit])
+	require.NotContains(t, env, MemMaxLimit)
+}
+
 func TestEnvironment_AsList(t *testing.T) {
 	ci.Parallel(t)
 

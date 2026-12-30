@@ -813,6 +813,11 @@ release exists or a security advisory affects it.
 - An agent without internet access works as before. The failed check is logged at
   debug level.
 
+A job file may set `memory_max = -1` in `resources`: with memory oversubscription
+enabled, the task keeps its reserved `memory` and has no hard limit. The `docker`,
+`exec` and `java` drivers apply it. Upgrade the clients before you use it. An older
+client limits such a task to its `memory`.
+
 ## Roll back
 
 If a binary replacement fails before incompatible state has been written:

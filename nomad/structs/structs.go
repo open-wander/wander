@@ -2582,6 +2582,10 @@ type Resources struct {
 
 const (
 	BytesInMegabyte = 1024 * 1024
+
+	// MemoryNoLimit as a memory_max gives a task no hard memory limit. The
+	// task's memory is still reserved for it.
+	MemoryNoLimit = -1
 )
 
 // DefaultResources is a small resources object that contains the
@@ -2636,7 +2640,7 @@ func (r *Resources) Validate() error {
 		}
 	}
 
-	if r.MemoryMaxMB != 0 && r.MemoryMaxMB < r.MemoryMB {
+	if r.MemoryMaxMB != 0 && r.MemoryMaxMB != MemoryNoLimit && r.MemoryMaxMB < r.MemoryMB {
 		mErr.Errors = append(mErr.Errors, fmt.Errorf("MemoryMaxMB value (%d) should be larger than MemoryMB value (%d)", r.MemoryMaxMB, r.MemoryMB))
 	}
 
@@ -4234,11 +4238,7 @@ func (a *AllocatedMemoryResources) Add(delta *AllocatedMemoryResources) {
 	}
 
 	a.MemoryMB += delta.MemoryMB
-	if delta.MemoryMaxMB != 0 {
-		a.MemoryMaxMB += delta.MemoryMaxMB
-	} else {
-		a.MemoryMaxMB += delta.MemoryMB
-	}
+	a.MemoryMaxMB += delta.countedMaxMB()
 }
 
 func (a *AllocatedMemoryResources) Subtract(delta *AllocatedMemoryResources) {
@@ -4247,11 +4247,17 @@ func (a *AllocatedMemoryResources) Subtract(delta *AllocatedMemoryResources) {
 	}
 
 	a.MemoryMB -= delta.MemoryMB
-	if delta.MemoryMaxMB != 0 {
-		a.MemoryMaxMB -= delta.MemoryMaxMB
-	} else {
-		a.MemoryMaxMB -= delta.MemoryMB
+	a.MemoryMaxMB -= delta.countedMaxMB()
+}
+
+// countedMaxMB is what a counts for in a total of memory limits. A task without
+// a limit has no number to add, so it counts with the memory reserved for it,
+// as a task without memory_max does.
+func (a *AllocatedMemoryResources) countedMaxMB() int64 {
+	if a.MemoryMaxMB > 0 {
+		return a.MemoryMaxMB
 	}
+	return a.MemoryMB
 }
 
 func (a *AllocatedMemoryResources) Max(other *AllocatedMemoryResources) {
