@@ -1,0 +1,7 @@
+```release-note:bug
+client: Fixed a bug where stopping a task, or shutting down a dev agent, waited for the task's chroot to be built completely
+```
+
+```release-note:bug
+vault: Fixed a bug where shutting down a server or changing its Vault configuration waited for requests to an unreachable Vault to time out
+```
