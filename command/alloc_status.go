@@ -17,7 +17,6 @@ import (
 
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/api/contexts"
-	"github.com/open-wander/wander/nomad/structs"
 )
 
 type AllocStatusCommand struct {
@@ -615,7 +614,7 @@ func (c *AllocStatusCommand) outputTaskResources(alloc *api.Allocation, task str
 	cpuUsage := strconv.Itoa(*resource.CPU)
 	memUsage := humanize.IBytes(uint64(*resource.MemoryMB * bytesPerMegabyte)) // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes
 	memMax := ""
-	if max := resource.MemoryMaxMB; max != nil && *max == structs.MemoryNoLimit {
+	if max := resource.MemoryMaxMB; max != nil && *max == -1 { // no hard limit
 		memMax = "Max: no limit"
 	} else if max != nil && *max != 0 && *max != *resource.MemoryMB {
 		memMax = "Max: " + humanize.IBytes(uint64(*resource.MemoryMaxMB*bytesPerMegabyte)) // #nosec G115 -- resource sizes are non-negative and far below 2^63 bytes

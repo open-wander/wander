@@ -376,7 +376,8 @@ func (a *ACL) SelfPolicies(args *structs.ACLPolicySelfRequest, reply *structs.AC
 	}
 	defer metrics.MeasureSince([]string{"nomad", "acl", "self_policies"}, time.Now())
 
-	token, claims := args.GetIdentity().GetACLToken(), args.GetIdentity().GetClaims()
+	token := args.GetIdentity().GetACLToken()
+	claims := args.GetIdentity().GetClaims()
 	if token == nil && claims == nil {
 		return structs.ErrPermissionDenied
 	}
