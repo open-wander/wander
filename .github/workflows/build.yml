@@ -294,7 +294,10 @@ jobs:
     # Pull requests compile on macOS in the core tests.
     if: github.event_name != 'push'
     needs: [get-go-version, get-product-version]
-    runs-on: macos-latest
+    # macos-latest is arm64, which GitHub is short of. The Intel runner builds
+    # both architectures.
+    runs-on: macos-26-intel
+    timeout-minutes: 40
     strategy:
       matrix:
         goos: [darwin]
@@ -312,6 +315,9 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ needs.get-go-version.outputs.go-version }}
+          # The build starts with an empty build cache, so restoring more than a
+          # gigabyte only costs time, and has left a job hanging.
+          cache: false
 
       - name: Build dependencies
         run: make deps
