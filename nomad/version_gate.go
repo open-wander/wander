@@ -66,6 +66,10 @@ var minWanderVersionSidecarIdentity = version.Must(version.NewVersion("0.4.0"))
 // group's max_run_duration.
 var minWanderVersionMaxRunDuration = version.Must(version.NewVersion("0.4.0"))
 
+// minWanderVersionDispatchPriority is the first Wander version that reads the
+// priority of a dispatch.
+var minWanderVersionDispatchPriority = version.Must(version.NewVersion("0.4.0"))
+
 // minWanderVersionNodeMaxAllocs is the first Wander version that keeps a node's
 // limit on allocations.
 var minWanderVersionNodeMaxAllocs = version.Must(version.NewVersion("0.4.0"))
@@ -85,6 +89,10 @@ var ErrSidecarIdentityVersion = errors.New("sidecar_task identities refused")
 // ErrMaxRunDurationVersion is returned while a server of the region cannot keep
 // a group's max_run_duration yet.
 var ErrMaxRunDurationVersion = errors.New("max_run_duration refused")
+
+// ErrDispatchPriorityVersion is returned while a server of the region ignores the
+// priority of a dispatch.
+var ErrDispatchPriorityVersion = errors.New("dispatch priority refused")
 
 // ErrSecretsVersion is returned while a server of the region cannot keep task
 // secrets yet.
@@ -167,6 +175,37 @@ func (s *Server) checkJobVersion(job *structs.Job) error {
 // scaling and dispatch check it before they write or plan the job.
 func (s *Server) refuseJobVersion(job *structs.Job) error {
 	if err := s.checkJobVersion(job); err != nil {
+		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, err.Error())
+	}
+	return nil
+}
+
+// forwardsToLeader returns whether a request for region goes from this server to
+// the leader of its own region. Such a request is checked before it leaves,
+// because the leader may be the older server, which drops the fields it does not
+// know without an error. On the leader the checks run after authorization and
+// validation, whose errors tell the caller more.
+func (s *Server) forwardsToLeader(region string) bool {
+	isLeader, _ := s.getLeader()
+	return !isLeader && region == s.Region()
+}
+
+// refuseJobBeforeForward is refuseJobVersion for a server that forwards the job
+// to the leader.
+func (s *Server) refuseJobBeforeForward(region string, job *structs.Job) error {
+	if job == nil || !s.forwardsToLeader(region) {
+		return nil
+	}
+	return s.refuseJobVersion(job)
+}
+
+// refuseDispatchPriority returns an RPC error with status 503 while a server of
+// the region is too old for the priority of a dispatch.
+func (s *Server) refuseDispatchPriority(args *structs.JobDispatchRequest) error {
+	if args.Priority == 0 {
+		return nil
+	}
+	if err := s.checkMinimumVersion(ErrDispatchPriorityVersion, minWanderVersionDispatchPriority); err != nil {
 		return structs.NewErrRPCCoded(http.StatusServiceUnavailable, err.Error())
 	}
 	return nil

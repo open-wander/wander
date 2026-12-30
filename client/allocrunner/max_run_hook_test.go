@@ -4,9 +4,11 @@
 package allocrunner
 
 import (
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/armon/go-metrics"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	arstate "github.com/open-wander/wander/client/allocrunner/state"
@@ -252,4 +254,39 @@ func TestMaxRunHook_Update(t *testing.T) {
 		must.NoError(t, h.Update(withLimit(alloc, new(time.Millisecond))))
 		mustNotExpire(t, expired)
 	})
+}
+
+// The gauges go to the metrics library the agent configures.
+func TestMaxRunHook_PublishesMetrics(t *testing.T) {
+	sink := metrics.NewInmemSink(time.Minute, time.Minute)
+	cfg := metrics.DefaultConfig("test")
+	cfg.EnableHostname = false
+	cfg.EnableRuntimeMetrics = false
+	_, err := metrics.NewGlobal(cfg, sink)
+	must.NoError(t, err)
+
+	alloc := mock.BatchAlloc()
+	alloc.Job.TaskGroups[0].MaxRunDuration = new(time.Hour)
+	hook := newMaxRunHook(maxRunHookConfig{
+		alloc:           alloc,
+		logger:          testlog.HCLogger(t),
+		stateDB:         state.NewMemDB(testlog.HCLogger(t)),
+		expire:          func() {},
+		metricsInterval: 5 * time.Millisecond,
+	})
+	must.NoError(t, hook.Prerun())
+	defer hook.Shutdown()
+
+	must.Wait(t, wait.InitialSuccess(wait.Timeout(5*time.Second), wait.Gap(10*time.Millisecond), wait.BoolFunc(func() bool {
+		for _, interval := range sink.Data() {
+			interval.RLock()
+			defer interval.RUnlock()
+			for name, gauge := range interval.Gauges {
+				if strings.Contains(name, "max_run_duration.configured_seconds") && gauge.Value == 3600 {
+					return true
+				}
+			}
+		}
+		return false
+	})))
 }
