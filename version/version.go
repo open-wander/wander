@@ -31,7 +31,7 @@ var (
 	GitDescribe string
 
 	// Version is the public Wander product version.
-	Version = "0.3.1"
+	Version = "0.3.2"
 
 	// ClusterCompatibilityVersion is advertised to other Wander agents for
 	// inherited Nomad feature gates. It is deliberately independent from the

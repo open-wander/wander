@@ -1,5 +1,23 @@
 ## UNRELEASED
 
+## 0.3.1 (December 30, 2026)
+
+IMPROVEMENTS:
+
+* agent: An agent stopped by SIGINT or SIGTERM exits with status 130 or 143, and the packaged systemd unit counts both as success. In earlier releases the status was 1 and systemd recorded every stop as a failure. A unit without `SuccessExitStatus=130 143` acts as before. [[GH-379](https://github.com/open-wander/wander/pull/379)]
+
+BUG FIXES:
+
+* csi: The periodic garbage collection skips a plugin that is in use. In earlier releases the leader wrote a Raft entry and logged `csi raft apply failed` for each such plugin every five minutes. [[GH-379](https://github.com/open-wander/wander/pull/379)]
+* scaling: A scaling policy is filed under the namespace of its job. In earlier releases the policy of a job file without a `namespace` line, submitted with `-namespace`, was filed under `default`, where jobs with the same ID could share one policy. The leader corrects existing policies once, after every server in the region runs this release. An autoscaler that reads such a policy from `default` has to read it from the job's namespace. [[GH-379](https://github.com/open-wander/wander/pull/379)]
+* server: Submitting an unchanged job with a `scaling` block no longer creates a new job version. [[GH-379](https://github.com/open-wander/wander/pull/379)]
+* ui: A node in the search results links to its page. In earlier releases the link used the node's name, which leads nowhere. [[GH-379](https://github.com/open-wander/wander/pull/379)]
+* ui: The file preview shows quotes and non-ASCII text in HCL, JSON and shell files as they are in the file. In earlier releases quotes were shown as `&quot;`. [[GH-379](https://github.com/open-wander/wander/pull/379)]
+
+NOTES:
+
+* scaling: If a cluster has scaling policies filed under the wrong namespace, servers cannot be rolled back to 0.3.0 after the leader has corrected them. Take a snapshot before the upgrade. [[GH-379](https://github.com/open-wander/wander/pull/379)]
+
 ## 0.3.0 (December 28, 2026)
 
 FEATURES:
