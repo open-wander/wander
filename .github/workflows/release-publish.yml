@@ -50,7 +50,10 @@ jobs:
   verify-darwin:
     needs: check-input
     if: ${{ !inputs.unsigned-darwin }}
-    runs-on: macos-latest
+    # macos-latest is arm64, which GitHub is short of: this job was cancelled
+    # after waiting for a runner that never came.
+    runs-on: macos-26-intel
+    timeout-minutes: 15
     permissions:
       # Draft releases are only visible with write access.
       contents: write
@@ -113,9 +116,11 @@ jobs:
             echo "digest-${arch}=$(shasum -a 256 "$archive" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           done
 
-          reported=$(unpacked/arm64/wander version | head -n 1)
+          # An Intel runner cannot start the arm64 binary. ci/release-darwin.sh does
+          # that on the Mac that signs it.
+          reported=$(unpacked/amd64/wander version | head -n 1)
           if [[ "$reported" != "Wander v${VERSION}" ]]; then
-            echo "::error::The arm64 binary reports '$reported', expected 'Wander v${VERSION}'"
+            echo "::error::The amd64 binary reports '$reported', expected 'Wander v${VERSION}'"
             exit 1
           fi
 
