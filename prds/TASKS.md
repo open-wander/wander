@@ -119,6 +119,14 @@ public prior art listed in section 3 of the PRD. No Nomad source, tests,
 patches, changelogs or documentation after 1.6.5, and nothing from Nomad
 Enterprise.
 
+Pull requests, stacked in this order from the fork and all targeting `main`
+because a cross-fork pull request cannot target a branch of the base repository:
+A.1 #391, A.2 #392, A.3 #393, A.4 #394, A.5 #395, A.6 #396, A.7 #397, A.8 #398,
+A.9 #399, A.10 #400, A.11 #401, A.12 #402. Each diff stays cumulative until the
+ones below it have merged. Release notes live in `.changelog/395.txt` to
+`.changelog/401.txt`; A.1 to A.4 are not user-visible on their own and A.12 is
+documentation.
+
 Implementation notes: `go-plugin` is upgraded from v1.4.10 to v1.5.2 in A.4 for
 `ClientConfig.SkipHostEnv`, which is what keeps the server's own environment —
 `VAULT_TOKEN` included — out of a controller process. Until A.6, a temporary
