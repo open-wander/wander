@@ -50,6 +50,12 @@ func (n NoopDB) PutNetworkStatus(allocID string, ds *structs.AllocNetworkStatus,
 	return nil
 }
 
+func (n NoopDB) GetMaxRun(allocID string) (*arstate.MaxRun, error) { return nil, nil }
+
+func (n NoopDB) PutMaxRun(allocID string, record *arstate.MaxRun, opts ...WriteOption) error {
+	return nil
+}
+
 func (n NoopDB) PutAcknowledgedState(allocID string, state *arstate.State, opts ...WriteOption) error {
 	return nil
 }

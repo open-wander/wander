@@ -818,6 +818,29 @@ enabled, the task keeps its reserved `memory` and has no hard limit. The `docker
 `exec` and `java` drivers apply it. Upgrade the clients before you use it. An older
 client limits such a task to its `memory`.
 
+A `group` in a batch or sysbatch job may set `max_run_duration`, such as `"6h"`.
+When an allocation has run that long, the client kills all of its tasks and marks
+it `complete` with the description `allocation exceeded max_run_duration`. It is
+not rescheduled.
+
+- The time counts from when the client first runs the allocation. Image and
+  artifact downloads count, and so do prestart and poststart tasks. A restart of a
+  task or of the client agent does not start it again.
+- Poststop tasks do not run after the limit has ended the allocation.
+- A job update that changes only the limit applies to running allocations, from
+  their original start.
+- In a service or system job the field has no effect, and registration returns a
+  warning.
+- With `publish_allocation_metrics`, the client publishes
+  `nomad.client.allocs.max_run_duration.configured_seconds` and
+  `nomad.client.allocs.max_run_duration.remaining_seconds`.
+
+Upgrade the clients before you rely on the limit, because an older client does not
+apply it. A job that sets `max_run_duration`, or `identity` blocks in a
+`sidecar_task`, is refused with status 503 until every server in the region runs
+0.4.0. Earlier releases ignored both with a warning, so check your job files for
+them before you start the upgrade.
+
 ## Roll back
 
 If a binary replacement fails before incompatible state has been written:

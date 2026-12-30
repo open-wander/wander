@@ -132,7 +132,16 @@ func (ar *allocRunner) initRunnerHooks(config *clientconfig.Config) error {
 		},
 		logger: hookLogger,
 	})
+	ar.maxRun = newMaxRunHook(maxRunHookConfig{
+		alloc:           alloc,
+		stateDB:         ar.stateDB,
+		logger:          hookLogger,
+		expire:          ar.endAtMaxRunDuration,
+		metricsInterval: allocMetricsInterval(config),
+	})
 	ar.runnerHooks = []interfaces.RunnerHook{
+		// First, because the time of every other hook counts
+		ar.maxRun,
 		newAllocDirHook(hookLogger, ar.allocDir),
 		newCgroupHook(ar.Alloc(), ar.cpusetManager),
 		newUpstreamAllocsHook(hookLogger, ar.prevAllocWatcher),
@@ -396,4 +405,13 @@ func (ar *allocRunner) taskRestartHooks() {
 				"name", name, "end", end, "duration", end.Sub(start))
 		}
 	}
+}
+
+// allocMetricsInterval returns how often to publish metrics of an allocation, or
+// zero when the client publishes none.
+func allocMetricsInterval(config *clientconfig.Config) time.Duration {
+	if !config.PublishAllocationMetrics {
+		return 0
+	}
+	return config.StatsCollectionInterval
 }

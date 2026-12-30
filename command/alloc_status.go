@@ -568,6 +568,8 @@ func buildDisplayMessage(event *api.TaskEvent) string {
 		desc = event.DriverMessage
 	case api.TaskLeaderDead:
 		desc = "Leader Task in Group dead"
+	case api.TaskMaxRunDurationExceeded:
+		desc = "Allocation exceeded max_run_duration"
 	case api.TaskClientReconnected:
 		desc = "Client reconnected"
 	default:

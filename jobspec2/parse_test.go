@@ -4,6 +4,7 @@
 package jobspec2
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"strings"
@@ -1689,4 +1690,29 @@ func TestParse_UIBlock(t *testing.T) {
 		must.Eq(t, "Runbook", out.UI.Links[0].Label)
 		must.Eq(t, "https://example.com/dash", out.UI.Links[1].URL)
 	})
+}
+
+// A sidecar_task accepts the identity blocks a task does, and reports none of
+// them as unknown.
+func TestParse_SidecarTaskIdentities(t *testing.T) {
+	ci.Parallel(t)
+
+	body, err := os.ReadFile("../jobspec/test-fixtures/sidecar-identities.hcl")
+	must.NoError(t, err)
+	job, err := ParseWithConfig(&ParseConfig{Path: "sidecar-identities.hcl", Body: body})
+	must.NoError(t, err)
+
+	sidecar := job.TaskGroups[0].Services[0].Connect.SidecarTask
+	must.Eq(t, "envoy", sidecar.User)
+	must.Eq(t, &api.WorkloadIdentity{Env: true}, sidecar.Identity)
+	must.Eq(t, []*api.WorkloadIdentity{
+		{Name: "billing", Audience: []string{"billing.example"}, TTL: time.Hour, File: true},
+		{Name: "audit", Audience: []string{"audit.example"}, TTL: 30 * time.Minute},
+	}, sidecar.Identities)
+
+	// The older parser reads the same file the same way
+	hcl1, err := jobspec.Parse(bytes.NewReader(body))
+	must.NoError(t, err)
+	must.Eq(t, sidecar.Identity, hcl1.TaskGroups[0].Services[0].Connect.SidecarTask.Identity)
+	must.Eq(t, sidecar.Identities, hcl1.TaskGroups[0].Services[0].Connect.SidecarTask.Identities)
 }

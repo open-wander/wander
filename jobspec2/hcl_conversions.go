@@ -26,6 +26,14 @@ func init() {
 }
 
 func newHCLDecoder() *gohcl.Decoder {
+	decoder := newBaseHCLDecoder()
+	decoder.RegisterBlockDecoder(reflect.TypeFor[api.SidecarTask](), decodeSidecarTask)
+	return decoder
+}
+
+// newBaseHCLDecoder returns a decoder without the sidecar_task block decoder,
+// which uses it for the rest of its own body and would otherwise call itself.
+func newBaseHCLDecoder() *gohcl.Decoder {
 	decoder := &gohcl.Decoder{}
 
 	// time conversion
@@ -333,7 +341,7 @@ func decodeTask(body hcl.Body, ctx *hcl.EvalContext, val any) hcl.Diagnostics {
 	diags = append(diags, decoder.DecodeBody(remain, ctx, val)...)
 
 	// Identities decode after the body so the struct decode cannot reset them
-	diags = append(diags, decodeTaskIdentities(b.Blocks.OfType("identity"), ctx, t)...)
+	diags = append(diags, decodeIdentities(b.Blocks.OfType("identity"), ctx, t.AddIdentity)...)
 
 	if envAttr != nil {
 		t.Env = envAttr
@@ -472,14 +480,27 @@ func decodeTaskScalingPolicies(blocks hcl.Blocks, ctx *hcl.EvalContext, task *ap
 	return diags
 }
 
-// decodeTaskIdentities decodes every identity block of a task in order and
-// adds each through the task's routing of default and named identities.
-func decodeTaskIdentities(blocks hcl.Blocks, ctx *hcl.EvalContext, task *api.Task) hcl.Diagnostics {
+// decodeSidecarTask decodes a sidecar_task block, which may hold several
+// identity blocks as a task may.
+func decodeSidecarTask(body hcl.Body, ctx *hcl.EvalContext, val any) hcl.Diagnostics {
+	st := val.(*api.SidecarTask)
+	b, remain, diags := body.PartialContent(&hcl.BodySchema{
+		Blocks: []hcl.BlockHeaderSchema{{Type: "identity"}},
+	})
+	diags = append(diags, newBaseHCLDecoder().DecodeBody(remain, ctx, st)...)
+
+	// Identities decode after the body so the struct decode cannot reset them
+	return append(diags, decodeIdentities(b.Blocks.OfType("identity"), ctx, st.AddIdentity)...)
+}
+
+// decodeIdentities decodes every identity block in order and hands each to
+// add, which routes default and named identities.
+func decodeIdentities(blocks hcl.Blocks, ctx *hcl.EvalContext, add func(*api.WorkloadIdentity)) hcl.Diagnostics {
 	var diags hcl.Diagnostics
 	for _, b := range blocks {
 		var id api.WorkloadIdentity
 		diags = append(diags, hclDecoder.DecodeBody(b.Body, ctx, &id)...)
-		task.AddIdentity(&id)
+		add(&id)
 	}
 	return diags
 }

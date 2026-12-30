@@ -495,3 +495,28 @@ func TestStateDB_Upgrade(t *testing.T) {
 		require.NoError(t, db.Upgrade())
 	})
 }
+
+func TestStateDB_MaxRun(t *testing.T) {
+	ci.Parallel(t)
+
+	testDB(t, func(t *testing.T, db StateDB) {
+		alloc := mock.Alloc()
+		must.NoError(t, db.PutAllocation(alloc))
+
+		record, err := db.GetMaxRun(alloc.ID)
+		must.NoError(t, err)
+		must.Nil(t, record)
+
+		started := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
+		must.NoError(t, db.PutMaxRun(alloc.ID, &arstate.MaxRun{StartedAt: started, Exceeded: true}))
+		record, err = db.GetMaxRun(alloc.ID)
+		must.NoError(t, err)
+		must.True(t, record.StartedAt.Equal(started))
+		must.True(t, record.Exceeded)
+
+		must.NoError(t, db.DeleteAllocationBucket(alloc.ID))
+		record, err = db.GetMaxRun(alloc.ID)
+		must.NoError(t, err)
+		must.Nil(t, record)
+	})
+}

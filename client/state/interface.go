@@ -47,6 +47,13 @@ type StateDB interface {
 	// PutNetworkStatus puts the allocation's network status. It may be nil.
 	PutNetworkStatus(allocID string, ns *structs.AllocNetworkStatus, opts ...WriteOption) error
 
+	// GetMaxRun gets what the client keeps about an allocation with a
+	// max_run_duration. It is nil for any other allocation.
+	GetMaxRun(allocID string) (*arstate.MaxRun, error)
+
+	// PutMaxRun stores it.
+	PutMaxRun(allocID string, record *arstate.MaxRun, opts ...WriteOption) error
+
 	// PutAcknowledgedState stores an allocation's last acknowledged state or
 	// returns an error if it could not be stored.
 	PutAcknowledgedState(string, *arstate.State, ...WriteOption) error

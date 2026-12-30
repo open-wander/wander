@@ -50,6 +50,7 @@ var (
 
 	sidecarTaskKeys = append(commonTaskKeys,
 		"name",
+		"identity",
 	)
 )
 

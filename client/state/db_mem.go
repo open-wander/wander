@@ -32,6 +32,9 @@ type MemDB struct {
 	networkStatus map[string]*structs.AllocNetworkStatus
 
 	// alloc_id -> value
+	maxRun map[string]*arstate.MaxRun
+
+	// alloc_id -> value
 	acknowledgedState map[string]*arstate.State
 
 	// alloc_id -> value
@@ -77,6 +80,7 @@ func NewMemDB(logger hclog.Logger) *MemDB {
 		allocs:            make(map[string]*structs.Allocation),
 		deployStatus:      make(map[string]*structs.AllocDeploymentStatus),
 		networkStatus:     make(map[string]*structs.AllocNetworkStatus),
+		maxRun:            make(map[string]*arstate.MaxRun),
 		acknowledgedState: make(map[string]*arstate.State),
 		consulTokens:      make(map[string]*arstate.ConsulTokens),
 		localTaskState:    make(map[string]map[string]*state.LocalState),
@@ -136,6 +140,19 @@ func (m *MemDB) PutNetworkStatus(allocID string, ns *structs.AllocNetworkStatus,
 	m.mu.Lock()
 	m.networkStatus[allocID] = ns
 	defer m.mu.Unlock()
+	return nil
+}
+
+func (m *MemDB) GetMaxRun(allocID string) (*arstate.MaxRun, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.maxRun[allocID].Copy(), nil
+}
+
+func (m *MemDB) PutMaxRun(allocID string, record *arstate.MaxRun, _ ...WriteOption) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.maxRun[allocID] = record.Copy()
 	return nil
 }
 
@@ -255,6 +272,7 @@ func (m *MemDB) DeleteAllocationBucket(allocID string, _ ...WriteOption) error {
 	delete(m.taskState, allocID)
 	delete(m.localTaskState, allocID)
 	delete(m.consulTokens, allocID)
+	delete(m.maxRun, allocID)
 
 	return nil
 }

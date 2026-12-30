@@ -1280,6 +1280,11 @@ type SidecarTask struct {
 	// KillSignal is the kill signal to use for the task. This is an optional
 	// specification and defaults to SIGINT
 	KillSignal string
+
+	// Identity and Identities are merged into the task's fields of the same
+	// names.
+	Identity   *WorkloadIdentity
+	Identities []*WorkloadIdentity
 }
 
 func (t *SidecarTask) Equal(o *SidecarTask) bool {
@@ -1332,7 +1337,11 @@ func (t *SidecarTask) Equal(o *SidecarTask) bool {
 		return false
 	}
 
-	return true
+	if !t.Identity.Equal(o.Identity) {
+		return false
+	}
+
+	return helper.ElementsEqual(t.Identities, o.Identities)
 }
 
 func (t *SidecarTask) Copy() *SidecarTask {
@@ -1348,6 +1357,9 @@ func (t *SidecarTask) Copy() *SidecarTask {
 	nt.Meta = maps.Clone(nt.Meta)
 
 	nt.Config = copyConfig(nt.Config)
+
+	nt.Identity = nt.Identity.Copy()
+	nt.Identities = helper.CopySlice(nt.Identities)
 
 	if t.KillTimeout != nil {
 		nt.KillTimeout = new(*t.KillTimeout)
@@ -1422,6 +1434,27 @@ func (t *SidecarTask) MergeIntoTask(task *Task) {
 
 	if t.KillSignal != "" {
 		task.KillSignal = t.KillSignal
+	}
+
+	// Copies, because the task canonicalizes its identities in place
+	if t.Identity != nil {
+		task.Identity = t.Identity.Copy()
+	}
+
+	// A job that is submitted again from the API already has these on the task,
+	// so an identity replaces the one of its name. Names repeated in the block
+	// stay repeated, for the task's validation to refuse.
+	if len(t.Identities) > 0 {
+		names := make(map[string]bool, len(t.Identities))
+		for _, wi := range t.Identities {
+			if wi != nil {
+				names[wi.Name] = true
+			}
+		}
+		task.Identities = slices.DeleteFunc(slices.Clone(task.Identities), func(wi *WorkloadIdentity) bool {
+			return wi != nil && names[wi.Name]
+		})
+		task.Identities = append(task.Identities, helper.CopySlice(t.Identities)...)
 	}
 }
 

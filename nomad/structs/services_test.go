@@ -641,6 +641,40 @@ func TestSidecarTask_MergeIntoTask(t *testing.T) {
 	require.Exactly(t, expected, task)
 }
 
+func TestSidecarTask_MergeIntoTask_Identities(t *testing.T) {
+	ci.Parallel(t)
+
+	newSidecar := func() *SidecarTask {
+		return &SidecarTask{
+			Identity:   &WorkloadIdentity{Env: true},
+			Identities: []*WorkloadIdentity{{Name: "billing", Audience: []string{"billing.example"}, TTL: time.Hour, File: true}},
+		}
+	}
+	added := &WorkloadIdentity{Name: ConsulTaskIdentityName, Audience: []string{"consul.io"}, TTL: time.Hour}
+
+	sidecar := newSidecar()
+	task := &Task{Config: map[string]any{}, Identities: []*WorkloadIdentity{added}}
+	sidecar.MergeIntoTask(task)
+	require.Equal(t, sidecar.Identity, task.Identity)
+	require.Equal(t, []*WorkloadIdentity{added, sidecar.Identities[0]}, task.Identities)
+
+	// The task canonicalizes its copies, which must not change the block
+	task.Identity.Name = WorkloadIdentityDefaultName
+	task.Identities[1].ChangeMode = "changed"
+	require.Equal(t, newSidecar(), sidecar)
+
+	// A job read from the API and submitted again has the identities already
+	sidecar.Identities[0].TTL = 2 * time.Hour
+	sidecar.MergeIntoTask(task)
+	require.Equal(t, []*WorkloadIdentity{added, sidecar.Identities[0]}, task.Identities)
+
+	// A name used twice reaches the task, whose validation refuses it
+	sidecar.Identities = append(sidecar.Identities, sidecar.Identities[0].Copy())
+	sidecar.MergeIntoTask(task)
+	require.Len(t, task.Identities, 3)
+	require.ErrorContains(t, errors.Join(task.identityErrors()...), `identity "billing" is declared more than once`)
+}
+
 func TestSidecarTask_Equal(t *testing.T) {
 	ci.Parallel(t)
 
@@ -717,6 +751,21 @@ func TestSidecarTask_Equal(t *testing.T) {
 
 	t.Run("mod kill signal", func(t *testing.T) {
 		try(t, func(s *st) { s.KillSignal = "SIGHUP" })
+	})
+
+	t.Run("mod identities", func(t *testing.T) {
+		original := original.Copy()
+		original.Identity = &WorkloadIdentity{Env: true}
+		original.Identities = []*WorkloadIdentity{{Name: "billing", Audience: []string{"a"}}}
+		require.True(t, original.Equal(original.Copy()))
+
+		modified := original.Copy()
+		modified.Identity.Env = false
+		require.False(t, original.Equal(modified))
+
+		modified = original.Copy()
+		modified.Identities[0].Audience[0] = "b"
+		require.False(t, original.Equal(modified))
 	})
 }
 

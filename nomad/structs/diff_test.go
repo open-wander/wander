@@ -9578,3 +9578,32 @@ func TestServicesDiff(t *testing.T) {
 		})
 	}
 }
+
+func TestSidecarTaskDiff_Identities(t *testing.T) {
+	ci.Parallel(t)
+
+	before := &SidecarTask{Identities: []*WorkloadIdentity{{Name: "billing", TTL: time.Hour}, {Name: "kept"}}}
+	after := &SidecarTask{
+		Identity:   &WorkloadIdentity{Env: true},
+		Identities: []*WorkloadIdentity{{Name: "kept"}, {Name: "billing", TTL: time.Minute}},
+	}
+	diff := sidecarTaskDiff(before, after, false)
+	require.NotNil(t, diff)
+	require.Len(t, diff.Objects, 2)
+	require.Equal(t, DiffTypeAdded, diff.Objects[0].Type)
+	require.Equal(t, DiffTypeEdited, diff.Objects[1].Type)
+	require.Nil(t, sidecarTaskDiff(after, after.Copy(), false))
+}
+
+func TestTaskGroupDiff_MaxRunDuration(t *testing.T) {
+	ci.Parallel(t)
+
+	before, after := &TaskGroup{Name: "batch"}, &TaskGroup{Name: "batch", MaxRunDuration: new(time.Second)}
+	diff, err := before.Diff(after, false)
+	require.NoError(t, err)
+	require.Equal(t, []*FieldDiff{{Type: DiffTypeAdded, Name: "MaxRunDuration", New: "1000000000"}}, diff.Fields)
+
+	diff, err = after.Diff(after.Copy(), false)
+	require.NoError(t, err)
+	require.Equal(t, DiffTypeNone, diff.Type)
+}

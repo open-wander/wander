@@ -6805,6 +6805,10 @@ type TaskGroup struct {
 	// after this duration since the last known good heartbeat
 	StopAfterClientDisconnect *time.Duration
 
+	// MaxRunDuration, if set, is how long a client lets an allocation of a
+	// batch or sysbatch job run before it ends it. See MaxRunLimit.
+	MaxRunDuration *time.Duration
+
 	// MaxClientDisconnect, if set, configures the client to allow placed
 	// allocations for tasks in this group to attempt to resume running without a restart.
 	MaxClientDisconnect *time.Duration
@@ -6858,6 +6862,10 @@ func (tg *TaskGroup) Copy() *TaskGroup {
 
 	if tg.ShutdownDelay != nil {
 		ntg.ShutdownDelay = tg.ShutdownDelay
+	}
+
+	if tg.MaxRunDuration != nil {
+		ntg.MaxRunDuration = new(*tg.MaxRunDuration)
 	}
 
 	if tg.StopAfterClientDisconnect != nil {
@@ -6964,6 +6972,18 @@ func (tg *TaskGroup) filterServices(f func(s *Service) bool) []*Service {
 		}
 	}
 	return services
+}
+
+// MaxRunLimit returns how long an allocation of the group may run in a job of
+// the given type, or zero when nothing limits it.
+func (tg *TaskGroup) MaxRunLimit(jobType string) time.Duration {
+	if tg.MaxRunDuration == nil || *tg.MaxRunDuration < 0 {
+		return 0
+	}
+	if jobType != JobTypeBatch && jobType != JobTypeSysBatch {
+		return 0
+	}
+	return *tg.MaxRunDuration
 }
 
 // Validate is used to check a task group for reasonable configuration
@@ -7427,6 +7447,16 @@ func (tg *TaskGroup) validateScalingPolicy(j *Job) error {
 // deprecation warnings.
 func (tg *TaskGroup) Warnings(j *Job) error {
 	var mErr multierror.Error
+
+	// A warning, because earlier releases registered such jobs and ignored the
+	// field
+	if d := tg.MaxRunDuration; d != nil && *d != 0 && tg.MaxRunLimit(j.Type) == 0 {
+		if *d < 0 {
+			mErr.Errors = append(mErr.Errors, errors.New("max_run_duration is negative and is ignored"))
+		} else {
+			mErr.Errors = append(mErr.Errors, fmt.Errorf("max_run_duration only applies to batch and sysbatch jobs and is ignored in a %s job", j.Type))
+		}
+	}
 
 	// Validate the update strategy
 	if u := tg.Update; u != nil {
@@ -8960,6 +8990,10 @@ const (
 	// TaskMainDead indicates that the main tasks have dead
 	TaskMainDead = "Main Tasks Dead"
 
+	// TaskMaxRunDurationExceeded indicates that the allocation has run for its
+	// group's max_run_duration
+	TaskMaxRunDurationExceeded = "Max Run Duration Exceeded"
+
 	// TaskHookFailed indicates that one of the hooks for a task failed.
 	TaskHookFailed = "Task hook failed"
 
@@ -9198,6 +9232,8 @@ func (e *TaskEvent) PopulateEventDisplayMessage() {
 		desc = "Leader Task in Group dead"
 	case TaskMainDead:
 		desc = "Main tasks in the group died"
+	case TaskMaxRunDurationExceeded:
+		desc = "Allocation exceeded max_run_duration"
 	case TaskClientReconnected:
 		desc = "Client reconnected"
 	default:

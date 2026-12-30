@@ -55,6 +55,14 @@ func (m *ErrDB) PutNetworkStatus(allocID string, ns *structs.AllocNetworkStatus,
 	return fmt.Errorf("Error!")
 }
 
+func (m *ErrDB) GetMaxRun(allocID string) (*arstate.MaxRun, error) {
+	return nil, fmt.Errorf("Error!")
+}
+
+func (m *ErrDB) PutMaxRun(allocID string, record *arstate.MaxRun, opts ...WriteOption) error {
+	return fmt.Errorf("Error!")
+}
+
 func (m *ErrDB) PutAcknowledgedState(allocID string, state *arstate.State, opts ...WriteOption) error {
 	return fmt.Errorf("Error!")
 }
