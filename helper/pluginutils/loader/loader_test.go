@@ -1192,6 +1192,36 @@ func TestPluginLoader_Bad_Executable(t *testing.T) {
 	require.Contains(err.Error(), "failed to fingerprint plugin")
 }
 
+// A plugin can write anything to stderr. A line that is JSON but not a log
+// entry must be logged as it is; it used to panic in a goroutine and take the
+// whole agent down.
+func TestPluginLoader_StderrNotALogEntry(t *testing.T) {
+	ci.Parallel(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("the plugin is a shell script")
+	}
+
+	for _, line := range []string{`{"@message":1}`, `{"@level":null}`, `{"@timestamp":{}}`} {
+		t.Run(line, func(t *testing.T) {
+			ci.Parallel(t)
+
+			dir := t.TempDir()
+			script := "#!/bin/sh\necho '" + line + "' >&2\n"
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "bad-plugin"), []byte(script), 0o755))
+
+			var logs strings.Builder
+			_, err := NewPluginLoader(&PluginLoaderConfig{
+				Logger:            log.New(&log.LoggerOptions{Output: &logs, Level: log.Trace}),
+				PluginDir:         dir,
+				SupportedVersions: supportedApiVersions,
+				Configs:           []*config.PluginConfig{{Name: "bad-plugin"}},
+			})
+			require.ErrorContains(t, err, "failed to fingerprint plugin")
+			require.Contains(t, logs.String(), line)
+		})
+	}
+}
+
 // Test that we skip directories, non-executables and follow symlinks
 func TestPluginLoader_External_SkipBadFiles(t *testing.T) {
 	ci.Parallel(t)

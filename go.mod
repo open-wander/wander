@@ -354,6 +354,10 @@ require (
 
 replace github.com/hashicorp/cronexpr => github.com/open-wander/cronexpr v1.1.4
 
+// Upstream go-plugin with a fix for a panic: a plugin that wrote a JSON line
+// that is not a log entry to stderr took the agent down.
+replace github.com/hashicorp/go-plugin => github.com/open-wander/go-plugin v1.4.10-wander.1
+
 // Upstream HCL with the patches the job file parser relies on.
 replace github.com/hashicorp/hcl/v2 => github.com/open-wander/hcl/v2 v2.26.0-wander.2
 
