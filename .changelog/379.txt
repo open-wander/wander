@@ -1,0 +1,27 @@
+```release-note:bug
+scaling: A scaling policy is filed under the namespace of its job. In earlier releases the policy of a job file without a `namespace` line, submitted with `-namespace`, was filed under `default`, where jobs with the same ID could share one policy. The leader corrects existing policies once, after every server in the region runs this release. An autoscaler that reads such a policy from `default` has to read it from the job's namespace.
+```
+
+```release-note:note
+scaling: If a cluster has scaling policies filed under the wrong namespace, servers cannot be rolled back to 0.3.0 after the leader has corrected them. Take a snapshot before the upgrade.
+```
+
+```release-note:bug
+server: Submitting an unchanged job with a `scaling` block no longer creates a new job version.
+```
+
+```release-note:improvement
+agent: An agent stopped by SIGINT or SIGTERM exits with status 130 or 143, and the packaged systemd unit counts both as success. In earlier releases the status was 1 and systemd recorded every stop as a failure. A unit without `SuccessExitStatus=130 143` acts as before.
+```
+
+```release-note:bug
+csi: The periodic garbage collection skips a plugin that is in use. In earlier releases the leader wrote a Raft entry and logged `csi raft apply failed` for each such plugin every five minutes.
+```
+
+```release-note:bug
+ui: The file preview shows quotes and non-ASCII text in HCL, JSON and shell files as they are in the file. In earlier releases quotes were shown as `&quot;`.
+```
+
+```release-note:bug
+ui: A node in the search results links to its page. In earlier releases the link used the node's name, which leads nowhere.
+```

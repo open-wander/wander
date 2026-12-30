@@ -763,6 +763,41 @@ exposed check is `svc_<service>_ck_<hash>`, where the hash covers the check's
 definition, so a token with `list-jobs` can test a guess of a check's path by
 filtering on the label that guess would produce. It cannot read the path.
 
+## Upgrade from 0.3.0 to 0.3.1
+
+In earlier releases, a job file without a `namespace` line that was submitted
+with `-namespace` or `NOMAD_NAMESPACE` got a scaling policy filed under
+`default`. Jobs with the same ID in several namespaces could share one policy.
+0.3.1 files each policy under the namespace of its job.
+
+- Nothing changes until every server of the region runs 0.3.1. After that, the
+  leader corrects the stored policies once. Jobs are not restarted and get no
+  new version.
+- A policy keeps its ID, except where several jobs shared one. There the job
+  that is really in `default` keeps the ID, and each other job gets a policy of
+  its own.
+- An autoscaler that looks in `default` for a policy of another namespace has to
+  look in that namespace afterwards.
+- A job that lost its policy to a job of the same ID in another namespace gets
+  it back. The correction also removes policies that no job holds.
+
+An agent stopped by SIGINT or SIGTERM now exits with status 130 or 143, where it
+used to exit with 1. The packaged systemd unit lists both as success, so a stop
+is no longer recorded as a failure. If you maintain your own unit, add
+`SuccessExitStatus=130 143` to get the same result. Without the line, the unit
+acts as before. With it, `Restart=on-failure` does not restart an agent that
+someone ends with `kill`.
+
+### Roll back to 0.3.0
+
+The [rollback](#roll-back) steps apply until the servers log
+`filed scaling policies under the namespaces of their jobs`. The correction is a
+Raft entry that a 0.3.0 server cannot apply, and a 0.3.0 server stops when it
+reads one. Once the entry has been compacted into a snapshot, a 0.3.0 server
+starts, but its scaling policies drift from those of the other servers. In both
+cases, recover with a snapshot taken before the upgrade. A cluster without a job
+as described above never gets the entry.
+
 ## Roll back
 
 If a binary replacement fails before incompatible state has been written:
@@ -781,7 +816,8 @@ Once a dynamic host volume or claim exists, an older binary cannot read the
 cluster's snapshots, so this rollback no longer applies. See
 [downgrade limits](dynamic-host-volumes.md#downgrade-limits) before creating
 the first volume. Rolling back from 0.2.0 to 0.1.x has its own limit, described
-in [Roll back to 0.1.x](#roll-back-to-01x).
+in [Roll back to 0.1.x](#roll-back-to-01x). So has rolling back from 0.3.1 to
+0.3.0, described in [Roll back to 0.3.0](#roll-back-to-030).
 
 ## Back up and restore
 
@@ -817,11 +853,6 @@ traffic.
   test suites run on Linux only.
 - GitHub Releases is the authoritative source for archives and native
   `.deb`/`.rpm` packages; there are no dedicated APT/YUM repositories yet.
-- macOS archives have GitHub/Sigstore provenance but are not yet signed with an
-  Apple Developer ID or notarized, so macOS may display its unsigned-download
-  warning.
-- Consul login with workload identities is not supported yet. Consul
-  integration uses tokens as in Nomad 1.6.5.
 - Existing compatibility identifiers such as `/v1/`, `X-Nomad-Token`,
   `.nomad` job files, and inherited `NOMAD_*` variables remain intentional.
 

@@ -1989,6 +1989,23 @@ func Test_verifiedTasks(t *testing.T) {
 	})
 }
 
+// destroyAllocs destroys the allocations of a client that is not in dev mode.
+// Such a client leaves tasks and their log processes running when it shuts down,
+// so that they survive an agent restart; a test has to stop them itself.
+func destroyAllocs(t *testing.T, c *Client) {
+	t.Helper()
+	timeout := time.After(30 * time.Second)
+	for id, runner := range c.getAllocRunners() {
+		runner.Destroy()
+		select {
+		case <-runner.DestroyCh():
+		case <-timeout:
+			t.Errorf("timed out destroying allocation %s", id)
+			return
+		}
+	}
+}
+
 func TestClient_ReconnectAllocs(t *testing.T) {
 	ci.Parallel(t)
 
@@ -2001,6 +2018,7 @@ func TestClient_ReconnectAllocs(t *testing.T) {
 		c.RPCHandler = s1
 	})
 	defer cleanupC1()
+	defer destroyAllocs(t, c1)
 
 	waitTilNodeReady(c1, t)
 

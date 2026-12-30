@@ -86,7 +86,7 @@ func TestSearchHandlerUsesLiveScopedFuzzySearch(t *testing.T) {
 		}
 		writeJSON(t, w, &api.FuzzySearchResponse{
 			Matches: map[contexts.Context][]api.FuzzyMatch{
-				contexts.Nodes:    {{ID: "node-1"}},
+				contexts.Nodes:    {{ID: "node-1", Scope: []string{"c9972143-861d-46e6-df73-1d8287bc3e66"}}},
 				contexts.Allocs:   {{ID: "web.app[0]", Scope: []string{"team-a", "8337b7d8-54e5-196d-9d3d-15c7818ae195"}}},
 				contexts.Jobs:     {{ID: "z-job", Scope: []string{"team-a"}}, {ID: "a/job", Scope: []string{"team-a"}}},
 				contexts.Commands: {{ID: "unsupported"}},
@@ -110,12 +110,15 @@ func TestSearchHandlerUsesLiveScopedFuzzySearch(t *testing.T) {
 	for _, expected := range []string{
 		`/ui/jobs/a%2Fjob?namespace=team-a&amp;region=west`,
 		`/ui/allocations/8337b7d8-54e5-196d-9d3d-15c7818ae195?namespace=team-a&amp;region=west`,
-		`/ui/clients/node-1?region=west`,
+		`/ui/clients/c9972143-861d-46e6-df73-1d8287bc3e66?region=west`,
 		`showing first 2`,
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("search response missing %q: %s", expected, body)
 		}
+	}
+	if strings.Contains(body, "/ui/clients/node-1") {
+		t.Fatalf("search response linked a node by name: %s", body)
 	}
 	if strings.Contains(body, "/ui/allocations/web.app") {
 		t.Fatalf("search response linked an allocation by name: %s", body)
