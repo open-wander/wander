@@ -2980,6 +2980,20 @@ func TestDockerDriver_memoryLimits(t *testing.T) {
 			10 * 1024 * 1024,
 		},
 		{
+			"no limit",
+			0,
+			drivers.MemoryResources{MemoryMB: 10, MemoryMaxMB: -1},
+			0,
+			10 * 1024 * 1024,
+		},
+		{
+			"no limit with driver max",
+			20,
+			drivers.MemoryResources{MemoryMB: 10, MemoryMaxMB: -1},
+			20 * 1024 * 1024,
+			10 * 1024 * 1024,
+		},
+		{
 			"with driver and resources max: higher resources",
 			20,
 			drivers.MemoryResources{MemoryMB: 10, MemoryMaxMB: 30},

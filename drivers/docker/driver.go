@@ -912,13 +912,19 @@ func parseSecurityOpts(securityOpts []string) ([]string, error) {
 // memory is set to the task resource memory value and memory_reservation is left
 // unset.
 //
-// Returns (memory (hard), memory_reservation (soft)) values in bytes.
+// A task with memory_max = -1 has no hard limit, unless memory_hard_limit sets one.
+//
+// Returns (memory (hard), memory_reservation (soft)) values in bytes. A hard
+// limit of 0 means none.
 func memoryLimits(driverHardLimitMB int64, taskMemory drivers.MemoryResources) (memory, reserve int64) {
 	softBytes := taskMemory.MemoryMB * 1024 * 1024
 
 	hard := max(taskMemory.MemoryMaxMB, driverHardLimitMB)
 
 	if hard <= 0 {
+		if taskMemory.MemoryMaxMB == nstructs.MemoryNoLimit {
+			return 0, softBytes
+		}
 		return softBytes, 0
 	}
 	return hard * 1024 * 1024, softBytes

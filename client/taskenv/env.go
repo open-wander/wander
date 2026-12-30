@@ -526,7 +526,8 @@ func (b *Builder) buildEnv(allocDir, localDir, secretsDir string,
 	if b.memLimit != 0 {
 		envMap[MemLimit] = strconv.FormatInt(b.memLimit, 10)
 	}
-	if b.memMaxLimit != 0 {
+	// A task without a limit gets no variable, because -1 would be read as a size.
+	if b.memMaxLimit > 0 {
 		envMap[MemMaxLimit] = strconv.FormatInt(b.memMaxLimit, 10)
 	}
 	if b.cpuLimit != 0 {

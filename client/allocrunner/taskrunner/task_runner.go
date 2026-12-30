@@ -1528,7 +1528,8 @@ func (tr *TaskRunner) setGaugeForMemory(ru *cstructs.TaskResourceUsage) {
 	if taskRes := alloc.AllocatedResources.Tasks[tr.taskName]; taskRes != nil {
 		// Convert to bytes to match other memory metrics
 		allocatedMem = float32(taskRes.Memory.MemoryMB) * 1024 * 1024
-		allocatedMemMax = float32(taskRes.Memory.MemoryMaxMB) * 1024 * 1024
+		// 0 for a task without a limit, as for one without memory_max.
+		allocatedMemMax = float32(max(taskRes.Memory.MemoryMaxMB, 0)) * 1024 * 1024
 	}
 
 	ms := ru.ResourceUsage.MemoryStats

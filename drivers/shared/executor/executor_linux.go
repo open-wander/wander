@@ -689,12 +689,17 @@ func configureCgroups(cfg *lconfigs.Config, command *ExecCommand) error {
 	// Total amount of memory allowed to consume
 	res := command.Resources.NomadResources
 	memHard, memSoft := res.Memory.MemoryMaxMB, res.Memory.MemoryMB
+	noLimit := memHard == structs.MemoryNoLimit
 	if memHard <= 0 {
 		memHard = res.Memory.MemoryMB
 		memSoft = 0
 	}
 
-	if memHard > 0 {
+	if noLimit {
+		cfg.Cgroups.Resources.Memory = -1
+		cfg.Cgroups.Resources.MemoryReservation = res.Memory.MemoryMB * 1024 * 1024
+		cfg.Cgroups.Resources.MemorySwappiness = cgutil.MaybeDisableMemorySwappiness()
+	} else if memHard > 0 {
 		cfg.Cgroups.Resources.Memory = memHard * 1024 * 1024
 		cfg.Cgroups.Resources.MemoryReservation = memSoft * 1024 * 1024
 
