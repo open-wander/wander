@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/armon/go-metrics"
 	"github.com/hashicorp/go-hclog"
-	"github.com/hashicorp/go-metrics"
 	"github.com/open-wander/wander/client/allocrunner/interfaces"
 	arstate "github.com/open-wander/wander/client/allocrunner/state"
 	"github.com/open-wander/wander/client/state"

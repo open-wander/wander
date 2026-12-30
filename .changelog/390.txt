@@ -1,0 +1,31 @@
+```release-note:feature
+agent: Agents check `https://updates.openwander.org` for a newer release and for security advisories that affect them, shortly after startup and then about once a day, and log what they find. The check is on by default, except with `-dev`. An agent sends its version, operating system, architecture and role, a random agent ID and, from the leader, an ID derived from the cluster ID. `disable_update_check = true` or `WANDER_DISABLE_UPDATE_CHECK=1` turns the check off, and `disable_anonymous_signature = true` or `WANDER_DISABLE_USAGE_REPORTING=1` leaves out both IDs. See `docs/operations/update-check.md`.
+```
+
+```release-note:note
+agent: The default of `disable_update_check` is now `false`. To keep an agent from checking, set it to `true` before the upgrade. An existing `disable_update_check = true` still applies.
+```
+
+```release-note:improvement
+jobspec: `memory_max = -1` in `resources` gives a task no hard memory limit and keeps its `memory` reserved, on clusters with memory oversubscription enabled. The `docker`, `exec` and `java` drivers apply it. The Docker option `memory_hard_limit` still sets a limit, and `NOMAD_MEMORY_MAX_LIMIT` is not set for such a task. A client on an earlier release limits the task to its `memory`.
+```
+
+```release-note:improvement
+connect: A `sidecar_task` block accepts `identity` blocks, which add workload identities to the sidecar or gateway task. They follow the rules of a task's `identity` blocks. Every server must run 0.4.0 or later before a job uses them.
+```
+
+```release-note:feature
+jobspec: `max_run_duration` in a `group` limits how long an allocation of a batch or sysbatch job may run. The client then kills its tasks and marks the allocation `complete` with the description `allocation exceeded max_run_duration`. Every server must run 0.4.0 or later before a job sets it, and clients on earlier releases do not apply it.
+```
+
+```release-note:feature
+cli: `job start` starts a stopped job again, `job dispatch -priority` sets the priority of a dispatched job, and `acl policy self` lists the ACL policies of the current token or workload identity. The HTTP API has the matching `Priority` field in a dispatch request and the `GET /v1/acl/policy/self` endpoint. A policy named `self` can no longer be read by name. `-priority` needs every server on 0.4.0 or later.
+```
+
+```release-note:feature
+client: `node_max_allocs` limits how many allocations may run on a node at once, and `default_ineligible` registers a new node as ineligible for scheduling.
+```
+
+```release-note:feature
+acl: The `operator` block of a policy accepts the capabilities `snapshot-save` and `keyring-rotate`, which allow saving a snapshot and rotating the root key without a management token. `policy = "write"` does not include them.
+```

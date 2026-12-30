@@ -447,3 +447,38 @@ func TestServer_0_4_0_VersionGates(t *testing.T) {
 		})
 	}
 }
+
+// A server refuses what an older leader would drop before it forwards the
+// request. The server here has no leader, so a request that passes the check
+// fails with a different error.
+func TestServer_VersionGate_BeforeForward(t *testing.T) {
+	ci.Parallel(t)
+
+	s, cleanup := TestServer(t, func(c *Config) {
+		c.BootstrapExpect = 0
+		c.WanderVersion = "0.3.1"
+		c.RPCHoldTimeout = 50 * time.Millisecond
+	})
+	defer cleanup()
+	codec := rpcClient(t, s)
+
+	plain, limited := mock.BatchJob(), mock.BatchJob()
+	limited.TaskGroups[0].MaxRunDuration = new(time.Minute)
+	write := structs.WriteRequest{Region: "global", Namespace: structs.DefaultNamespace}
+
+	for _, tc := range []struct {
+		method  string
+		args    any
+		reply   any
+		refused error
+	}{
+		{"Job.Register", &structs.JobRegisterRequest{Job: limited, WriteRequest: write}, new(structs.JobRegisterResponse), ErrMaxRunDurationVersion},
+		{"Job.Register", &structs.JobRegisterRequest{Job: plain, WriteRequest: write}, new(structs.JobRegisterResponse), structs.ErrNoLeader},
+		{"Job.Plan", &structs.JobPlanRequest{Job: limited, WriteRequest: write}, new(structs.JobPlanResponse), ErrMaxRunDurationVersion},
+		{"Job.Plan", &structs.JobPlanRequest{Job: plain, WriteRequest: write}, new(structs.JobPlanResponse), structs.ErrNoLeader},
+		{"Job.Dispatch", &structs.JobDispatchRequest{JobID: "j", Priority: 70, WriteRequest: write}, new(structs.JobDispatchResponse), ErrDispatchPriorityVersion},
+		{"Job.Dispatch", &structs.JobDispatchRequest{JobID: "j", WriteRequest: write}, new(structs.JobDispatchResponse), structs.ErrNoLeader},
+	} {
+		must.ErrorContains(t, msgpackrpc.CallWithCodec(codec, tc.method, tc.args, tc.reply), tc.refused.Error())
+	}
+}

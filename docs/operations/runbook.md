@@ -841,6 +841,8 @@ apply it. A job that sets `max_run_duration`, or `identity` blocks in a
 0.4.0. Earlier releases ignored both with a warning, so check your job files for
 them before you start the upgrade.
 
+`wander job dispatch -priority` is refused with status 503 in the same way.
+
 The client block has two new options. Upgrade the servers first: a server region
 with an older server in it ignores `node_max_allocs` until the client restarts
 after the upgrade.

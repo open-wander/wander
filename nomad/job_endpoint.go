@@ -90,6 +90,11 @@ func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
 // Register is used to upsert a job for scheduling
 func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegisterResponse) error {
 	authErr := j.srv.Authenticate(j.ctx, args)
+	if authErr == nil {
+		if err := j.srv.refuseJobBeforeForward(args.RequestRegion(), args.Job); err != nil {
+			return err
+		}
+	}
 	if done, err := j.srv.forward("Job.Register", args, args, reply); done {
 		return err
 	}
@@ -1815,6 +1820,11 @@ func (j *Job) LatestDeployment(args *structs.JobSpecificRequest,
 // with a potential diff containing annotations.
 func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse) error {
 	authErr := j.srv.Authenticate(j.ctx, args)
+	if authErr == nil {
+		if err := j.srv.refuseJobBeforeForward(args.RequestRegion(), args.Job); err != nil {
+			return err
+		}
+	}
 	if done, err := j.srv.forward("Job.Plan", args, args, reply); done {
 		return err
 	}
@@ -2052,6 +2062,11 @@ func validateJobUpdate(old, new *structs.Job) error {
 // Dispatch a parameterized job.
 func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispatchResponse) error {
 	authErr := j.srv.Authenticate(j.ctx, args)
+	if authErr == nil && j.srv.forwardsToLeader(args.RequestRegion()) {
+		if err := j.srv.refuseDispatchPriority(args); err != nil {
+			return err
+		}
+	}
 	if done, err := j.srv.forward("Job.Dispatch", args, args, reply); done {
 		return err
 	}
@@ -2107,6 +2122,9 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 	if args.Priority != 0 && (args.Priority < structs.JobMinPriority || args.Priority > j.srv.config.JobMaxPriority) {
 		return structs.NewErrRPCCodedf(http.StatusBadRequest, "dispatch priority must be between [%d, %d]",
 			structs.JobMinPriority, j.srv.config.JobMaxPriority)
+	}
+	if err := j.srv.refuseDispatchPriority(args); err != nil {
+		return err
 	}
 
 	// Avoid creating new dispatched jobs for retry requests, by using the idempotency token
