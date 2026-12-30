@@ -1,15 +1,27 @@
 version: 2
+# Minor and patch updates of an area come in one pull request a week. Major
+# versions come on their own.
 updates:
   - package-ecosystem: gomod
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      go:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "theme/dependencies"
   - package-ecosystem: gomod
     directory: "/api"
     schedule:
       interval: "weekly"
+    groups:
+      go-api:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "theme/dependencies"
       - "theme/api"
@@ -17,12 +29,22 @@ updates:
     directory: "/integration"
     schedule:
       interval: "weekly"
+    groups:
+      go-integration:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "theme/dependencies"
   - package-ecosystem: npm
     directory: "/ui"
     schedule:
       interval: "weekly"
+    groups:
+      npm-ui:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "theme/dependencies"
       - "theme/ui"
@@ -32,5 +54,10 @@ updates:
       - "/.github/actions"
     schedule:
       interval: "weekly"
+    groups:
+      github-actions:
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "theme/dependencies"
