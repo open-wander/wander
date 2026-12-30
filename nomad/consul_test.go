@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/go-hclog"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/command/agent/consul"
 	"github.com/open-wander/wander/helper"
@@ -328,6 +329,53 @@ func TestConsulACLsAPI_bgRetryRevoke(t *testing.T) {
 		require.Equal(t, 1, len(c.bgRetryRevocation)) // non-empty because purge failed
 		require.Equal(t, accessorID, c.bgRetryRevocation[0].AccessorID)
 	})
+}
+
+// Test that an interrupted revocation is reported, as the caller deletes the
+// accessors from the state store once they are revoked.
+func TestConsulACLsAPI_ParallelRevoke_Cancel(t *testing.T) {
+	ci.Parallel(t)
+
+	logger := testlog.HCLogger(t)
+	c := NewConsulACLsAPI(consul.NewMockACLsAPI(logger), logger, nil)
+	defer c.Stop()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	// A handler may or may not take an accessor before it sees that the
+	// context is cancelled, so try more than once.
+	for range 50 {
+		err := c.parallelRevoke(ctx, []*structs.SITokenAccessor{{AccessorID: uuid.Generate()}})
+		require.ErrorIs(t, err, context.Canceled)
+	}
+}
+
+// Test that the accessors beyond the first batch are kept for the next one.
+func TestConsulACLsAPI_bgRetryRevoke_Batches(t *testing.T) {
+	ci.Parallel(t)
+
+	server := new(mockPurgingServer)
+	c := &consulACLsAPI{
+		aclClient: consul.NewMockACLsAPI(hclog.NewNullLogger()),
+		purgeFunc: server.purgeFunc,
+		limiter:   rate.NewLimiter(rate.Inf, 1),
+		stopC:     make(chan struct{}),
+		logger:    hclog.NewNullLogger(),
+	}
+	var ids []string
+	for range maxConsulRevocationBatchSize + 5 {
+		id := uuid.Generate()
+		ids = append(ids, id)
+		c.bgRetryRevocation = append(c.bgRetryRevocation, &structs.SITokenAccessor{AccessorID: id})
+	}
+
+	c.bgRetryRevoke()
+	require.Equal(t, ids[:maxConsulRevocationBatchSize], server.purgedAccessorIDs)
+	require.Len(t, c.bgRetryRevocation, 5)
+
+	c.bgRetryRevoke()
+	require.Equal(t, ids, server.purgedAccessorIDs)
+	require.Empty(t, c.bgRetryRevocation)
 }
 
 func TestConsulACLsAPI_Stop(t *testing.T) {
