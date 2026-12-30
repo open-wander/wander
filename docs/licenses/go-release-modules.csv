@@ -137,7 +137,7 @@ github.com/hashicorp/go-kms-wrapping/v2,v2.0.15,,,linux-amd64|linux-arm|linux-ar
 github.com/hashicorp/go-memdb,v1.3.5,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/hashicorp/go-msgpack,v1.1.5,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/hashicorp/go-multierror,v1.1.1,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
-github.com/hashicorp/go-plugin,v1.4.10,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
+github.com/hashicorp/go-plugin,v1.4.10,github.com/open-wander/go-plugin,v1.4.10-wander.1,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/hashicorp/go-retryablehttp,v0.7.7,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/hashicorp/go-rootcerts,v1.0.2,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
 github.com/hashicorp/go-secure-stdlib/listenerutil,v0.1.4,,,linux-amd64|linux-arm|linux-arm64|darwin-amd64|darwin-arm64|windows-amd64
