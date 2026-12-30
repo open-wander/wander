@@ -244,7 +244,12 @@ type vaultClient struct {
 	nextRenewalTime       time.Time
 	renewalTimeLock       sync.Mutex
 
-	tomb   *tomb.Tomb
+	tomb *tomb.Tomb
+
+	// cancel interrupts the Vault requests of the background routines, which
+	// would otherwise hold up Stop and SetConfig until they time out.
+	cancel context.CancelFunc
+
 	logger log.Logger
 
 	// l is used to lock the configuration aspects of the client such that
@@ -303,11 +308,7 @@ func NewVaultClient(c *config.VaultConfig, logger log.Logger, purgeFn PurgeVault
 			return nil, err
 		}
 
-		// Launch the required goroutines
-		v.tomb.Go(wrapNilError(v.establishConnection))
-		v.tomb.Go(wrapNilError(v.revokeDaemon))
-
-		v.running = true
+		v.startRoutines()
 	}
 
 	return v, nil
@@ -316,11 +317,13 @@ func NewVaultClient(c *config.VaultConfig, logger log.Logger, purgeFn PurgeVault
 func (v *vaultClient) Stop() {
 	v.l.Lock()
 	running := v.running
+	cancel := v.cancel
 	v.running = false
 	v.l.Unlock()
 
 	if running {
 		v.tomb.Kill(nil)
+		cancel()
 		_ = v.tomb.Wait()
 		v.flush()
 	}
@@ -396,6 +399,7 @@ func (v *vaultClient) SetConfig(config *config.VaultConfig) error {
 	if v.running {
 		// Kill any background routine
 		v.tomb.Kill(nil)
+		v.cancel()
 
 		// Locking around tomb.Wait can deadlock with
 		// establishConnection exiting, so we must unlock here.
@@ -419,10 +423,7 @@ func (v *vaultClient) SetConfig(config *config.VaultConfig) error {
 			return err
 		}
 
-		// Launch the required goroutines
-		v.tomb.Go(wrapNilError(v.establishConnection))
-		v.tomb.Go(wrapNilError(v.revokeDaemon))
-		v.running = true
+		v.startRoutines()
 	}
 
 	return nil
@@ -506,11 +507,21 @@ func (v *vaultClient) buildClient() error {
 	return nil
 }
 
+// startRoutines launches the background routines. The client must be built and
+// must not be running.
+func (v *vaultClient) startRoutines() {
+	ctx, cancel := context.WithCancel(context.Background())
+	v.cancel = cancel
+	v.tomb.Go(wrapNilError(func() { v.establishConnection(ctx) }))
+	v.tomb.Go(wrapNilError(func() { v.revokeDaemon(ctx) }))
+	v.running = true
+}
+
 // establishConnection is used to make first contact with Vault. This should be
 // called in a go-routine since the connection is retried until the Vault Client
 // is stopped or the connection is successfully made at which point the renew
 // loop is started.
-func (v *vaultClient) establishConnection() {
+func (v *vaultClient) establishConnection(ctx context.Context) {
 	// Create the retry timer and set initial duration to zero so it fires
 	// immediately
 	retryTimer := time.NewTimer(0)
@@ -522,10 +533,17 @@ OUTER:
 			return
 		case <-retryTimer.C:
 			// Retry validating the token till success
-			if err := v.parseSelfToken(); err != nil {
+			if err := v.parseSelfToken(ctx); err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+
 				// if parsing token fails, try to distinguish legitimate token error from transient Vault initialization/connection issue
 				if !initStatus {
-					if _, err := v.clientSys.Sys().Health(); err != nil {
+					if _, err := v.clientSys.Sys().HealthWithContext(ctx); err != nil {
+						if ctx.Err() != nil {
+							return
+						}
 						v.logger.Warn("failed to contact Vault API", "retry", v.config.ConnectionRetryIntv, "error", err)
 						retryTimer.Reset(v.config.ConnectionRetryIntv)
 						continue OUTER
@@ -555,7 +573,7 @@ OUTER:
 		v.logger.Debug("not renewing token as it is root")
 	} else {
 		v.logger.Debug("starting renewal loop", "creation_ttl", time.Duration(v.tokenData.CreationTTL)*time.Second)
-		v.tomb.Go(wrapNilError(v.renewalLoop))
+		v.tomb.Go(wrapNilError(func() { v.renewalLoop(ctx) }))
 	}
 
 	v.l.Lock()
@@ -570,7 +588,7 @@ func (v *vaultClient) isRenewLoopActive() bool {
 
 // renewalLoop runs the renew loop. This should only be called if we are given a
 // non-root token.
-func (v *vaultClient) renewalLoop() {
+func (v *vaultClient) renewalLoop(ctx context.Context) {
 	v.renewLoopActive.Store(1)
 	defer v.renewLoopActive.Store(0)
 
@@ -588,7 +606,10 @@ func (v *vaultClient) renewalLoop() {
 			return
 		case <-authRenewTimer.C:
 			// Renew the token and determine the new expiration
-			recoverable, err := v.renew()
+			recoverable, err := v.renew(ctx)
+			if ctx.Err() != nil {
+				return
+			}
 			v.currentExpirationLock.Lock()
 			currentExpiration := v.currentExpiration
 			v.currentExpirationLock.Unlock()
@@ -689,12 +710,12 @@ func nextBackoff(backoff float64, expiry time.Time) float64 {
 // renew attempts to renew our Vault token. If the renewal fails, an error is
 // returned.  The boolean indicates whether it's safe to attempt to renew again.
 // This method updates the currentExpiration time
-func (v *vaultClient) renew() (bool, error) {
+func (v *vaultClient) renew(ctx context.Context) (bool, error) {
 	// Track how long the request takes
 	defer metrics.MeasureSince([]string{"nomad", "vault", "renew"}, time.Now())
 
 	// Attempt to renew the token
-	secret, err := v.auth.RenewSelf(v.tokenData.CreationTTL)
+	secret, err := v.auth.RenewSelfWithContext(ctx, v.tokenData.CreationTTL)
 	if err != nil {
 		// Check if there is a permission denied
 		recoverable := !structs.VaultUnrecoverableError.MatchString(err.Error())
@@ -742,9 +763,9 @@ func (v *vaultClient) getWrappingFn() func(operation, path string) string {
 // parseSelfToken looks up the Vault token in Vault and parses its data storing
 // it in the client. If the token is not valid for Nomads purposes an error is
 // returned.
-func (v *vaultClient) parseSelfToken() error {
+func (v *vaultClient) parseSelfToken(ctx context.Context) error {
 	// Try looking up the token using the self endpoint
-	secret, err := v.lookupSelf()
+	secret, err := v.lookupSelf(ctx)
 	if err != nil {
 		return err
 	}
@@ -806,13 +827,13 @@ func (v *vaultClient) parseSelfToken() error {
 	}
 
 	// Check we have the correct capabilities
-	if err := v.validateCapabilities(role, data.Root()); err != nil {
+	if err := v.validateCapabilities(ctx, role, data.Root()); err != nil {
 		_ = multierror.Append(&mErr, err)
 	}
 
 	// If given a role validate it
 	if role != "" {
-		if err := v.validateRole(role); err != nil {
+		if err := v.validateRole(ctx, role); err != nil {
 			_ = multierror.Append(&mErr, err)
 		}
 	}
@@ -821,18 +842,18 @@ func (v *vaultClient) parseSelfToken() error {
 }
 
 // lookupSelf is a helper function that looks up latest self lease info.
-func (v *vaultClient) lookupSelf() (*vapi.Secret, error) {
+func (v *vaultClient) lookupSelf(ctx context.Context) (*vapi.Secret, error) {
 	// Get the initial lease duration
 	auth := v.client.Auth().Token()
 
-	secret, err := auth.LookupSelf()
+	secret, err := auth.LookupSelfWithContext(ctx)
 	if err == nil && secret != nil && secret.Data != nil {
 		return secret, nil
 	}
 
 	// Try looking up our token directly, even when we get an empty response,
 	// in case of an unexpected event - a true failure would occur in this lookup again
-	secret, err = auth.Lookup(v.client.Token())
+	secret, err = auth.LookupWithContext(ctx, v.client.Token())
 	switch {
 	case err != nil:
 		return nil, fmt.Errorf("failed to lookup Vault periodic token: %v", err)
@@ -854,10 +875,10 @@ func (v *vaultClient) getRole() string {
 
 // validateCapabilities checks that Nomad's Vault token has the correct
 // capabilities.
-func (v *vaultClient) validateCapabilities(role string, root bool) error {
+func (v *vaultClient) validateCapabilities(ctx context.Context, role string, root bool) error {
 	// Check if the token can lookup capabilities.
 	var mErr multierror.Error
-	_, _, err := v.hasCapability(vaultCapabilitiesLookupPath, vaultCapabilitiesCapability)
+	_, _, err := v.hasCapability(ctx, vaultCapabilitiesLookupPath, vaultCapabilitiesCapability)
 	if err != nil {
 		// Check if there is a permission denied
 		if structs.VaultUnrecoverableError.MatchString(err.Error()) {
@@ -878,7 +899,7 @@ func (v *vaultClient) validateCapabilities(role string, root bool) error {
 	// verify is a helper function that verifies the token has one of the
 	// capabilities on the given path and adds an issue to the error
 	verify := func(path string, requiredCaps []string) {
-		ok, caps, err := v.hasCapability(path, requiredCaps)
+		ok, caps, err := v.hasCapability(ctx, path, requiredCaps)
 		if err != nil {
 			_ = multierror.Append(&mErr, err)
 		} else if !ok {
@@ -913,8 +934,8 @@ func (v *vaultClient) validateCapabilities(role string, root bool) error {
 // hasCapability takes a path and returns whether the token has at least one of
 // the required capabilities on the given path. It also returns the set of
 // capabilities the token does have as well as any error that occurred.
-func (v *vaultClient) hasCapability(path string, required []string) (bool, []string, error) {
-	caps, err := v.client.Sys().CapabilitiesSelf(path)
+func (v *vaultClient) hasCapability(ctx context.Context, path string, required []string) (bool, []string, error) {
+	caps, err := v.client.Sys().CapabilitiesSelfWithContext(ctx, path)
 	if err != nil {
 		return false, nil, err
 	}
@@ -928,13 +949,13 @@ func (v *vaultClient) hasCapability(path string, required []string) (bool, []str
 
 // validateRole contacts Vault and checks that the given Vault role is valid for
 // the purposes of being used by Nomad
-func (v *vaultClient) validateRole(role string) error {
+func (v *vaultClient) validateRole(ctx context.Context, role string) error {
 	if role == "" {
 		return fmt.Errorf("Invalid empty role name")
 	}
 
 	// Validate the role
-	rsecret, err := v.client.Logical().Read(fmt.Sprintf("auth/token/roles/%s", role))
+	rsecret, err := v.client.Logical().ReadWithContext(ctx, fmt.Sprintf("auth/token/roles/%s", role))
 	if err != nil {
 		return fmt.Errorf("failed to lookup role %q: %v", role, err)
 	}
@@ -1259,7 +1280,7 @@ func (v *vaultClient) parallelRevoke(ctx context.Context, accessors []*structs.V
 						return nil
 					}
 
-					err := v.auth.RevokeAccessor(va.Accessor)
+					err := v.auth.RevokeAccessorWithContext(ctx, va.Accessor)
 					if err != nil && !strings.Contains(err.Error(), "invalid accessor") {
 						return fmt.Errorf("failed to revoke token (alloc: %q, node: %q, task: %q): %v", va.AllocID, va.NodeID, va.Task, err)
 					}
@@ -1284,7 +1305,13 @@ func (v *vaultClient) parallelRevoke(ctx context.Context, accessors []*structs.V
 	}()
 
 	// Wait for everything to complete
-	return g.Wait()
+	if err := g.Wait(); err != nil {
+		return err
+	}
+
+	// The handlers stop without an error when the context is cancelled. Report
+	// it, as the caller forgets the accessors that it takes to be revoked.
+	return ctx.Err()
 }
 
 // maxVaultRevokeBatchSize is the maximum tokens a revokeDaemon should revoke
@@ -1302,7 +1329,7 @@ const maxVaultRevokeBatchSize = 1000
 
 // revokeDaemon should be called in a goroutine and is used to periodically
 // revoke Vault accessors that failed the original revocation
-func (v *vaultClient) revokeDaemon() {
+func (v *vaultClient) revokeDaemon(ctx context.Context) {
 	ticker := time.NewTicker(v.revocationIntv)
 	defer ticker.Stop()
 
@@ -1348,7 +1375,7 @@ func (v *vaultClient) revokeDaemon() {
 				}
 			}
 
-			if err := v.parallelRevoke(context.Background(), revoking); err != nil {
+			if err := v.parallelRevoke(ctx, revoking); err != nil {
 				v.logger.Warn("background token revocation errored", "error", err)
 				v.revLock.Unlock()
 				continue
