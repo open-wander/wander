@@ -25,6 +25,7 @@ import (
 	"github.com/open-wander/wander/command/agent/host"
 	"github.com/open-wander/wander/helper/bufconndialer"
 	"github.com/open-wander/wander/helper/pluginutils/loader"
+	"github.com/open-wander/wander/helper/pointer"
 	"github.com/open-wander/wander/nomad/structs"
 	structsc "github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/plugins/base"
@@ -507,15 +508,19 @@ func (c *ClientTemplateConfig) Copy() *ClientTemplateConfig {
 	}
 
 	if c.BlockQueryWaitTime != nil {
-		nc.BlockQueryWaitTime = &*c.BlockQueryWaitTime
+		nc.BlockQueryWaitTime = pointer.Copy(c.BlockQueryWaitTime)
 	}
 
 	if c.MaxStale != nil {
-		nc.MaxStale = &*c.MaxStale
+		nc.MaxStale = pointer.Copy(c.MaxStale)
 	}
 
 	if c.Wait != nil {
 		nc.Wait = c.Wait.Copy()
+	}
+
+	if c.WaitBounds != nil {
+		nc.WaitBounds = c.WaitBounds.Copy()
 	}
 
 	if c.ConsulRetry != nil {
@@ -571,17 +576,11 @@ func (wc *WaitConfig) Copy() *WaitConfig {
 		return nil
 	}
 
-	nwc := new(WaitConfig)
+	nwc := *wc
+	nwc.Min = pointer.Copy(wc.Min)
+	nwc.Max = pointer.Copy(wc.Max)
 
-	if wc.Min != nil {
-		nwc.Min = &*wc.Min
-	}
-
-	if wc.Max != nil {
-		nwc.Max = &*wc.Max
-	}
-
-	return wc
+	return &nwc
 }
 
 // Equal returns the result of reflect.DeepEqual
@@ -633,7 +632,7 @@ func (wc *WaitConfig) Merge(b *WaitConfig) *WaitConfig {
 	}
 
 	if b.Min != nil {
-		result.Min = &*b.Min
+		result.Min = pointer.Copy(b.Min)
 	}
 
 	if b.MinHCL != "" {
@@ -641,7 +640,7 @@ func (wc *WaitConfig) Merge(b *WaitConfig) *WaitConfig {
 	}
 
 	if b.Max != nil {
-		result.Max = &*b.Max
+		result.Max = pointer.Copy(b.Max)
 	}
 
 	if b.MaxHCL != "" {
@@ -707,13 +706,13 @@ func (rc *RetryConfig) Copy() *RetryConfig {
 
 	// Now copy pointer values
 	if rc.Attempts != nil {
-		nrc.Attempts = &*rc.Attempts
+		nrc.Attempts = pointer.Copy(rc.Attempts)
 	}
 	if rc.Backoff != nil {
-		nrc.Backoff = &*rc.Backoff
+		nrc.Backoff = pointer.Copy(rc.Backoff)
 	}
 	if rc.MaxBackoff != nil {
-		nrc.MaxBackoff = &*rc.MaxBackoff
+		nrc.MaxBackoff = pointer.Copy(rc.MaxBackoff)
 	}
 
 	return nrc
@@ -776,11 +775,11 @@ func (rc *RetryConfig) Merge(b *RetryConfig) *RetryConfig {
 	}
 
 	if b.Attempts != nil {
-		result.Attempts = &*b.Attempts
+		result.Attempts = pointer.Copy(b.Attempts)
 	}
 
 	if b.Backoff != nil {
-		result.Backoff = &*b.Backoff
+		result.Backoff = pointer.Copy(b.Backoff)
 	}
 
 	if b.BackoffHCL != "" {
@@ -788,7 +787,7 @@ func (rc *RetryConfig) Merge(b *RetryConfig) *RetryConfig {
 	}
 
 	if b.MaxBackoff != nil {
-		result.MaxBackoff = &*b.MaxBackoff
+		result.MaxBackoff = pointer.Copy(b.MaxBackoff)
 	}
 
 	if b.MaxBackoffHCL != "" {
@@ -815,7 +814,7 @@ func (rc *RetryConfig) ToConsulTemplate() (*config.RetryConfig, error) {
 	}
 
 	if rc.MaxBackoff != nil {
-		result.MaxBackoff = &*rc.MaxBackoff
+		result.MaxBackoff = pointer.Copy(rc.MaxBackoff)
 	}
 
 	return result, nil

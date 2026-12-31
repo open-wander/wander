@@ -68,17 +68,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The rolling upgrade from the published Wander 0.1.1 to this build. It
-  # downloads the release over https and checks it against the sums pinned in
-  # integration/upgrade; the download needs no token.
+  # The rolling upgrades from published Wander releases to this build. Each
+  # downloads its release over https and checks it against the sums pinned in
+  # integration/upgrade; the download needs no token. The latest release runs on
+  # one architecture only, to save runner minutes.
   upgrade:
-    name: upgrade (${{ matrix.os }})
+    name: upgrade from ${{ matrix.from }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
+        from: ['0.1.1']
+        include:
+          - os: ubuntu-24.04
+            from: '0.3.2'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,12 +92,12 @@ jobs:
         with:
           go-version-file: '.go-version'
       - name: Run the rolling upgrade test
-        run: make integration-upgrade-test
+        run: make integration-upgrade-test UPGRADE_FROM=${{ matrix.from }}
       - name: Upload container logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: integration-upgrade-results-${{ matrix.os }}
+          name: integration-upgrade-results-${{ matrix.from }}-${{ matrix.os }}
           path: integration/results/
           if-no-files-found: ignore
           retention-days: 7

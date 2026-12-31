@@ -16,6 +16,7 @@ type VariableSummary struct {
 	ItemCount   int
 	Modified    time.Time
 	JobID       string // Associated job ID if this variable is job-related
+	JobMissing  bool   // The job is known not to exist
 }
 
 type VariablePathNode struct {
@@ -294,7 +295,9 @@ templ variableRow(variable VariableSummary, namespace string, region string) {
 			</span>
 		}
 		@components.TableCell("left", "w-32") {
-			if variable.JobID != "" {
+			if variable.JobMissing {
+				<span class="text-neutral-500 dark:text-neutral-400" title="This job does not exist">{ variable.JobID }</span>
+			} else if variable.JobID != "" {
 				<a
 					href={ templ.SafeURL(variableScopedURL("/ui/jobs/"+url.PathEscape(variable.JobID), namespace, region)) }
 					class="inline-flex items-center text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"

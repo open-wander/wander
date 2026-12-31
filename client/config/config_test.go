@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/consul-template/config"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper/pointer"
+	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/require"
 )
 
@@ -102,6 +103,47 @@ func TestWaitConfig_Copy(t *testing.T) {
 			require.True(t, result)
 		})
 	}
+}
+
+// A copy that shares its pointers with the original lets a change to one alter
+// the other.
+func TestClientTemplateConfig_CopyIsIndependent(t *testing.T) {
+	ci.Parallel(t)
+
+	newConfig := func() *ClientTemplateConfig {
+		retry := func() *RetryConfig {
+			return &RetryConfig{
+				Attempts:   pointer.Of(3),
+				Backoff:    pointer.Of(time.Second),
+				MaxBackoff: pointer.Of(time.Minute),
+			}
+		}
+		return &ClientTemplateConfig{
+			FunctionDenylist:   []string{"plugin"},
+			BlockQueryWaitTime: pointer.Of(time.Minute),
+			MaxStale:           pointer.Of(time.Hour),
+			Wait:               &WaitConfig{Min: pointer.Of(5 * time.Second), MinHCL: "5s", Max: pointer.Of(10 * time.Second), MaxHCL: "10s"},
+			WaitBounds:         &WaitConfig{Min: pointer.Of(time.Second), Max: pointer.Of(20 * time.Second)},
+			ConsulRetry:        retry(),
+			VaultRetry:         retry(),
+			NomadRetry:         retry(),
+		}
+	}
+
+	original := newConfig()
+	copied := original.Copy()
+	must.Eq(t, original, copied)
+
+	copied.FunctionDenylist[0] = "changed"
+	*copied.BlockQueryWaitTime = 0
+	*copied.MaxStale = 0
+	for _, wait := range []*WaitConfig{copied.Wait, copied.WaitBounds} {
+		*wait.Min, *wait.Max, wait.MinHCL = 0, 0, "changed"
+	}
+	for _, retry := range []*RetryConfig{copied.ConsulRetry, copied.VaultRetry, copied.NomadRetry} {
+		*retry.Attempts, *retry.Backoff, *retry.MaxBackoff = 0, 0, 0
+	}
+	must.Eq(t, newConfig(), original)
 }
 
 func TestWaitConfig_IsEmpty(t *testing.T) {

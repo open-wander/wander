@@ -986,6 +986,9 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 		return allocEvents[i].Time.Before(allocEvents[j].Time)
 	})
 
+	history := allocationHistory(alloc, queryOpts.Namespace, queryOpts.Region)
+	h.unlinkCollectedAllocations(client, &history, *queryOpts)
+
 	detail := allocationspartials.AllocationDetail{
 		ID:        alloc.ID,
 		JobID:     alloc.JobID,
@@ -997,7 +1000,7 @@ func (h *AllocationsHandler) getAllocationDetailWithRuntime(r *http.Request, all
 		Modified:  modified,
 		Tasks:     tasks,
 		Ports:     ports,
-		History:   allocationHistory(alloc, queryOpts.Namespace, queryOpts.Region),
+		History:   history,
 		Resources: resources,
 		Events:    allocEvents,
 		JobURL:    scopedUIURL("/ui/jobs/"+url.PathEscape(alloc.JobID), alloc.Namespace, queryOpts.Region),
@@ -1172,6 +1175,37 @@ func allocationHistory(alloc *api.Allocation, namespace, region string) allocati
 		})
 	}
 	return history
+}
+
+// unlinkCollectedAllocations removes the links to earlier and later allocations
+// of the same job that have been garbage collected. A failed read leaves the
+// links in place. Preempted allocations can be in a namespace the caller may
+// not read, so they are not checked.
+func (h *AllocationsHandler) unlinkCollectedAllocations(client *api.Client, history *allocationspartials.AllocationHistory, queryOpts api.QueryOptions) {
+	links := []*allocationspartials.AllocationLink{&history.Previous, &history.Next}
+	for i := range history.Reschedules {
+		links = append(links, &history.Reschedules[i].PreviousAllocation)
+	}
+	links = slices.DeleteFunc(links, func(link *allocationspartials.AllocationLink) bool { return link.ID == "" })
+	if len(links) == 0 {
+		return
+	}
+
+	ids := make([]string, 0, len(links))
+	for _, link := range links {
+		ids = append(ids, link.ID)
+	}
+	queryOpts.Filter = idFilter(ids)
+	stubs, _, err := client.Allocations().List(&queryOpts)
+	if err != nil {
+		h.handler.logger.Debug("could not check which related allocations exist", "error", err)
+		return
+	}
+	for _, link := range links {
+		if !slices.ContainsFunc(stubs, func(stub *api.AllocationListStub) bool { return stub.ID == link.ID }) {
+			link.URL = ""
+		}
+	}
 }
 
 func allocationHistoryLink(resource, id, namespace, region string) allocationspartials.AllocationLink {

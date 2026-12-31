@@ -1425,6 +1425,7 @@ func TestStateStore_UpsertNode_NodePool(t *testing.T) {
 			}
 
 			node.NodePool = tc.pool
+			node.Canonicalize() // as the FSM does before it stores a node
 			opts := []NodeUpsertOption{}
 			if tc.createPool {
 				opts = append(opts, NodeUpsertWithNodePool)

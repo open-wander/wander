@@ -1,0 +1,15 @@
+```release-note:bug
+server: Return an error when a node registration could not be stored, instead of reporting success
+```
+
+```release-note:bug
+jobspec: The message for a reschedule max_delay below the minimum now prints max_delay instead of delay
+```
+
+```release-note:bug
+ui: Show the reason when a jobs filter expression is refused, instead of an empty error page
+```
+
+```release-note:bug
+ui: Do not link to jobs that do not exist from the variables pages, or to garbage collected allocations from an allocation's history
+```

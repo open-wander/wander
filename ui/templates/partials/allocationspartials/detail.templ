@@ -139,7 +139,8 @@ type AllocationStats struct {
 	LiveResourceStats
 }
 
-// AllocationLink is a scoped link to a related allocation or client.
+// AllocationLink is a scoped link to a related allocation or client. URL is
+// empty when the object no longer exists.
 type AllocationLink struct {
 	ID  string
 	URL string

@@ -406,10 +406,16 @@ templ TasksTab(alloc AllocationDetail) {
 					if alloc.History.Previous.ID != "" || alloc.History.Next.ID != "" {
 						<div class="flex flex-wrap gap-x-8 gap-y-2">
 							if alloc.History.Previous.ID != "" {
-								<div><span class="text-neutral-600 dark:text-neutral-400">Previous:</span> <a href={ templ.URL(alloc.History.Previous.URL) } class="font-mono text-primary-600 hover:underline">{ shortID(alloc.History.Previous.ID) }</a></div>
+								<div>
+									<span class="text-neutral-600 dark:text-neutral-400">Previous:</span>
+									@relatedAllocation(alloc.History.Previous)
+								</div>
 							}
 							if alloc.History.Next.ID != "" {
-								<div><span class="text-neutral-600 dark:text-neutral-400">Next:</span> <a href={ templ.URL(alloc.History.Next.URL) } class="font-mono text-primary-600 hover:underline">{ shortID(alloc.History.Next.ID) }</a></div>
+								<div>
+									<span class="text-neutral-600 dark:text-neutral-400">Next:</span>
+									@relatedAllocation(alloc.History.Next)
+								</div>
 							}
 						</div>
 					}
@@ -420,7 +426,8 @@ templ TasksTab(alloc AllocationDetail) {
 								for _, event := range alloc.History.Reschedules {
 									<li class="p-3 flex flex-wrap items-center justify-between gap-2">
 										<div>
-											Previous allocation <a href={ templ.URL(event.PreviousAllocation.URL) } class="font-mono text-primary-600 hover:underline">{ shortID(event.PreviousAllocation.ID) }</a>
+											Previous allocation
+											@relatedAllocation(event.PreviousAllocation)
 											if event.PreviousNode.ID != "" {
 												on client <a href={ templ.URL(event.PreviousNode.URL) } class="font-mono text-primary-600 hover:underline">{ shortID(event.PreviousNode.ID) }</a>
 											}
@@ -668,4 +675,14 @@ func formatDuration(start, finish time.Time) string {
 	days := int(duration.Hours() / 24)
 	hours := int(duration.Hours()) % 24
 	return fmt.Sprintf("%dd %dh", days, hours)
+}
+
+// relatedAllocation links to an allocation, or shows only its ID when it has
+// been garbage collected.
+templ relatedAllocation(link AllocationLink) {
+	if link.URL == "" {
+		<span class="font-mono text-neutral-500 dark:text-neutral-400" title="This allocation has been garbage collected">{ shortID(link.ID) }</span>
+	} else {
+		<a href={ templ.URL(link.URL) } class="font-mono text-primary-600 hover:underline">{ shortID(link.ID) }</a>
+	}
 }

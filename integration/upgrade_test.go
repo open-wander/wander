@@ -39,9 +39,6 @@ import (
 // -------------------------------------------------------------------------
 
 const (
-	// oldVersion is the release the cluster starts on.
-	oldVersion = "0.1.1"
-
 	// checkoutBinary is where node/Dockerfile.upgrade keeps the checkout's
 	// binary.
 	checkoutBinary = "/opt/wander/checkout/wander"
@@ -177,6 +174,74 @@ func upgradeNode(t *testing.T, svc string) {
 	t.Helper()
 	mustExec(t, svc, "ln", "-sfn", checkoutBinary, "/usr/local/bin/wander")
 	agentctl(t, svc, "restart")
+}
+
+// upgradeServer upgrades the server in svc, waits until the others see it alive
+// on the new version, and checks Raft and the running allocs.
+func (r *rolling) upgradeServer(t *testing.T, svc string) {
+	t.Helper()
+	upgradeNode(t, svc)
+	waitAgentUp(t, svc)
+	_, client := via(t, svc)
+	eventually(t, upgradeTimeout, func() error {
+		tag, alive, err := memberTag(client, svc, wanderVersionTag)
+		if err != nil {
+			return err
+		}
+		if !alive || coreOf(tag) != newVersion {
+			return fmt.Errorf("%s is alive=%t with %s=%q", svc, alive, wanderVersionTag, tag)
+		}
+		v, err := serverVersion(svc)
+		if err != nil {
+			return err
+		}
+		if v != newVersion {
+			return fmt.Errorf("%s reports %s", svc, v)
+		}
+		return nil
+	})
+	r.checkRaft(t, serverNames...)
+	r.checkAllocs(t, client)
+}
+
+// takeLeadershipFrom makes another server lead if svc does, by stopping svc
+// until client sees a new leader, and leaves svc alive.
+func takeLeadershipFrom(t *testing.T, svc string, client *api.Client) {
+	t.Helper()
+	current, err := serviceOfLeader(client)
+	must.NoError(t, err)
+	if current == svc {
+		agentctl(t, svc, "stop")
+		waitLeaderNot(t, svc, client)
+		agentctl(t, svc, "start")
+		waitAgentUp(t, svc)
+	}
+	eventually(t, upgradeTimeout, func() error {
+		_, alive, err := memberTag(client, svc, "id")
+		if err != nil {
+			return err
+		}
+		if !alive {
+			return fmt.Errorf("%s is not alive again", svc)
+		}
+		return nil
+	})
+}
+
+// waitLeaderNot waits until client sees a leader other than svc, and returns it.
+func waitLeaderNot(t *testing.T, svc string, client *api.Client) string {
+	t.Helper()
+	var leader string
+	eventually(t, upgradeTimeout, func() (err error) {
+		if leader, err = serviceOfLeader(client); err != nil {
+			return err
+		}
+		if leader == svc {
+			return fmt.Errorf("%s is still the leader", svc)
+		}
+		return nil
+	})
+	return leader
 }
 
 // -------------------------------------------------------------------------
@@ -323,11 +388,13 @@ func (r *rolling) allocsUnchanged(client *api.Client) error {
 		if err != nil {
 			return err
 		}
-		if len(list) != len(r.allocs[jobID]) {
-			return fmt.Errorf("job %s has %d allocs, want %d", jobID, len(list), len(r.allocs[jobID]))
-		}
+		found := 0
 		for _, a := range list {
 			node, ok := r.allocs[jobID][a.ID]
+			if !ok && a.DesiredStatus != api.AllocDesiredStatusRun && a.ClientStatus == api.AllocClientStatusComplete {
+				continue // stopped by an earlier drain, before the allocs were recorded
+			}
+			found++
 			if !ok || a.NodeID != node {
 				return fmt.Errorf("job %s has alloc %s on node %s that was not recorded", jobID, a.ID, a.NodeID)
 			}
@@ -342,6 +409,9 @@ func (r *rolling) allocsUnchanged(client *api.Client) error {
 			if state == nil || state.State != "running" || state.Restarts != 0 {
 				return fmt.Errorf("task %s of alloc %s is %+v, want running with no restarts", task, a.ID, state)
 			}
+		}
+		if found != len(r.allocs[jobID]) {
+			return fmt.Errorf("job %s has %d allocs, want %d", jobID, found, len(r.allocs[jobID]))
 		}
 	}
 	return nil
@@ -455,35 +525,9 @@ func TestUpgrade_Rolling(t *testing.T) {
 			order = append(order, svc)
 		}
 	}
-	upgradeServer := func(t *testing.T, svc string) {
-		t.Helper()
-		upgradeNode(t, svc)
-		waitAgentUp(t, svc)
-		_, client := via(t, svc)
-		eventually(t, upgradeTimeout, func() error {
-			tag, alive, err := memberTag(client, svc, wanderVersionTag)
-			if err != nil {
-				return err
-			}
-			if !alive || coreOf(tag) != newVersion {
-				return fmt.Errorf("%s is alive=%t with %s=%q", svc, alive, wanderVersionTag, tag)
-			}
-			v, err := serverVersion(svc)
-			if err != nil {
-				return err
-			}
-			if v != newVersion {
-				return fmt.Errorf("%s reports %s", svc, v)
-			}
-			return nil
-		})
-		r.checkRaft(t, serverNames...)
-		r.checkAllocs(t, client)
-	}
-
 	for i, svc := range order {
 		step(t, fmt.Sprintf("upgrade_follower_%d_%s", i+1, svc), func(t *testing.T) {
-			upgradeServer(t, svc)
+			r.upgradeServer(t, svc)
 		})
 	}
 
@@ -495,33 +539,7 @@ func TestUpgrade_Rolling(t *testing.T) {
 		// leader is upgraded, then bring it back: the gate counts live and
 		// failed servers alike, so the refusal is checked with it alive.
 		t.Cleanup(func() { restoreAgent(t, leader0) })
-		current, err := serviceOfLeader(servers[order[0]])
-		must.NoError(t, err)
-		if current == leader0 {
-			agentctl(t, leader0, "stop")
-			eventually(t, upgradeTimeout, func() error {
-				l, err := serviceOfLeader(servers[order[0]])
-				if err != nil {
-					return err
-				}
-				if l == leader0 {
-					return fmt.Errorf("%s is still the leader", l)
-				}
-				return nil
-			})
-			agentctl(t, leader0, "start")
-			waitAgentUp(t, leader0)
-		}
-		eventually(t, upgradeTimeout, func() error {
-			_, alive, err := memberTag(servers[order[0]], leader0, wanderVersionTag)
-			if err != nil {
-				return err
-			}
-			if !alive {
-				return fmt.Errorf("%s is not alive again", leader0)
-			}
-			return nil
-		})
+		takeLeadershipFrom(t, leader0, servers[order[0]])
 		r.checkRaft(t, serverNames...)
 		l, err := serviceOfLeader(servers[order[0]])
 		must.NoError(t, err)
@@ -562,7 +580,7 @@ func TestUpgrade_Rolling(t *testing.T) {
 	})
 
 	step(t, "upgrade_last_server_"+leader0, func(t *testing.T) {
-		upgradeServer(t, leader0)
+		r.upgradeServer(t, leader0)
 		for _, name := range serverNames {
 			v, err := serverVersion(name)
 			must.NoError(t, err)

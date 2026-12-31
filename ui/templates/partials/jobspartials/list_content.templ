@@ -77,6 +77,9 @@ type ListProps struct {
 	SortColumn    string
 	SortDir       string
 	Pagination    PaginationMeta
+	// FilterError is the API's reason for refusing the filter expression. The
+	// page shows it in place of the table.
+	FilterError string
 }
 
 templ ListContent(props ListProps) {
@@ -108,48 +111,58 @@ templ ListContent(props ListProps) {
 				</div>
 			</div>
 		</form>
-		<div id="jobs-table-container" class="overflow-hidden rounded-lg bg-white shadow-sm dark:bg-neutral-900">
-			@components.Table(components.TableProps{
-				Columns: []components.Column{
-					{Key: "name", Label: "Name", Sortable: true, Align: "left"},
-					{Key: "namespace", Label: "Namespace", Sortable: true, Align: "left"},
-					{Key: "datacenter", Label: "Datacenter", Sortable: true, Align: "left"},
-					{Key: "status", Label: "Status", Sortable: true, Align: "center"},
-					{Key: "type", Label: "Type", Sortable: true, Align: "left"},
-					{Key: "node_pool", Label: "Node Pool", Sortable: true, Align: "left"},
-					{Key: "task_groups", Label: "Task Groups", Sortable: true, Align: "center"},
-					{Key: "allocations", Label: "Allocations", Sortable: true, Align: "left"},
-					{Key: "priority", Label: "Priority", Sortable: true, Align: "center"},
-					{Key: "submitted", Label: "Submitted", Sortable: true, Align: "right"},
-				},
-				SortColumn: props.SortColumn,
-				SortDir: props.SortDir,
-				Striped: true,
-				Compact: true,
-				Hover: true,
-				SortURL: buildJobsURL(props.Filters, "", "", props.Pagination.PerPage),
-				HxTarget: "#main-content",
-			}) {
-				@components.TableBody() {
-					if len(props.Jobs) == 0 {
-						@components.TableEmptyState("No jobs found", "Try adjusting the job filters")
-					} else {
-						for _, job := range props.Jobs {
-							@jobRow(job)
-						}
+		if props.FilterError != "" {
+			@components.Alert(components.AlertProps{Variant: "error", Title: "The filter expression was refused", Icon: true}) {
+				{ props.FilterError }
+			}
+		} else {
+			@jobsTable(props)
+		}
+		@components.TableLoadingIndicator()
+	</div>
+}
+
+templ jobsTable(props ListProps) {
+	<div id="jobs-table-container" class="overflow-hidden rounded-lg bg-white shadow-sm dark:bg-neutral-900">
+		@components.Table(components.TableProps{
+			Columns: []components.Column{
+				{Key: "name", Label: "Name", Sortable: true, Align: "left"},
+				{Key: "namespace", Label: "Namespace", Sortable: true, Align: "left"},
+				{Key: "datacenter", Label: "Datacenter", Sortable: true, Align: "left"},
+				{Key: "status", Label: "Status", Sortable: true, Align: "center"},
+				{Key: "type", Label: "Type", Sortable: true, Align: "left"},
+				{Key: "node_pool", Label: "Node Pool", Sortable: true, Align: "left"},
+				{Key: "task_groups", Label: "Task Groups", Sortable: true, Align: "center"},
+				{Key: "allocations", Label: "Allocations", Sortable: true, Align: "left"},
+				{Key: "priority", Label: "Priority", Sortable: true, Align: "center"},
+				{Key: "submitted", Label: "Submitted", Sortable: true, Align: "right"},
+			},
+			SortColumn: props.SortColumn,
+			SortDir: props.SortDir,
+			Striped: true,
+			Compact: true,
+			Hover: true,
+			SortURL: buildJobsURL(props.Filters, "", "", props.Pagination.PerPage),
+			HxTarget: "#main-content",
+		}) {
+			@components.TableBody() {
+				if len(props.Jobs) == 0 {
+					@components.TableEmptyState("No jobs found", "Try adjusting the job filters")
+				} else {
+					for _, job := range props.Jobs {
+						@jobRow(job)
 					}
 				}
 			}
-			@components.Pagination(components.PaginationProps{
-				Page: props.Pagination.Page,
-				PerPage: props.Pagination.PerPage,
-				Total: props.Pagination.Total,
-				BaseURL: buildJobsURL(props.Filters, props.SortColumn, props.SortDir, 0),
-				HxTarget: "#main-content",
-				HxSwap: "innerHTML",
-			})
-		</div>
-		@components.TableLoadingIndicator()
+		}
+		@components.Pagination(components.PaginationProps{
+			Page: props.Pagination.Page,
+			PerPage: props.Pagination.PerPage,
+			Total: props.Pagination.Total,
+			BaseURL: buildJobsURL(props.Filters, props.SortColumn, props.SortDir, 0),
+			HxTarget: "#main-content",
+			HxSwap: "innerHTML",
+		})
 	</div>
 }
 

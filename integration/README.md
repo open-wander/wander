@@ -121,10 +121,11 @@ dynamic host volume contract; see "End-to-end verification" in
 
 ```
 make integration-upgrade-test
+make integration-upgrade-test UPGRADE_FROM=0.3.2
 ```
 
-Starts the same 3-server, 3-client cluster, with ACLs on, on the published
-Wander 0.1.1 release, runs jobs, and upgrades the servers one at a time and then
+Starts the same 3-server, 3-client cluster, with ACLs on, on a published
+Wander release, 0.1.1 unless `UPGRADE_FROM` names another, runs jobs, and upgrades the servers one at a time and then
 the clients one at a time to this checkout's build. It is a separate target and
 build tag (`go test -tags 'integration upgrade' -run '^TestUpgrade'`), with its
 own Compose project (`wander-integration-upgrade`) and image tag, so the
@@ -132,25 +133,25 @@ cluster suite never runs against a 0.1.1 stack and the two never collide. It
 needs network access to github.com for the release, and about 15 minutes at most;
 `go test` is given 40.
 
-- **The 0.1.1 binary** is the release's `wander_0.1.1_linux_<arch>.zip`,
+- **The release binary** is the release's `wander_<version>_linux_<arch>.zip`,
   downloaded over https by `upgrade/fetch-release.sh` into
-  `pkg/integration/wander-0.1.1/`. It is checked against
-  `upgrade/wander_0.1.1_SHA256SUMS`, which holds the amd64 and arm64 sums
+  `pkg/integration/wander-<version>/`. It is checked against
+  `upgrade/wander_<version>_SHA256SUMS`, which holds the amd64 and arm64 sums
   pinned in this repository. The sums file the release publishes is never
   trusted, and a mismatch fails the target; the binary is not built from
   source instead. The script also checks that the binary is a cgo build, which
   the exec driver needs.
 - **The image overlay** `node/Dockerfile.upgrade` is built on
   `wander-it-node:local`. It keeps the checkout's binary at
-  `/opt/wander/checkout/wander`, adds 0.1.1 at `/opt/wander/0.1.1/wander` and
-  points `/usr/local/bin/wander` at 0.1.1. A node is upgraded in place, in
+  `/opt/wander/checkout/wander`, adds the release at `/opt/wander/release/wander`
+  and points `/usr/local/bin/wander` at it. A node is upgraded in place, in
   `upgradeNode`: the symlink is pointed at the checkout's binary and the agent
   restarted with `agentctl restart`. No container is recreated, so
   `/var/lib/wander` (Raft data, node ID, client state and alloc directories),
   the Consul agent, dockerd and the published port all survive. The agent is
   stopped with SIGINT, and `leave_on_interrupt` is off, so a server keeps its
   Raft peer entry and a client leaves its tasks running.
-- **`compose.upgrade.yml`** gives the clients a config without
+- **`compose.upgrade.yml`** is used only from 0.1.1. It gives the clients a config without
   `host_volumes_dir` and `host_volume_plugin_dir`, which 0.1.1 rejects as
   unexpected keys. The test copies `config/client-host-volumes.hcl` into
   `/etc/wander` when it upgrades a client. Client 3 keeps the OpenBao file
@@ -172,6 +173,7 @@ needs network access to github.com for the release, and about 15 minutes at most
 | test | what it shows |
 |---|---|
 | `TestUpgrade_Rolling` | the cluster starts on 0.1.1 with ACLs and running jobs; after each server step there is a leader, a healthy autopilot, the same voters, a raft index that has not gone back and the same running allocs with no task restarted; host volume create and register are refused with 503 while a server is on 0.1.1 and leave no record; with all servers on 0.1.2 and clients on 0.1.1 the jobs keep running, a new job is placed and a create is recorded as failed with `no_eligible_node: plugin_unhealthy=3`; each client keeps its node ID and allocs while it upgrades; at the end a plugin-created volume is written and read back by exec jobs and the bootstrap token still works |
+| `TestUpgrade_MixedVersions` | runs from any release but 0.1.1. With an old leader and one upgraded server, with an upgraded leader and one old server, and with every server upgraded, a variable write, a node drain and a garbage collection succeed, and all three servers then hold the same jobs, nodes with their last drain, allocs and variables; a job with a field the release does not know is refused with 503 until every server is upgraded; tasks are not restarted when a client is upgraded; a server that lost the leadership and one that holds it each stop within 10 seconds |
 
 ## Design notes
 
