@@ -1,0 +1,3 @@
+```release-note:bug
+scheduler: `job plan` shows the right number of new allocations for a system or sysbatch job update when a node no longer meets the job's constraints. Earlier releases subtracted one for each replacement that did not fit, so the count could be too low or wrap round to a very large number.
+```

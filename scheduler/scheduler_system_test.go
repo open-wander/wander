@@ -2137,10 +2137,104 @@ func TestSystemSched_Preemption(t *testing.T) {
 	h.AssertEvalStatus(t, structs.EvalStatusComplete)
 }
 
+// An update that shifts resources or ports between two groups on one node
+// only fits once both old allocations are stopped.
+func TestSystemSched_ReplacementsUseFreedResources(t *testing.T) {
+	ci.Parallel(t)
+
+	type groups struct{ webCPU, apiCPU, webPort, apiPort int }
+
+	taskGroups := func(g groups) []*structs.TaskGroup {
+		var tgs []*structs.TaskGroup
+		for _, spec := range []struct {
+			name      string
+			cpu, port int
+		}{{"web", g.webCPU, g.webPort}, {"api", g.apiCPU, g.apiPort}} {
+			tg := &structs.TaskGroup{
+				Name:  spec.name,
+				Count: 1,
+				Tasks: []*structs.Task{{
+					Name:      spec.name,
+					Driver:    "exec",
+					Config:    map[string]any{"command": "/bin/date"},
+					Resources: &structs.Resources{CPU: spec.cpu, MemoryMB: 256},
+				}},
+			}
+			if spec.port > 0 {
+				tg.Networks = []*structs.NetworkResource{{
+					Mode:          "host",
+					ReservedPorts: []structs.Port{{Label: "http", Value: spec.port}},
+				}}
+			}
+			tgs = append(tgs, tg)
+		}
+		return tgs
+	}
+
+	jobTypes := []struct {
+		name    string
+		job     func() *structs.Job
+		factory Factory
+	}{
+		{"system", mock.SystemJob, NewSystemScheduler},
+		{"sysbatch", mock.SystemBatchJob, NewSysBatchScheduler},
+	}
+
+	// The mock node has 3900 CPU shares free.
+	cases := []struct {
+		name          string
+		before, after groups
+	}{
+		{"cpu moves between groups", groups{2000, 1800, 0, 0}, groups{2800, 1000, 0, 0}},
+		{"groups swap static ports", groups{500, 500, 8080, 9090}, groups{500, 500, 9090, 8080}},
+	}
+
+	for _, jt := range jobTypes {
+		for _, tc := range cases {
+			t.Run(jt.name+"/"+tc.name, func(t *testing.T) {
+				h := NewHarness(t)
+
+				node := mock.Node()
+				must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
+
+				register := func(job *structs.Job) {
+					job.Canonicalize()
+					must.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
+					eval := &structs.Evaluation{
+						Namespace:   structs.DefaultNamespace,
+						ID:          uuid.Generate(),
+						Priority:    job.Priority,
+						TriggeredBy: structs.EvalTriggerJobRegister,
+						JobID:       job.ID,
+						Status:      structs.EvalStatusPending,
+					}
+					must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{eval}))
+					must.NoError(t, h.Process(jt.factory, eval))
+				}
+
+				job := jt.job()
+				job.TaskGroups = taskGroups(tc.before)
+				register(job)
+
+				job = job.Copy()
+				job.TaskGroups = taskGroups(tc.after)
+				register(job)
+
+				must.Len(t, 2, h.Plans)
+				plan := h.Plans[1]
+				must.Len(t, 2, plan.NodeUpdate[node.ID])
+				must.Len(t, 2, plan.NodeAllocation[node.ID])
+				must.MapEmpty(t, h.Evals[len(h.Evals)-1].FailedTGAllocs)
+				must.SliceEmpty(t, h.CreateEvals)
+			})
+		}
+	}
+}
+
 func TestSystemSched_canHandle(t *testing.T) {
 	ci.Parallel(t)
 
-	s := SystemScheduler{sysbatch: false}
+	s := GenericScheduler{perNode: true}
 	t.Run("system register", func(t *testing.T) {
 		require.True(t, s.canHandle(structs.EvalTriggerJobRegister))
 	})
