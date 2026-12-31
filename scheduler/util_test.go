@@ -792,341 +792,183 @@ func TestSetStatus(t *testing.T) {
 	require.Equal(t, dID, newEval.DeploymentID, "setStatus() didn't set deployment id correctly: %v", newEval)
 }
 
-func TestInplaceUpdate_ChangedTaskGroup(t *testing.T) {
+// TestGenericAllocUpdateFn covers the update function the reconciler uses for
+// every job type. Where the old system-only path differed: a finished alloc is
+// ignored rather than counted as in place, an alloc without allocated
+// resources no longer panics, and an in-place update keeps the alloc's
+// placement metrics.
+func TestGenericAllocUpdateFn(t *testing.T) {
 	ci.Parallel(t)
 
-	state, ctx := testContext(t)
-	eval := mock.Eval()
-	job := mock.Job()
+	const (
+		ignore      = "ignore"
+		destructive = "destructive"
+		inplace     = "in place"
+	)
 
-	node := mock.Node()
-	require.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 900, node))
-
-	// Register an alloc
-	alloc := &structs.Allocation{
-		Namespace: structs.DefaultNamespace,
-		ID:        uuid.Generate(),
-		EvalID:    eval.ID,
-		NodeID:    node.ID,
-		JobID:     job.ID,
-		Job:       job,
-		AllocatedResources: &structs.AllocatedResources{
-			Tasks: map[string]*structs.AllocatedTaskResources{
-				"web": {
-					Cpu: structs.AllocatedCpuResources{
-						CpuShares: 2048,
-					},
-					Memory: structs.AllocatedMemoryResources{
-						MemoryMB: 2048,
-					},
-				},
-			},
-		},
-		DesiredStatus: structs.AllocDesiredStatusRun,
-		TaskGroup:     "web",
+	// A group service without Connect is an in-place change.
+	addService := func(job *structs.Job) {
+		tg := job.TaskGroups[0]
+		tg.Services = append(tg.Services, &structs.Service{Name: "tg-service"})
 	}
-	alloc.TaskResources = map[string]*structs.Resources{"web": alloc.Resources}
-	require.NoError(t, state.UpsertJobSummary(1000, mock.JobSummary(alloc.JobID)))
-	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc}))
 
-	// Create a new task group that prevents in-place updates.
-	tg := &structs.TaskGroup{}
-	*tg = *job.TaskGroups[0]
-	task := &structs.Task{
-		Name:      "FOO",
-		Resources: &structs.Resources{},
-	}
-	tg.Tasks = nil
-	tg.Tasks = append(tg.Tasks, task)
+	cases := []struct {
+		name string
 
-	updates := []allocTuple{{Alloc: alloc, TaskGroup: tg}}
-	stack := NewGenericStack(false, ctx)
-
-	// Do the inplace update.
-	unplaced, inplace := inplaceUpdate(ctx, eval, job, stack, updates)
-
-	require.True(t, len(unplaced) == 1 && len(inplace) == 0, "inplaceUpdate incorrectly did an inplace update")
-	require.Empty(t, ctx.plan.NodeAllocation, "inplaceUpdate incorrectly did an inplace update")
-}
-
-func TestInplaceUpdate_AllocatedResources(t *testing.T) {
-	ci.Parallel(t)
-
-	state, ctx := testContext(t)
-	eval := mock.Eval()
-	job := mock.Job()
-
-	node := mock.Node()
-	require.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 900, node))
-
-	// Register an alloc
-	alloc := &structs.Allocation{
-		Namespace: structs.DefaultNamespace,
-		ID:        uuid.Generate(),
-		EvalID:    eval.ID,
-		NodeID:    node.ID,
-		JobID:     job.ID,
-		Job:       job,
-		AllocatedResources: &structs.AllocatedResources{
-			Shared: structs.AllocatedSharedResources{
-				Ports: structs.AllocatedPorts{
-					{
-						Label: "api-port",
-						Value: 19910,
-						To:    8080,
-					},
-				},
-			},
-		},
-		DesiredStatus: structs.AllocDesiredStatusRun,
-		TaskGroup:     "web",
-	}
-	alloc.TaskResources = map[string]*structs.Resources{"web": alloc.Resources}
-	require.NoError(t, state.UpsertJobSummary(1000, mock.JobSummary(alloc.JobID)))
-	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc}))
-
-	// Update TG to add a new service (inplace)
-	tg := job.TaskGroups[0]
-	tg.Services = []*structs.Service{
+		// change edits the new job version and the stored alloc. The new
+		// version starts as a copy of the alloc's job with a higher index.
+		change func(job *structs.Job, alloc *structs.Allocation, other *structs.Node)
+		want   string
+		check  func(t *testing.T, alloc, updated *structs.Allocation)
+	}{
 		{
-			Name: "tg-service",
-		},
-	}
-
-	updates := []allocTuple{{Alloc: alloc, TaskGroup: tg}}
-	stack := NewGenericStack(false, ctx)
-
-	// Do the inplace update.
-	unplaced, inplace := inplaceUpdate(ctx, eval, job, stack, updates)
-
-	require.True(t, len(unplaced) == 0 && len(inplace) == 1, "inplaceUpdate incorrectly did not perform an inplace update")
-	require.NotEmpty(t, ctx.plan.NodeAllocation, "inplaceUpdate incorrectly did an inplace update")
-	require.NotEmpty(t, ctx.plan.NodeAllocation[node.ID][0].AllocatedResources.Shared.Ports)
-
-	port, ok := ctx.plan.NodeAllocation[node.ID][0].AllocatedResources.Shared.Ports.Get("api-port")
-	require.True(t, ok)
-	require.Equal(t, 19910, port.Value)
-}
-
-func TestInplaceUpdate_NoMatch(t *testing.T) {
-	ci.Parallel(t)
-
-	state, ctx := testContext(t)
-	eval := mock.Eval()
-	job := mock.Job()
-
-	node := mock.Node()
-	require.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 900, node))
-
-	// Register an alloc
-	alloc := &structs.Allocation{
-		Namespace: structs.DefaultNamespace,
-		ID:        uuid.Generate(),
-		EvalID:    eval.ID,
-		NodeID:    node.ID,
-		JobID:     job.ID,
-		Job:       job,
-		AllocatedResources: &structs.AllocatedResources{
-			Tasks: map[string]*structs.AllocatedTaskResources{
-				"web": {
-					Cpu: structs.AllocatedCpuResources{
-						CpuShares: 2048,
-					},
-					Memory: structs.AllocatedMemoryResources{
-						MemoryMB: 2048,
-					},
-				},
+			name: "same job version",
+			change: func(job *structs.Job, alloc *structs.Allocation, _ *structs.Node) {
+				job.JobModifyIndex = alloc.Job.JobModifyIndex
 			},
-		},
-		DesiredStatus: structs.AllocDesiredStatusRun,
-		TaskGroup:     "web",
-	}
-	alloc.TaskResources = map[string]*structs.Resources{"web": alloc.Resources}
-	require.NoError(t, state.UpsertJobSummary(1000, mock.JobSummary(alloc.JobID)))
-	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc}))
-
-	// Create a new task group that requires too much resources.
-	tg := &structs.TaskGroup{}
-	*tg = *job.TaskGroups[0]
-	resource := &structs.Resources{CPU: 9999}
-	tg.Tasks[0].Resources = resource
-
-	updates := []allocTuple{{Alloc: alloc, TaskGroup: tg}}
-	stack := NewGenericStack(false, ctx)
-
-	// Do the inplace update.
-	unplaced, inplace := inplaceUpdate(ctx, eval, job, stack, updates)
-
-	require.True(t, len(unplaced) == 1 && len(inplace) == 0, "inplaceUpdate incorrectly did an inplace update")
-	require.Empty(t, ctx.plan.NodeAllocation, "inplaceUpdate incorrectly did an inplace update")
-}
-
-func TestInplaceUpdate_Success(t *testing.T) {
-	ci.Parallel(t)
-
-	state, ctx := testContext(t)
-	eval := mock.Eval()
-	job := mock.Job()
-
-	node := mock.Node()
-	require.NoError(t, state.UpsertNode(structs.MsgTypeTestSetup, 900, node))
-
-	// Register an alloc
-	alloc := &structs.Allocation{
-		Namespace: structs.DefaultNamespace,
-		ID:        uuid.Generate(),
-		EvalID:    eval.ID,
-		NodeID:    node.ID,
-		JobID:     job.ID,
-		Job:       job,
-		TaskGroup: job.TaskGroups[0].Name,
-		AllocatedResources: &structs.AllocatedResources{
-			Tasks: map[string]*structs.AllocatedTaskResources{
-				"web": {
-					Cpu: structs.AllocatedCpuResources{
-						CpuShares: 2048,
-					},
-					Memory: structs.AllocatedMemoryResources{
-						MemoryMB: 2048,
-					},
-				},
-			},
-		},
-		DesiredStatus: structs.AllocDesiredStatusRun,
-	}
-	alloc.TaskResources = map[string]*structs.Resources{"web": alloc.Resources}
-	require.NoError(t, state.UpsertJobSummary(999, mock.JobSummary(alloc.JobID)))
-	require.NoError(t, state.UpsertAllocs(structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc}))
-
-	// Create a new task group that updates the resources.
-	tg := &structs.TaskGroup{}
-	*tg = *job.TaskGroups[0]
-	resource := &structs.Resources{CPU: 737}
-	tg.Tasks[0].Resources = resource
-	newServices := []*structs.Service{
-		{
-			Name:      "dummy-service",
-			PortLabel: "http",
+			want: ignore,
 		},
 		{
-			Name:      "dummy-service2",
-			PortLabel: "http",
+			name: "task replaced",
+			change: func(job *structs.Job, _ *structs.Allocation, _ *structs.Node) {
+				job.TaskGroups[0].Tasks = []*structs.Task{{Name: "FOO", Resources: &structs.Resources{}}}
+			},
+			want: destructive,
+		},
+		{
+			name: "finished alloc",
+			change: func(job *structs.Job, alloc *structs.Allocation, _ *structs.Node) {
+				addService(job)
+				alloc.ClientStatus = structs.AllocClientStatusComplete
+			},
+			want: ignore,
+		},
+		{
+			name: "node gone",
+			change: func(job *structs.Job, alloc *structs.Allocation, _ *structs.Node) {
+				addService(job)
+				alloc.NodeID = uuid.Generate()
+			},
+			want: destructive,
+		},
+		{
+			name: "node in another pool",
+			change: func(job *structs.Job, alloc *structs.Allocation, other *structs.Node) {
+				addService(job)
+				alloc.NodeID = other.ID
+			},
+			want: destructive,
+		},
+		{
+			name: "node no longer feasible",
+			change: func(job *structs.Job, _ *structs.Allocation, _ *structs.Node) {
+				job.Constraints = []*structs.Constraint{{
+					LTarget: "${attr.kernel.name}",
+					RTarget: "windows",
+					Operand: "=",
+				}}
+			},
+			want: destructive,
+		},
+		{
+			name: "service added",
+			change: func(job *structs.Job, alloc *structs.Allocation, _ *structs.Node) {
+				addService(job)
+				alloc.Metrics = &structs.AllocMetric{NodesEvaluated: 7}
+			},
+			want: inplace,
+			check: func(t *testing.T, alloc, updated *structs.Allocation) {
+				must.Eq(t, alloc.Metrics, updated.Metrics)
+				must.Eq(t, alloc.AllocatedResources.Tasks["web"].Networks,
+					updated.AllocatedResources.Tasks["web"].Networks)
+			},
+		},
+		{
+			name: "shared ports kept",
+			change: func(job *structs.Job, alloc *structs.Allocation, _ *structs.Node) {
+				addService(job)
+				alloc.AllocatedResources.Shared.Ports = structs.AllocatedPorts{
+					{Label: "api-port", Value: 19910, To: 8080},
+				}
+			},
+			want: inplace,
+			check: func(t *testing.T, _, updated *structs.Allocation) {
+				port, ok := updated.AllocatedResources.Shared.Ports.Get("api-port")
+				must.True(t, ok)
+				must.Eq(t, 19910, port.Value)
+			},
+		},
+		{
+			name: "any datacenter",
+			change: func(job *structs.Job, _ *structs.Allocation, _ *structs.Node) {
+				addService(job)
+				job.Datacenters = []string{"*"}
+			},
+			want: inplace,
+		},
+		{
+			name: "alloc without allocated resources",
+			change: func(job *structs.Job, alloc *structs.Allocation, _ *structs.Node) {
+				addService(job)
+				alloc.AllocatedResources = nil
+			},
+			want: inplace,
+			check: func(t *testing.T, alloc, updated *structs.Allocation) {
+				must.Eq(t, alloc.TaskResources["web"].Networks,
+					updated.AllocatedResources.Tasks["web"].Networks)
+				must.Nil(t, updated.AllocatedResources.Shared.Ports)
+			},
 		},
 	}
 
-	// Delete service 2
-	tg.Tasks[0].Services = tg.Tasks[0].Services[:1]
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, ctx := testContext(t)
+			eval := mock.Eval()
 
-	// Add the new services
-	tg.Tasks[0].Services = append(tg.Tasks[0].Services, newServices...)
+			node := mock.Node()
+			other := mock.Node()
+			other.NodePool = "other"
+			must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 900, node))
+			must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 901, other))
 
-	updates := []allocTuple{{Alloc: alloc, TaskGroup: tg}}
-	stack := NewGenericStack(false, ctx)
-	stack.SetJob(job)
+			alloc := mock.AllocForNode(node)
+			job := alloc.Job.Copy()
+			job.JobModifyIndex++
+			tc.change(job, alloc, other)
+			must.NoError(t, store.UpsertJobSummary(1000, mock.JobSummary(alloc.JobID)))
+			must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc}))
 
-	// Do the inplace update.
-	unplaced, inplace := inplaceUpdate(ctx, eval, job, stack, updates)
+			stack := NewGenericStack(false, ctx)
+			stack.SetJob(job)
+			ignored, destroy, updated := genericAllocUpdateFn(ctx, stack, eval.ID)(alloc, job, job.TaskGroups[0])
 
-	require.True(t, len(unplaced) == 0 && len(inplace) == 1, "inplaceUpdate did not do an inplace update")
-	require.Equal(t, 1, len(ctx.plan.NodeAllocation), "inplaceUpdate did not do an inplace update")
-	require.Equal(t, alloc.ID, inplace[0].Alloc.ID, "inplaceUpdate returned the wrong, inplace updated alloc: %#v", inplace)
+			got := inplace
+			switch {
+			case ignored:
+				got = ignore
+			case destroy:
+				got = destructive
+			}
+			must.Eq(t, tc.want, got)
 
-	// Get the alloc we inserted.
-	a := inplace[0].Alloc // TODO(sean@): Verify this is correct vs: ctx.plan.NodeAllocation[alloc.NodeID][0]
-	require.NotNil(t, a.Job)
-	require.Equal(t, 1, len(a.Job.TaskGroups))
-	require.Equal(t, 1, len(a.Job.TaskGroups[0].Tasks))
-	require.Equal(t, 3, len(a.Job.TaskGroups[0].Tasks[0].Services),
-		"Expected number of services: %v, Actual: %v", 3, len(a.Job.TaskGroups[0].Tasks[0].Services))
+			// The eviction staged for the fit check is popped again, and the
+			// caller places the updated alloc.
+			must.MapEmpty(t, ctx.Plan().NodeUpdate)
+			must.MapEmpty(t, ctx.Plan().NodeAllocation)
 
-	serviceNames := make(map[string]struct{}, 3)
-	for _, consulService := range a.Job.TaskGroups[0].Tasks[0].Services {
-		serviceNames[consulService.Name] = struct{}{}
+			if tc.want != inplace {
+				must.Nil(t, updated)
+				return
+			}
+			must.Eq(t, alloc.ID, updated.ID)
+			must.Eq(t, eval.ID, updated.EvalID)
+			must.Nil(t, updated.Job)
+			if tc.check != nil {
+				tc.check(t, alloc, updated)
+			}
+		})
 	}
-	require.Equal(t, 3, len(serviceNames))
-
-	for _, name := range []string{"dummy-service", "dummy-service2", "web-frontend"} {
-		if _, found := serviceNames[name]; !found {
-			t.Errorf("Expected consul service name missing: %v", name)
-		}
-	}
-}
-
-func TestInplaceUpdate_WildcardDatacenters(t *testing.T) {
-	ci.Parallel(t)
-
-	store, ctx := testContext(t)
-	eval := mock.Eval()
-	job := mock.Job()
-	job.Datacenters = []string{"*"}
-
-	node := mock.Node()
-	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 900, node))
-
-	// Register an alloc
-	alloc := mock.AllocForNode(node)
-	alloc.Job = job
-	alloc.JobID = job.ID
-	must.NoError(t, store.UpsertJobSummary(1000, mock.JobSummary(alloc.JobID)))
-	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1001, []*structs.Allocation{alloc}))
-
-	updates := []allocTuple{{Alloc: alloc, TaskGroup: job.TaskGroups[0]}}
-	stack := NewGenericStack(false, ctx)
-	unplaced, inplace := inplaceUpdate(ctx, eval, job, stack, updates)
-
-	must.Len(t, 1, inplace,
-		must.Sprintf("inplaceUpdate should have an inplace update"))
-	must.Len(t, 0, unplaced)
-	must.MapNotEmpty(t, ctx.plan.NodeAllocation,
-		must.Sprintf("inplaceUpdate should have an inplace update"))
-}
-
-func TestInplaceUpdate_NodePools(t *testing.T) {
-	ci.Parallel(t)
-
-	store, ctx := testContext(t)
-	eval := mock.Eval()
-	job := mock.Job()
-	job.Datacenters = []string{"*"}
-
-	node1 := mock.Node()
-	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1000, node1))
-
-	node2 := mock.Node()
-	node2.NodePool = "other"
-	must.NoError(t, store.UpsertNode(structs.MsgTypeTestSetup, 1001, node2))
-
-	// Register an alloc
-	alloc1 := mock.AllocForNode(node1)
-	alloc1.Job = job
-	alloc1.JobID = job.ID
-	must.NoError(t, store.UpsertJobSummary(1002, mock.JobSummary(alloc1.JobID)))
-
-	alloc2 := mock.AllocForNode(node2)
-	alloc2.Job = job
-	alloc2.JobID = job.ID
-	must.NoError(t, store.UpsertJobSummary(1003, mock.JobSummary(alloc2.JobID)))
-
-	t.Logf("alloc1=%s alloc2=%s", alloc1.ID, alloc2.ID)
-
-	must.NoError(t, store.UpsertAllocs(structs.MsgTypeTestSetup, 1004,
-		[]*structs.Allocation{alloc1, alloc2}))
-
-	updates := []allocTuple{
-		{Alloc: alloc1, TaskGroup: job.TaskGroups[0]},
-		{Alloc: alloc2, TaskGroup: job.TaskGroups[0]},
-	}
-	stack := NewGenericStack(false, ctx)
-	destructive, inplace := inplaceUpdate(ctx, eval, job, stack, updates)
-
-	must.Len(t, 1, inplace, must.Sprint("should have an inplace update"))
-	must.Eq(t, alloc1.ID, inplace[0].Alloc.ID)
-	must.Len(t, 1, ctx.plan.NodeAllocation[node1.ID],
-		must.Sprint("NodeAllocation should have an inplace update for node1"))
-
-	// note that NodeUpdate with the new alloc won't be populated here yet
-	must.Len(t, 1, destructive, must.Sprint("should have a destructive update"))
-	must.Eq(t, alloc2.ID, destructive[0].Alloc.ID)
 }
 
 func TestUtil_connectUpdated(t *testing.T) {
@@ -1393,64 +1235,6 @@ func TestProgressMade(t *testing.T) {
 
 	require.True(t, progressMade(both) && progressMade(update) && progressMade(alloc) &&
 		progressMade(deployment) && progressMade(deploymentUpdates))
-}
-
-func TestDesiredUpdates(t *testing.T) {
-	ci.Parallel(t)
-
-	tg1 := &structs.TaskGroup{Name: "foo"}
-	tg2 := &structs.TaskGroup{Name: "bar"}
-	a2 := &structs.Allocation{TaskGroup: "bar"}
-
-	place := []allocTuple{
-		{TaskGroup: tg1},
-		{TaskGroup: tg1},
-		{TaskGroup: tg1},
-		{TaskGroup: tg2},
-	}
-	stop := []allocTuple{
-		{TaskGroup: tg2, Alloc: a2},
-		{TaskGroup: tg2, Alloc: a2},
-	}
-	ignore := []allocTuple{
-		{TaskGroup: tg1},
-	}
-	migrate := []allocTuple{
-		{TaskGroup: tg2},
-	}
-	inplace := []allocTuple{
-		{TaskGroup: tg1},
-		{TaskGroup: tg1},
-	}
-	destructive := []allocTuple{
-		{TaskGroup: tg1},
-		{TaskGroup: tg2},
-		{TaskGroup: tg2},
-	}
-	diff := &diffResult{
-		place:   place,
-		stop:    stop,
-		ignore:  ignore,
-		migrate: migrate,
-	}
-
-	expected := map[string]*structs.DesiredUpdates{
-		"foo": {
-			Place:             3,
-			Ignore:            1,
-			InPlaceUpdate:     2,
-			DestructiveUpdate: 1,
-		},
-		"bar": {
-			Place:             1,
-			Stop:              2,
-			Migrate:           1,
-			DestructiveUpdate: 2,
-		},
-	}
-
-	desired := desiredUpdates(diff, inplace, destructive)
-	require.True(t, reflect.DeepEqual(desired, expected), "desiredUpdates() returned %#v; want %#v", desired, expected)
 }
 
 func TestUtil_AdjustQueuedAllocations(t *testing.T) {

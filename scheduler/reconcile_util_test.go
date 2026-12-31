@@ -69,11 +69,53 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 		},
 	}
 
+	// The per-node cases expect what the system scheduler did before it used
+	// the reconciler. Their tainted nodes leave out the ready node, as the
+	// scheduler's own list does.
+	perNodeTainted := map[string]*structs.Node{
+		"draining":     nodes["draining"],
+		"lost":         nodes["lost"],
+		"nil":          nil,
+		"disconnected": nodes["disconnected"],
+	}
+	perNodeAlloc := func(id, nodeID, clientStatus string, job *structs.Job, states []*structs.AllocState) *structs.Allocation {
+		return &structs.Allocation{
+			ID:            id,
+			Name:          "web",
+			TaskGroup:     "web",
+			Job:           job,
+			NodeID:        nodeID,
+			ClientStatus:  clientStatus,
+			DesiredStatus: structs.AllocDesiredStatusRun,
+			AllocStates:   states,
+		}
+	}
+	perNodeAllocs := allocSet{
+		"running-ready":             perNodeAlloc("running-ready", "normal", structs.AllocClientStatusRunning, testJob, nil),
+		"reconnecting-ready":        perNodeAlloc("reconnecting-ready", "normal", structs.AllocClientStatusRunning, testJob, unknownAllocState),
+		"unknown-ready":             perNodeAlloc("unknown-ready", "normal", structs.AllocClientStatusUnknown, testJob, unknownAllocState),
+		"complete-ready":            perNodeAlloc("complete-ready", "normal", structs.AllocClientStatusComplete, testJob, nil),
+		"failed-reconnecting-ready": perNodeAlloc("failed-reconnecting-ready", "normal", structs.AllocClientStatusFailed, testJob, unknownAllocState),
+		"running-draining":          perNodeAlloc("running-draining", "draining", structs.AllocClientStatusRunning, testJob, nil),
+		"migrating-draining":        perNodeAlloc("migrating-draining", "draining", structs.AllocClientStatusRunning, testJob, nil),
+		"running-lost":              perNodeAlloc("running-lost", "lost", structs.AllocClientStatusRunning, testJob, nil),
+		"running-gc":                perNodeAlloc("running-gc", "nil", structs.AllocClientStatusRunning, testJob, nil),
+		"running-disconnected":      perNodeAlloc("running-disconnected", "disconnected", structs.AllocClientStatusRunning, testJob, nil),
+		"pending-disconnected":      perNodeAlloc("pending-disconnected", "disconnected", structs.AllocClientStatusPending, testJob, nil),
+		"no-max-disconnected":       perNodeAlloc("no-max-disconnected", "disconnected", structs.AllocClientStatusRunning, testJobNoMaxDisconnect, nil),
+		"unknown-disconnected":      perNodeAlloc("unknown-disconnected", "disconnected", structs.AllocClientStatusUnknown, testJob, unknownAllocState),
+		"expired-disconnected":      perNodeAlloc("expired-disconnected", "disconnected", structs.AllocClientStatusUnknown, testJob, expiredAllocState),
+		"migrating-disconnected":    perNodeAlloc("migrating-disconnected", "disconnected", structs.AllocClientStatusRunning, testJob, nil),
+	}
+	perNodeAllocs["migrating-draining"].DesiredTransition.Migrate = new(true)
+	perNodeAllocs["migrating-disconnected"].DesiredTransition.Migrate = new(true)
+
 	type testCase struct {
 		name                        string
 		all                         allocSet
 		taintedNodes                map[string]*structs.Node
 		supportsDisconnectedClients bool
+		perNode                     bool
 		skipNilNodeTest             bool
 		now                         time.Time
 		// expected results
@@ -798,12 +840,114 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			ignore:        allocSet{},
 			lost:          allocSet{},
 		},
+		{
+			name:                        "per-node-same-as-by-count",
+			perNode:                     true,
+			supportsDisconnectedClients: true,
+			skipNilNodeTest:             true,
+			now:                         now,
+			taintedNodes:                perNodeTainted,
+			all: perNodeAllocs.fromKeys([]string{
+				"running-ready", "reconnecting-ready", "migrating-draining", "running-lost",
+				"running-gc", "running-disconnected", "expired-disconnected",
+			}),
+			untainted:     perNodeAllocs.fromKeys([]string{"running-ready"}),
+			migrate:       perNodeAllocs.fromKeys([]string{"migrating-draining"}),
+			lost:          perNodeAllocs.fromKeys([]string{"running-lost", "running-gc", "expired-disconnected"}),
+			disconnecting: perNodeAllocs.fromKeys([]string{"running-disconnected"}),
+			reconnecting:  perNodeAllocs.fromKeys([]string{"reconnecting-ready"}),
+			ignore:        allocSet{},
+		},
+		{
+			// A finished allocation is replaced on its node, or for sysbatch
+			// left alone, by the per-node placement, never reconnected.
+			name:                        "per-node-finished-allocs-ignored",
+			perNode:                     true,
+			supportsDisconnectedClients: true,
+			skipNilNodeTest:             true,
+			now:                         now,
+			taintedNodes:                perNodeTainted,
+			all:                         perNodeAllocs.fromKeys([]string{"complete-ready", "failed-reconnecting-ready"}),
+			untainted:                   allocSet{},
+			migrate:                     allocSet{},
+			lost:                        allocSet{},
+			disconnecting:               allocSet{},
+			reconnecting:                allocSet{},
+			ignore:                      perNodeAllocs.fromKeys([]string{"complete-ready", "failed-reconnecting-ready"}),
+		},
+		{
+			// Only the node's own allocation can run there, so a pending
+			// allocation, or one whose group has no max_client_disconnect,
+			// waits for the node rather than being replaced.
+			name:                        "per-node-disconnected-node-left-alone",
+			perNode:                     true,
+			supportsDisconnectedClients: true,
+			skipNilNodeTest:             true,
+			now:                         now,
+			taintedNodes:                perNodeTainted,
+			all:                         perNodeAllocs.fromKeys([]string{"pending-disconnected", "no-max-disconnected"}),
+			untainted:                   allocSet{},
+			migrate:                     allocSet{},
+			lost:                        allocSet{},
+			disconnecting:               allocSet{},
+			reconnecting:                allocSet{},
+			ignore:                      perNodeAllocs.fromKeys([]string{"pending-disconnected", "no-max-disconnected"}),
+		},
+		{
+			// An unknown allocation is not updated until its client reports
+			// again, whether or not its node is back.
+			name:                        "per-node-unknown-waits-for-client",
+			perNode:                     true,
+			supportsDisconnectedClients: true,
+			skipNilNodeTest:             true,
+			now:                         now,
+			taintedNodes:                perNodeTainted,
+			all:                         perNodeAllocs.fromKeys([]string{"unknown-ready", "unknown-disconnected"}),
+			untainted:                   allocSet{},
+			migrate:                     allocSet{},
+			lost:                        allocSet{},
+			disconnecting:               allocSet{},
+			reconnecting:                allocSet{},
+			ignore:                      perNodeAllocs.fromKeys([]string{"unknown-ready", "unknown-disconnected"}),
+		},
+		{
+			// A draining node's allocation is not updated; the drain marks it
+			// for migration when its turn comes.
+			name:                        "per-node-draining-node-left-alone",
+			perNode:                     true,
+			supportsDisconnectedClients: true,
+			skipNilNodeTest:             true,
+			now:                         now,
+			taintedNodes:                perNodeTainted,
+			all:                         perNodeAllocs.fromKeys([]string{"running-draining"}),
+			untainted:                   allocSet{},
+			migrate:                     allocSet{},
+			lost:                        allocSet{},
+			disconnecting:               allocSet{},
+			reconnecting:                allocSet{},
+			ignore:                      perNodeAllocs.fromKeys([]string{"running-draining"}),
+		},
+		{
+			name:                        "per-node-migrate-before-disconnect",
+			perNode:                     true,
+			supportsDisconnectedClients: true,
+			skipNilNodeTest:             true,
+			now:                         now,
+			taintedNodes:                perNodeTainted,
+			all:                         perNodeAllocs.fromKeys([]string{"migrating-disconnected"}),
+			untainted:                   allocSet{},
+			migrate:                     perNodeAllocs.fromKeys([]string{"migrating-disconnected"}),
+			lost:                        allocSet{},
+			disconnecting:               allocSet{},
+			reconnecting:                allocSet{},
+			ignore:                      allocSet{},
+		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			// With tainted nodes
-			untainted, migrate, lost, disconnecting, reconnecting, ignore := tc.all.filterByTainted(tc.taintedNodes, tc.supportsDisconnectedClients, tc.now)
+			untainted, migrate, lost, disconnecting, reconnecting, ignore := tc.all.filterByTainted(tc.taintedNodes, tc.supportsDisconnectedClients, tc.now, tc.perNode)
 			must.Eq(t, tc.untainted, untainted, must.Sprintf("with-nodes: untainted"))
 			must.Eq(t, tc.migrate, migrate, must.Sprintf("with-nodes: migrate"))
 			must.Eq(t, tc.lost, lost, must.Sprintf("with-nodes: lost"))
@@ -816,7 +960,7 @@ func TestAllocSet_filterByTainted(t *testing.T) {
 			}
 
 			// Now again with nodes nil
-			untainted, migrate, lost, disconnecting, reconnecting, ignore = tc.all.filterByTainted(nil, tc.supportsDisconnectedClients, tc.now)
+			untainted, migrate, lost, disconnecting, reconnecting, ignore = tc.all.filterByTainted(nil, tc.supportsDisconnectedClients, tc.now, tc.perNode)
 			must.Eq(t, tc.untainted, untainted, must.Sprintf("with-nodes: untainted"))
 			must.Eq(t, tc.migrate, migrate, must.Sprintf("with-nodes: migrate"))
 			must.Eq(t, tc.lost, lost, must.Sprintf("with-nodes: lost"))

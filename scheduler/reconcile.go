@@ -3,10 +3,10 @@
 
 package scheduler
 
-// The reconciler is the first stage in the scheduler for service and batch
-// jobs. It compares the existing state to the desired state to determine the
-// set of changes needed. System jobs and sysbatch jobs do not use the
-// reconciler.
+// The reconciler is the first stage in the scheduler. It compares the existing
+// state to the desired state to determine the set of changes needed. Service
+// and batch groups run their count across the cluster; system and sysbatch
+// groups run it on every ready node, in per-node mode.
 
 import (
 	"fmt"
@@ -43,8 +43,8 @@ type allocUpdateType func(existing *structs.Allocation, newJob *structs.Job,
 
 // allocReconciler is used to determine the set of allocations that require
 // placement, inplace updating or stopping given the job specification and
-// existing cluster state. The reconciler should only be used for batch and
-// service jobs.
+// existing cluster state. System and sysbatch jobs use it in per-node mode,
+// set by placePerNode.
 type allocReconciler struct {
 	// logger is used to log debug information. Logging should be kept at a
 	// minimal here
@@ -94,6 +94,20 @@ type allocReconciler struct {
 	// now is the time used when determining rescheduling eligibility
 	// defaults to time.Now, and overridden in unit tests
 	now time.Time
+
+	// perNode is set for system and sysbatch jobs, whose groups run their
+	// count on every ready node rather than in total.
+	perNode bool
+
+	// readyNodes are the nodes a per-node group runs on. Allocations on
+	// notReadyNodes wait for the node to be ready again, and those on any
+	// other node are stopped.
+	readyNodes    []*structs.Node
+	notReadyNodes map[string]struct{}
+
+	// rollingLimit is the number of destructive updates per-node mode may
+	// still make in this evaluation, shared by every group.
+	rollingLimit int
 
 	// result is the results of the reconcile. During computation it can be
 	// used to store intermediate state
@@ -149,6 +163,10 @@ type reconcileResults struct {
 	// before submitting the plan. This is always non-nil and is handled within
 	// a single routine, so does not require a mutex.
 	taskGroupAllocNameIndexes map[string]*allocNameIndex
+
+	// rollingLimitReached is set in per-node mode when max_parallel held
+	// back destructive updates, so the job must be evaluated again.
+	rollingLimitReached bool
 }
 
 // delayedRescheduleInfo contains the allocation id and a time when its eligible to be rescheduled.
@@ -219,6 +237,12 @@ func (a *allocReconciler) Compute() *reconcileResults {
 	m := newAllocMatrix(a.job, a.existingAllocs)
 
 	a.cancelUnneededDeployments()
+
+	// Per-node mode stops the allocations of a stopped job itself.
+	if a.perNode {
+		a.computePerNode(m)
+		return a.result
+	}
 
 	// If we are just stopping a job we do not need to do anything more than
 	// stopping all running allocs
@@ -371,7 +395,7 @@ func (a *allocReconciler) handleStop(m allocMatrix) {
 // filterAndStopAll stops all allocations in an allocSet. This is useful in when
 // stopping an entire job or task group.
 func (a *allocReconciler) filterAndStopAll(set allocSet) uint64 {
-	untainted, migrate, lost, disconnecting, reconnecting, ignore := set.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now)
+	untainted, migrate, lost, disconnecting, reconnecting, ignore := set.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now, false)
 	a.markStop(untainted, "", allocNotNeeded)
 	a.markStop(migrate, "", allocNotNeeded)
 	a.markStop(lost, structs.AllocClientStatusLost, allocLost)
@@ -435,7 +459,7 @@ func (a *allocReconciler) computeGroup(groupName string, all allocSet) bool {
 	canaries, all := a.cancelUnneededCanaries(all, desiredChanges)
 
 	// Determine what set of allocations are on tainted nodes
-	untainted, migrate, lost, disconnecting, reconnecting, ignore := all.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now)
+	untainted, migrate, lost, disconnecting, reconnecting, ignore := all.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now, false)
 	desiredChanges.Ignore += uint64(len(ignore))
 
 	// Determine what set of terminal allocations need to be rescheduled
@@ -689,7 +713,7 @@ func (a *allocReconciler) cancelUnneededCanaries(original allocSet, desiredChang
 		}
 
 		canaries = all.fromKeys(canaryIDs)
-		untainted, migrate, lost, _, _, _ := canaries.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now)
+		untainted, migrate, lost, _, _, _ := canaries.filterByTainted(a.taintedNodes, a.supportsDisconnectedClients, a.now, false)
 		// We don't add these stops to desiredChanges because the deployment is
 		// still active. DesiredChanges is used to report deployment progress/final
 		// state. These transient failures aren't meaningful.

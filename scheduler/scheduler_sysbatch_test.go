@@ -1715,7 +1715,7 @@ func TestSysBatch_Preemption(t *testing.T) {
 func TestSysBatch_canHandle(t *testing.T) {
 	ci.Parallel(t)
 
-	s := SystemScheduler{sysbatch: true}
+	s := GenericScheduler{perNode: true, batch: true}
 	t.Run("sysbatch register", func(t *testing.T) {
 		require.True(t, s.canHandle(structs.EvalTriggerJobRegister))
 	})

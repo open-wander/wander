@@ -91,11 +91,10 @@ func (s *SetStatusError) Error() string {
 	return s.Err.Error()
 }
 
-// GenericScheduler is used for 'service' and 'batch' type jobs. This scheduler is
-// designed for long-lived services, and as such spends more time attempting
-// to make a high quality placement. This is the primary scheduler for
-// most workloads. It also supports a 'batch' mode to optimize for fast decision
-// making at the cost of quality.
+// GenericScheduler is used for every job type. Service and batch jobs spread
+// their count across the cluster, spending more time on placement quality
+// for services and less for batch. System and sysbatch jobs run in per-node
+// mode, which places their count on every ready node.
 type GenericScheduler struct {
 	logger   log.Logger
 	eventsCh chan<- any
@@ -103,12 +102,15 @@ type GenericScheduler struct {
 	planner  Planner
 	batch    bool
 
+	// perNode is set for system and sysbatch jobs.
+	perNode bool
+
 	eval       *structs.Evaluation
 	job        *structs.Job
 	plan       *structs.Plan
 	planResult *structs.PlanResult
 	ctx        *EvalContext
-	stack      *GenericStack
+	stack      schedulerStack
 
 	// followUpEvals are evals with WaitUntil set, which are delayed until that time
 	// before being rescheduled
@@ -119,6 +121,23 @@ type GenericScheduler struct {
 	blocked        *structs.Evaluation
 	failedTGAllocs map[string]*structs.AllocMetric
 	queuedAllocs   map[string]int
+
+	// nodes and nodesByDC are the ready nodes a per-node job is placed on.
+	nodes     []*structs.Node
+	nodesByDC map[string]int
+
+	// rollingLimitReached is set when max_parallel held back some of a
+	// per-node job's destructive updates, and nextEval is the evaluation
+	// that picks them up after the stagger.
+	rollingLimitReached bool
+	nextEval            *structs.Evaluation
+}
+
+// schedulerStack is the placement stack, which takes the node pool's scheduler
+// configuration: the generic stack, or the system stack in per-node mode.
+type schedulerStack interface {
+	Stack
+	SetSchedulerConfiguration(*structs.SchedulerConfiguration)
 }
 
 // NewServiceScheduler is a factory function to instantiate a new service scheduler
@@ -145,6 +164,31 @@ func NewBatchScheduler(logger log.Logger, eventsCh chan<- any, state State, plan
 	return s
 }
 
+// NewSystemScheduler is a factory function to instantiate a new system
+// scheduler.
+func NewSystemScheduler(logger log.Logger, eventsCh chan<- any, state State, planner Planner) Scheduler {
+	return &GenericScheduler{
+		logger:   logger.Named("system_sched"),
+		eventsCh: eventsCh,
+		state:    state,
+		planner:  planner,
+		perNode:  true,
+	}
+}
+
+// NewSysBatchScheduler is a factory function to instantiate a new sysbatch
+// scheduler.
+func NewSysBatchScheduler(logger log.Logger, eventsCh chan<- any, state State, planner Planner) Scheduler {
+	return &GenericScheduler{
+		logger:   logger.Named("sysbatch_sched"),
+		eventsCh: eventsCh,
+		state:    state,
+		planner:  planner,
+		batch:    true,
+		perNode:  true,
+	}
+}
+
 // Process is used to handle a single evaluation
 func (s *GenericScheduler) Process(eval *structs.Evaluation) (err error) {
 
@@ -162,19 +206,10 @@ func (s *GenericScheduler) Process(eval *structs.Evaluation) (err error) {
 	s.logger = s.logger.With("eval_id", eval.ID, "job_id", eval.JobID, "namespace", eval.Namespace)
 
 	// Verify the evaluation trigger reason is understood
-	switch eval.TriggeredBy {
-	case structs.EvalTriggerJobRegister, structs.EvalTriggerJobDeregister,
-		structs.EvalTriggerNodeDrain, structs.EvalTriggerNodeUpdate,
-		structs.EvalTriggerAllocStop,
-		structs.EvalTriggerRollingUpdate, structs.EvalTriggerQueuedAllocs,
-		structs.EvalTriggerPeriodicJob, structs.EvalTriggerMaxPlans,
-		structs.EvalTriggerDeploymentWatcher, structs.EvalTriggerRetryFailedAlloc,
-		structs.EvalTriggerFailedFollowUp, structs.EvalTriggerPreemption,
-		structs.EvalTriggerScaling, structs.EvalTriggerMaxDisconnectTimeout, structs.EvalTriggerReconnect:
-	default:
+	if !s.canHandle(eval.TriggeredBy) {
 		desc := fmt.Sprintf("scheduler cannot handle '%s' evaluation reason",
 			eval.TriggeredBy)
-		return setStatus(s.logger, s.planner, s.eval, nil, s.blocked,
+		return setStatus(s.logger, s.planner, s.eval, s.nextEval, s.blocked,
 			s.failedTGAllocs, structs.EvalStatusFailed, desc, s.queuedAllocs,
 			s.deployment.GetID())
 	}
@@ -188,12 +223,15 @@ func (s *GenericScheduler) Process(eval *structs.Evaluation) (err error) {
 	if err := retryMax(limit, s.process, progress); err != nil {
 		if statusErr, ok := err.(*SetStatusError); ok {
 			// Scheduling was tried but made no forward progress so create a
-			// blocked eval to retry once resources become available.
+			// blocked eval to retry once resources become available. A
+			// per-node job is evaluated again by its next node update instead.
 			var mErr multierror.Error
-			if err := s.createBlockedEval(true); err != nil {
-				mErr.Errors = append(mErr.Errors, err)
+			if !s.perNode {
+				if err := s.createBlockedEval(true); err != nil {
+					mErr.Errors = append(mErr.Errors, err)
+				}
 			}
-			if err := setStatus(s.logger, s.planner, s.eval, nil, s.blocked,
+			if err := setStatus(s.logger, s.planner, s.eval, s.nextEval, s.blocked,
 				s.failedTGAllocs, statusErr.EvalStatus, err.Error(),
 				s.queuedAllocs, s.deployment.GetID()); err != nil {
 				mErr.Errors = append(mErr.Errors, err)
@@ -204,8 +242,9 @@ func (s *GenericScheduler) Process(eval *structs.Evaluation) (err error) {
 	}
 
 	// If the current evaluation is a blocked evaluation and we didn't place
-	// everything, do not update the status to complete.
-	if s.eval.Status == structs.EvalStatusBlocked && len(s.failedTGAllocs) != 0 {
+	// everything, do not update the status to complete. A per-node job has
+	// already created a blocked evaluation for each node it could not use.
+	if !s.perNode && s.eval.Status == structs.EvalStatusBlocked && len(s.failedTGAllocs) != 0 {
 		e := s.ctx.Eligibility()
 		newEval := s.eval.Copy()
 		newEval.EscapedComputedClass = e.HasEscaped()
@@ -215,9 +254,33 @@ func (s *GenericScheduler) Process(eval *structs.Evaluation) (err error) {
 	}
 
 	// Update the status to complete
-	return setStatus(s.logger, s.planner, s.eval, nil, s.blocked,
+	return setStatus(s.logger, s.planner, s.eval, s.nextEval, s.blocked,
 		s.failedTGAllocs, structs.EvalStatusComplete, "", s.queuedAllocs,
 		s.deployment.GetID())
+}
+
+// canHandle reports whether the scheduler understands the evaluation trigger.
+// Per-node mode never creates the follow-up evaluations for max plans, failed
+// allocation retries or disconnect timeouts, and only sysbatch jobs among the
+// per-node types can be periodic.
+func (s *GenericScheduler) canHandle(trigger string) bool {
+	switch trigger {
+	case structs.EvalTriggerJobRegister, structs.EvalTriggerJobDeregister,
+		structs.EvalTriggerNodeDrain, structs.EvalTriggerNodeUpdate,
+		structs.EvalTriggerAllocStop,
+		structs.EvalTriggerRollingUpdate, structs.EvalTriggerQueuedAllocs,
+		structs.EvalTriggerDeploymentWatcher, structs.EvalTriggerFailedFollowUp,
+		structs.EvalTriggerPreemption, structs.EvalTriggerScaling,
+		structs.EvalTriggerReconnect:
+		return true
+	case structs.EvalTriggerPeriodicJob:
+		return !s.perNode || s.batch
+	case structs.EvalTriggerMaxPlans, structs.EvalTriggerRetryFailedAlloc,
+		structs.EvalTriggerMaxDisconnectTimeout:
+		return !s.perNode
+	default:
+		return false
+	}
 }
 
 // createBlockedEval creates a blocked eval and submits it to the planner. If
@@ -265,7 +328,7 @@ func (s *GenericScheduler) process() (bool, error) {
 	// Create a plan
 	s.plan = s.eval.MakePlan(s.job)
 
-	if !s.batch {
+	if !s.batch && !s.perNode {
 		// Get any existing deployment
 		s.deployment, err = s.state.LatestDeploymentByJobID(ws, s.eval.Namespace, s.eval.JobID)
 		if err != nil {
@@ -280,7 +343,11 @@ func (s *GenericScheduler) process() (bool, error) {
 	s.ctx = NewEvalContext(s.eventsCh, s.state, s.plan, s.logger)
 
 	// Construct the placement stack
-	s.stack = NewGenericStack(s.batch, s.ctx)
+	if s.perNode {
+		s.stack = NewSystemStack(s.batch, s.ctx)
+	} else {
+		s.stack = NewGenericStack(s.batch, s.ctx)
+	}
 	if !s.job.Stopped() {
 		if err := s.setJob(s.job); err != nil {
 			return false, err
@@ -297,10 +364,11 @@ func (s *GenericScheduler) process() (bool, error) {
 	// to place the failed allocations when resources become available. If the
 	// current evaluation is already a blocked eval, we reuse it. If not, submit
 	// a new eval to the planner in createBlockedEval. If rescheduling should
-	// be delayed, do that instead.
+	// be delayed, do that instead. A per-node job blocks per node during
+	// placement instead.
 	delayInstead := len(s.followUpEvals) > 0 && s.eval.WaitUntil.IsZero()
 
-	if s.eval.Status != structs.EvalStatusBlocked && len(s.failedTGAllocs) != 0 && s.blocked == nil &&
+	if !s.perNode && s.eval.Status != structs.EvalStatusBlocked && len(s.failedTGAllocs) != 0 && s.blocked == nil &&
 		!delayInstead {
 		if err := s.createBlockedEval(false); err != nil {
 			s.logger.Error("failed to make blocked eval", "error", err)
@@ -313,6 +381,17 @@ func (s *GenericScheduler) process() (bool, error) {
 	// anyways to get the annotations.
 	if s.plan.IsNoOp() && !s.eval.AnnotatePlan {
 		return true, nil
+	}
+
+	// If max_parallel held back destructive updates, create an evaluation to
+	// pick up from here after the stagger period.
+	if s.rollingLimitReached && s.nextEval == nil {
+		s.nextEval = s.eval.NextRollingEval(s.job.Update.Stagger)
+		if err := s.planner.CreateEval(s.nextEval); err != nil {
+			s.logger.Error("failed to make next eval for rolling update", "error", err)
+			return false, err
+		}
+		s.logger.Debug("rolling update limit reached, next eval created", "next_eval_id", s.nextEval.ID)
 	}
 
 	// Create follow up evals for any delayed reschedule eligible allocations, except in
@@ -351,7 +430,9 @@ func (s *GenericScheduler) process() (bool, error) {
 	fullCommit, expected, actual := result.FullCommit(s.plan)
 	if !fullCommit {
 		s.logger.Debug("plan didn't fully commit", "attempted", expected, "placed", actual)
-		if newState == nil {
+		// A per-node job retries against the same state, as its placements
+		// are tied to their nodes and are tried again there.
+		if newState == nil && !s.perNode {
 			return false, fmt.Errorf("missing state refresh after partial commit")
 		}
 		return false, nil
@@ -388,8 +469,24 @@ func (s *GenericScheduler) computeJobAllocs() error {
 		s.batch, s.eval.JobID, s.job, s.deployment, allocs, tainted, s.eval.ID,
 		s.eval.Priority, s.planner.ServersMeetMinimumVersion(minVersionMaxClientDisconnect, true))
 
+	// A stopped per-node job has no nodes to place on, but still goes through
+	// per-node mode to stop its allocations.
+	if s.perNode {
+		s.nodes, s.nodesByDC = nil, nil
+		var notReady map[string]struct{}
+		if !s.job.Stopped() {
+			s.nodes, notReady, s.nodesByDC, err = readyNodesInDCsAndPool(
+				s.state, s.job.Datacenters, s.job.NodePool)
+			if err != nil {
+				return fmt.Errorf("failed to get ready nodes: %v", err)
+			}
+		}
+		reconciler.placePerNode(s.nodes, notReady)
+	}
+
 	results := reconciler.Compute()
 	s.logger.Debug("reconciled current state with desired state", "results", log.Fmt("%#v", results))
+	s.rollingLimitReached = results.rollingLimitReached
 
 	if s.eval.AnnotatePlan {
 		s.plan.Annotations = &structs.PlanAnnotations{
@@ -467,6 +564,9 @@ func (s *GenericScheduler) computeJobAllocs() error {
 	for _, p := range results.destructiveUpdate {
 		s.queuedAllocs[p.placeTaskGroup.Name] += 1
 		destructive = append(destructive, p)
+	}
+	if s.perNode {
+		return s.computePlacementsPerNode(destructive, place)
 	}
 	return s.computePlacements(destructive, place, results.taskGroupAllocNameIndexes)
 }
@@ -629,18 +729,6 @@ func (s *GenericScheduler) computePlacements(destructive, place []placementResul
 
 			// Set fields based on if we found an allocation option
 			if option != nil {
-				resources := &structs.AllocatedResources{
-					Tasks:          option.TaskResources,
-					TaskLifecycles: option.TaskLifecycles,
-					Shared: structs.AllocatedSharedResources{
-						DiskMB: int64(tg.EphemeralDisk.SizeMB),
-					},
-				}
-				if option.AllocResources != nil {
-					resources.Shared.Networks = option.AllocResources.Networks
-					resources.Shared.Ports = option.AllocResources.Ports
-				}
-
 				// Pull the allocation name as a new variables, so we can alter
 				// this as needed without making changes to the original
 				// object.
@@ -664,28 +752,8 @@ func (s *GenericScheduler) computePlacements(destructive, place []placementResul
 				}
 
 				// Create an allocation for this
-				alloc := &structs.Allocation{
-					ID:                 uuid.Generate(),
-					Namespace:          s.job.Namespace,
-					EvalID:             s.eval.ID,
-					Name:               newAllocName,
-					JobID:              s.job.ID,
-					TaskGroup:          tg.Name,
-					Metrics:            s.ctx.Metrics(),
-					NodeID:             option.Node.ID,
-					NodeName:           option.Node.Name,
-					DeploymentID:       deploymentID,
-					TaskResources:      resources.OldTaskResources(),
-					AllocatedResources: resources,
-					DesiredStatus:      structs.AllocDesiredStatusRun,
-					ClientStatus:       structs.AllocClientStatusPending,
-					// SharedResources is considered deprecated, will be removed in 0.11.
-					// It is only set for compat reasons.
-					SharedResources: &structs.Resources{
-						DiskMB:   tg.EphemeralDisk.SizeMB,
-						Networks: resources.Shared.Networks,
-					},
-				}
+				alloc := s.newPlacedAlloc(option, tg, newAllocName)
+				alloc.DeploymentID = deploymentID
 
 				// If the new allocation is replacing an older allocation then we
 				// set the record the older allocation id so that they are chained
@@ -736,6 +804,44 @@ func (s *GenericScheduler) computePlacements(destructive, place []placementResul
 	}
 
 	return nil
+}
+
+// newPlacedAlloc returns a pending allocation of the task group on the node
+// the stack chose, holding the resources it offered.
+func (s *GenericScheduler) newPlacedAlloc(option *RankedNode, tg *structs.TaskGroup, name string) *structs.Allocation {
+	resources := &structs.AllocatedResources{
+		Tasks:          option.TaskResources,
+		TaskLifecycles: option.TaskLifecycles,
+		Shared: structs.AllocatedSharedResources{
+			DiskMB: int64(tg.EphemeralDisk.SizeMB),
+		},
+	}
+	if option.AllocResources != nil {
+		resources.Shared.Networks = option.AllocResources.Networks
+		resources.Shared.Ports = option.AllocResources.Ports
+	}
+
+	return &structs.Allocation{
+		ID:                 uuid.Generate(),
+		Namespace:          s.job.Namespace,
+		EvalID:             s.eval.ID,
+		Name:               name,
+		JobID:              s.job.ID,
+		TaskGroup:          tg.Name,
+		Metrics:            s.ctx.Metrics(),
+		NodeID:             option.Node.ID,
+		NodeName:           option.Node.Name,
+		TaskResources:      resources.OldTaskResources(),
+		AllocatedResources: resources,
+		DesiredStatus:      structs.AllocDesiredStatusRun,
+		ClientStatus:       structs.AllocClientStatusPending,
+		// SharedResources is considered deprecated, will be removed in 0.11.
+		// It is only set for compat reasons.
+		SharedResources: &structs.Resources{
+			DiskMB:   tg.EphemeralDisk.SizeMB,
+			Networks: resources.Shared.Networks,
+		},
+	}
 }
 
 // setJob updates the stack with the given job and job's node pool scheduler

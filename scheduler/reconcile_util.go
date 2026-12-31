@@ -3,10 +3,8 @@
 
 package scheduler
 
-// The structs and helpers in this file are split out of reconciler.go for code
-// manageability and should not be shared to the system schedulers! If you need
-// something here for system/sysbatch jobs, double-check it's safe to use for
-// all scheduler types before moving it into util.go
+// The structs and helpers in this file are split out of reconcile.go for code
+// manageability.
 
 import (
 	"errors"
@@ -74,6 +72,9 @@ type allocPlaceResult struct {
 
 	downgradeNonCanary bool
 	minJobVersion      uint64
+
+	// nodeID is the node a per-node placement must go on.
+	nodeID string
 }
 
 func (a allocPlaceResult) TaskGroup() *structs.TaskGroup           { return a.taskGroup }
@@ -224,7 +225,10 @@ func (a allocSet) fromKeys(keys ...[]string) allocSet {
 // 4. Those that are on nodes that are disconnected, but have not had their ClientState set to unknown
 // 5. Those that are on a node that has reconnected.
 // 6. Those that are in a state that results in a noop.
-func (a allocSet) filterByTainted(taintedNodes map[string]*structs.Node, serverSupportsDisconnectedClients bool, now time.Time) (untainted, migrate, lost, disconnecting, reconnecting, ignore allocSet) {
+//
+// perNode is set for system and sysbatch groups, whose allocations are tied
+// to their node.
+func (a allocSet) filterByTainted(taintedNodes map[string]*structs.Node, serverSupportsDisconnectedClients bool, now time.Time, perNode bool) (untainted, migrate, lost, disconnecting, reconnecting, ignore allocSet) {
 	untainted = make(map[string]*structs.Allocation)
 	migrate = make(map[string]*structs.Allocation)
 	lost = make(map[string]*structs.Allocation)
@@ -249,6 +253,41 @@ func (a allocSet) filterByTainted(taintedNodes map[string]*structs.Node, serverS
 			reconnect = alloc.NeedsToReconnect()
 			if reconnect {
 				expired = alloc.Expired(now)
+			}
+		}
+
+		// A per-node allocation can only be replaced on its own node. A
+		// finished one is left to the placement, which replaces it or, for
+		// sysbatch, keeps it. One the server cannot reach waits for its node
+		// or client instead of being replaced, and a draining node marks its
+		// allocations for migration in its own time.
+		if perNode {
+			taintedNode, nodeIsTainted := taintedNodes[alloc.NodeID]
+			disconnected := taintedNode != nil && taintedNode.Status == structs.NodeStatusDisconnected
+			switch {
+			case alloc.TerminalStatus():
+				ignore[alloc.ID] = alloc
+				continue
+			case alloc.DesiredTransition.ShouldMigrate():
+				migrate[alloc.ID] = alloc
+				continue
+			case nodeIsTainted && alloc.Job.Type == structs.JobTypeSysBatch && alloc.RanSuccessfully():
+				// A sysbatch allocation whose tasks all finished has done its
+				// work, so losing its node does not make it lost.
+				ignore[alloc.ID] = alloc
+				continue
+			case disconnected && (!supportsDisconnectedClients ||
+				alloc.ClientStatus == structs.AllocClientStatusPending):
+				ignore[alloc.ID] = alloc
+				continue
+			case alloc.ClientStatus == structs.AllocClientStatusUnknown &&
+				alloc.DesiredStatus == structs.AllocDesiredStatusRun &&
+				!(supportsDisconnectedClients && alloc.Expired(now)):
+				ignore[alloc.ID] = alloc
+				continue
+			case taintedNode != nil && !disconnected && !taintedNode.TerminalStatus():
+				ignore[alloc.ID] = alloc
+				continue
 			}
 		}
 
