@@ -2256,6 +2256,7 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 
 ## 2026-12-31 — 0.4.0 scope
 
-- External admission controllers (#192, pull requests #391 to #402) go into 0.4.0 if they are ready in time
+- External admission controllers (#192, pull requests #391 to #402) move to 0.5.0; their author is moving them
 - The version check clean-up moves from 0.4.0 to 0.9.0
 - Bug fixes and the mixed-version upgrade test from 0.3.2 merged in #408 (4cf76a8b7e)
+- System and sysbatch jobs run through the generic scheduler, merged in #406 (dec75aa89f); system job deployments (#293) build on it
