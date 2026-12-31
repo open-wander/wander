@@ -4748,7 +4748,7 @@ func TestReschedulePolicy_Validate(t *testing.T) {
 				DelayFunction: "exponential",
 			},
 			errors: []error{
-				fmt.Errorf("Max Delay cannot be less than %v", time.Second),
+				fmt.Errorf("Max Delay cannot be less than %v (got %v)", time.Second, 500*time.Millisecond),
 				fmt.Errorf("Max Delay cannot be less than Delay %v (got %v)", time.Second, 500*time.Millisecond),
 			},
 		},

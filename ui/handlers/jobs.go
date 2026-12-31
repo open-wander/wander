@@ -21,6 +21,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ui/templates/components"
+	"github.com/open-wander/wander/ui/templates/layouts"
 	"github.com/open-wander/wander/ui/templates/pages/jobs"
 	"github.com/open-wander/wander/ui/templates/partials/jobspartials"
 	"github.com/open-wander/wander/ui/templates/partials/taskgrouppartials"
@@ -201,6 +202,10 @@ func (h *JobsHandler) List(w http.ResponseWriter, r *http.Request) {
 		if h.handler.CheckClusterError(w, r, err) {
 			return
 		}
+		if queryParams.Get("filter") != "" && apiResponseHasStatus(err, http.StatusBadRequest) {
+			h.renderInvalidFilter(w, r, parseJobListFilters(queryParams), err)
+			return
+		}
 		h.handler.logger.Error("failed to fetch jobs", "error", err, "namespace", namespace)
 		http.Error(w, "Failed to fetch jobs from Wander API", http.StatusInternalServerError)
 		return
@@ -241,20 +246,9 @@ func (h *JobsHandler) List(w http.ResponseWriter, r *http.Request) {
 	// Paginate the jobs list
 	jobsList = paginateJobs(jobsList, page, perPage)
 
-	// Build layout props with app context
-	layoutProps := h.handler.BaseLayoutProps(r,
-		"Jobs - Wander",
-		"View and manage Wander jobs",
-		"/ui/jobs",
-		[]components.Breadcrumb{
-			{Label: "Home", URL: "/ui/"},
-			{Label: "Jobs", URL: ""},
-		},
-	)
-
 	// Render the jobs list page
 	err = Render(w, r,
-		jobs.List(layoutProps, jobspartials.ListProps{
+		jobs.List(h.listLayoutProps(r), jobspartials.ListProps{
 			Jobs: jobsList, Filters: filters, FilterOptions: filterOptions,
 			SortColumn: sortColumn, SortDir: sortDir, Pagination: pagination,
 		}),
@@ -272,6 +266,49 @@ func (h *JobsHandler) List(w http.ResponseWriter, r *http.Request) {
 }
 
 // RunPage handles the job submission page (GET /ui/jobs/run)
+func (h *JobsHandler) listLayoutProps(r *http.Request) layouts.PageLayoutProps {
+	return h.handler.BaseLayoutProps(r,
+		"Jobs - Wander",
+		"View and manage Wander jobs",
+		"/ui/jobs",
+		[]components.Breadcrumb{
+			{Label: "Home", URL: "/ui/"},
+			{Label: "Jobs", URL: ""},
+		},
+	)
+}
+
+// renderInvalidFilter shows the jobs page with the reason the API gave for
+// refusing the filter expression, and the API's 400 status.
+func (h *JobsHandler) renderInvalidFilter(w http.ResponseWriter, r *http.Request, filters jobspartials.JobListFilters, err error) {
+	message := "The filter expression is not valid."
+	var responseErr api.UnexpectedResponseError
+	if errors.As(err, &responseErr) && strings.TrimSpace(responseErr.Body()) != "" {
+		message = strings.TrimSpace(responseErr.Body())
+	}
+	props := jobspartials.ListProps{
+		Filters:     filters,
+		FilterError: message,
+		Pagination:  jobspartials.PaginationMeta{Page: 1, PerPage: parsePerPage(r.URL.Query().Get("per_page"))},
+	}
+
+	htmx := IsHTMXFromRequest(r)
+	page := jobs.List(h.listLayoutProps(r), props)
+	if htmx {
+		page = jobspartials.ListContent(props)
+	}
+	var body strings.Builder
+	if err := page.Render(r.Context(), &body); err != nil {
+		h.handler.logger.Error("failed to render jobs list", "error", err)
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	if htmx && writeNavigationError(w, r, http.StatusBadRequest, "Jobs", "Jobs", body.String()) {
+		return
+	}
+	writeErrorHTML(w, http.StatusBadRequest, body.String())
+}
+
 func (h *JobsHandler) RunPage(w http.ResponseWriter, r *http.Request) {
 	// Parse namespace from query parameters
 	namespace := GetNamespaceFromRequest(r)

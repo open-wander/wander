@@ -19,6 +19,7 @@ type VariableDetail struct {
 	Items       map[string]string
 	Region      string
 	JobID       string
+	JobMissing  bool // The job is known not to exist
 }
 
 // DetailContent renders the variable detail page content (without layout)
@@ -68,7 +69,11 @@ templ DetailContent(variable VariableDetail) {
 					<span class="ml-2 font-medium text-neutral-900 dark:text-neutral-100">{ formatTimeAgo(variable.Modified) }</span>
 				</div>
 			</div>
-			if variable.JobID != "" {
+			if variable.JobMissing {
+				<p class="mt-4 border-t border-neutral-200 pt-4 text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
+					Job { variable.JobID } does not exist
+				</p>
+			} else if variable.JobID != "" {
 				<div class="mt-4 border-t border-neutral-200 pt-4 dark:border-neutral-700">
 					<a
 						href={ templ.SafeURL(variableScopedURL("/ui/jobs/"+url.PathEscape(variable.JobID), variable.Namespace, variable.Region)) }

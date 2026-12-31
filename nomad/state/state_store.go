@@ -936,9 +936,8 @@ func (s *StateStore) UpsertNode(msgType structs.MessageType, index uint64, node 
 		}
 	}
 
-	err := upsertNodeTxn(txn, index, node)
-	if err != nil {
-		return nil
+	if err := upsertNodeTxn(txn, index, node); err != nil {
+		return err
 	}
 	return txn.Commit()
 }

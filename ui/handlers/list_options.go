@@ -1,6 +1,10 @@
 package handlers
 
-import "net/url"
+import (
+	"net/url"
+	"strconv"
+	"strings"
+)
 
 type listViewOptions struct {
 	search  string
@@ -26,4 +30,14 @@ func parseListViewOptions(query url.Values, defaultSort, defaultDir string) list
 		page:    positiveBoundedInt(query.Get("page"), 1, int(^uint(0)>>1)),
 		perPage: positiveBoundedInt(query.Get("per_page"), 25, 100),
 	}
+}
+
+// idFilter returns an API filter expression that selects the objects with the
+// given IDs.
+func idFilter(ids []string) string {
+	terms := make([]string, 0, len(ids))
+	for _, id := range ids {
+		terms = append(terms, "ID == "+strconv.Quote(id))
+	}
+	return strings.Join(terms, " or ")
 }

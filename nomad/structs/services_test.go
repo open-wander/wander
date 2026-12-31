@@ -2093,6 +2093,19 @@ func TestService_Validate_Address(t *testing.T) {
 	try("driver", "example.com", errors.New(`Service address_mode must be "auto" if address is set`))
 }
 
+func TestServiceCheck_Equal(t *testing.T) {
+	ci.Parallel(t)
+
+	check := func(port, path string) *ServiceCheck {
+		return &ServiceCheck{Name: "check", Type: "http", PortLabel: port, Path: path}
+	}
+
+	must.Equal(t, check("http", "/health"), check("http", "/health"))
+	must.NotEqual(t, check("http", "/health"), check("admin", "/health"))
+	must.NotEqual(t, check("http", "/health"), check("http", "/ready"))
+	must.NotEqual(t, check("same", "same"), check("other", "same"))
+}
+
 func TestService_Equal(t *testing.T) {
 	ci.Parallel(t)
 

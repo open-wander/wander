@@ -165,6 +165,7 @@ func (h *VariablesHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	// Paginate the variables list
 	variablesList = paginateVariables(variablesList, page, perPage)
+	h.markMissingJobs(r, variablesList, namespace, token)
 
 	// Build layout props
 	layoutProps := h.handler.BaseLayoutProps(r,
@@ -770,6 +771,14 @@ func (h *VariablesHandler) getVariableDetail(r *http.Request, path, namespace, t
 	// Convert ModifyTime (unix nano) to time.Time
 	modifiedTime := time.Unix(0, variable.ModifyTime)
 
+	jobID := variableJobID(variable.Path)
+	jobMissing := false
+	if jobID != "" {
+		// Any other failure leaves it open whether the job exists.
+		_, _, jobErr := client.Jobs().Info(jobID, &api.QueryOptions{Namespace: variable.Namespace, AuthToken: token})
+		jobMissing = apiResponseHasStatus(jobErr, http.StatusNotFound)
+	}
+
 	// Convert api.Variable to template format
 	return &variablespartials.VariableDetail{
 		Path:        variable.Path,
@@ -779,8 +788,47 @@ func (h *VariablesHandler) getVariableDetail(r *http.Request, path, namespace, t
 		Modified:    modifiedTime,
 		Items:       variable.Items,
 		Region:      GetRegionFromRequest(r),
-		JobID:       variableJobID(variable.Path),
+		JobID:       jobID,
+		JobMissing:  jobMissing,
 	}, false, nil
+}
+
+// markMissingJobs marks the variables whose job does not exist, so that the
+// page does not link to it. A job the caller may not list, or a failed read,
+// leaves the variable unmarked.
+func (h *VariablesHandler) markMissingJobs(r *http.Request, list []variablespartials.VariableSummary, namespace, token string) {
+	perms := GetPermissionsFromRequest(r)
+	checkable := func(v variablespartials.VariableSummary) bool {
+		return v.JobID != "" && (perms == nil || perms.CanListJobs(v.Namespace))
+	}
+	var ids []string
+	for _, v := range list {
+		if checkable(v) {
+			ids = append(ids, v.JobID)
+		}
+	}
+	client := h.handler.NomadClientForRequest(r)
+	if len(ids) == 0 || client == nil {
+		return
+	}
+
+	stubs, _, err := client.Jobs().List(&api.QueryOptions{
+		Namespace: namespace,
+		AuthToken: token,
+		Filter:    idFilter(ids),
+	})
+	if err != nil {
+		h.handler.logger.Debug("could not check which jobs exist", "error", err)
+		return
+	}
+	type jobKey struct{ namespace, id string }
+	found := make(map[jobKey]bool, len(stubs))
+	for _, stub := range stubs {
+		found[jobKey{stub.Namespace, stub.ID}] = true
+	}
+	for i, v := range list {
+		list[i].JobMissing = checkable(v) && !found[jobKey{v.Namespace, v.JobID}]
+	}
 }
 
 func variableJobID(path string) string {
