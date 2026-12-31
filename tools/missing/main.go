@@ -146,6 +146,8 @@ func getManifest(r io.Reader) (Manifest, error) {
 var uninteresting = []string{
 	// module
 	"api",
+	// separate module with its own tests, run by the admission test group
+	"admission",
 
 	// main
 	".",

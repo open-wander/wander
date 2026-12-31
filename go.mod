@@ -19,6 +19,11 @@ replace github.com/armon/go-metrics => github.com/armon/go-metrics v0.0.0-202305
 // Nomad is built using the current source of the API module
 replace github.com/open-wander/wander/api => ./api
 
+// The admission protocol module is built from the current source too. It is a
+// separate module so that a controller author can import the protocol without
+// the server.
+replace github.com/open-wander/wander/admission => ./admission
+
 require (
 	filippo.io/age v1.4.0
 	github.com/LK4D4/joincontext v0.0.0-20171026170139-1724345da6d5

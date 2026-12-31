@@ -262,6 +262,7 @@ tidy: ## Tidy up the go mod files
 	@echo "==> Tidy up submodules"
 	@for mod in $(TOOL_MODULES); do (cd $$mod && go mod tidy) || exit 1; done
 	@cd api && go mod tidy
+	@cd admission && go mod tidy
 	@cd integration && go mod tidy
 	@echo "==> Tidy wander module"
 	@go mod tidy
