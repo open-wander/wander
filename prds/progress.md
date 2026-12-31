@@ -2253,3 +2253,9 @@ Invariants: swept 21: 18 guarded, 2 confirmed unguarded, 1 refuted, 0 could-not-
 ## 2026-12-26 — 25.13 Docs only: bind-address help text and comment, join without a token, boolean merge across configuration sources, packaged default as a documented risk — DONE
 
 - Merged in #369 (da511ae2f8) with the rest of phase 25; leftovers recorded in the private defects PRD
+
+## 2026-12-31 — 0.4.0 scope
+
+- External admission controllers (#192, pull requests #391 to #402) go into 0.4.0 if they are ready in time
+- The version check clean-up moves from 0.4.0 to 0.9.0
+- Bug fixes and the mixed-version upgrade test from 0.3.2 merged in #408 (4cf76a8b7e)
