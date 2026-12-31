@@ -1,5 +1,13 @@
 ## UNRELEASED
 
+## 0.3.2 (December 30, 2026)
+
+BUG FIXES:
+
+* client: Fixed a bug where stopping a task, or shutting down a dev agent, waited for the task's chroot to be built completely [[GH-404](https://github.com/open-wander/wander/pull/404)]
+* plugins: Fixed a crash of the agent when an external plugin wrote a JSON line to stderr that was not a log entry. The line is now logged as plain text [[GH-403](https://github.com/open-wander/wander/pull/403)]
+* vault: Fixed a bug where shutting down a server or changing its Vault configuration waited for requests to an unreachable Vault to time out [[GH-404](https://github.com/open-wander/wander/pull/404)]
+
 ## 0.3.1 (December 30, 2026)
 
 IMPROVEMENTS:

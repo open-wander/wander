@@ -1,0 +1,3 @@
+```release-note:bug
+consul: Fixed a bug where service identity tokens could be left in Consul when a server stopped while revoking them, or when more than 1000 tokens were waiting to be revoked
+```
