@@ -1,0 +1,3 @@
+```release-note:breaking-change
+scheduler: A system job update now rolls out through a deployment, as a service job's does. A system job without an `update` block updates one node at a time and waits for each new allocation to be healthy for 10 seconds; set `max_parallel = 0` to update every node at once, as earlier releases did. While any server or client is older than 0.4.0 there is no deployment, and the default updates one node every 30 seconds without waiting for health checks. For a system job, `canary` is a percentage of the nodes it runs on, never more than `max_parallel`. `job run` waits for a system job's deployment to finish, as it does for a service job.
+```

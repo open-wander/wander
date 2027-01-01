@@ -397,38 +397,38 @@ func TestHealthHook_SetHealth_unhealthy(t *testing.T) {
 	require.NoError(h.Postrun())
 }
 
-// TestHealthHook_SystemNoop asserts that system jobs return the noop tracker.
-func TestHealthHook_SystemNoop(t *testing.T) {
+// TestHealthHook_JobTypes asserts that only service and system allocations,
+// which deployments wait on, have their health watched.
+func TestHealthHook_JobTypes(t *testing.T) {
 	ci.Parallel(t)
 
-	alloc := mock.SystemAlloc()
-	h := newAllocHealthWatcherHook(testlog.HCLogger(t), alloc.Copy(), taskEnvBuilderFactory(alloc), nil, nil, nil, nil)
+	cases := []struct {
+		name    string
+		alloc   *structs.Allocation
+		watched bool
+	}{
+		{"service", mock.Alloc(), true},
+		{"system", mock.SystemAlloc(), true},
+		{"batch", mock.BatchAlloc(), false},
+		{"sysbatch", mock.SysBatchAlloc(), false},
+	}
 
-	// Assert that it's the noop impl
-	_, ok := h.(noopAllocHealthWatcherHook)
-	require.True(t, ok)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newAllocHealthWatcherHook(testlog.HCLogger(t), tc.alloc.Copy(), taskEnvBuilderFactory(tc.alloc), nil, nil, nil, nil)
 
-	// Assert the noop impl does not implement any hooks
-	_, ok = h.(interfaces.RunnerPrerunHook)
-	require.False(t, ok)
-	_, ok = h.(interfaces.RunnerUpdateHook)
-	require.False(t, ok)
-	_, ok = h.(interfaces.RunnerPostrunHook)
-	require.False(t, ok)
-	_, ok = h.(interfaces.ShutdownHook)
-	require.False(t, ok)
-}
+			_, noop := h.(noopAllocHealthWatcherHook)
+			require.Equal(t, !tc.watched, noop)
 
-// TestHealthHook_BatchNoop asserts that batch jobs return the noop tracker.
-func TestHealthHook_BatchNoop(t *testing.T) {
-	ci.Parallel(t)
-
-	alloc := mock.BatchAlloc()
-	h := newAllocHealthWatcherHook(testlog.HCLogger(t), alloc.Copy(), taskEnvBuilderFactory(alloc), nil, nil, nil, nil)
-
-	// Assert that it's the noop impl
-	_, ok := h.(noopAllocHealthWatcherHook)
-	require.True(t, ok)
+			// The noop hook implements no hooks at all.
+			_, ok := h.(interfaces.RunnerPrerunHook)
+			require.Equal(t, tc.watched, ok)
+			_, ok = h.(interfaces.RunnerUpdateHook)
+			require.Equal(t, tc.watched, ok)
+			_, ok = h.(interfaces.RunnerPostrunHook)
+			require.Equal(t, tc.watched, ok)
+		})
+	}
 }
 
 func taskEnvBuilderFactory(alloc *structs.Allocation) func() *taskenv.Builder {

@@ -10472,16 +10472,15 @@ func (d *DeploymentState) Copy() *DeploymentState {
 	return c
 }
 
-// DeploymentStatusUpdate is used to update the status of a given deployment
+// DeploymentStatusUpdate is used to update the status of a given deployment.
+// DesiredTotals sets groups' desired totals by name, which a system job's
+// deployment changes as nodes join and leave. An update that carries only
+// totals leaves the status as it is.
 type DeploymentStatusUpdate struct {
-	// DeploymentID is the ID of the deployment to update
-	DeploymentID string
-
-	// Status is the new status of the deployment.
-	Status string
-
-	// StatusDescription is the new status description of the deployment.
-	StatusDescription string
+	DeploymentID      string // the deployment to update
+	Status            string // the new status
+	StatusDescription string // the new status description
+	DesiredTotals     map[string]int
 }
 
 // RescheduleTracker encapsulates previous reschedule events

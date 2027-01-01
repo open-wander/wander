@@ -3363,10 +3363,16 @@ func TestJobs_ApiJobToStructsJob(t *testing.T) {
 				Operand: "c",
 			},
 		},
+		// A system job gets the default update block, as a service job does.
+		Update: structs.UpdateStrategy{
+			Stagger:     30 * time.Second,
+			MaxParallel: 1,
+		},
 		TaskGroups: []*structs.TaskGroup{
 			{
-				Name:  "group1",
-				Count: 5,
+				Name:   "group1",
+				Count:  5,
+				Update: structs.DefaultUpdateStrategy.Copy(),
 				Constraints: []*structs.Constraint{
 					{
 						LTarget: "x",

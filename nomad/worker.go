@@ -632,6 +632,12 @@ func (w *Worker) ServersMeetMinimumVersion(minVersion *version.Version, checkFai
 	return ServersMeetMinimumVersion(w.srv.Members(), w.srv.Region(), minVersion, checkFailedServers)
 }
 
+// ServersMeetMinimumWanderVersion lets the scheduler hold back what older
+// Wander servers cannot handle.
+func (w *Worker) ServersMeetMinimumWanderVersion(minVersion *version.Version) bool {
+	return ServersMeetMinimumWanderVersion(w.srv.Members(), w.srv.Region(), minVersion)
+}
+
 // SubmitPlan is used to submit a plan for consideration. This allows
 // the worker to act as the planner for the scheduler.
 func (w *Worker) SubmitPlan(plan *structs.Plan) (*structs.PlanResult, scheduler.State, error) {

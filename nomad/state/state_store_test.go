@@ -7981,6 +7981,142 @@ func TestStateStore_UpsertDeploymentStatusUpdate_NonTerminal(t *testing.T) {
 	}
 }
 
+// A status update that carries desired totals must set them on the named
+// groups of a running deployment and keep the status when it names none. A
+// finished deployment must refuse the update and keep its totals.
+func TestStateStore_UpsertDeploymentStatusUpdate_DesiredTotals(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name       string
+		before     string
+		status     string
+		totals     map[string]int
+		wantStatus string
+		wantTotals map[string]int
+		wantErr    bool
+	}{
+		{
+			name:       "totals alone keep the status",
+			before:     structs.DeploymentStatusPaused,
+			totals:     map[string]int{"web": 3},
+			wantStatus: structs.DeploymentStatusPaused,
+			wantTotals: map[string]int{"web": 3, "api": 2},
+		},
+		{
+			name:       "totals ride on a status change",
+			before:     structs.DeploymentStatusRunning,
+			status:     structs.DeploymentStatusSuccessful,
+			totals:     map[string]int{"api": 1},
+			wantStatus: structs.DeploymentStatusSuccessful,
+			wantTotals: map[string]int{"web": 2, "api": 1},
+		},
+		{
+			name:       "a group the deployment lacks is skipped",
+			before:     structs.DeploymentStatusRunning,
+			totals:     map[string]int{"db": 4},
+			wantStatus: structs.DeploymentStatusRunning,
+			wantTotals: map[string]int{"web": 2, "api": 2},
+		},
+		{
+			name:       "a finished deployment is refused",
+			before:     structs.DeploymentStatusFailed,
+			totals:     map[string]int{"web": 3},
+			wantStatus: structs.DeploymentStatusFailed,
+			wantTotals: map[string]int{"web": 2, "api": 2},
+			wantErr:    true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			state := testStateStore(t)
+			d := mock.Deployment()
+			d.Status = tc.before
+			d.TaskGroups = map[string]*structs.DeploymentState{
+				"web": {DesiredTotal: 2},
+				"api": {DesiredTotal: 2},
+			}
+			must.NoError(t, state.UpsertDeployment(1, d))
+
+			req := &structs.DeploymentStatusUpdateRequest{
+				DeploymentUpdate: &structs.DeploymentStatusUpdate{
+					DeploymentID:  d.ID,
+					Status:        tc.status,
+					DesiredTotals: tc.totals,
+				},
+			}
+			err := state.UpdateDeploymentStatus(structs.MsgTypeTestSetup, 2, req)
+			if tc.wantErr {
+				must.Error(t, err)
+			} else {
+				must.NoError(t, err)
+			}
+
+			out, err := state.DeploymentByID(nil, d.ID)
+			must.NoError(t, err)
+			must.Eq(t, tc.wantStatus, out.Status)
+			for name, total := range tc.wantTotals {
+				must.Eq(t, total, out.TaskGroups[name].DesiredTotal, must.Sprint(name))
+			}
+		})
+	}
+}
+
+// A plan that raises a group's desired total must restart the group's progress
+// deadline from the plan's time. A kept or lowered total, or a deadline that
+// has not started, must leave the deadline as it was.
+func TestStateStore_UpsertPlanResults_DesiredTotalsRestartProgress(t *testing.T) {
+	ci.Parallel(t)
+
+	started := time.Unix(1_700_000_000, 0)
+	planned := started.Add(time.Hour)
+	cases := []struct {
+		name  string
+		total int
+		start time.Time
+		want  time.Time
+	}{
+		{name: "raised", total: 3, start: started, want: planned.Add(10 * time.Minute)},
+		{name: "kept", total: 2, start: started, want: started},
+		{name: "lowered", total: 1, start: started, want: started},
+		{name: "not started", total: 3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			state := testStateStore(t)
+			job := mock.SystemJob()
+			must.NoError(t, state.UpsertJob(structs.MsgTypeTestSetup, 10, nil, job))
+			eval := mock.Eval()
+			eval.JobID = job.ID
+			must.NoError(t, state.UpsertEvals(structs.MsgTypeTestSetup, 11, []*structs.Evaluation{eval}))
+			d := mock.Deployment()
+			d.JobID = job.ID
+			d.TaskGroups = map[string]*structs.DeploymentState{
+				"web": {DesiredTotal: 2, ProgressDeadline: 10 * time.Minute, RequireProgressBy: tc.start},
+			}
+			must.NoError(t, state.UpsertDeployment(12, d))
+
+			must.NoError(t, state.UpsertPlanResults(structs.MsgTypeTestSetup, 13, &structs.ApplyPlanResultsRequest{
+				Job: job,
+				DeploymentUpdates: []*structs.DeploymentStatusUpdate{{
+					DeploymentID:  d.ID,
+					DesiredTotals: map[string]int{"web": tc.total},
+				}},
+				EvalID:    eval.ID,
+				UpdatedAt: planned.UnixNano(),
+			}))
+
+			out, err := state.DeploymentByID(nil, d.ID)
+			must.NoError(t, err)
+			dstate := out.TaskGroups["web"]
+			must.Eq(t, tc.total, dstate.DesiredTotal)
+			must.True(t, tc.want.Equal(dstate.RequireProgressBy),
+				must.Sprintf("progress deadline %v, want %v", dstate.RequireProgressBy, tc.want))
+		})
+	}
+}
+
 // Test that when a deployment is updated to successful the job is updated to
 // stable
 func TestStateStore_UpsertDeploymentStatusUpdate_Successful(t *testing.T) {

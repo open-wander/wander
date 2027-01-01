@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/go-memdb"
 	"github.com/hashicorp/go-multierror"
 	"github.com/hashicorp/go-set"
+	"github.com/hashicorp/go-version"
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/uuid"
@@ -1970,6 +1971,12 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 	// submitted plan and created evals.
 	planner := &scheduler.Harness{
 		State: &snap.StateStore,
+
+		// The plan must show what the workers would do, which depends on the
+		// Wander version of the servers.
+		WanderVersionCheck: func(minVersion *version.Version) bool {
+			return ServersMeetMinimumWanderVersion(j.srv.serf.Members(), j.srv.Region(), minVersion)
+		},
 	}
 
 	// Create the scheduler and run it

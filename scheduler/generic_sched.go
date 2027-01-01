@@ -328,7 +328,7 @@ func (s *GenericScheduler) process() (bool, error) {
 	// Create a plan
 	s.plan = s.eval.MakePlan(s.job)
 
-	if !s.batch && !s.perNode {
+	if !s.batch {
 		// Get any existing deployment
 		s.deployment, err = s.state.LatestDeploymentByJobID(ws, s.eval.Namespace, s.eval.JobID)
 		if err != nil {
@@ -470,7 +470,11 @@ func (s *GenericScheduler) computeJobAllocs() error {
 		s.eval.Priority, s.planner.ServersMeetMinimumVersion(minVersionMaxClientDisconnect, true))
 
 	// A stopped per-node job has no nodes to place on, but still goes through
-	// per-node mode to stop its allocations.
+	// per-node mode to stop its allocations. A system job's groups are checked
+	// against each node while it is reconciled, so a node a group does not fit
+	// is never counted as one it runs on. The reconciler's stops go into the
+	// plan first, as placement would see them.
+	var filtered map[string]*structs.AllocMetric
 	if s.perNode {
 		s.nodes, s.nodesByDC = nil, nil
 		var notReady map[string]struct{}
@@ -481,12 +485,30 @@ func (s *GenericScheduler) computeJobAllocs() error {
 				return fmt.Errorf("failed to get ready nodes: %v", err)
 			}
 		}
-		reconciler.placePerNode(s.nodes, notReady)
+
+		filtered = make(map[string]*structs.AllocMetric)
+		var fits perNodeFitFn
+		if !s.batch {
+			fits = func(tg *structs.TaskGroup, node *structs.Node) bool {
+				return s.perNodeFits(tg, node, filtered)
+			}
+		}
+		servers := !s.batch && s.planner.ServersMeetMinimumWanderVersion(minWanderVersionSystemDeployments)
+		reconciler.placePerNode(s.nodes, notReady, fits, s.appendStops, servers)
+
+		// Placement can filter nodes too, so failures are reported once it is done.
+		defer s.reportFilteredPerNode(filtered)
 	}
 
 	results := reconciler.Compute()
 	s.logger.Debug("reconciled current state with desired state", "results", log.Fmt("%#v", results))
 	s.rollingLimitReached = results.rollingLimitReached
+
+	// A per-node job without deployments places nothing into the one it
+	// had, which the reconciler cancelled.
+	if s.perNode && !reconciler.perNodeDeployments {
+		s.deployment = nil
+	}
 
 	if s.eval.AnnotatePlan {
 		s.plan.Annotations = &structs.PlanAnnotations{
@@ -511,9 +533,7 @@ func (s *GenericScheduler) computeJobAllocs() error {
 	}
 
 	// Handle the stop
-	for _, stop := range results.stop {
-		s.plan.AppendStoppedAlloc(stop.alloc, stop.statusDescription, stop.clientStatus, stop.followupEvalID)
-	}
+	s.appendStops(results.stop)
 
 	// Handle disconnect updates
 	for _, update := range results.disconnectUpdates {
@@ -566,9 +586,16 @@ func (s *GenericScheduler) computeJobAllocs() error {
 		destructive = append(destructive, p)
 	}
 	if s.perNode {
-		return s.computePlacementsPerNode(destructive, place)
+		return s.computePlacementsPerNode(destructive, place, filtered)
 	}
 	return s.computePlacements(destructive, place, results.taskGroupAllocNameIndexes)
+}
+
+// appendStops puts the reconciler's stops into the plan.
+func (s *GenericScheduler) appendStops(stops []allocStopResult) {
+	for _, stop := range stops {
+		s.plan.AppendStoppedAlloc(stop.alloc, stop.statusDescription, stop.clientStatus, stop.followupEvalID)
+	}
 }
 
 // downgradedJobForPlacement returns the job appropriate for non-canary placement replacement
@@ -601,7 +628,10 @@ func (s *GenericScheduler) downgradedJobForPlacement(p placementResult) (string,
 	// check if the non-promoted version is a job without update block. This version should be the latest "stable" version,
 	// as all subsequent versions must be canaried deployments.  Otherwise, we would have found a deployment above,
 	// or the alloc would have been replaced already by a newer non-deployment job.
-	if job, err := s.state.JobByIDAndVersion(nil, ns, jobID, p.MinJobVersion()); err == nil && job != nil && job.Update.IsEmpty() {
+	// A per-node job placed before its servers and clients could follow
+	// deployments has none even with an update block, so its allocation's own
+	// version is kept.
+	if job, err := s.state.JobByIDAndVersion(nil, ns, jobID, p.MinJobVersion()); err == nil && job != nil && (job.Update.IsEmpty() || s.perNode) {
 		return "", job, err
 	}
 
