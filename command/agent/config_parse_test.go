@@ -570,6 +570,46 @@ func TestConfig_Parse_IdentityBlockStray(t *testing.T) {
 	}
 }
 
+// TestConfig_Parse_RPCDialTimeout parses the rpc block's dial_timeout from HCL
+// and both JSON forms. Zero and negative values parse, and are treated as the
+// default when dialling; anything that is not a duration is refused, as is any
+// other key in the block.
+func TestConfig_Parse_RPCDialTimeout(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name string
+		file string
+		body string
+		exp  *time.Duration
+		err  string
+	}{
+		{name: "hcl", file: "agent.hcl", body: `rpc { dial_timeout = "5s" }`, exp: new(5 * time.Second)},
+		{name: "json object", file: "agent.json", body: `{"rpc": {"dial_timeout": "5s"}}`, exp: new(5 * time.Second)},
+		{name: "json list", file: "agent.json", body: `{"rpc": [{"dial_timeout": "5s"}]}`, exp: new(5 * time.Second)},
+		{name: "zero", file: "agent.hcl", body: `rpc { dial_timeout = "0s" }`, exp: new(time.Duration(0))},
+		{name: "negative", file: "agent.hcl", body: `rpc { dial_timeout = "-5s" }`, exp: new(-5 * time.Second)},
+		{name: "unset", file: "agent.hcl", body: `rpc {}`},
+		{name: "no block", file: "agent.hcl", body: `region = "global"`},
+		{name: "not a duration", file: "agent.hcl", body: `rpc { dial_timeout = "abc" }`, err: "rpc.dial_timeout can't parse time duration abc"},
+		{name: "no unit", file: "agent.hcl", body: `rpc { dial_timeout = 5 }`, err: "rpc.dial_timeout can't parse time duration 5"},
+		{name: "unknown key", file: "agent.hcl", body: `rpc { accept_backlog = 10 }`, err: "accept_backlog"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), tc.file)
+			must.NoError(t, os.WriteFile(file, []byte(tc.body), 0o600))
+			c, err := ParseConfigFile(file)
+			if tc.err != "" {
+				must.ErrorContains(t, err, tc.err)
+				return
+			}
+			must.NoError(t, err)
+			must.Eq(t, tc.exp, c.RPC.DialTimeout)
+		})
+	}
+}
+
 func TestConfig_Parse(t *testing.T) {
 	ci.Parallel(t)
 

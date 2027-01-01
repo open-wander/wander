@@ -168,63 +168,64 @@ func (s *incomingStream) Close() error {
 	return err
 }
 
+// DefaultDialTimeout bounds a new connection's TCP dial when the agent sets no
+// rpc.dial_timeout.
+const DefaultDialTimeout = 10 * time.Second
+
 // ConnPool is used to maintain a connection pool to other
 // Nomad servers. This is used to reduce the latency of
 // RPC requests between servers. It is only used to pool
 // connections in the rpcNomad mode. Raft connections
 // are pooled separately.
+//
+// For each address, the first caller to find no connection dials it and
+// leaves a channel in limiter, which the other callers wait on until the dial
+// is done.
 type ConnPool struct {
 	sync.Mutex
 
-	// logger is the logger to be used
-	logger *log.Logger
-
-	// The maximum time to keep a connection open
-	maxTime time.Duration
-
-	// The maximum number of open streams to keep
-	maxStreams int
-
-	// Pool maps an address to a open connection
-	pool map[string]*Conn
-
-	// limiter is used to throttle the number of connect attempts
-	// to a given address. The first thread will attempt a connection
-	// and put a channel in here, which all other threads will wait
-	// on to close.
-	limiter map[string]chan struct{}
-
-	// TLS wrapper
-	tlsWrap tlsutil.RegionWrapper
-
-	// Used to indicate the pool is shutdown
-	shutdown   bool
-	shutdownCh chan struct{}
-
-	// connListener is used to notify a potential listener of a new connection
-	// being made.
-	connListener chan<- *Conn
+	logger       *log.Logger
+	maxTime      time.Duration    // how long a connection is kept open
+	maxStreams   int              // idle streams kept per connection
+	dialTimeout  time.Duration    // bounds the TCP dial of a new connection
+	pool         map[string]*Conn // the open connection for each address
+	limiter      map[string]chan struct{}
+	tlsWrap      tlsutil.RegionWrapper // nil when RPC TLS is off
+	shutdown     bool
+	shutdownCh   chan struct{}
+	connListener chan<- *Conn // told of each new connection
 }
 
 // NewPool is used to make a new connection pool
 // Maintain at most one connection per host, for up to maxTime.
 // Set maxTime to 0 to disable reaping. maxStreams is used to control
-// the number of idle streams allowed.
+// the number of idle streams allowed. dialTimeout bounds each dial, and zero
+// or less means DefaultDialTimeout.
 // If TLS settings are provided outgoing connections use TLS.
-func NewPool(logger hclog.Logger, maxTime time.Duration, maxStreams int, tlsWrap tlsutil.RegionWrapper) *ConnPool {
+func NewPool(logger hclog.Logger, maxTime time.Duration, maxStreams int, dialTimeout time.Duration, tlsWrap tlsutil.RegionWrapper) *ConnPool {
+	if dialTimeout <= 0 {
+		dialTimeout = DefaultDialTimeout
+	}
 	pool := &ConnPool{
-		logger:     logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true}),
-		maxTime:    maxTime,
-		maxStreams: maxStreams,
-		pool:       make(map[string]*Conn),
-		limiter:    make(map[string]chan struct{}),
-		tlsWrap:    tlsWrap,
-		shutdownCh: make(chan struct{}),
+		logger:      logger.StandardLogger(&hclog.StandardLoggerOptions{InferLevels: true}),
+		maxTime:     maxTime,
+		maxStreams:  maxStreams,
+		dialTimeout: dialTimeout,
+		pool:        make(map[string]*Conn),
+		limiter:     make(map[string]chan struct{}),
+		tlsWrap:     tlsWrap,
+		shutdownCh:  make(chan struct{}),
 	}
 	if maxTime > 0 {
 		go pool.reap()
 	}
 	return pool
+}
+
+// DialTimeout returns the bound on a new connection's TCP dial, for callers
+// that dial outside the pool.
+func (p *ConnPool) DialTimeout() time.Duration {
+	return p.dialTimeout
 }
 
 // Shutdown is used to close the connection pool
@@ -354,7 +355,7 @@ func (p *ConnPool) acquire(region string, addr net.Addr) (*Conn, error) {
 // getNewConn is used to return a new connection
 func (p *ConnPool) getNewConn(region string, addr net.Addr) (*Conn, error) {
 	// Try to dial the conn
-	conn, err := net.DialTimeout("tcp", addr.String(), 10*time.Second)
+	conn, err := net.DialTimeout("tcp", addr.String(), p.dialTimeout)
 	if err != nil {
 		return nil, err
 	}

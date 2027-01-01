@@ -403,6 +403,9 @@ type Config struct {
 	// limits.rpc_legacy_modes is true.
 	RPCRefuseLegacyModes bool
 
+	// RPCDialTimeout bounds dials to other servers; zero or less means the pool's default.
+	RPCDialTimeout time.Duration
+
 	// LicenseConfig stores information about the Enterprise license loaded for the server.
 	LicenseConfig *LicenseConfig
 
