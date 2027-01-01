@@ -103,7 +103,7 @@ func TestRPCOnlyClient(t testing.T, srvAddr net.Addr, rpcs map[string]any) (*Cli
 		_ = client.rpcServer.RegisterName(name, rpc)
 	}
 
-	client.connPool = pool.NewPool(testlog.HCLogger(t), 10*time.Second, 10, nil)
+	client.connPool = pool.NewPool(testlog.HCLogger(t), 10*time.Second, 10, 0, nil)
 
 	cancelFunc := func() error {
 		ch := make(chan error)

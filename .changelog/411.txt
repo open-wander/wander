@@ -1,0 +1,3 @@
+```release-note:improvement
+agent: The new `rpc` block's `dial_timeout` sets how long a server or client waits to connect to another agent for an RPC. The default is 10 seconds.
+```

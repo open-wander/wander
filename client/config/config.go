@@ -259,6 +259,9 @@ type Config struct {
 	// place, and a small jitter is applied to avoid a thundering herd.
 	RPCHoldTimeout time.Duration
 
+	// RPCDialTimeout bounds dials to servers; zero or less means the pool's default.
+	RPCDialTimeout time.Duration
+
 	// PluginLoader is used to load plugins.
 	PluginLoader loader.PluginCatalog
 

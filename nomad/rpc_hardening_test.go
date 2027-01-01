@@ -351,7 +351,7 @@ func TestRPC_CallerTriggeredWarningsAreBounded(t *testing.T) {
 	// is refused here
 	node := mock.Node()
 	must.NoError(t, s.fsm.State().UpsertNode(structs.MsgTypeTestSetup, 1000, node))
-	connPool := pool.NewPool(testlog.HCLogger(t), time.Minute, 2, nil)
+	connPool := pool.NewPool(testlog.HCLogger(t), time.Minute, 2, 0, nil)
 	defer connPool.Shutdown()
 	for range 3 {
 		req := &structs.NodeUpdateStatusRequest{
@@ -373,7 +373,7 @@ func TestNodeUpdateStatus_WithoutSecret(t *testing.T) {
 	defer cleanup()
 	testutil.WaitForLeader(t, s.RPC)
 
-	connPool := pool.NewPool(testlog.HCLogger(t), time.Minute, 2, nil)
+	connPool := pool.NewPool(testlog.HCLogger(t), time.Minute, 2, 0, nil)
 	defer connPool.Shutdown()
 	overNetwork := func(req *structs.NodeUpdateStatusRequest) error {
 		return connPool.RPC("global", s.config.RPCAddr, "Node.UpdateStatus", req, &structs.NodeUpdateResponse{})

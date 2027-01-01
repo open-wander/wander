@@ -335,6 +335,38 @@ func TestAgent_ServerConfig_Limits_Error(t *testing.T) {
 	}
 }
 
+// TestAgent_RPCDialTimeout converts an agent config with and without
+// rpc.dial_timeout. The server and client configs must carry the value as set,
+// and zero when it is unset.
+func TestAgent_RPCDialTimeout(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name    string
+		timeout *time.Duration
+		exp     time.Duration
+	}{
+		{name: "unset"},
+		{name: "set", timeout: pointer.Of(3 * time.Second), exp: 3 * time.Second},
+		{name: "zero", timeout: pointer.Of(time.Duration(0))},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			conf := DevConfig(nil)
+			must.NoError(t, conf.normalizeAddrs())
+			conf.RPC.DialTimeout = tc.timeout
+
+			serverConf, err := convertServerConfig(conf)
+			must.NoError(t, err)
+			must.Eq(t, tc.exp, serverConf.RPCDialTimeout)
+
+			clientConf, err := convertClientConfig(conf)
+			must.NoError(t, err)
+			must.Eq(t, tc.exp, clientConf.RPCDialTimeout)
+		})
+	}
+}
+
 // TestAgent_ServerConfig_Limits_OK asserts valid Limits configurations do not
 // cause errors. This is the server-only (RPC) counterpart to
 // TestHTTPServer_Limits_OK.

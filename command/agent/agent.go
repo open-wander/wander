@@ -754,6 +754,10 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 	// has asked for them
 	conf.RPCRefuseLegacyModes = agentConfig.Limits.RPCLegacyModes == nil || !*agentConfig.Limits.RPCLegacyModes
 
+	if d := agentConfig.RPC.DialTimeout; d != nil {
+		conf.RPCDialTimeout = *d
+	}
+
 	// Set deployment rate limit
 	if rate := agentConfig.Server.DeploymentQueryRateLimit; rate == 0 {
 		conf.DeploymentQueryRateLimit = deploymentwatcher.LimitStateQueriesPerSecond
@@ -936,6 +940,9 @@ func convertClientConfig(agentConfig *Config) (*clientconfig.Config, error) {
 	}
 
 	conf.Servers = agentConfig.Client.Servers
+	if d := agentConfig.RPC.DialTimeout; d != nil {
+		conf.RPCDialTimeout = *d
+	}
 	conf.DevMode = agentConfig.DevMode
 	conf.EnableDebug = agentConfig.EnableDebug
 

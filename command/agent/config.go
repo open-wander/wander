@@ -208,6 +208,9 @@ type Config struct {
 	// Limits contains the configuration for timeouts.
 	Limits config.Limits `hcl:"limits"`
 
+	// RPC tunes the RPC connections this agent opens to other agents.
+	RPC config.RPCConfig `hcl:"rpc"`
+
 	// Audit contains the configuration for audit logging.
 	Audit *config.AuditConfig `hcl:"audit"`
 
@@ -1668,6 +1671,7 @@ func (c *Config) Merge(b *Config) *Config {
 	maps.Copy(result.HTTPAPIResponseHeaders, b.HTTPAPIResponseHeaders)
 
 	result.Limits = c.Limits.Merge(b.Limits)
+	result.RPC = c.RPC.Merge(b.RPC)
 
 	return &result
 }
@@ -1719,6 +1723,7 @@ func (c *Config) Copy() *Config {
 	nc.Autopilot = c.Autopilot.Copy()
 	nc.Plugins = helper.CopySlice(c.Plugins)
 	nc.Limits = c.Limits.Copy()
+	nc.RPC = c.RPC.Copy()
 	nc.Audit = c.Audit.Copy()
 	nc.ExtraKeysHCL = slices.Clone(c.ExtraKeysHCL)
 	return &nc
