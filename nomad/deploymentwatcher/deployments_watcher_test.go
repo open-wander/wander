@@ -16,6 +16,7 @@ import (
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
+	"github.com/shoenig/test/wait"
 	"github.com/stretchr/testify/assert"
 	mocker "github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
@@ -1231,6 +1232,78 @@ func TestDeploymentWatcher_Watch_ProgressDeadline(t *testing.T) {
 	}, func(err error) {
 		t.Fatal(err)
 	})
+}
+
+// TestDeploymentWatcher_ProgressDeadline_NodeAway lets a system job's progress
+// deadline pass with two healthy allocations and a third node disconnected,
+// its allocation of the old version waiting for it. With the desired total the
+// scheduler gives while the node is away, 2, the deployment must stay running.
+// Counting the away node, 3, fails it, which shows the deadline was reached.
+func TestDeploymentWatcher_ProgressDeadline_NodeAway(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name   string
+		total  int
+		failed bool
+	}{
+		{name: "away node left out of the total", total: 2},
+		{name: "away node counted", total: 3, failed: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w, m := testDeploymentWatcher(t, 1000.0, 1*time.Millisecond)
+			m.On("UpdateDeploymentStatus", mocker.Anything).Return(nil).Maybe()
+			m.On("UpdateAllocDesiredTransition", mocker.Anything).Return(nil).Maybe()
+
+			j := mock.SystemJob()
+			j.TaskGroups[0].Update = structs.DefaultUpdateStrategy.Copy()
+			j.TaskGroups[0].Update.ProgressDeadline = 500 * time.Millisecond
+			j.Stable = true
+			must.NoError(t, m.state.UpsertJob(structs.MsgTypeTestSetup, m.nextIndex(), nil, j))
+
+			d := mock.Deployment()
+			d.JobID = j.ID
+			d.JobVersion = j.Version
+			d.TaskGroups["web"].DesiredTotal = tc.total
+			d.TaskGroups["web"].ProgressDeadline = 500 * time.Millisecond
+			must.NoError(t, m.state.UpsertDeployment(m.nextIndex(), d))
+
+			now := time.Now()
+			var allocs []*structs.Allocation
+			for range 2 {
+				a := mock.Alloc()
+				a.JobID, a.Job = j.ID, j
+				a.CreateTime, a.ModifyTime = now.UnixNano(), now.UnixNano()
+				a.DeploymentID = d.ID
+				a.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: new(true), Timestamp: now}
+				allocs = append(allocs, a)
+			}
+			waiting := mock.Alloc()
+			waiting.JobID, waiting.Job = j.ID, j
+			waiting.ClientStatus = structs.AllocClientStatusUnknown
+			allocs = append(allocs, waiting)
+			must.NoError(t, m.state.UpsertAllocs(structs.MsgTypeTestSetup, m.nextIndex(), allocs))
+
+			w.SetEnabled(true, m.state)
+			status := func() string {
+				out, err := m.state.DeploymentByID(nil, d.ID)
+				if err != nil || out == nil {
+					return ""
+				}
+				return out.Status
+			}
+			if tc.failed {
+				must.Wait(t, wait.InitialSuccess(
+					wait.BoolFunc(func() bool { return status() == structs.DeploymentStatusFailed }),
+					wait.Timeout(5*time.Second), wait.Gap(50*time.Millisecond)))
+				return
+			}
+			must.Wait(t, wait.ContinualSuccess(
+				wait.BoolFunc(func() bool { return status() == structs.DeploymentStatusRunning }),
+				wait.Timeout(1500*time.Millisecond), wait.Gap(50*time.Millisecond)))
+		})
+	}
 }
 
 // Test that progress deadline handling works when there are multiple groups

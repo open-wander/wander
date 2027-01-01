@@ -27,6 +27,10 @@ func (r *RejectPlan) ServersMeetMinimumVersion(minVersion *version.Version, chec
 	return r.Harness.serversMeetMinimumVersion
 }
 
+func (r *RejectPlan) ServersMeetMinimumWanderVersion(minVersion *version.Version) bool {
+	return r.Harness.ServersMeetMinimumWanderVersion(minVersion)
+}
+
 func (r *RejectPlan) SubmitPlan(*structs.Plan) (*structs.PlanResult, State, error) {
 	result := new(structs.PlanResult)
 	result.RefreshIndex = r.Harness.NextIndex()
@@ -65,6 +69,10 @@ type Harness struct {
 
 	optimizePlan              bool
 	serversMeetMinimumVersion bool
+
+	// WanderVersionCheck answers ServersMeetMinimumWanderVersion when set.
+	// Without it every server is taken to run the current Wander release.
+	WanderVersionCheck func(minVersion *version.Version) bool
 }
 
 // NewHarness is used to make a new testing harness
@@ -253,6 +261,13 @@ func (h *Harness) ReblockEval(eval *structs.Evaluation) error {
 
 func (h *Harness) ServersMeetMinimumVersion(_ *version.Version, _ bool) bool {
 	return h.serversMeetMinimumVersion
+}
+
+func (h *Harness) ServersMeetMinimumWanderVersion(minVersion *version.Version) bool {
+	if h.WanderVersionCheck != nil {
+		return h.WanderVersionCheck(minVersion)
+	}
+	return true
 }
 
 // NextIndex returns the next index

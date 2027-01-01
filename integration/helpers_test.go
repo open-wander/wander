@@ -129,6 +129,21 @@ func runJob(t *testing.T, client *api.Client, name string) string {
 // at once. The job is purged in t.Cleanup.
 func runJobAs(t *testing.T, client *api.Client, name, id, namespace string, vars map[string]string) string {
 	t.Helper()
+	job := registerJob(t, client, name, id, namespace, vars)
+	t.Cleanup(func() {
+		q := &api.WriteOptions{Namespace: *job.Namespace}
+		if _, _, err := client.Jobs().Deregister(*job.ID, true, q); err != nil {
+			t.Logf("purge job %s: %v", *job.ID, err)
+		}
+	})
+	return *job.ID
+}
+
+// registerJob parses jobs/<name>.wander.hcl with vars and registers it, as
+// runJobAs describes, but leaves the job in place. Registering a job that
+// runs already updates it.
+func registerJob(t *testing.T, client *api.Client, name, id, namespace string, vars map[string]string) *api.Job {
+	t.Helper()
 	src, err := os.ReadFile(filepath.Join("jobs", name+".wander.hcl"))
 	must.NoError(t, err)
 
@@ -150,14 +165,7 @@ func runJobAs(t *testing.T, client *api.Client, name, id, namespace string, vars
 	}
 	_, _, err = client.Jobs().Register(job, nil)
 	must.NoError(t, err)
-
-	t.Cleanup(func() {
-		q := &api.WriteOptions{Namespace: *job.Namespace}
-		if _, _, err := client.Jobs().Deregister(*job.ID, true, q); err != nil {
-			t.Logf("purge job %s: %v", *job.ID, err)
-		}
-	})
-	return *job.ID
+	return job
 }
 
 // runningAllocs waits until jobID has want allocs running and returns them.

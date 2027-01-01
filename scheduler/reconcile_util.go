@@ -227,186 +227,27 @@ func (a allocSet) fromKeys(keys ...[]string) allocSet {
 // 6. Those that are in a state that results in a noop.
 //
 // perNode is set for system and sysbatch groups, whose allocations are tied
-// to their node.
+// to their node. The rules are in taintedClass.
 func (a allocSet) filterByTainted(taintedNodes map[string]*structs.Node, serverSupportsDisconnectedClients bool, now time.Time, perNode bool) (untainted, migrate, lost, disconnecting, reconnecting, ignore allocSet) {
-	untainted = make(map[string]*structs.Allocation)
-	migrate = make(map[string]*structs.Allocation)
-	lost = make(map[string]*structs.Allocation)
-	disconnecting = make(map[string]*structs.Allocation)
-	reconnecting = make(map[string]*structs.Allocation)
-	ignore = make(map[string]*structs.Allocation)
-
-	for _, alloc := range a {
-		// make sure we don't apply any reconnect logic to task groups
-		// without max_client_disconnect
-		supportsDisconnectedClients := alloc.SupportsDisconnectedClients(serverSupportsDisconnectedClients)
-
-		reconnect := false
-		expired := false
-
-		// Only compute reconnect for unknown, running, and failed since they
-		// need to go through the reconnect logic.
-		if supportsDisconnectedClients &&
-			(alloc.ClientStatus == structs.AllocClientStatusUnknown ||
-				alloc.ClientStatus == structs.AllocClientStatusRunning ||
-				alloc.ClientStatus == structs.AllocClientStatusFailed) {
-			reconnect = alloc.NeedsToReconnect()
-			if reconnect {
-				expired = alloc.Expired(now)
-			}
-		}
-
-		// A per-node allocation can only be replaced on its own node. A
-		// finished one is left to the placement, which replaces it or, for
-		// sysbatch, keeps it. One the server cannot reach waits for its node
-		// or client instead of being replaced, and a draining node marks its
-		// allocations for migration in its own time.
-		if perNode {
-			taintedNode, nodeIsTainted := taintedNodes[alloc.NodeID]
-			disconnected := taintedNode != nil && taintedNode.Status == structs.NodeStatusDisconnected
-			switch {
-			case alloc.TerminalStatus():
-				ignore[alloc.ID] = alloc
-				continue
-			case alloc.DesiredTransition.ShouldMigrate():
-				migrate[alloc.ID] = alloc
-				continue
-			case nodeIsTainted && alloc.Job.Type == structs.JobTypeSysBatch && alloc.RanSuccessfully():
-				// A sysbatch allocation whose tasks all finished has done its
-				// work, so losing its node does not make it lost.
-				ignore[alloc.ID] = alloc
-				continue
-			case disconnected && (!supportsDisconnectedClients ||
-				alloc.ClientStatus == structs.AllocClientStatusPending):
-				ignore[alloc.ID] = alloc
-				continue
-			case alloc.ClientStatus == structs.AllocClientStatusUnknown &&
-				alloc.DesiredStatus == structs.AllocDesiredStatusRun &&
-				!(supportsDisconnectedClients && alloc.Expired(now)):
-				ignore[alloc.ID] = alloc
-				continue
-			case taintedNode != nil && !disconnected && !taintedNode.TerminalStatus():
-				ignore[alloc.ID] = alloc
-				continue
-			}
-		}
-
-		// Failed allocs that need to be reconnected must be added to
-		// reconnecting so that they can be handled as a failed reconnect.
-		if supportsDisconnectedClients &&
-			reconnect &&
-			alloc.DesiredStatus == structs.AllocDesiredStatusRun &&
-			alloc.ClientStatus == structs.AllocClientStatusFailed {
-			reconnecting[alloc.ID] = alloc
-			continue
-		}
-
-		taintedNode, nodeIsTainted := taintedNodes[alloc.NodeID]
-		if taintedNode != nil {
-			// Group disconnecting
-			switch taintedNode.Status {
-			case structs.NodeStatusDisconnected:
-				if supportsDisconnectedClients {
-
-					// Filter running allocs on a node that is disconnected to be marked as unknown.
-					if alloc.ClientStatus == structs.AllocClientStatusRunning {
-						disconnecting[alloc.ID] = alloc
-						continue
-					}
-					// Filter pending allocs on a node that is disconnected to be marked as lost.
-					if alloc.ClientStatus == structs.AllocClientStatusPending {
-						lost[alloc.ID] = alloc
-						continue
-					}
-				} else {
-					lost[alloc.ID] = alloc
-					continue
-				}
-			case structs.NodeStatusReady:
-				// Filter reconnecting allocs on a node that is now connected.
-				if reconnect {
-					if expired {
-						lost[alloc.ID] = alloc
-						continue
-					}
-
-					reconnecting[alloc.ID] = alloc
-					continue
-				}
-			default:
-			}
-		}
-
-		if alloc.TerminalStatus() && !reconnect {
-			// Terminal allocs, if supportsDisconnectedClient and not reconnect,
-			// are probably stopped replacements and should be ignored
-			if supportsDisconnectedClients {
-				ignore[alloc.ID] = alloc
-				continue
-			}
-
-			// Terminal allocs, if not reconnect, are always untainted as they
-			// should never be migrated.
-			untainted[alloc.ID] = alloc
-			continue
-		}
-
-		// Non-terminal allocs that should migrate should always migrate
-		if alloc.DesiredTransition.ShouldMigrate() {
-			migrate[alloc.ID] = alloc
-			continue
-		}
-
-		// Expired unknown allocs are lost
-		if supportsDisconnectedClients && alloc.Expired(now) {
-			lost[alloc.ID] = alloc
-			continue
-		}
-
-		// Acknowledge unknown allocs that we want to reconnect eventually.
-		if supportsDisconnectedClients &&
-			alloc.ClientStatus == structs.AllocClientStatusUnknown &&
-			alloc.DesiredStatus == structs.AllocDesiredStatusRun {
-			untainted[alloc.ID] = alloc
-			continue
-		}
-
-		// Ignore failed allocs that need to be reconnected and that have been
-		// marked to stop by the server.
-		if supportsDisconnectedClients &&
-			reconnect &&
-			alloc.ClientStatus == structs.AllocClientStatusFailed &&
-			alloc.DesiredStatus == structs.AllocDesiredStatusStop {
-			ignore[alloc.ID] = alloc
-			continue
-		}
-
-		if !nodeIsTainted {
-			// Filter allocs on a node that is now re-connected to be resumed.
-			if reconnect {
-				if expired {
-					lost[alloc.ID] = alloc
-					continue
-				}
-				reconnecting[alloc.ID] = alloc
-				continue
-			}
-
-			// Otherwise, Node is untainted so alloc is untainted
-			untainted[alloc.ID] = alloc
-			continue
-		}
-
-		// Allocs on GC'd (nil) or lost nodes are Lost
-		if taintedNode == nil || taintedNode.TerminalStatus() {
-			lost[alloc.ID] = alloc
-			continue
-		}
-
-		// All other allocs are untainted
-		untainted[alloc.ID] = alloc
+	untainted = make(allocSet)
+	migrate = make(allocSet)
+	lost = make(allocSet)
+	disconnecting = make(allocSet)
+	reconnecting = make(allocSet)
+	ignore = make(allocSet)
+	sets := map[allocFacts]allocSet{
+		classUntainted:     untainted,
+		classMigrate:       migrate,
+		classLost:          lost,
+		classDisconnecting: disconnecting,
+		classReconnecting:  reconnecting,
+		classIgnore:        ignore,
 	}
 
+	for _, alloc := range a {
+		class := classifyAlloc(alloc, taintedNodes, serverSupportsDisconnectedClients, now).taintedClass(perNode)
+		sets[class][alloc.ID] = alloc
+	}
 	return
 }
 
@@ -475,42 +316,22 @@ func (a allocSet) filterByRescheduleable(isBatch, isDisconnecting bool, now time
 // If desired state is stop/evict - ignore
 // If client status is complete/lost - ignore
 func shouldFilter(alloc *structs.Allocation, isBatch bool) (untainted, ignore bool) {
-	// Allocs from batch jobs should be filtered when the desired status
-	// is terminal and the client did not finish or when the client
-	// status is failed so that they will be replaced. If they are
-	// complete but not failed, they shouldn't be replaced.
-	if isBatch {
-		switch alloc.DesiredStatus {
-		case structs.AllocDesiredStatusStop:
-			if alloc.RanSuccessfully() {
-				return true, false
-			}
-
-			return false, true
-		case structs.AllocDesiredStatusEvict:
-			return false, true
-		}
-
-		switch alloc.ClientStatus {
-		case structs.AllocClientStatusFailed:
-			return false, false
-		}
-
-		return true, false
+	f := statusFacts(alloc)
+	if !isBatch {
+		return false, f.hasAny(desiredStop | desiredEvict | clientComplete | clientLost)
 	}
 
-	// Handle service jobs
-	switch alloc.DesiredStatus {
-	case structs.AllocDesiredStatusStop, structs.AllocDesiredStatusEvict:
+	// A batch allocation the client did not finish, or that failed, is
+	// replaced; one that completed is not.
+	switch {
+	case f.has(desiredStop):
+		return f.has(allocRanOK), !f.has(allocRanOK)
+	case f.has(desiredEvict):
 		return false, true
+	case f.has(clientFailed):
+		return false, false
 	}
-
-	switch alloc.ClientStatus {
-	case structs.AllocClientStatusComplete, structs.AllocClientStatusLost:
-		return false, true
-	}
-
-	return false, false
+	return true, false
 }
 
 // updateByReschedulable is a helper method that encapsulates logic for whether a failed allocation
@@ -559,21 +380,6 @@ func filterByTerminal(untainted allocSet) (nonTerminal allocSet) {
 	for id, alloc := range untainted {
 		if !alloc.TerminalStatus() {
 			nonTerminal[id] = alloc
-		}
-	}
-	return
-}
-
-// filterByDeployment filters allocations into two sets, those that match the
-// given deployment ID and those that don't
-func (a allocSet) filterByDeployment(id string) (match, nonmatch allocSet) {
-	match = make(map[string]*structs.Allocation)
-	nonmatch = make(map[string]*structs.Allocation)
-	for _, alloc := range a {
-		if alloc.DeploymentID == id {
-			match[alloc.ID] = alloc
-		} else {
-			nonmatch[alloc.ID] = alloc
 		}
 	}
 	return

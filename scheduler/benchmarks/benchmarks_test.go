@@ -243,6 +243,8 @@ func (p *discardPlanner) ReblockEval(*structs.Evaluation) error { return nil }
 
 func (p *discardPlanner) ServersMeetMinimumVersion(*version.Version, bool) bool { return true }
 
+func (p *discardPlanner) ServersMeetMinimumWanderVersion(*version.Version) bool { return true }
+
 func upsertJob(h *scheduler.Harness, job *structs.Job) *structs.Evaluation {
 	err := h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job)
 	if err != nil {

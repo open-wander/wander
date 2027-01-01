@@ -11,6 +11,7 @@ import (
 	"time"
 
 	memdb "github.com/hashicorp/go-memdb"
+	"github.com/hashicorp/go-version"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/pointer"
@@ -2228,6 +2229,336 @@ func TestSystemSched_ReplacementsUseFreedResources(t *testing.T) {
 				must.SliceEmpty(t, h.CreateEvals)
 			})
 		}
+	}
+}
+
+// upsertVersionedNode adds a ready node that reports the given Wander version,
+// or none when it is empty.
+func upsertVersionedNode(t *testing.T, h *Harness, wanderVersion string) *structs.Node {
+	t.Helper()
+	node := mock.Node()
+	if wanderVersion != "" {
+		node.Attributes["wander.version"] = wanderVersion
+	}
+	must.NoError(t, node.ComputeClass())
+	must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
+	return node
+}
+
+// registerSystemJob stores the job and processes its registration.
+func registerSystemJob(t *testing.T, h *Harness, job *structs.Job) {
+	t.Helper()
+	must.NoError(t, h.State.UpsertJob(structs.MsgTypeTestSetup, h.NextIndex(), nil, job))
+	evaluateSystemJob(t, h, job, structs.EvalTriggerJobRegister)
+}
+
+// evaluateSystemJob processes an evaluation of the stored job with the given
+// trigger.
+func evaluateSystemJob(t *testing.T, h *Harness, job *structs.Job, trigger string) {
+	t.Helper()
+	eval := &structs.Evaluation{
+		Namespace:   structs.DefaultNamespace,
+		ID:          uuid.Generate(),
+		Priority:    job.Priority,
+		TriggeredBy: trigger,
+		JobID:       job.ID,
+		Status:      structs.EvalStatusPending,
+	}
+	must.NoError(t, h.State.UpsertEvals(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Evaluation{eval}))
+	must.NoError(t, h.Process(NewSystemScheduler, eval))
+}
+
+// A system job only rolls out through a deployment when every server and
+// ready node can follow it.
+func TestSystemSched_Deployments(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name           string
+		nodeVersions   []string // the Wander version of each node the job runs on
+		oldServer      bool
+		wantDeployment bool
+	}{
+		{"every server and node is current", []string{"0.4.0", "0.4.0", "0.5.1"}, false, true},
+		{"a development build counts as its release", []string{"0.4.0-dev", "0.4.0", "0.4.0"}, false, true},
+		{"a node runs an older client", []string{"0.4.0", "0.3.2", "0.4.0"}, false, false},
+		{"a node does not report its version", []string{"0.4.0", "", "0.4.0"}, false, false},
+		{"a server is older", []string{"0.4.0", "0.4.0", "0.4.0"}, true, false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := NewHarness(t)
+			if tc.oldServer {
+				h.WanderVersionCheck = func(*version.Version) bool { return false }
+			}
+			for _, v := range tc.nodeVersions {
+				upsertVersionedNode(t, h, v)
+			}
+
+			// A node that fails the job's constraint is not counted by the
+			// deployment.
+			windows := mock.Node()
+			windows.Attributes["wander.version"] = "0.4.0"
+			windows.Attributes["kernel.name"] = "windows"
+			must.NoError(t, windows.ComputeClass())
+			must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), windows))
+
+			job := mock.SystemJob()
+			job.TaskGroups[0].Update = structs.DefaultUpdateStrategy.Copy()
+			registerSystemJob(t, h, job)
+
+			must.Len(t, 1, h.Plans)
+			plan := h.Plans[0]
+			var placed []*structs.Allocation
+			for _, allocs := range plan.NodeAllocation {
+				placed = append(placed, allocs...)
+			}
+			must.Len(t, len(tc.nodeVersions), placed)
+
+			if !tc.wantDeployment {
+				must.Nil(t, plan.Deployment)
+				for _, alloc := range placed {
+					must.Eq(t, "", alloc.DeploymentID)
+				}
+				return
+			}
+			must.NotNil(t, plan.Deployment)
+			must.Eq(t, len(tc.nodeVersions), plan.Deployment.TaskGroups["web"].DesiredTotal)
+			for _, alloc := range placed {
+				must.Eq(t, plan.Deployment.ID, alloc.DeploymentID)
+			}
+		})
+	}
+}
+
+// A system job's canary replaces the allocation on its node.
+func TestSystemSched_DeploymentCanary(t *testing.T) {
+	ci.Parallel(t)
+
+	h := NewHarness(t)
+	for range 3 {
+		upsertVersionedNode(t, h, "0.4.0")
+	}
+
+	// 34% of three nodes is two canaries, capped at one by max_parallel.
+	job := mock.SystemJob()
+	job.TaskGroups[0].Update = structs.DefaultUpdateStrategy.Copy()
+	job.TaskGroups[0].Update.Canary = 34
+	registerSystemJob(t, h, job)
+
+	job = job.Copy()
+	job.TaskGroups[0].Tasks[0].Config["command"] = "/bin/other"
+	registerSystemJob(t, h, job)
+
+	must.Len(t, 2, h.Plans)
+	plan := h.Plans[1]
+	must.NotNil(t, plan.Deployment)
+	must.Eq(t, 1, plan.Deployment.TaskGroups["web"].DesiredCanaries)
+
+	var stopped, placed []*structs.Allocation
+	for _, allocs := range plan.NodeUpdate {
+		stopped = append(stopped, allocs...)
+	}
+	for _, allocs := range plan.NodeAllocation {
+		placed = append(placed, allocs...)
+	}
+	must.Len(t, 1, stopped)
+	must.Len(t, 1, placed)
+	must.Eq(t, stopped[0].NodeID, placed[0].NodeID)
+	must.Eq(t, plan.Deployment.ID, placed[0].DeploymentID)
+	must.True(t, placed[0].DeploymentStatus.IsCanary())
+}
+
+// A system job's allocation that fails on a node without a canary, while the
+// canaries wait for promotion, must be replaced with the version before the
+// canaries: the promoted version when there is one, and otherwise, for a job
+// first placed while its clients were older than 0.4.0, the allocation's own
+// version, outside any deployment.
+func TestSystemSched_DeploymentCanaryReplacement(t *testing.T) {
+	ci.Parallel(t)
+
+	cases := []struct {
+		name  string
+		first string // the clients' version when the job is first placed
+	}{
+		{name: "after a rollout on 0.4.0", first: "0.4.0"},
+		{name: "first placed before 0.4.0", first: "0.3.2"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := NewHarness(t)
+			var nodes []*structs.Node
+			for range 3 {
+				nodes = append(nodes, upsertVersionedNode(t, h, tc.first))
+			}
+			job := mock.SystemJob()
+			job.Update = structs.UpdateStrategy{MaxParallel: 1, Stagger: 30 * time.Second}
+			job.TaskGroups[0].Update = structs.DefaultUpdateStrategy.Copy()
+			job.TaskGroups[0].Update.Canary = 34
+			registerSystemJob(t, h, job)
+
+			for _, node := range nodes {
+				upgraded := node.Copy()
+				upgraded.Attributes["wander.version"] = "0.4.0"
+				must.NoError(t, upgraded.ComputeClass())
+				must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), upgraded))
+			}
+
+			job = job.Copy()
+			job.TaskGroups[0].Tasks[0].Config["command"] = "/bin/other"
+			registerSystemJob(t, h, job)
+			must.Len(t, 2, h.Plans)
+			must.NotNil(t, h.Plans[1].Deployment)
+			var canaryNode string
+			for nodeID := range h.Plans[1].NodeAllocation {
+				canaryNode = nodeID
+			}
+
+			allocs, err := h.State.AllocsByJob(nil, job.Namespace, job.ID, false)
+			must.NoError(t, err)
+			var failed *structs.Allocation
+			for _, alloc := range allocs {
+				if alloc.Job.Version == 0 && alloc.NodeID != canaryNode && !alloc.TerminalStatus() {
+					failed = alloc.Copy()
+					break
+				}
+			}
+			must.NotNil(t, failed)
+			failed.ClientStatus = structs.AllocClientStatusFailed
+			must.NoError(t, h.State.UpdateAllocsFromClient(structs.MsgTypeTestSetup, h.NextIndex(), []*structs.Allocation{failed}))
+
+			evaluateSystemJob(t, h, job, structs.EvalTriggerNodeUpdate)
+			must.Len(t, 3, h.Plans)
+			placed := h.Plans[2].NodeAllocation[failed.NodeID]
+			must.Len(t, 1, placed)
+			must.NotNil(t, placed[0].Job)
+			must.Eq(t, 0, placed[0].Job.Version)
+			wantDeployment := ""
+			if d := h.Plans[0].Deployment; d != nil {
+				wantDeployment = d.ID
+			}
+			must.Eq(t, wantDeployment, placed[0].DeploymentID)
+			must.Eq(t, tc.first == "0.4.0", wantDeployment != "")
+		})
+	}
+}
+
+// A system job's deployment must succeed once its allocations are healthy,
+// though a node in its datacenters fails the job's constraint.
+func TestSystemSched_DeploymentMixedCluster(t *testing.T) {
+	ci.Parallel(t)
+
+	h := NewHarness(t)
+	for range 3 {
+		upsertVersionedNode(t, h, "0.4.0")
+	}
+	windows := mock.Node()
+	windows.Attributes["wander.version"] = "0.4.0"
+	windows.Attributes["kernel.name"] = "windows"
+	must.NoError(t, windows.ComputeClass())
+	must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), windows))
+
+	job := mock.SystemJob()
+	job.TaskGroups[0].Update = structs.DefaultUpdateStrategy.Copy()
+	registerSystemJob(t, h, job)
+	must.Len(t, 1, h.Plans)
+	d := h.Plans[0].Deployment
+	must.NotNil(t, d)
+
+	allocs, err := h.State.AllocsByJob(nil, job.Namespace, job.ID, false)
+	must.NoError(t, err)
+	must.Len(t, 3, allocs)
+	healthy := make([]*structs.Allocation, 0, len(allocs))
+	for _, alloc := range allocs {
+		alloc = alloc.Copy()
+		alloc.ClientStatus = structs.AllocClientStatusRunning
+		alloc.DeploymentStatus = &structs.AllocDeploymentStatus{Healthy: pointer.Of(true), Timestamp: time.Now()}
+		healthy = append(healthy, alloc)
+	}
+	must.NoError(t, h.State.UpsertAllocs(structs.MsgTypeTestSetup, h.NextIndex(), healthy))
+
+	evaluateSystemJob(t, h, job, structs.EvalTriggerDeploymentWatcher)
+	must.Len(t, 2, h.Plans)
+	must.Eq(t, []*structs.DeploymentStatusUpdate{{
+		DeploymentID:      d.ID,
+		Status:            structs.DeploymentStatusSuccessful,
+		StatusDescription: structs.DeploymentStatusDescriptionSuccessful,
+	}}, h.Plans[1].DeploymentUpdates)
+}
+
+// A node that joins while a system job's deployment runs must get the job in
+// that deployment, and the stored deployment must count it.
+func TestSystemSched_DeploymentFollowsNodes(t *testing.T) {
+	ci.Parallel(t)
+
+	h := NewHarness(t)
+	for range 2 {
+		upsertVersionedNode(t, h, "0.4.0")
+	}
+	job := mock.SystemJob()
+	job.TaskGroups[0].Update = structs.DefaultUpdateStrategy.Copy()
+	registerSystemJob(t, h, job)
+	d := h.Plans[0].Deployment
+	must.NotNil(t, d)
+	must.Eq(t, 2, d.TaskGroups["web"].DesiredTotal)
+
+	node := upsertVersionedNode(t, h, "0.4.0")
+	evaluateSystemJob(t, h, job, structs.EvalTriggerNodeUpdate)
+
+	must.Len(t, 2, h.Plans)
+	placed := h.Plans[1].NodeAllocation[node.ID]
+	must.Len(t, 1, placed)
+	must.Eq(t, d.ID, placed[0].DeploymentID)
+
+	stored, err := h.State.DeploymentByID(nil, d.ID)
+	must.NoError(t, err)
+	must.Eq(t, structs.DeploymentStatusRunning, stored.Status)
+	must.Eq(t, 3, stored.TaskGroups["web"].DesiredTotal)
+}
+
+// A system job kept to one node per rack by distinct_property must move to
+// the rack's other node in the same evaluation when its node goes down.
+func TestSystemSched_DistinctPropertyNodeDown(t *testing.T) {
+	ci.Parallel(t)
+
+	h := NewHarness(t)
+	rackOf := make(map[string]string)
+	for _, rack := range []string{"r1", "r1", "r2"} {
+		node := mock.Node()
+		node.Meta["rack"] = rack
+		must.NoError(t, node.ComputeClass())
+		must.NoError(t, h.State.UpsertNode(structs.MsgTypeTestSetup, h.NextIndex(), node))
+		rackOf[node.ID] = rack
+	}
+
+	job := mock.SystemJob()
+	job.Constraints = append(job.Constraints, &structs.Constraint{
+		Operand: structs.ConstraintDistinctProperty,
+		LTarget: "${meta.rack}",
+	})
+	registerSystemJob(t, h, job)
+	must.Len(t, 1, h.Plans)
+	must.MapLen(t, 2, h.Plans[0].NodeAllocation)
+	var down string
+	for nodeID := range h.Plans[0].NodeAllocation {
+		if rackOf[nodeID] == "r1" {
+			down = nodeID
+		}
+	}
+	must.NotEq(t, "", down)
+
+	must.NoError(t, h.State.UpdateNodeStatus(structs.MsgTypeTestSetup, h.NextIndex(), down,
+		structs.NodeStatusDown, time.Now().Unix(), nil))
+	evaluateSystemJob(t, h, job, structs.EvalTriggerNodeUpdate)
+
+	must.Len(t, 2, h.Plans)
+	plan := h.Plans[1]
+	must.Len(t, 1, plan.NodeUpdate[down])
+	must.MapLen(t, 1, plan.NodeAllocation)
+	for nodeID := range plan.NodeAllocation {
+		must.NotEq(t, down, nodeID)
+		must.Eq(t, "r1", rackOf[nodeID])
 	}
 }
 

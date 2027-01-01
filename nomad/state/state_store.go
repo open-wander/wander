@@ -427,7 +427,7 @@ func (s *StateStore) UpsertPlanResults(msgType structs.MessageType, index uint64
 	// Update the status of deployments effected by the plan.
 	if len(results.DeploymentUpdates) != 0 {
 		// upsertDeploymentUpdates failures are discarded so that applying a log entry stays deterministic across versions.
-		_ = s.upsertDeploymentUpdates(index, results.DeploymentUpdates, txn)
+		_ = s.upsertDeploymentUpdates(index, results.DeploymentUpdates, results.UpdatedAt, txn)
 	}
 
 	if results.EvalID != "" {
@@ -512,10 +512,10 @@ func addComputedAllocAttrs(allocs []*structs.Allocation, job *structs.Job) {
 }
 
 // upsertDeploymentUpdates updates the deployments given the passed status
-// updates.
-func (s *StateStore) upsertDeploymentUpdates(index uint64, updates []*structs.DeploymentStatusUpdate, txn *txn) error {
+// updates. updatedAt is the leader's time when it applied the plan.
+func (s *StateStore) upsertDeploymentUpdates(index uint64, updates []*structs.DeploymentStatusUpdate, updatedAt int64, txn *txn) error {
 	for _, u := range updates {
-		if err := s.updateDeploymentStatusImpl(index, u, txn); err != nil {
+		if err := s.updateDeploymentStatusImpl(index, u, updatedAt, txn); err != nil {
 			return err
 		}
 	}
@@ -4711,7 +4711,7 @@ func (s *StateStore) UpdateDeploymentStatus(msgType structs.MessageType, index u
 	txn := s.db.WriteTxnMsgT(msgType, index)
 	defer txn.Abort()
 
-	if err := s.updateDeploymentStatusImpl(index, req.DeploymentUpdate, txn); err != nil {
+	if err := s.updateDeploymentStatusImpl(index, req.DeploymentUpdate, 0, txn); err != nil {
 		return err
 	}
 
@@ -4732,43 +4732,49 @@ func (s *StateStore) UpdateDeploymentStatus(msgType structs.MessageType, index u
 	return txn.Commit()
 }
 
-// updateDeploymentStatusImpl is used to make deployment status updates
-func (s *StateStore) updateDeploymentStatusImpl(index uint64, u *structs.DeploymentStatusUpdate, txn *txn) error {
-	// Retrieve deployment
-	ws := memdb.NewWatchSet()
-	deployment, err := s.deploymentByIDImpl(ws, u.DeploymentID, txn)
+// activeDeployment returns the deployment with the given ID, or an error when
+// it does not exist or has already finished and can no longer be changed.
+func (s *StateStore) activeDeployment(deploymentID string, txn *txn) (*structs.Deployment, error) {
+	deployment, err := s.deploymentByIDImpl(nil, deploymentID, txn)
+	if err != nil {
+		return nil, err
+	} else if deployment == nil {
+		return nil, fmt.Errorf("Deployment ID %q couldn't be updated as it does not exist", deploymentID)
+	} else if !deployment.Active() {
+		return nil, fmt.Errorf("Deployment %q has terminal status %q:", deployment.ID, deployment.Status)
+	}
+	return deployment, nil
+}
+
+// updateDeploymentStatusImpl is used to make deployment status updates.
+// updatedAt, when set, is the leader's time when it applied the plan carrying
+// the update, and restarts the progress deadline of each group whose desired
+// total rises, as promotion does, so a node that joins or comes back after the
+// deadline would have passed gets a full one.
+func (s *StateStore) updateDeploymentStatusImpl(index uint64, u *structs.DeploymentStatusUpdate, updatedAt int64, txn *txn) error {
+	deployment, err := s.activeDeployment(u.DeploymentID, txn)
 	if err != nil {
 		return err
-	} else if deployment == nil {
-		return fmt.Errorf("Deployment ID %q couldn't be updated as it does not exist", u.DeploymentID)
-	} else if !deployment.Active() {
-		return fmt.Errorf("Deployment %q has terminal status %q:", deployment.ID, deployment.Status)
 	}
 
-	// Apply the new status
 	copy := deployment.Copy()
-	copy.Status = u.Status
-	copy.StatusDescription = u.StatusDescription
-	copy.ModifyIndex = index
-
-	// Insert the deployment
-	if err := txn.Insert("deployment", copy); err != nil {
-		return err
+	if u.Status != "" {
+		copy.Status = u.Status
+		copy.StatusDescription = u.StatusDescription
 	}
-
-	// Update the index
-	if err := txn.Insert("index", &IndexEntry{"deployment", index}); err != nil {
-		return fmt.Errorf("index update failed: %v", err)
-	}
-
-	// If the deployment is being marked as complete, set the job to stable.
-	if copy.Status == structs.DeploymentStatusSuccessful {
-		if err := s.updateJobStabilityImpl(index, copy.Namespace, copy.JobID, copy.JobVersion, true, txn); err != nil {
-			return fmt.Errorf("failed to update job stability: %v", err)
+	for name, total := range u.DesiredTotals {
+		dstate := copy.TaskGroups[name]
+		if dstate == nil {
+			continue
 		}
+		if total > dstate.DesiredTotal && updatedAt != 0 && dstate.ProgressDeadline > 0 && !dstate.RequireProgressBy.IsZero() {
+			if by := time.Unix(0, updatedAt).Add(dstate.ProgressDeadline); by.After(dstate.RequireProgressBy) {
+				dstate.RequireProgressBy = by
+			}
+		}
+		dstate.DesiredTotal = total
 	}
-
-	return nil
+	return s.upsertDeploymentImpl(index, copy, txn)
 }
 
 // UpdateJobStability updates the stability of the given job and version to the
@@ -4813,15 +4819,9 @@ func (s *StateStore) UpdateDeploymentPromotion(msgType structs.MessageType, inde
 	txn := s.db.WriteTxnMsgT(msgType, index)
 	defer txn.Abort()
 
-	// Retrieve deployment and ensure it is not terminal and is active
-	ws := memdb.NewWatchSet()
-	deployment, err := s.deploymentByIDImpl(ws, req.DeploymentID, txn)
+	deployment, err := s.activeDeployment(req.DeploymentID, txn)
 	if err != nil {
 		return err
-	} else if deployment == nil {
-		return fmt.Errorf("Deployment ID %q couldn't be updated as it does not exist", req.DeploymentID)
-	} else if !deployment.Active() {
-		return fmt.Errorf("Deployment %q has terminal status %q:", deployment.ID, deployment.Status)
 	}
 
 	// Retrieve effected allocations
@@ -4959,15 +4959,8 @@ func (s *StateStore) UpdateDeploymentAllocHealth(msgType structs.MessageType, in
 	txn := s.db.WriteTxnMsgT(msgType, index)
 	defer txn.Abort()
 
-	// Retrieve deployment and ensure it is not terminal and is active
-	ws := memdb.NewWatchSet()
-	deployment, err := s.deploymentByIDImpl(ws, req.DeploymentID, txn)
-	if err != nil {
+	if _, err := s.activeDeployment(req.DeploymentID, txn); err != nil {
 		return err
-	} else if deployment == nil {
-		return fmt.Errorf("Deployment ID %q couldn't be updated as it does not exist", req.DeploymentID)
-	} else if !deployment.Active() {
-		return fmt.Errorf("Deployment %q has terminal status %q:", deployment.ID, deployment.Status)
 	}
 
 	// Update the health status of each allocation
@@ -5026,7 +5019,7 @@ func (s *StateStore) UpdateDeploymentAllocHealth(msgType structs.MessageType, in
 
 	// Update the deployment status as needed.
 	if req.DeploymentUpdate != nil {
-		if err := s.updateDeploymentStatusImpl(index, req.DeploymentUpdate, txn); err != nil {
+		if err := s.updateDeploymentStatusImpl(index, req.DeploymentUpdate, 0, txn); err != nil {
 			return err
 		}
 	}

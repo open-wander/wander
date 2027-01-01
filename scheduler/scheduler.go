@@ -156,4 +156,8 @@ type Planner interface {
 	// checkFailedServers parameter specifies whether version for the failed
 	// servers should be verified.
 	ServersMeetMinimumVersion(minVersion *version.Version, checkFailedServers bool) bool
+
+	// ServersMeetMinimumWanderVersion returns whether every server in the
+	// worker's region runs at least the given Wander version.
+	ServersMeetMinimumWanderVersion(minVersion *version.Version) bool
 }

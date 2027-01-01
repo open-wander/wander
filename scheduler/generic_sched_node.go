@@ -7,19 +7,46 @@ import (
 	"github.com/open-wander/wander/nomad/structs"
 )
 
+// perNodeFits reports whether a system job's group fits a node, by the same
+// selection a placement there makes. A node it does not fit goes into filtered.
+func (s *GenericScheduler) perNodeFits(tg *structs.TaskGroup, node *structs.Node, filtered map[string]*structs.AllocMetric) bool {
+	s.stack.SetNodes([]*structs.Node{node})
+	option := s.stack.Select(tg, &SelectOptions{AllocName: structs.AllocName(s.job.Name, tg.Name, 0)})
+	if option != nil || s.ctx.Metrics().NodesFiltered == 0 {
+		return true
+	}
+	filtered[tg.Name] = mergeNodeFiltered(filtered[tg.Name], s.ctx.Metrics())
+	return false
+}
+
+// reportFilteredPerNode reports a group as failed when every node it was to be
+// placed on filtered it out, whether before reconciling or at placement.
+func (s *GenericScheduler) reportFilteredPerNode(filtered map[string]*structs.AllocMetric) {
+	for name, metric := range filtered {
+		if s.queuedAllocs[name] > 0 {
+			continue
+		}
+		if s.failedTGAllocs == nil {
+			s.failedTGAllocs = make(map[string]*structs.AllocMetric)
+		}
+		s.failedTGAllocs[name] = metric
+	}
+}
+
 // computePlacementsPerNode places the allocations of a system or sysbatch job,
 // each on its own node. A destructive update's stop is kept when its
 // replacement does not fit, so a node that no longer meets the job's
 // constraints loses the allocation.
-func (s *GenericScheduler) computePlacementsPerNode(destructive, place []placementResult) error {
+func (s *GenericScheduler) computePlacementsPerNode(destructive, place []placementResult, filtered map[string]*structs.AllocMetric) error {
 	nodeByID := make(map[string]*structs.Node, len(s.nodes))
 	for _, node := range s.nodes {
 		nodeByID[node.ID] = node
 	}
 
-	// Track node filtering, to only report an error if all nodes have been
-	// filtered.
-	var filteredMetrics map[string]*structs.AllocMetric
+	var deploymentID string
+	if s.deployment != nil && s.deployment.Active() {
+		deploymentID = s.deployment.ID
+	}
 
 	// Stop every allocation being replaced before placing any replacement, so
 	// a replacement can use the resources and ports that another group's old
@@ -44,40 +71,56 @@ func (s *GenericScheduler) computePlacementsPerNode(destructive, place []placeme
 				continue
 			}
 
+			// A non-canary replacement made while canaries wait gets the
+			// latest promoted version, found as a service job's is, and joins
+			// that version's deployment. Without one it gets the current job.
+			allocDeploymentID := deploymentID
+			var downgraded *structs.Job
+			if missing.DowngradeNonCanary() {
+				id, job, err := s.downgradedJobForPlacement(missing)
+				if err != nil {
+					return err
+				}
+				if job != nil && job.Version >= missing.MinJobVersion() && job.LookupTaskGroup(tg.Name) != nil {
+					tg, downgraded, allocDeploymentID = job.LookupTaskGroup(tg.Name), job, id
+					if err := s.setJob(downgraded); err != nil {
+						return err
+					}
+				}
+			}
+
 			// Update the set of placement nodes
 			nodes[0] = node
 			s.stack.SetNodes(nodes)
 
 			// Attempt to match the task group
 			option := s.stack.Select(tg, &SelectOptions{AllocName: missing.Name()})
+			if downgraded != nil {
+				if err := s.setJob(s.job); err != nil {
+					return err
+				}
+			}
 
 			if option == nil {
 				// If this node was filtered because of constraint mismatches
 				// and we couldn't create an allocation then decrement
 				// queuedAllocs for that task group.
 				if s.ctx.Metrics().NodesFiltered > 0 {
-					queued := s.queuedAllocs[tg.Name] - 1
-					s.queuedAllocs[tg.Name] = queued
-
-					if filteredMetrics == nil {
-						filteredMetrics = map[string]*structs.AllocMetric{}
-					}
-					filteredMetrics[tg.Name] = mergeNodeFiltered(filteredMetrics[tg.Name], s.ctx.Metrics())
-
-					if queued <= 0 {
-						if s.failedTGAllocs == nil {
-							s.failedTGAllocs = make(map[string]*structs.AllocMetric)
-						}
-						s.failedTGAllocs[tg.Name] = filteredMetrics[tg.Name]
-					}
+					s.queuedAllocs[tg.Name]--
+					filtered[tg.Name] = mergeNodeFiltered(filtered[tg.Name], s.ctx.Metrics())
 
 					// A filtered placement is not made, so it no longer counts
 					// as one in the plan's annotations. A replacement was
 					// counted as a destructive update instead.
-					if !stopPrevAlloc && s.eval.AnnotatePlan && s.plan.Annotations != nil &&
+					if s.eval.AnnotatePlan && s.plan.Annotations != nil &&
 						s.plan.Annotations.DesiredTGUpdates != nil {
 						desired := s.plan.Annotations.DesiredTGUpdates[tg.Name]
-						desired.Place -= 1
+						switch {
+						case missing.Canary():
+							desired.Canary -= 1
+						case !stopPrevAlloc:
+							desired.Place -= 1
+						}
 					}
 
 					// Filtered nodes are not reported to users, just omitted
@@ -125,6 +168,10 @@ func (s *GenericScheduler) computePlacementsPerNode(destructive, place []placeme
 
 			// Create an allocation for this
 			alloc := s.newPlacedAlloc(option, tg, missing.Name())
+			alloc.DeploymentID = allocDeploymentID
+			if missing.Canary() && deploymentID != "" {
+				alloc.DeploymentStatus = &structs.AllocDeploymentStatus{Canary: true}
+			}
 
 			// If the new allocation is replacing an older allocation then we
 			// record the older allocation id so that they are chained
@@ -134,7 +181,7 @@ func (s *GenericScheduler) computePlacementsPerNode(destructive, place []placeme
 
 			s.handlePreemptions(option, alloc, missing)
 
-			s.plan.AppendAlloc(alloc, nil)
+			s.plan.AppendAlloc(alloc, downgraded)
 		}
 	}
 

@@ -92,9 +92,9 @@ func newAllocHealthWatcherHook(
 	checkStore checkstore.Shim,
 ) interfaces.RunnerHook {
 
-	// Neither deployments nor migrations care about the health of
-	// non-service jobs so never watch their health
-	if alloc.Job.Type != structs.JobTypeService {
+	// Only service and system jobs have deployments or migrations that wait
+	// for allocations to be healthy.
+	if alloc.Job.Type != structs.JobTypeService && alloc.Job.Type != structs.JobTypeSystem {
 		return noopAllocHealthWatcherHook{}
 	}
 

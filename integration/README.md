@@ -77,6 +77,7 @@ each client, which the entrypoint writes inside the container.
 | `TestCluster_Formed` | 3 raft peers, a leader, 3 voters, autopilot healthy with failure tolerance 1, and 3 members alive advertising `build=1.6.5` |
 | `TestCluster_ClientsReady` | 3 clients ready and eligible, with docker, exec and raw_exec healthy and the CNI bridge plugin fingerprinted |
 | `TestVariables_Replicated` | a variable written through one server is read back from each server's own state with stale reads |
+| `TestSystemJob_Deployment` | a system job's registration and its update each complete a deployment across the 3 clients, and every allocation ends on the new version, healthy |
 | `TestConsul_AgentsRegistered` | the 3 servers (`nomad`, tags http, rpc, serf) and 3 clients (`nomad-client`) are registered in Consul and passing |
 | `TestConsul_JobService` | a job's service registers one passing instance per client with its node's name in meta, and leaves the catalog when the job stops |
 | `TestConsul_Template` | a template renders a Consul KV key and the `consul` service exactly as Consul's API reports them, and renders again when the key changes |

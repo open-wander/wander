@@ -46,72 +46,36 @@ type allocUpdateType func(existing *structs.Allocation, newJob *structs.Job,
 // existing cluster state. System and sysbatch jobs use it in per-node mode,
 // set by placePerNode.
 type allocReconciler struct {
-	// logger is used to log debug information. Logging should be kept at a
-	// minimal here
-	logger log.Logger
+	logger        log.Logger      // logs debug information, kept to a minimum
+	allocUpdateFn allocUpdateType // checks whether an allocation can be updated in place
+	batch         bool            // the job is a batch job
+	job           *structs.Job    // nil when a purged job is being stopped
+	jobID         string          // kept separately, as job may be nil
 
-	// canInplace is used to check if the allocation can be inplace upgraded
-	allocUpdateFn allocUpdateType
+	oldDeployment    *structs.Deployment // the job's last deployment
+	deployment       *structs.Deployment // the job's current deployment
+	deploymentPaused bool                // the current deployment is paused
+	deploymentFailed bool                // the current deployment has failed
 
-	// batch marks whether the job is a batch job
-	batch bool
+	taintedNodes   map[string]*structs.Node // tainted nodes, by ID
+	existingAllocs []*structs.Allocation    // the job's non-terminal allocations
 
-	// job is the job being operated on, it may be nil if the job is being
-	// stopped via a purge
-	job *structs.Job
+	evalID       string // the evaluation that triggered the reconciler
+	evalPriority int    // that evaluation's priority
 
-	// jobID is the ID of the job being operated on. The job may be nil if it is
-	// being stopped so we require this separately.
-	jobID string
+	supportsDisconnectedClients bool      // every server can apply max_client_disconnect
+	now                         time.Time // when rescheduling eligibility is judged; tests set it
 
-	// oldDeployment is the last deployment for the job
-	oldDeployment *structs.Deployment
+	perNode            bool                // the job is a system or sysbatch job
+	readyNodes         []*structs.Node     // where per-node groups run; allocations elsewhere stop
+	notReadyNodes      map[string]struct{} // except here, where they wait for the node
+	perNodeFits        perNodeFitFn        // whether a group fits a node; nil tries every node
+	perNodeStopped     perNodeStopFn       // puts the stops into the plan before fits are checked; may be nil
+	perNodeDeployments bool                // servers, then nodes too, can follow a deployment
+	perNodeHeld        *structs.Deployment // holds every update, though nodes cannot follow it
+	rollingLimit       int                 // destructive updates left without a deployment
 
-	// deployment is the current deployment for the job
-	deployment *structs.Deployment
-
-	// deploymentPaused marks whether the deployment is paused
-	deploymentPaused bool
-
-	// deploymentFailed marks whether the deployment is failed
-	deploymentFailed bool
-
-	// taintedNodes contains a map of nodes that are tainted
-	taintedNodes map[string]*structs.Node
-
-	// existingAllocs is non-terminal existing allocations
-	existingAllocs []*structs.Allocation
-
-	// evalID and evalPriority is the ID and Priority of the evaluation that
-	// triggered the reconciler.
-	evalID       string
-	evalPriority int
-
-	// supportsDisconnectedClients indicates whether all servers meet the required
-	// minimum version to allow application of max_client_disconnect configuration.
-	supportsDisconnectedClients bool
-
-	// now is the time used when determining rescheduling eligibility
-	// defaults to time.Now, and overridden in unit tests
-	now time.Time
-
-	// perNode is set for system and sysbatch jobs, whose groups run their
-	// count on every ready node rather than in total.
-	perNode bool
-
-	// readyNodes are the nodes a per-node group runs on. Allocations on
-	// notReadyNodes wait for the node to be ready again, and those on any
-	// other node are stopped.
-	readyNodes    []*structs.Node
-	notReadyNodes map[string]struct{}
-
-	// rollingLimit is the number of destructive updates per-node mode may
-	// still make in this evaluation, shared by every group.
-	rollingLimit int
-
-	// result is the results of the reconcile. During computation it can be
-	// used to store intermediate state
-	result *reconcileResults
+	result *reconcileResults // the results, and intermediate state while computing
 }
 
 // reconcileResults contains the results of the reconciliation and should be
@@ -737,38 +701,18 @@ func (a *allocReconciler) computeUnderProvisionedBy(group *structs.TaskGroup, un
 		return group.Count
 	}
 
-	// If the deployment is nil, allow MaxParallel placements
-	if a.deployment == nil {
-		return group.Update.MaxParallel
-	}
-
-	// If the deployment is paused, failed, or we have un-promoted canaries, do not create anything else.
-	if a.deploymentPaused ||
-		a.deploymentFailed ||
-		isCanarying {
+	// Un-promoted canaries hold everything else.
+	if a.deployment != nil && isCanarying {
 		return 0
 	}
 
-	underProvisionedBy := group.Update.MaxParallel
-	partOf, _ := untainted.filterByDeployment(a.deployment.ID)
-	for _, alloc := range partOf {
-		// An unhealthy allocation means nothing else should happen.
-		if alloc.DeploymentStatus.IsUnhealthy() {
-			return 0
+	return a.deploymentUpdateLimit(group.Update.MaxParallel, func(yield func(allocFacts) bool) {
+		for _, alloc := range untainted {
+			if !yield(a.deploymentFacts(alloc)) {
+				return
+			}
 		}
-		// If not yet explicitly set to healthy (nil) decrement.
-		if !alloc.DeploymentStatus.IsHealthy() {
-			underProvisionedBy--
-		}
-	}
-
-	// The limit can be less than zero in the case that the job was changed such
-	// that it required destructive changes and the count was scaled up.
-	if underProvisionedBy < 0 {
-		return 0
-	}
-
-	return underProvisionedBy
+	})
 }
 
 // computePlacements returns the set of allocations to place given the group

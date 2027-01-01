@@ -2143,6 +2143,30 @@ func TestJobs_NewServiceJob(t *testing.T) {
 	must.Eq(t, expect, job)
 }
 
+// Service and system jobs get the default update block, which their groups
+// inherit, and batch and sysbatch jobs get none.
+func TestJobs_Canonicalize_UpdateDefaults(t *testing.T) {
+	testutil.Parallel(t)
+
+	for _, jobType := range []string{JobTypeService, JobTypeSystem, JobTypeBatch, JobTypeSysbatch} {
+		t.Run(jobType, func(t *testing.T) {
+			job := &Job{
+				Type:       new(jobType),
+				TaskGroups: []*TaskGroup{{Tasks: []*Task{{}}}},
+			}
+			job.Canonicalize()
+
+			if jobType == JobTypeBatch || jobType == JobTypeSysbatch {
+				must.Nil(t, job.Update)
+				must.Nil(t, job.TaskGroups[0].Update)
+				return
+			}
+			must.Eq(t, DefaultUpdateStrategy(), job.Update)
+			must.Eq(t, DefaultUpdateStrategy(), job.TaskGroups[0].Update)
+		})
+	}
+}
+
 func TestJobs_NewSystemJob(t *testing.T) {
 	testutil.Parallel(t)
 
