@@ -29,6 +29,7 @@ import (
 	"github.com/open-wander/wander/helper/pool"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
+	structsconfig "github.com/open-wander/wander/nomad/structs/config"
 	"github.com/open-wander/wander/testutil"
 	"github.com/shoenig/test/must"
 	"github.com/stretchr/testify/assert"
@@ -96,6 +97,36 @@ func TestHTTP_AgentSelf(t *testing.T) {
 		self = obj.(agentSelf)
 		require.Equal("<redacted>", self.Config.Telemetry.CirconusAPIToken)
 	})
+}
+
+func TestRedactConfigCredentials_AdmissionEnv(t *testing.T) {
+	ci.Parallel(t)
+
+	stored := &structsconfig.AdmissionConfig{
+		PluginDir: "/opt/wander/admission",
+		Controllers: []*structsconfig.AdmissionControllerConfig{{
+			Name: "policy",
+			Env: map[string]string{
+				"POLICY_TOKEN": "s.badc0debadc0debadc0de",
+				"POLICY_URL":   "https://policy.example",
+			},
+		}},
+	}
+	cfg := &Config{Server: &ServerConfig{Admission: stored}}
+
+	redactConfigCredentials(cfg)
+
+	// Every value goes, because which of them is a secret is the operator's
+	// business and not something the agent can tell. The names stay.
+	must.Eq(t, map[string]string{
+		"POLICY_TOKEN": "<redacted>",
+		"POLICY_URL":   "<redacted>",
+	}, cfg.Server.Admission.Controllers[0].Env)
+	must.Eq(t, "policy", cfg.Server.Admission.Controllers[0].Name)
+	must.Eq(t, "/opt/wander/admission", cfg.Server.Admission.PluginDir)
+
+	// The agent's own configuration is untouched: a reload reads it again.
+	must.Eq(t, "s.badc0debadc0debadc0de", stored.Controllers[0].Env["POLICY_TOKEN"])
 }
 
 func TestHTTP_AgentSelf_ACL(t *testing.T) {

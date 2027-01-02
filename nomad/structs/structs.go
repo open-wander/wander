@@ -738,6 +738,12 @@ type NodeSpecificRequest struct {
 type JobRegisterRequest struct {
 	Submission *JobSubmission
 
+	// Admission is what the external admission controllers did to this job, if
+	// any ran. It is set by the server that admitted the job, never by a
+	// client: an operator cannot claim a controller approved their job. The
+	// FSM stores it beside the job version rather than on the job itself.
+	Admission *JobAdmissionRecord
+
 	// Job is the parsed job, no matter what form the input was in.
 	Job *Job
 
@@ -1739,6 +1745,10 @@ type JobDispatchResponse struct {
 	EvalID          string
 	EvalCreateIndex uint64
 	JobCreateIndex  uint64
+
+	// Warnings carries any warnings the admission controllers returned for the
+	// dispatched job, merged into one string.
+	Warnings string
 	WriteMeta
 }
 

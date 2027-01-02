@@ -26,6 +26,17 @@ updates:
       - "theme/dependencies"
       - "theme/api"
   - package-ecosystem: gomod
+    directory: "/admission"
+    schedule:
+      interval: "weekly"
+    groups:
+      go-admission:
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "theme/dependencies"
+  - package-ecosystem: gomod
     directory: "/integration"
     schedule:
       interval: "weekly"

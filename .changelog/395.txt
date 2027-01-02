@@ -1,0 +1,23 @@
+```release-note:breaking-change
+jobs: Scaling a group with `PolicyOverride` set requires the `policy-override` capability in the namespace, as registering a job already did. A token without it receives a permission error instead of having the override applied.
+```
+
+```release-note:breaking-change
+jobs: `Job.Plan` refuses a job whose `namespace` differs from the namespace of the request, as `Job.Register` already did. Earlier releases planned it against the request's namespace.
+```
+
+```release-note:breaking-change
+jobs: `Job.Plan` refuses an update that `Job.Register` would refuse, a change of the job's type, a change to or from periodic or parameterized, or a change to the read-only `Dispatched` field. Earlier releases returned a diff for a change that could not have been made.
+```
+
+```release-note:improvement
+jobs: A submission that preserves counts is checked against the counts that will be stored rather than those in the submitted file, so a count outside the group's `scaling` minimum or maximum is no longer refused when the preserved count is within it. Such a submission is refused with HTTP 409 when another registration of the same job lands while it is being checked, and is safe to send again.
+```
+
+```release-note:improvement
+jobs: Job registration and plan check the policy override capability, and registration checks whether registrations are enabled, before the job is mutated or validated. A caller who may not submit the job receives a permission error and no validation detail.
+```
+
+```release-note:bug
+jobs: A validate request that carries no job is answered with an error instead of dereferencing the missing job.
+```

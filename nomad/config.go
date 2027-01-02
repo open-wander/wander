@@ -428,6 +428,11 @@ type Config struct {
 
 	// JobTrackedVersions is the number of historic Job versions that are kept.
 	JobTrackedVersions int
+
+	// AdmissionConfig holds the external admission controllers that run on
+	// every job write. It is nil, or holds no controller, on a server that
+	// configures none, and then nothing about admission changes.
+	AdmissionConfig *config.AdmissionConfig
 }
 
 func (c *Config) Copy() *Config {
@@ -455,6 +460,7 @@ func (c *Config) Copy() *Config {
 	nc.AutopilotConfig = c.AutopilotConfig.Copy()
 	nc.LicenseConfig = c.LicenseConfig.Copy()
 	nc.SearchConfig = c.SearchConfig.Copy()
+	nc.AdmissionConfig = c.AdmissionConfig.Copy()
 
 	return &nc
 }
@@ -546,6 +552,7 @@ func DefaultConfig() *Config {
 		JobDefaultPriority:       structs.JobDefaultPriority,
 		JobMaxPriority:           structs.JobDefaultMaxPriority,
 		JobTrackedVersions:       structs.JobDefaultTrackedVersions,
+		AdmissionConfig:          config.DefaultAdmissionConfig(),
 	}
 
 	// Enable all known schedulers by default
