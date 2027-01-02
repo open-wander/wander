@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -79,29 +78,4 @@ func (s *HTTPServer) scalingPolicyQuery(resp http.ResponseWriter, req *http.Requ
 	}
 
 	return out.Policy, nil
-}
-
-func ApiScalingPolicyToStructs(count int, ap *api.ScalingPolicy) *structs.ScalingPolicy {
-	p := structs.ScalingPolicy{
-		Type:   ap.Type,
-		Policy: ap.Policy,
-		Target: map[string]string{},
-	}
-	if ap.Enabled != nil {
-		p.Enabled = *ap.Enabled
-	} else {
-		p.Enabled = true
-	}
-	if ap.Max != nil {
-		p.Max = *ap.Max
-	} else {
-		// catch this in Validate
-		p.Max = -1
-	}
-	if ap.Min != nil {
-		p.Min = *ap.Min
-	} else {
-		p.Min = int64(count)
-	}
-	return &p
 }

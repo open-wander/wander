@@ -1547,6 +1547,10 @@ type JobDispatchResponse struct {
 	EvalID          string
 	EvalCreateIndex uint64
 	JobCreateIndex  uint64
+
+	// Warnings carries any warnings the admission controllers returned for the
+	// dispatched job, merged into one string.
+	Warnings string
 	WriteMeta
 }
 

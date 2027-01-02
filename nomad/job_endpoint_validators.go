@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -18,7 +19,7 @@ func (jobNamespaceConstraintCheckHook) Name() string {
 	return "namespace-constraint-check"
 }
 
-func (c jobNamespaceConstraintCheckHook) Validate(job *structs.Job) (warnings []error, err error) {
+func (c jobNamespaceConstraintCheckHook) Validate(_ *admission.RequestContext, job *structs.Job) (warnings []error, err error) {
 	// This was validated before and matches the WriteRequest namespace
 	ns, err := c.srv.State().NamespaceByName(nil, job.Namespace)
 	if err != nil {
