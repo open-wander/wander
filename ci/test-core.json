@@ -35,6 +35,7 @@
     "command/ui/...",
     "helper/...",
     "internal/...",
+    "jobconv/...",
     "jobspec/...",
     "lib/...",
     "nomad/deploymentwatcher/...",

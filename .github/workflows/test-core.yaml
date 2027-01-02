@@ -178,6 +178,21 @@ jobs:
           make ui-generate
           sudo sed -i 's!Defaults!#Defaults!g' /etc/sudoers
           sudo -E env "PATH=$PATH" "GOTEST_MOD=$GOTEST_MOD" make test-wander-module
+  tests-admission:
+    needs: [mods]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: '.go-version'
+      # The module is self-contained: its tests start plugin processes in
+      # process and need no agent, no generated UI and no privileges, so none
+      # of the agent build the other module jobs do is needed here.
+      - name: Run admission protocol module tests
+        run: go test -race ./...
+        working-directory: admission
   tests-groups:
     needs: [mods]
     runs-on: ubuntu-22.04

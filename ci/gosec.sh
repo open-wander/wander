@@ -16,7 +16,7 @@
 set -euo pipefail
 
 readonly gosec="${1:-gosec}"
-readonly modules=(. api tools)
+readonly modules=(. admission api tools)
 
 root="$(git rev-parse --show-toplevel)"
 report_dir="$(mktemp -d)"
