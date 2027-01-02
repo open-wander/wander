@@ -136,11 +136,30 @@ func redactConfigCredentials(config *Config) {
 		return &out
 	}
 
+	// An admission controller's env holds whatever the operator wants that
+	// plugin to have, a policy service token or a password included, and
+	// agent:read is a weaker permission than the one that put it in the
+	// configuration file. The variable names stay, so that an operator can
+	// still see what a controller is given.
+	redactAdmission := func(server *ServerConfig) {
+		if server.Admission == nil {
+			return
+		}
+		out := server.Admission.Copy()
+		for _, controller := range out.Controllers {
+			for name := range controller.Env {
+				controller.Env[name] = redact.Value
+			}
+		}
+		server.Admission = out
+	}
+
 	if config.Server != nil {
 		server := *config.Server
 		server.RetryJoin = redact.JoinAddrs(server.RetryJoin)
 		server.StartJoin = redact.JoinAddrs(server.StartJoin)
 		server.ServerJoin = redactServerJoin(server.ServerJoin)
+		redactAdmission(&server)
 		config.Server = &server
 	}
 

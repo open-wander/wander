@@ -476,6 +476,22 @@ func (c *Command) IsValidConfig(config, cmdConfig *Config) bool {
 		return false
 	}
 
+	// Admission controllers sit in the path of every job write, so a
+	// configuration error stops the agent rather than leaving a server that
+	// enforces different rules from its peers.
+	if err := config.Server.Admission.Canonicalize(); err != nil {
+		c.Ui.Error(err.Error())
+		return false
+	}
+	admissionWarnings, err := config.Server.Admission.Validate()
+	if err != nil {
+		c.Ui.Error(err.Error())
+		return false
+	}
+	for _, warning := range admissionWarnings {
+		c.Ui.Warn(warning.Error())
+	}
+
 	if !config.DevMode {
 		// Ensure that we have the directories we need to run.
 		if config.Server.Enabled && config.DataDir == "" {
@@ -1083,6 +1099,30 @@ func (c *Command) handleReload() {
 		return
 	}
 
+	// The admission controllers are reloaded before anything else, and on
+	// their own. Theirs is the only part of a reload that can fail on a
+	// plugin's permissions, its checksum or a handshake with another process,
+	// and a server left running half of an admission policy is worse than one
+	// still running the old one whole.
+	var sconf *nomad.Config
+	if s := c.agent.Server(); s != nil {
+		var err error
+		sconf, err = convertServerConfig(newConf)
+		if err != nil {
+			c.agent.logger.Error("failed to convert server config", "error", err)
+			return
+		}
+
+		// Finalize the config to get the agent objects injected in
+		c.agent.finalizeServerConfig(sconf)
+
+		if err := s.ReloadAdmission(sconf.AdmissionConfig); err != nil {
+			c.agent.logger.Error("reloading the admission controllers failed; "+
+				"the rest of the configuration was left alone", "error", err)
+			return
+		}
+	}
+
 	// Change the log level
 	minLevel := logutils.LogLevel(strings.ToUpper(newConf.LogLevel))
 	if ValidateLevelFilter(minLevel, c.logFilter) {
@@ -1108,16 +1148,10 @@ func (c *Command) handleReload() {
 
 	if s := c.agent.Server(); s != nil {
 		c.agent.logger.Debug("starting reload of server config")
-		sconf, err := convertServerConfig(newConf)
-		if err != nil {
-			c.agent.logger.Error("failed to convert server config", "error", err)
-			return
-		}
 
-		// Finalize the config to get the agent objects injected in
-		c.agent.finalizeServerConfig(sconf)
-
-		// Reload the config
+		// Reload the config. The admission controllers above are part of it
+		// and have been applied already, which the server reload sees and
+		// leaves alone.
 		if err := s.Reload(sconf); err != nil {
 			c.agent.logger.Error("reloading server config failed", "error", err)
 			return

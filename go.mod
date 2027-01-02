@@ -19,6 +19,11 @@ replace github.com/armon/go-metrics => github.com/armon/go-metrics v0.0.0-202305
 // Nomad is built using the current source of the API module
 replace github.com/open-wander/wander/api => ./api
 
+// The admission protocol module is built from the current source too. It is a
+// separate module so that a controller author can import the protocol without
+// the server.
+replace github.com/open-wander/wander/admission => ./admission
+
 require (
 	filippo.io/age v1.4.0
 	github.com/LK4D4/joincontext v0.0.0-20171026170139-1724345da6d5
@@ -68,7 +73,7 @@ require (
 	github.com/hashicorp/go-memdb v1.3.5
 	github.com/hashicorp/go-msgpack v1.1.5
 	github.com/hashicorp/go-multierror v1.1.1
-	github.com/hashicorp/go-plugin v1.4.10
+	github.com/hashicorp/go-plugin v1.5.2
 	github.com/hashicorp/go-secure-stdlib/listenerutil v0.1.4
 	github.com/hashicorp/go-secure-stdlib/strutil v0.1.2
 	github.com/hashicorp/go-set v0.1.14
@@ -113,6 +118,7 @@ require (
 	github.com/moby/term v0.5.2
 	github.com/muesli/reflow v0.3.0
 	github.com/open-wander/updates v0.2.0
+	github.com/open-wander/wander/admission v0.0.0-00010101000000-000000000000
 	github.com/open-wander/wander/api v0.0.0-20230103221135-ce00d683f9be
 	github.com/opencontainers/cgroups v0.1.0
 	github.com/opencontainers/runc v1.5.2
@@ -355,8 +361,9 @@ require (
 replace github.com/hashicorp/cronexpr => github.com/open-wander/cronexpr v1.1.4
 
 // Upstream go-plugin with a fix for a panic: a plugin that wrote a JSON line
-// that is not a log entry to stderr took the agent down.
-replace github.com/hashicorp/go-plugin => github.com/open-wander/go-plugin v1.4.10-wander.1
+// that is not a log entry to stderr took the agent down. The version follows
+// the upstream release the admission controller runtime needs for SkipHostEnv.
+replace github.com/hashicorp/go-plugin => github.com/open-wander/go-plugin v1.5.2-wander.1
 
 // Upstream HCL with the patches the job file parser relies on.
 replace github.com/hashicorp/hcl/v2 => github.com/open-wander/hcl/v2 v2.26.0-wander.2
