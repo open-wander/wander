@@ -6,6 +6,7 @@ package command
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -200,4 +201,35 @@ func TestServerMembers_WanderVersionColumn(t *testing.T) {
 			must.SliceContains(t, strings.Split(vf[10], ","), "build=1.6.5")
 		})
 	}
+}
+
+// TestServerMembers_AdmissionTagColumn checks that the admission configuration
+// fingerprint is in the verbose tag dump, and that the tags are sorted so an
+// operator can compare the same tag down the column across servers.
+func TestServerMembers_AdmissionTagColumn(t *testing.T) {
+	ci.Parallel(t)
+
+	mem := []*api.AgentMember{{
+		Name: "s1.global", Addr: "10.0.0.1", Port: 4648, Status: "alive",
+		ProtocolCur: 2,
+		Tags: map[string]string{
+			"region":           "global",
+			"dc":               "dc1",
+			"build":            "1.6.5",
+			"wander_admission": "a1b2c3d4e5f60718",
+		},
+	}}
+
+	verbose := verboseOutput(mem, map[string]string{})
+	fields := strings.Split(verbose[1], "|")
+	tags := strings.Split(fields[len(fields)-1], ",")
+
+	must.SliceContains(t, tags, "wander_admission=a1b2c3d4e5f60718")
+	must.True(t, slices.IsSorted(tags))
+
+	// A server with no controller configured carries no tag, which is how an
+	// operator tells it from one configured differently.
+	delete(mem[0].Tags, "wander_admission")
+	verbose = verboseOutput(mem, map[string]string{})
+	must.StrNotContains(t, verbose[1], "wander_admission")
 }

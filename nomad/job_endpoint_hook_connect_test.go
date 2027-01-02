@@ -413,7 +413,7 @@ func TestJobEndpointConnect_ConnectInterpolation(t *testing.T) {
 
 	j := mock.ConnectJob()
 	j.TaskGroups[0].Services[0].Name = "${JOB}-api"
-	j, warnings, err := jobEndpoint.admissionMutators(j)
+	j, warnings, err := jobEndpoint.admissionMutators(nil, j)
 	require.NoError(t, err)
 	require.Nil(t, warnings)
 
@@ -1092,7 +1092,7 @@ func TestJobEndpointConnect_sidecarTaskIdentities(t *testing.T) {
 	job := newJob(billing)
 
 	for range 2 {
-		admitted, _, err := controllers.admissionControllers(job)
+		admitted, _, err := controllers.admissionControllers(nil, job)
 		must.NoError(t, err)
 		sidecar := getSidecarTaskForService(admitted.TaskGroups[0], admitted.TaskGroups[0].Services[0].Name)
 		must.NotNil(t, sidecar)
@@ -1102,6 +1102,6 @@ func TestJobEndpointConnect_sidecarTaskIdentities(t *testing.T) {
 	}
 
 	// An identity without an audience is refused, as it is on any other task
-	_, _, err := controllers.admissionControllers(newJob(&structs.WorkloadIdentity{Name: "billing", TTL: time.Hour}))
+	_, _, err := controllers.admissionControllers(nil, newJob(&structs.WorkloadIdentity{Name: "billing", TTL: time.Hour}))
 	must.ErrorContains(t, err, `Identity "billing" is invalid`)
 }

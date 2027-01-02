@@ -113,7 +113,7 @@ func TestJobImplicitIdentitiesHook_Mutate(t *testing.T) {
 			task.Vault = tc.vault
 			task.Identities = tc.existing
 
-			out, warnings, err := hook.Mutate(job)
+			out, warnings, err := hook.Mutate(nil, job)
 			must.NoError(t, err)
 			must.SliceEmpty(t, warnings)
 			must.Eq(t, job, out)
@@ -232,7 +232,7 @@ func TestJobImplicitIdentitiesHook_Mutate_Consul(t *testing.T) {
 			web.Services = []*structs.Service{{Name: "api", PortLabel: "http", Provider: tc.provider, Identity: tc.serviceOwn.Copy()}}
 			tg.Tasks = append(tg.Tasks, &structs.Task{Name: "side"})
 
-			out, warnings, err := hook.Mutate(job)
+			out, warnings, err := hook.Mutate(nil, job)
 			must.NoError(t, err)
 			must.SliceEmpty(t, warnings)
 			must.Eq(t, tc.expWeb, out.TaskGroups[0].Tasks[0].Identities)
@@ -259,7 +259,7 @@ func TestJobImplicitIdentitiesHook_Mutate_Twice(t *testing.T) {
 	job.TaskGroups = append(job.TaskGroups, nil)
 
 	for range 2 {
-		_, _, err := hook.Mutate(job)
+		_, _, err := hook.Mutate(nil, job)
 		must.NoError(t, err)
 	}
 	must.Len(t, 1, job.TaskGroups[0].Tasks[0].Identities)

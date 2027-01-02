@@ -25,6 +25,7 @@ const (
 	TableACLAuthMethods       = "acl_auth_methods"
 	TableACLBindingRules      = "acl_binding_rules"
 	TableAllocs               = "allocs"
+	TableJobAdmission         = "job_admission"
 )
 
 const (
@@ -72,6 +73,7 @@ func init() {
 		jobSummarySchema,
 		jobVersionSchema,
 		jobSubmissionSchema,
+		jobAdmissionSchema,
 		deploymentSchema,
 		periodicLaunchTableSchema,
 		evalTableSchema,
@@ -333,6 +335,43 @@ func jobSubmissionSchema() *memdb.TableSchema {
 				// note: uniqueness applies only at the moment of insertion,
 				// if anything modifies one of these fields (as the stored
 				// struct is a pointer, there is no consistency)
+				Indexer: &memdb.CompoundIndex{
+					Indexes: []memdb.Indexer{
+						&memdb.StringFieldIndex{
+							Field: "Namespace",
+						},
+
+						&memdb.StringFieldIndex{
+							Field:     "JobID",
+							Lowercase: true,
+						},
+
+						&memdb.UintFieldIndex{
+							Field: "Version",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// jobAdmissionSchema returns the memdb table schema of the audit records the
+// external admission controllers leave behind, one per admitted job version.
+// It is a table of its own rather than a field on the job, so that admission
+// does not change what job plan diffs or what SpecChanged compares.
+func jobAdmissionSchema() *memdb.TableSchema {
+	return &memdb.TableSchema{
+		Name: TableJobAdmission,
+		Indexes: map[string]*memdb.IndexSchema{
+			indexID: {
+				Name:         indexID,
+				AllowMissing: false,
+				Unique:       true,
+				// index by (Namespace, JobID, Version), as job submissions
+				// are. Uniqueness holds at insertion only: the stored struct
+				// is a pointer, so nothing stops a later writer from changing
+				// one of these fields out from under the index.
 				Indexer: &memdb.CompoundIndex{
 					Indexes: []memdb.Indexer{
 						&memdb.StringFieldIndex{

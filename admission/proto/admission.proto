@@ -1,0 +1,210 @@
+// Copyright (c) Open Wander contributors.
+// SPDX-License-Identifier: MPL-2.0
+
+syntax = "proto3";
+package wander.admission.v1;
+option go_package = "proto";
+
+// AdmissionService is the protocol between a Wander server and an external
+// admission controller. It is a plain gRPC service: a controller that
+// implements it can be launched as a plugin binary by a server, or, later,
+// served over the network, with no change.
+//
+// A server may call a controller concurrently. A controller must therefore
+// hold no state between calls, and must not assume that the Mutate and the
+// Validate call for one request reach it in order or on one connection.
+service AdmissionService {
+  // Describe reports what the controller is and what it wants to be called
+  // for. A server calls it before the first admission and, for a remote
+  // controller, on every connect.
+  rpc Describe(DescribeRequest) returns (DescribeResponse) {}
+
+  // Mutate returns an RFC 6902 JSON patch against the job in the request. An
+  // empty patch means no change. A controller must be deterministic: a second
+  // Mutate over its own output must return an empty patch.
+  rpc Mutate(MutateRequest) returns (MutateResponse) {}
+
+  // Validate returns the violations that make a job unacceptable, and
+  // warnings. The job it receives already contains the changes the
+  // controller's own Mutate made.
+  rpc Validate(ValidateRequest) returns (ValidateResponse) {}
+}
+
+// DescribeRequest tells the controller which protocol versions the server
+// speaks, so a controller can report a version both sides know.
+message DescribeRequest {
+  repeated uint32 server_protocol_versions = 1;
+}
+
+// DescribeResponse is the controller's report of itself. A server refuses to
+// start a controller with no protocol version in common.
+message DescribeResponse {
+  // name and version identify the controller in server logs and in the
+  // admission record. They are not the configured controller name.
+  string name = 1;
+  string version = 2;
+
+  // protocol_versions are the versions of this protocol the controller
+  // speaks. Version 1 is the only one defined.
+  repeated uint32 protocol_versions = 3;
+
+  // roles are "mutate", "validate", or both. A server ignores a role it does
+  // not know, with a warning, so later roles need no change to how
+  // controllers start.
+  repeated string roles = 4;
+
+  // operations are the job operations the controller wants to be called for:
+  // "register", "revert", "plan", "validate", "scale" or "dispatch". An empty
+  // list means all of them. A controller that has no rules about counts
+  // leaves "scale" out and then adds no latency to scaling.
+  repeated string operations = 5;
+
+  // object_kinds are the kinds of object the controller handles. "job" is the
+  // only kind defined, and an empty list means it.
+  repeated string object_kinds = 6;
+}
+
+// MutateRequest asks for a patch against the job it carries.
+message MutateRequest {
+  AdmissionRequest admission = 1;
+}
+
+// ValidateRequest asks for a verdict on the job it carries.
+message ValidateRequest {
+  AdmissionRequest admission = 1;
+}
+
+// AdmissionRequest is what a controller receives for one job write. The same
+// shape serves Mutate and Validate.
+message AdmissionRequest {
+  // request_id is unique per admission and appears in the server log, the
+  // admission record and, for a rejection, nowhere else. A controller that
+  // keeps its own records links them by this value.
+  string request_id = 1;
+
+  // object_kind is "job".
+  string object_kind = 2;
+
+  // operation is "register", "revert", "plan", "validate", "scale" or
+  // "dispatch".
+  string operation = 3;
+
+  // job is the job as Wander api.Job JSON. The submitted Vault and Consul
+  // tokens are never part of it.
+  bytes job_json = 4;
+
+  // existing_job_json is the stored version the write replaces, as api.Job
+  // JSON, and is empty when the job is new.
+  bytes existing_job_json = 5;
+
+  RequestContext context = 6;
+
+  // scale is set only for the "scale" operation, dispatch only for
+  // "dispatch".
+  ScaleDetails scale = 7;
+  DispatchDetails dispatch = 8;
+}
+
+// RequestContext is who is asking and under what conditions.
+message RequestContext {
+  string namespace = 1;
+  string region = 2;
+
+  // dry_run is set for "plan" and "validate", which write nothing.
+  bool dry_run = 3;
+
+  // policy_override is set when the caller asked to override soft policy and
+  // held the capability to do so. It never bypasses a controller; a
+  // controller may use it to turn a soft rule into a warning.
+  bool policy_override = 4;
+
+  // identity is the caller. A controller never receives a secret ID or a JWT.
+  oneof identity {
+    AclTokenIdentity acl_token = 5;
+    WorkloadIdentity workload = 6;
+    AnonymousIdentity anonymous = 7;
+    AclDisabledIdentity acl_disabled = 8;
+  }
+}
+
+// AclTokenIdentity is a caller that presented an ACL token.
+message AclTokenIdentity {
+  string accessor_id = 1;
+  string name = 2;
+  string type = 3;
+  repeated string policies = 4;
+  repeated string roles = 5;
+}
+
+// WorkloadIdentity is a caller that presented a workload identity, as an
+// autoscaler or a CI task does for "scale" and "dispatch".
+message WorkloadIdentity {
+  string namespace = 1;
+  string job_id = 2;
+  string alloc_id = 3;
+  string task_name = 4;
+  repeated string policies = 5;
+}
+
+// AnonymousIdentity is a caller that presented no token while ACLs are
+// enabled.
+message AnonymousIdentity {}
+
+// AclDisabledIdentity is any caller of a cluster with ACLs disabled.
+message AclDisabledIdentity {}
+
+// ScaleDetails carries what a scale request changes, so a controller need not
+// work it out by comparing jobs.
+message ScaleDetails {
+  repeated GroupCountChange groups = 1;
+
+  // message, error and meta are the scaling event the caller sent. meta is
+  // arbitrary JSON values, so it travels as a JSON object rather than the
+  // string map that dispatch meta is.
+  string message = 2;
+  bool error = 3;
+  bytes meta_json = 4;
+}
+
+// GroupCountChange is the previous and the new count of one task group.
+message GroupCountChange {
+  string group = 1;
+  int64 previous_count = 2;
+  int64 count = 3;
+}
+
+// DispatchDetails carries what a dispatch request adds to the child job. The
+// payload itself is never sent.
+message DispatchDetails {
+  string parent_job_id = 1;
+  map<string, string> meta = 2;
+  int64 payload_size = 3;
+}
+
+// MutateResponse is a controller's change to a job.
+message MutateResponse {
+  // patch is an RFC 6902 JSON patch against job_json. An empty patch, and an
+  // empty document, both mean no change. A server refuses a patch that
+  // changes a job's identity or a field the server maintains, whatever the
+  // controller's failure policy.
+  bytes patch = 1;
+  repeated string warnings = 2;
+}
+
+// ValidateResponse is a controller's verdict on a job.
+message ValidateResponse {
+  // violations are the reasons the job is unacceptable. Any violation
+  // rejects the job; no failure policy ignores one.
+  repeated Violation violations = 1;
+  repeated string warnings = 2;
+}
+
+// Violation is one reason a job was rejected.
+message Violation {
+  // code is stable and is what the admission record and the server log hold.
+  string code = 1;
+
+  // message is for a person. It reaches the submitter, so it may quote job
+  // values, and for that reason it is never stored or logged.
+  string message = 2;
+}

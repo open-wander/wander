@@ -28,6 +28,11 @@ func (d *deploymentWatcherRaftShim) convertApplyErrors(applyResp any, index uint
 	return index, err
 }
 
+// UpsertJob writes a job the deployment watcher has already decided on, such
+// as an automatic revert to the last stable version. No admission controller
+// runs here: the job is not a submission, the version it restores was admitted
+// when it was first registered, and a rejection at this point would leave the
+// deployment with nothing to fall back to.
 func (d *deploymentWatcherRaftShim) UpsertJob(job *structs.Job) (uint64, error) {
 	job.SetSubmitTime()
 	update := &structs.JobRegisterRequest{

@@ -288,6 +288,23 @@ func eventFromChange(change memdb.Change) (structs.Event, bool) {
 				Job: after,
 			},
 		}, true
+	case TableJobAdmission:
+		// Only an insert carries anything to say. A record is never updated,
+		// and its deletion means the job version it describes is gone, which
+		// the Job topic already reports.
+		after, ok := change.After.(*structs.JobAdmissionRecord)
+		if !ok {
+			return structs.Event{}, false
+		}
+		return structs.Event{
+			Topic:      structs.TopicJobAdmission,
+			Key:        after.JobID,
+			Namespace:  after.Namespace,
+			FilterKeys: []string{after.RequestID},
+			Payload: &structs.JobAdmissionEvent{
+				Admission: after,
+			},
+		}, true
 	case "nodes":
 		after, ok := change.After.(*structs.Node)
 		if !ok {

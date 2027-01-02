@@ -392,7 +392,10 @@ func aclAllowsTopic(aclObj *acl.ACL, topic structs.Topic, namespace string) bool
 		structs.TopicEvaluation,
 		structs.TopicAllocation,
 		structs.TopicJob,
+		structs.TopicJobAdmission,
 		structs.TopicService:
+		// A record names job fields and violation codes, never their values,
+		// so whoever may read the job may read what admission did to it.
 		return aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityReadJob)
 	case structs.TopicNode:
 		return aclObj.AllowNodeRead()

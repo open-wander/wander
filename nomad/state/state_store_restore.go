@@ -342,3 +342,36 @@ func (r *StateRestore) ACLBindingRuleRestore(aclBindingRule *structs.ACLBindingR
 	}
 	return nil
 }
+
+// JobAdmissionRestore restores one admission audit record into the
+// job_admission table.
+//
+// The record was written by another server, so it is capped to this server's
+// limits and checked before it is inserted: a snapshot is not a trusted input,
+// and a record that cannot be addressed by (namespace, job ID, version) would
+// sit in the table forever without any job to evict it. A duplicate key is
+// refused rather than silently replacing the record already restored, because
+// memdb's insert would otherwise lose one of two differing records without
+// saying so.
+func (r *StateRestore) JobAdmissionRestore(record *structs.JobAdmissionRecord) error {
+	if record == nil {
+		return fmt.Errorf("job admission record insert failed: missing record")
+	}
+	record.Cap()
+	if err := record.Validate(); err != nil {
+		return fmt.Errorf("job admission record insert failed: %w", err)
+	}
+	existing, err := r.txn.First(TableJobAdmission, indexID,
+		record.Namespace, record.JobID, record.Version)
+	if err != nil {
+		return fmt.Errorf("job admission record insert failed: %v", err)
+	}
+	if existing != nil {
+		return fmt.Errorf("job admission record insert failed: version %d of job in namespace %q is already restored",
+			record.Version, record.Namespace)
+	}
+	if err := r.txn.Insert(TableJobAdmission, record); err != nil {
+		return fmt.Errorf("job admission record insert failed: %v", err)
+	}
+	return nil
+}
