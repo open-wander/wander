@@ -213,6 +213,11 @@ func (c *JobDispatchCommand) Run(args []string) int {
 		return 1
 	}
 
+	// Warnings go to stderr so that they do not mix with output scripts read.
+	if resp.Warnings != "" {
+		c.Ui.Warn(c.FormatWarnings("Job", resp.Warnings))
+	}
+
 	// See if an evaluation was created. If the job is periodic there will be no
 	// eval.
 	evalCreated := resp.EvalID != ""

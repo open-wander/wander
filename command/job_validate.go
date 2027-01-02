@@ -10,8 +10,8 @@ import (
 
 	"github.com/hashicorp/go-multierror"
 	"github.com/open-wander/wander/api"
-	"github.com/open-wander/wander/command/agent"
 	"github.com/open-wander/wander/helper"
+	"github.com/open-wander/wander/jobconv"
 	"github.com/posener/complete"
 )
 
@@ -218,7 +218,7 @@ func (c *JobValidateCommand) Run(args []string) int {
 func (c *JobValidateCommand) validateLocal(aj *api.Job) (*api.JobValidateResponse, error) {
 	var out api.JobValidateResponse
 
-	job := agent.ApiJobToStructJob(aj)
+	job := jobconv.ApiJobToStructJob(aj)
 	job.Canonicalize()
 
 	if vErr := job.Validate(); vErr != nil {

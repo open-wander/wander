@@ -1,7 +1,7 @@
 // Copyright (c) Open Wander contributors.
 // SPDX-License-Identifier: MPL-2.0
 
-package agent
+package jobconv
 
 import (
 	"testing"

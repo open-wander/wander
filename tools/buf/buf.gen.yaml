@@ -11,6 +11,7 @@ plugins:
     ## necessary when a proto file foo/a.proto imports a proto file from another
     ## directory, e.g. bar/b.proto
     opt: "plugins=grpc\
+      ,Madmission/proto/admission.proto=github.com/open-wander/wander/admission/proto\
       ,Mplugins/shared/hclspec/hcl_spec.proto=github.com/open-wander/wander/plugins/shared/hclspec\
       ,Mplugins/shared/structs/proto/stats.proto=github.com/open-wander/wander/plugins/shared/structs/proto\
       ,Mplugins/shared/structs/proto/attribute.proto=github.com/open-wander/wander/plugins/shared/structs/proto\

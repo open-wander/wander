@@ -16,6 +16,7 @@ import (
 	"github.com/open-wander/wander/api"
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper/uuid"
+	"github.com/open-wander/wander/jobconv"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/testutil"
@@ -227,7 +228,7 @@ func TestHTTP_Alloc_Port_Response(t *testing.T) {
 		require.NotEmpty(t, resp.EvalID)
 
 		alloc := mock.Alloc()
-		alloc.Job = ApiJobToStructJob(job)
+		alloc.Job = jobconv.ApiJobToStructJob(job)
 		alloc.JobID = *job.ID
 		alloc.NodeID = srv.client.NodeID()
 

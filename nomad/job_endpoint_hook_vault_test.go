@@ -114,7 +114,7 @@ func TestJobVaultHook_Validate(t *testing.T) {
 				task.Identities = []*structs.WorkloadIdentity{identity}
 			}
 
-			warnings, err := hook.Validate(job)
+			warnings, err := hook.Validate(nil, job)
 			if len(tc.errs) == 0 {
 				must.NoError(t, err)
 			}

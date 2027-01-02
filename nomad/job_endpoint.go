@@ -21,6 +21,7 @@ import (
 	"github.com/open-wander/wander/acl"
 	"github.com/open-wander/wander/helper"
 	"github.com/open-wander/wander/helper/uuid"
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/state"
 	"github.com/open-wander/wander/nomad/state/paginator"
 	"github.com/open-wander/wander/nomad/structs"
@@ -58,15 +59,30 @@ type Job struct {
 	// builtin admission controllers
 	mutators   []jobMutator
 	validators []jobValidator
+
+	// external is the operator's own controllers. It appears in mutators as
+	// well, and is kept here so that validation can run it after the built-in
+	// validators rather than among them.
+	external *admission.Stage
 }
 
 // NewJobEndpoints creates a new job endpoint with builtin admission controllers
 func NewJobEndpoints(s *Server, ctx *RPCContext) *Job {
+	external := admission.NewStage(s.Admission(), s.logger)
 	return &Job{
-		srv:    s,
-		ctx:    ctx,
-		logger: s.logger.Named("job"),
+		srv:      s,
+		ctx:      ctx,
+		logger:   s.logger.Named("job"),
+		external: external,
 		mutators: []jobMutator{
+			&jobCanonicalizer{srv: s},
+			// The operator's own controllers run early, so that the built-in
+			// mutators below run over whatever they made of the job and a
+			// controller cannot undo what Wander itself needs. The canonicalizer
+			// runs again after them because a controller may have added a block
+			// with fields left out; it is idempotent, so this costs nothing when
+			// no controller is configured.
+			external,
 			&jobCanonicalizer{srv: s},
 			jobConnectHook{},
 			jobExposeCheckHook{},
@@ -102,7 +118,23 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	if authErr != nil {
 		return structs.ErrPermissionDenied
 	}
+	return j.register(args, reply, admission.OperationRegister)
+}
+
+// register upserts a job for scheduling on behalf of an endpoint that has
+// already authenticated and forwarded.
+//
+// The operation is the endpoint's own, so that a revert is admitted as a
+// revert. It is deliberately not a field of JobRegisterRequest: a caller could
+// then name whichever operation the configured controllers stay out of.
+func (j *Job) register(args *structs.JobRegisterRequest, reply *structs.JobRegisterResponse, operation string) error {
 	defer metrics.MeasureSince([]string{"nomad", "job", "register"}, time.Now())
+
+	// The admission record is the admitting server's own account of what its
+	// controllers did. Dropped here so that a caller speaking the RPC protocol
+	// directly cannot supply one and have it stored as though a controller had
+	// approved the job. The HTTP API has no field for it at all.
+	args.Admission = nil
 
 	// Validate the arguments
 	if args.Job == nil {
@@ -129,10 +161,50 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return structs.NewErrRPCCoded(http.StatusBadRequest, err.Error())
 	}
 
-	// Run admission controllers
-	job, warnings, err := j.admissionControllers(args.Job)
+	// Whether the caller may submit at all is settled before the controllers
+	// run, so that no controller is asked about a job that was never going to
+	// be accepted, and so that a controller can treat PolicyOverride in the
+	// request it is given as granted rather than as asked for.
+	if aclObj != nil && args.PolicyOverride {
+		if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityPolicyOverride) {
+			j.logger.Warn("policy override attempted without permissions for job", "job", args.Job.ID)
+			return structs.ErrPermissionDenied
+		}
+		j.logger.Warn("policy override set for job", "job", args.Job.ID)
+	}
+
+	if ok, err := registrationsAreAllowed(aclObj, j.srv.State()); !ok || err != nil {
+		j.logger.Warn("job registration is currently disabled for non-management ACL")
+		return structs.ErrJobRegistrationDisabled
+	}
+
+	// The stored job is read before the controllers run, because counts the
+	// caller asked to preserve belong to the job they see: a controller that
+	// reasons about a group's count would otherwise see the count the caller
+	// submitted, which the server was always going to throw away.
+	snap, err := j.srv.State().Snapshot()
 	if err != nil {
 		return err
+	}
+	ws := memdb.NewWatchSet()
+	existingJob, err := snap.JobByID(ws, args.RequestNamespace(), args.Job.ID)
+	if err != nil {
+		return err
+	}
+	preservedFrom := jobModifyIndexOf(existingJob)
+	if existingJob != nil && args.PreserveCounts {
+		preserveTaskGroupCounts(existingJob, args.Job)
+	}
+
+	// Run admission controllers
+	rctx, err := j.requestContext(args, operation, args.PolicyOverride, false)
+	if err != nil {
+		return err
+	}
+	rctx.ExistingJob = existingJob
+	job, warnings, err := j.admissionControllers(rctx, args.Job)
+	if err != nil {
+		return j.admissionError(rctx, err)
 	}
 	args.Job = job
 
@@ -168,20 +240,6 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 				}
 			}
 		}
-
-		// Check if override is set and we do not have permissions
-		if args.PolicyOverride {
-			if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityPolicyOverride) {
-				j.logger.Warn("policy override attempted without permissions for job", "job", args.Job.ID)
-				return structs.ErrPermissionDenied
-			}
-			j.logger.Warn("policy override set for job", "job", args.Job.ID)
-		}
-	}
-
-	if ok, err := registrationsAreAllowed(aclObj, j.srv.State()); !ok || err != nil {
-		j.logger.Warn("job registration is currently disabled for non-management ACL")
-		return structs.ErrJobRegistrationDisabled
 	}
 
 	// An older server would drop gated fields from its copy of the job.
@@ -189,15 +247,25 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		return err
 	}
 
-	// Lookup the job
-	snap, err := j.srv.State().Snapshot()
+	// Read the stored job again: admission can take as long as the configured
+	// controllers do, and everything below decides what to write from it.
+	snap, err = j.srv.State().Snapshot()
 	if err != nil {
 		return err
 	}
-	ws := memdb.NewWatchSet()
-	existingJob, err := snap.JobByID(ws, args.RequestNamespace(), args.Job.ID)
+	existingJob, err = snap.JobByID(ws, args.RequestNamespace(), args.Job.ID)
 	if err != nil {
 		return err
+	}
+
+	// A caller who asked to preserve counts was answered from the version that
+	// was stored when admission started. If another submission landed in the
+	// meantime, the counts on this job are that older version's, so the
+	// submission is refused rather than quietly scaling the job back. It is
+	// safe to send again.
+	if args.PreserveCounts && jobModifyIndexOf(existingJob) != preservedFrom {
+		return structs.NewErrRPCCodedf(http.StatusConflict,
+			"job %q was updated while it was being admitted; submit it again", args.Job.ID)
 	}
 
 	// If EnforceIndex set, check it before trying to apply
@@ -314,19 +382,6 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 	// Clear the Consul token
 	args.Job.ConsulToken = ""
 
-	// Preserve the existing task group counts, if so requested
-	if existingJob != nil && args.PreserveCounts {
-		prevCounts := make(map[string]int)
-		for _, tg := range existingJob.TaskGroups {
-			prevCounts[tg.Name] = tg.Count
-		}
-		for _, tg := range args.Job.TaskGroups {
-			if count, ok := prevCounts[tg.Name]; ok {
-				tg.Count = count
-			}
-		}
-	}
-
 	// Submit a multiregion job to other regions (enterprise only).
 	// The job will have its region interpolated.
 	var newVersion uint64
@@ -386,6 +441,11 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 		// Pre-register a deployment if necessary.
 		args.Deployment = j.multiregionCreateDeployment(job, eval)
 
+		// What the controllers did, written with the job version it describes.
+		// An unchanged re-submission does not reach here and so records
+		// nothing: there is no new version for a record to belong to.
+		j.recordAdmission(rctx, args)
+
 		// Commit this update via Raft
 		_, index, err := j.srv.raftApply(structs.JobRegisterRequestType, args)
 		if err != nil {
@@ -403,6 +463,10 @@ func (j *Job) Register(args *structs.JobRegisterRequest, reply *structs.JobRegis
 
 	} else {
 		reply.JobModifyIndex = existingJob.JobModifyIndex
+
+		// A re-submission that changes nothing writes no job version, and so
+		// no record and no event. The controllers did run, so it is logged.
+		j.logUnchangedAdmission(rctx, args.Job.ID)
 	}
 
 	// used for multiregion start
@@ -570,6 +634,12 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 	}
 	defer metrics.MeasureSince([]string{"nomad", "job", "validate"}, time.Now())
 
+	// A request with no job would be a nil dereference on the namespace check
+	// below, so it is refused as the client error it is.
+	if args.Job == nil {
+		return structs.NewErrRPCCoded(http.StatusBadRequest, "missing job for validation")
+	}
+
 	// defensive check; http layer and RPC requester should ensure namespaces are set consistently
 	if args.RequestNamespace() != args.Job.Namespace {
 		return fmt.Errorf("mismatched request namespace in request: %q, %q", args.RequestNamespace(), args.Job.Namespace)
@@ -583,14 +653,48 @@ func (j *Job) Validate(args *structs.JobValidateRequest, reply *structs.JobValid
 		return structs.ErrPermissionDenied
 	}
 
-	job, mutateWarnings, err := j.admissionMutators(args.Job)
+	rctx, err := j.requestContext(args, admission.OperationValidate, false, true)
 	if err != nil {
 		return err
+	}
+	if aclObj != nil && !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilitySubmitJob) {
+		// The controllers are the operator's rules for what may be submitted.
+		// Running them for a caller who could not submit the job anyway would
+		// tell that caller about the rules for nothing, so they are skipped and
+		// the answer says so.
+		rctx.ControllersSkipped = "the external admission controllers were not run, " +
+			"because this token may read jobs but not submit them"
+	}
+
+	job, mutateWarnings, err := j.admissionMutators(rctx, args.Job)
+	if err != nil {
+		return j.admissionError(rctx, err)
 	}
 	args.Job = job
 
 	// Validate the job and capture any warnings
-	validateWarnings, err := j.admissionValidators(args.Job)
+	validateWarnings, err := j.admissionValidators(rctx, args.Job)
+	j.logDryRunAdmission(rctx, args.Job.ID)
+
+	// A controller that could not be asked at all is the operator's problem
+	// rather than an answer about the job, so it is reported as an error on the
+	// request rather than as a validation failure: a clean result would mean
+	// the rules had been applied when they had not.
+	var admissionErr *admission.Error
+	if errors.As(err, &admissionErr) {
+		if len(admissionErr.Failures) > 0 {
+			return structs.NewErrRPCCoded(admissionErr.StatusCode(), admissionErr.Error())
+		}
+		// A refusal keeps this endpoint's shape: one entry per violation, each
+		// naming the controller and its code, as the built-in validators give
+		// one entry per problem.
+		var refusals multierror.Error
+		for _, violation := range admissionErr.Violations {
+			_ = multierror.Append(&refusals, errors.New(violation.String()))
+		}
+		err = refusals.ErrorOrNil()
+	}
+
 	if gateErr := j.srv.checkJobVersion(args.Job); gateErr != nil {
 		err = multierror.Append(err, gateErr)
 	}
@@ -690,8 +794,11 @@ func (j *Job) Revert(args *structs.JobRevertRequest, reply *structs.JobRegisterR
 		reg.JobModifyIndex = cur.JobModifyIndex
 	}
 
-	// Register the version.
-	return j.Register(reg, reply)
+	// Register the version. This goes straight to the helper: the request has
+	// already been authenticated and forwarded, and admission has to see a
+	// revert for what it is rather than as an ordinary submission, so that a
+	// controller can be configured to stay out of a rollback.
+	return j.register(reg, reply, admission.OperationRevert)
 }
 
 // Stable is used to mark the job version as stable
@@ -1064,6 +1171,18 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 		}
 	}
 
+	// A scale request carries PolicyOverride through to the register it
+	// commits, so the capability for it is checked here as Register does.
+	// Without this a caller who may scale could override policy on the
+	// resulting registration without holding the capability.
+	if aclObj != nil && args.PolicyOverride {
+		if !aclObj.AllowNsOp(namespace, acl.NamespaceCapabilityPolicyOverride) {
+			j.logger.Warn("policy override attempted without permissions for job", "job", args.JobID)
+			return structs.ErrPermissionDenied
+		}
+		j.logger.Warn("policy override set for job", "job", args.JobID)
+	}
+
 	if ok, err := registrationsAreAllowed(aclObj, j.srv.State()); !ok || err != nil {
 		j.logger.Warn("job scaling is currently disabled for non-management ACL")
 		return structs.ErrJobRegistrationDisabled
@@ -1135,6 +1254,18 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 	}
 
 	if args.Count != nil {
+		// The job as it is stored, kept so a controller can compare the
+		// candidate against the version the cluster is running. scaleContext
+		// outlives the admission so that what the controllers did is written
+		// with the job version they shaped.
+		var (
+			storedJob    *structs.Job
+			scaleContext *admission.RequestContext
+		)
+		if j.external.Enabled() {
+			storedJob = job.Copy()
+		}
+
 		// Further validation for count-based scaling event
 		if group.Scaling != nil {
 			if *args.Count < group.Scaling.Min {
@@ -1176,17 +1307,48 @@ func (j *Job) Scale(args *structs.JobScaleRequest, reply *structs.JobRegisterRes
 			return err
 		}
 
+		// Only the operator's own controllers are asked about a scale, and
+		// only to validate. The built-in hooks belong to registration: the
+		// stored job has already been through them, and a count change is not
+		// the moment to canonicalise it again or to re-derive its implicit
+		// constraints. A controller never mutates a scale either, because the
+		// count is the only thing the request asked to change.
+		if j.external.Enabled() {
+			rctx, err := j.requestContext(args, admission.OperationScale, args.PolicyOverride, false)
+			if err != nil {
+				return err
+			}
+			scaleContext = rctx
+			rctx.ExistingJob = storedJob
+			rctx.Scale = &admission.ScaleDetails{
+				Group:         groupName,
+				PreviousCount: prevCount,
+				Count:         args.Count,
+				Message:       args.Message,
+				Error:         args.Error,
+				Meta:          args.Meta,
+			}
+			scaleWarnings, err := j.external.Validate(rctx, job)
+			if err != nil {
+				return j.admissionError(rctx, err)
+			}
+			if len(scaleWarnings) > 0 {
+				reply.Warnings = helper.MergeMultierrorWarnings(scaleWarnings...)
+			}
+		}
+
 		// Commit the job update
-		_, jobModifyIndex, err := j.srv.raftApply(
-			structs.JobRegisterRequestType,
-			structs.JobRegisterRequest{
-				Job:            job,
-				EnforceIndex:   true,
-				JobModifyIndex: job.ModifyIndex,
-				PolicyOverride: args.PolicyOverride,
-				WriteRequest:   args.WriteRequest,
-			},
-		)
+		scaleReq := structs.JobRegisterRequest{
+			Job:            job,
+			EnforceIndex:   true,
+			JobModifyIndex: job.ModifyIndex,
+			PolicyOverride: args.PolicyOverride,
+			WriteRequest:   args.WriteRequest,
+		}
+		if scaleContext != nil {
+			j.recordAdmission(scaleContext, &scaleReq)
+		}
+		_, jobModifyIndex, err := j.srv.raftApply(structs.JobRegisterRequestType, scaleReq)
 		if err != nil {
 			j.logger.Error("job register for scale failed", "error", err)
 			return err
@@ -1839,6 +2001,14 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		return fmt.Errorf("Job required for plan")
 	}
 
+	// A plan is answered from the request's namespace throughout, so a job
+	// claiming another one would be planned against the wrong state. Register
+	// has always refused this; a plan of a job that cannot be registered is of
+	// no use to anybody.
+	if args.RequestNamespace() != args.Job.Namespace {
+		return fmt.Errorf("mismatched request namespace in request: %q, %q", args.RequestNamespace(), args.Job.Namespace)
+	}
+
 	// Check job submission permissions, which we assume is the same for plan,
 	// before anything reads state.
 	aclObj, err := j.srv.ResolveACL(args)
@@ -1848,12 +2018,37 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		return structs.ErrPermissionDenied
 	}
 
-	// Run admission controllers
-	job, warnings, err := j.admissionControllers(args.Job)
+	// As in Register, whether the caller may override policy is settled before
+	// the controllers run.
+	if aclObj != nil && args.PolicyOverride {
+		if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityPolicyOverride) {
+			return structs.ErrPermissionDenied
+		}
+	}
+
+	// Run admission controllers. A controller is given the stored version this
+	// plan would replace, as it is for a register, so that a dry run is
+	// answered by the same rules as the submission it stands for.
+	planSnap, err := j.srv.State().Snapshot()
 	if err != nil {
 		return err
 	}
+	storedJob, err := planSnap.JobByID(memdb.NewWatchSet(), args.RequestNamespace(), args.Job.ID)
+	if err != nil {
+		return err
+	}
+
+	rctx, err := j.requestContext(args, admission.OperationPlan, args.PolicyOverride, true)
+	if err != nil {
+		return err
+	}
+	rctx.ExistingJob = storedJob
+	job, warnings, err := j.admissionControllers(rctx, args.Job)
+	if err != nil {
+		return j.admissionError(rctx, err)
+	}
 	args.Job = job
+	j.logDryRunAdmission(rctx, args.Job.ID)
 
 	// Set the warning message
 	reply.Warnings = helper.MergeMultierrorWarnings(warnings...)
@@ -1863,12 +2058,6 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 		// Check the volume mount permissions as Job.Register does
 		if !allowVolumeMounts(aclObj, args.RequestNamespace(), args.Job) {
 			return structs.ErrPermissionDenied
-		}
-		// Check if override is set and we do not have permissions
-		if args.PolicyOverride {
-			if !aclObj.AllowNsOp(args.RequestNamespace(), acl.NamespaceCapabilityPolicyOverride) {
-				return structs.ErrPermissionDenied
-			}
 		}
 	}
 
@@ -1914,6 +2103,13 @@ func (j *Job) Plan(args *structs.JobPlanRequest, reply *structs.JobPlanResponse)
 	}
 
 	if err := correctScalingTargets(snap, args.Job); err != nil {
+		return err
+	}
+
+	// A plan of a job the server would refuse to register is misleading: it
+	// would show a diff for a change that cannot be made. Register has always
+	// made this check.
+	if err := validateJobUpdate(oldJob, args.Job); err != nil {
 		return err
 	}
 
@@ -2193,9 +2389,39 @@ func (j *Job) Dispatch(args *structs.JobDispatchRequest, reply *structs.JobDispa
 		return err
 	}
 
+	// The child job is shown to the operator's own controllers once Wander has
+	// finished deriving it, so a controller sees the job the cluster would
+	// actually run. Only validators run: the parent has already been through
+	// the built-in hooks, and a mutator here could not be told apart from a
+	// mutator on the parent. No existing version is sent, because this child
+	// has none; the parent is named in the dispatch details instead.
+	var dispatchContext *admission.RequestContext
+	if j.external.Enabled() {
+		rctx, err := j.requestContext(args, admission.OperationDispatch, false, false)
+		if err != nil {
+			return err
+		}
+		dispatchContext = rctx
+		rctx.Dispatch = &admission.DispatchDetails{
+			ParentJobID: parameterizedJob.ID,
+			Meta:        args.Meta,
+			PayloadSize: len(args.Payload),
+		}
+		dispatchWarnings, err := j.external.Validate(rctx, dispatchJob)
+		if err != nil {
+			return j.admissionError(rctx, err)
+		}
+		if len(dispatchWarnings) > 0 {
+			reply.Warnings = helper.MergeMultierrorWarnings(dispatchWarnings...)
+		}
+	}
+
 	regReq := &structs.JobRegisterRequest{
 		Job:          dispatchJob,
 		WriteRequest: args.WriteRequest,
+	}
+	if dispatchContext != nil {
+		j.recordAdmission(dispatchContext, regReq)
 	}
 
 	// Commit this update via Raft
