@@ -12,6 +12,7 @@ import (
 	multierror "github.com/hashicorp/go-multierror"
 	vapi "github.com/hashicorp/vault/api"
 	"github.com/open-wander/wander/helper"
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -28,7 +29,7 @@ func (jobVaultHook) Name() string {
 // identity logs in with it, needs no token and may not set policies; any other
 // task takes a token from the legacy workflow, which needs policies and a
 // server token.
-func (h jobVaultHook) Validate(job *structs.Job) ([]error, error) {
+func (h jobVaultHook) Validate(_ *admission.RequestContext, job *structs.Job) ([]error, error) {
 	vconf := h.srv.currentVaultConfig()
 	var mErr multierror.Error
 	notEnabled := make(map[string]bool)

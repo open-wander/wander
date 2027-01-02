@@ -1,0 +1,7 @@
+```release-note:improvement
+jobs: An admission that asked an external controller anything leaves a record beside the job version it produced, naming the controllers that ran, their results, the fields each changed and the codes each refused with. A record names fields and codes and never their values. Inserting one emits a `JobAdmission` event, which a token holding `read-job` may follow, and the calls, their durations, rejections and skips are counted under `wander.admission`.
+```
+
+```release-note:note
+jobs: Admission records are written only once every server in the region runs this release. Until then the controllers still run and each record is logged with a warning instead. Downgrading a region to an earlier release is unsupported once a record exists.
+```

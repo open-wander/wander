@@ -737,6 +737,11 @@ type ServerConfig struct {
 
 	// JobTrackedVersions is the number of historic job versions that are kept.
 	JobTrackedVersions *int `hcl:"job_tracked_versions"`
+
+	// Admission configures the external admission controllers that run on
+	// every job write. Controllers are configured here and nowhere else: no
+	// API call adds, changes or removes one.
+	Admission *config.AdmissionConfig `hcl:"admission"`
 }
 
 func (s *ServerConfig) Copy() *ServerConfig {
@@ -765,6 +770,7 @@ func (s *ServerConfig) Copy() *ServerConfig {
 	ns.RaftTrailingLogs = pointer.Copy(s.RaftTrailingLogs)
 	ns.JobDefaultPriority = pointer.Copy(s.JobDefaultPriority)
 	ns.JobMaxPriority = pointer.Copy(s.JobMaxPriority)
+	ns.Admission = s.Admission.Copy()
 	ns.JobTrackedVersions = pointer.Copy(s.JobTrackedVersions)
 	return &ns
 }
@@ -2117,6 +2123,14 @@ func (s *ServerConfig) Merge(b *ServerConfig) *ServerConfig {
 	}
 
 	result.JobMaxSourceSize = pointer.Merge(s.JobMaxSourceSize, b.JobMaxSourceSize)
+
+	// Admission controllers are appended in file order rather than replaced,
+	// so that an operator may split the pipeline across -config files.
+	if result.Admission == nil {
+		result.Admission = b.Admission.Copy()
+	} else {
+		result.Admission = result.Admission.Merge(b.Admission)
+	}
 
 	if b.PlanRejectionTracker != nil {
 		result.PlanRejectionTracker = result.PlanRejectionTracker.Merge(b.PlanRejectionTracker)

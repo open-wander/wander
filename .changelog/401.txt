@@ -1,0 +1,3 @@
+```release-note:improvement
+ui: The Definition tab of a job says when an admission controller changed the version it is showing, how many fields changed and which controllers ran, and can show the stored job with a marker on every line a controller provided. The plan dialog shows the same summary beside the diff.
+```

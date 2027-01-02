@@ -1301,6 +1301,10 @@ test.describe('Wander release smoke', () => {
     expect(editorContrast).toEqual({ color: 'rgb(31, 41, 55)', background: 'rgba(0, 0, 0, 0)' });
     expect(await editor.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(550);
 
+    // No admission controller is configured on this cluster, so the tab says
+    // nothing about one.
+    await expect(page.getByTestId('admission-notice')).toHaveCount(0);
+
     expect(browserErrors).toEqual([]);
   });
 

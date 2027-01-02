@@ -1,0 +1,3 @@
+```release-note:improvement
+server: A server publishes a short fingerprint of its admission configuration as the serf tag `wander_admission`, absent when no controller is configured, and warns by name when a server of the same region gossips a different fingerprint or none. `server members -verbose` shows the tag and now prints a server's tags in a stable order.
+```

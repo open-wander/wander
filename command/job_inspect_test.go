@@ -4,6 +4,7 @@
 package command
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -187,4 +188,152 @@ namespace "default" {
 			}
 		})
 	}
+}
+
+// inspectWithAdmission puts a job and an admission record in the state store,
+// so that the inspect command has something to report.
+func inspectWithAdmission(t *testing.T, srv *agent.TestAgent, changed bool) *structs.Job {
+	t.Helper()
+
+	job := mock.Job()
+	record := &structs.JobAdmissionRecord{
+		RequestID:   "4a2f0a2e-0f0e-4f2a-9a9f-7f1a6b2f3c4d",
+		Operation:   "register",
+		Fingerprint: "a1b2c3d4e5f60718",
+		Caller:      &structs.AdmissionCaller{Kind: structs.AdmissionCallerACLDisabled},
+		Controllers: []*structs.AdmissionControllerRecord{{
+			Name:          "labeller",
+			Result:        structs.AdmissionResultPassed,
+			FailurePolicy: "fail",
+		}},
+	}
+	if changed {
+		record.Controllers[0].Result = structs.AdmissionResultMutated
+		record.Controllers[0].Changes = []structs.AdmissionChange{{
+			Path: "/Meta/owner", Kind: structs.AdmissionChangeAdded,
+		}}
+	}
+
+	must.NoError(t, srv.Agent.Server().State().UpsertJobWithAdmission(
+		structs.MsgTypeTestSetup, 1000, nil, record, job))
+	return job
+}
+
+// TestInspectCommand_AdmissionNote checks that inspect still prints the stored
+// job on stdout and adds a note on stderr when the controllers changed it, so
+// that a script reading the job is unaffected.
+func TestInspectCommand_AdmissionNote(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, _, url := testServer(t, true, nil)
+	defer srv.Shutdown()
+
+	job := inspectWithAdmission(t, srv, true)
+
+	ui := cli.NewMockUi()
+	cmd := &JobInspectCommand{Ui: ui}
+	must.Zero(t, cmd.Run([]string{"-address=" + url, job.ID}))
+
+	// The job itself, unchanged, on stdout.
+	must.StrContains(t, ui.OutputWriter.String(), job.ID)
+	must.StrNotContains(t, ui.OutputWriter.String(), "admission")
+
+	// The note, on stderr.
+	must.StrContains(t, ui.ErrorWriter.String(), "1 field of this job version was set by admission controller (labeller)")
+	must.StrContains(t, ui.ErrorWriter.String(), "-admission")
+}
+
+// TestInspectCommand_AdmissionNote_Quiet checks that the note is left out for
+// -json and -t, whose output a reader is parsing, and when the controllers
+// changed nothing.
+func TestInspectCommand_AdmissionNote_Quiet(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, _, url := testServer(t, true, nil)
+	defer srv.Shutdown()
+
+	job := inspectWithAdmission(t, srv, true)
+
+	ui := cli.NewMockUi()
+	cmd := &JobInspectCommand{Ui: ui}
+	must.Zero(t, cmd.Run([]string{"-address=" + url, "-json", job.ID}))
+	must.StrNotContains(t, ui.ErrorWriter.String(), "admission")
+
+	unchanged := inspectWithAdmission(t, srv, false)
+	ui = cli.NewMockUi()
+	cmd = &JobInspectCommand{Ui: ui}
+	must.Zero(t, cmd.Run([]string{"-address=" + url, unchanged.ID}))
+	must.StrNotContains(t, ui.ErrorWriter.String(), "admission")
+}
+
+// TestInspectCommand_AdmissionNote_NoRecord checks that a job no controller
+// ever ran over inspects exactly as it did before, note included.
+func TestInspectCommand_AdmissionNote_NoRecord(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, _, url := testServer(t, true, nil)
+	defer srv.Shutdown()
+
+	job := mock.Job()
+	must.NoError(t, srv.Agent.Server().State().UpsertJob(
+		structs.MsgTypeTestSetup, 1000, nil, job))
+
+	ui := cli.NewMockUi()
+	cmd := &JobInspectCommand{Ui: ui}
+	must.Zero(t, cmd.Run([]string{"-address=" + url, job.ID}))
+	must.StrContains(t, ui.OutputWriter.String(), job.ID)
+	must.Eq(t, "", ui.ErrorWriter.String())
+}
+
+// TestInspectCommand_Admission checks the -admission flag, which prints the
+// record instead of the job.
+func TestInspectCommand_Admission(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, _, url := testServer(t, true, nil)
+	defer srv.Shutdown()
+
+	job := inspectWithAdmission(t, srv, true)
+
+	ui := cli.NewMockUi()
+	cmd := &JobInspectCommand{Ui: ui}
+	must.Zero(t, cmd.Run([]string{"-address=" + url, "-admission", job.ID}))
+
+	out := ui.OutputWriter.String()
+	must.StrContains(t, out, "labeller")
+	must.StrContains(t, out, "/Meta/owner")
+	must.StrContains(t, out, "added")
+	// The job itself is not printed: the flag asked for the record.
+	must.StrNotContains(t, out, "TaskGroups")
+
+	// And a version with no record says so rather than failing.
+	plain := mock.Job()
+	must.NoError(t, srv.Agent.Server().State().UpsertJob(
+		structs.MsgTypeTestSetup, 1001, nil, plain))
+
+	ui = cli.NewMockUi()
+	cmd = &JobInspectCommand{Ui: ui}
+	must.Zero(t, cmd.Run([]string{"-address=" + url, "-admission", plain.ID}))
+	must.StrContains(t, ui.OutputWriter.String(), "No admission controller ran")
+}
+
+// TestInspectCommand_Admission_JSON checks that -admission respects -json, so
+// that the record can be read by a script.
+func TestInspectCommand_Admission_JSON(t *testing.T) {
+	ci.Parallel(t)
+
+	srv, _, url := testServer(t, true, nil)
+	defer srv.Shutdown()
+
+	job := inspectWithAdmission(t, srv, true)
+
+	ui := cli.NewMockUi()
+	cmd := &JobInspectCommand{Ui: ui}
+	must.Zero(t, cmd.Run([]string{"-address=" + url, "-admission", "-json", job.ID}))
+
+	var out api.JobAdmission
+	must.NoError(t, json.Unmarshal([]byte(ui.OutputWriter.String()), &out))
+	must.Eq(t, "labeller", out.Record.Controllers[0].Name)
+	must.Eq(t, "/Meta/owner", out.Changes[0].Path)
+	must.Eq(t, "labeller", out.Changes[0].Controller)
 }

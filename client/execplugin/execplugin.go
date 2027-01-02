@@ -29,6 +29,7 @@ import (
 	"strings"
 
 	goversion "github.com/hashicorp/go-version"
+	"github.com/open-wander/wander/helper/pathperm"
 )
 
 // MaxCandidates caps how many plugins one discovery pass returns. MaxIDLen
@@ -207,7 +208,7 @@ func (r Rules) check(name string, info fs.FileInfo) string {
 		return ReasonReservedID
 	case r.SkipWritable && info.Mode()&0o022 != 0:
 		return ReasonWritable
-	case r.CheckOwner && !trustedOwner(info):
+	case r.CheckOwner && !pathperm.TrustedOwner(info):
 		return ReasonOwner
 	}
 	return ""
@@ -220,17 +221,10 @@ func (r Rules) checkDir(info fs.FileInfo) string {
 	switch {
 	case r.SkipWritable && info.Mode()&0o022 != 0:
 		return "writable by group or others"
-	case r.CheckOwner && !trustedOwner(info):
+	case r.CheckOwner && !pathperm.TrustedOwner(info):
 		return "not owned by root or the agent's user"
 	}
 	return ""
-}
-
-// trustedOwner reports whether root or the agent's own user owns the file
-// info describes. A file whose owner cannot be read is not trusted.
-func trustedOwner(info fs.FileInfo) bool {
-	uid, ok := owner(info)
-	return ok && (uid == 0 || uid == os.Geteuid())
 }
 
 // ValidateID checks a plugin ID: 1 to MaxIDLen characters from

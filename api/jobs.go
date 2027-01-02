@@ -287,6 +287,25 @@ func (j *Jobs) Submission(jobID string, version int, q *QueryOptions) (*JobSubmi
 	return &sub, qm, nil
 }
 
+// Admission returns what the external admission controllers did to a job
+// version. A nil version means the job as it runs now, so that version zero
+// stays unambiguous.
+//
+// A version that no controller was asked about, or that has been evicted, is
+// answered with a 404.
+func (j *Jobs) Admission(jobID string, version *uint64, q *QueryOptions) (*JobAdmission, *QueryMeta, error) {
+	s := fmt.Sprintf("/v1/job/%s/admission", url.PathEscape(jobID))
+	if version != nil {
+		s = fmt.Sprintf("%s?version=%d", s, *version)
+	}
+	var admission JobAdmission
+	qm, err := j.client.query(s, &admission, q)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &admission, qm, nil
+}
+
 // Allocations is used to return the allocs for a given job ID.
 func (j *Jobs) Allocations(jobID string, allAllocs bool, q *QueryOptions) ([]*AllocationListStub, *QueryMeta, error) {
 	var resp []*AllocationListStub
@@ -1474,6 +1493,11 @@ type JobPlanResponse struct {
 	// Warnings contains any warnings about the given job. These may include
 	// deprecation warnings.
 	Warnings string
+
+	// Admission is what the external admission controllers did to the job on
+	// this dry run, and is nil when none was asked. The diff above is of the
+	// job as they left it, so this is what says which part of it is theirs.
+	Admission *JobAdmission
 }
 
 type JobDiff struct {
@@ -1547,6 +1571,10 @@ type JobDispatchResponse struct {
 	EvalID          string
 	EvalCreateIndex uint64
 	JobCreateIndex  uint64
+
+	// Warnings carries any warnings the admission controllers returned for the
+	// dispatched job, merged into one string.
+	Warnings string
 	WriteMeta
 }
 

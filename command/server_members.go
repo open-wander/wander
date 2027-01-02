@@ -180,11 +180,14 @@ func verboseOutput(mem []*api.AgentMember, leaders map[string]string) []string {
 	members := make([]string, len(mem)+1)
 	members[0] = "Name|Address|Port|Status|Leader|Protocol|Raft Version|Wander Version|Datacenter|Region|Tags"
 	for i, member := range mem {
-		// Format the tags
+		// Format the tags. Sorted, so that a particular tag — the admission
+		// configuration fingerprint, say — is in the same place for every
+		// server and can be compared down the column.
 		tagPairs := make([]string, 0, len(member.Tags))
 		for k, v := range member.Tags {
 			tagPairs = append(tagPairs, fmt.Sprintf("%s=%s", k, v))
 		}
+		sort.Strings(tagPairs)
 		tags := strings.Join(tagPairs, ",")
 
 		members[i+1] = fmt.Sprintf("%s|%s|%d|%s|%t|%d|%s|%s|%s|%s|%s",

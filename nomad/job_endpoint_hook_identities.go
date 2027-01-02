@@ -17,6 +17,7 @@
 package nomad
 
 import (
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/open-wander/wander/nomad/structs/config"
 )
@@ -50,7 +51,7 @@ func (jobImplicitIdentitiesHook) Name() string {
 //
 // Every identity on a Consul service is then named for the service, whether or
 // not the job named it.
-func (h jobImplicitIdentitiesHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+func (h jobImplicitIdentitiesHook) Mutate(_ *admission.RequestContext, job *structs.Job) (*structs.Job, []error, error) {
 	// Admission also runs on servers built without a config, which add nothing
 	var vaultIdentity, consulTaskIdentity, consulServiceIdentity *config.WorkloadIdentityConfig
 	if vconf := h.srv.currentVaultConfig(); vconf != nil {
