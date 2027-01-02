@@ -48,6 +48,11 @@ type JobEvalDispatcher interface {
 
 // DispatchJob creates an evaluation for the passed job and commits both the
 // evaluation and the job to the raft log. It returns the eval.
+//
+// This is the periodic dispatcher launching a child of a periodic job, not an
+// operator submitting one, so no admission controller runs: the parent was
+// admitted when it was registered, and a controller that refused a child here
+// would stop the schedule silently, on the leader, with nobody to tell.
 func (s *Server) DispatchJob(job *structs.Job) (*structs.Evaluation, error) {
 	now := time.Now().UTC().UnixNano()
 	eval := &structs.Evaluation{

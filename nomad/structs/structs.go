@@ -738,6 +738,12 @@ type NodeSpecificRequest struct {
 type JobRegisterRequest struct {
 	Submission *JobSubmission
 
+	// Admission is what the external admission controllers did to this job, if
+	// any ran. It is set by the server that admitted the job, never by a
+	// client: an operator cannot claim a controller approved their job. The
+	// FSM stores it beside the job version rather than on the job itself.
+	Admission *JobAdmissionRecord
+
 	// Job is the parsed job, no matter what form the input was in.
 	Job *Job
 
@@ -841,6 +847,28 @@ type JobEvaluateRequest struct {
 // EvalOptions is used to encapsulate options when forcing a job evaluation
 type EvalOptions struct {
 	ForceReschedule bool
+}
+
+// JobAdmissionRequest queries what the external admission controllers did to a
+// job version.
+type JobAdmissionRequest struct {
+	JobID string
+
+	// Version is the job version to describe. HasVersion tells a request for
+	// version zero from one that did not ask for a version at all and wants
+	// the job as it runs now, because zero is a real version.
+	Version    uint64
+	HasVersion bool
+
+	QueryOptions
+}
+
+// JobAdmissionResponse contains the admission record of a job version, which is
+// nil when no controller was asked about that version.
+type JobAdmissionResponse struct {
+	Admission *JobAdmissionResult
+
+	QueryMeta
 }
 
 // JobSubmissionRequest is used to query a JobSubmission object associated with a
@@ -1739,6 +1767,10 @@ type JobDispatchResponse struct {
 	EvalID          string
 	EvalCreateIndex uint64
 	JobCreateIndex  uint64
+
+	// Warnings carries any warnings the admission controllers returned for the
+	// dispatched job, merged into one string.
+	Warnings string
 	WriteMeta
 }
 
@@ -1790,6 +1822,12 @@ type JobPlanResponse struct {
 	// Warnings contains any warnings about the given job. These may include
 	// deprecation warnings.
 	Warnings string
+
+	// Admission is what the external admission controllers did to the job
+	// during the dry run, and is nil when none was asked. The diff above is of
+	// the job as they left it, so this is what tells a reader which part of
+	// that diff is theirs.
+	Admission *JobAdmissionResult
 
 	WriteMeta
 }

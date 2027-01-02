@@ -6,6 +6,7 @@ package nomad
 import (
 	"fmt"
 
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -19,7 +20,7 @@ func (j jobNodePoolValidatingHook) Name() string {
 	return "node-pool-validation"
 }
 
-func (j jobNodePoolValidatingHook) Validate(job *structs.Job) ([]error, error) {
+func (j jobNodePoolValidatingHook) Validate(_ *admission.RequestContext, job *structs.Job) ([]error, error) {
 	poolName := job.NodePool
 
 	pool, err := j.srv.State().NodePoolByName(nil, poolName)

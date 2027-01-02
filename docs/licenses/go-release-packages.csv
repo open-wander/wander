@@ -99,6 +99,8 @@ github.com/dustin/go-humanize,https://github.com/dustin/go-humanize/blob/v1.1.0/
 github.com/elazarl/go-bindata-assetfs,https://github.com/elazarl/go-bindata-assetfs/blob/v1.0.1/LICENSE,BSD-2-Clause,linux|windows|darwin
 github.com/envoyproxy/go-control-plane/envoy,https://github.com/envoyproxy/go-control-plane/blob/envoy/v1.37.0/envoy/LICENSE,Apache-2.0,linux|windows|darwin
 github.com/envoyproxy/protoc-gen-validate/validate,https://github.com/envoyproxy/protoc-gen-validate/blob/v1.3.3/LICENSE,Apache-2.0,linux|windows|darwin
+github.com/evanphx/json-patch/v5,https://github.com/evanphx/json-patch/blob/v5.9.11/LICENSE,BSD-3-Clause,linux|windows|darwin
+github.com/evanphx/json-patch/v5/internal/json,https://github.com/evanphx/json-patch/blob/v5.9.11/LICENSE,BSD-3-Clause,linux|windows|darwin
 github.com/fatih/color,https://github.com/fatih/color/blob/v1.18.0/LICENSE.md,MIT,linux|windows|darwin
 github.com/felixge/httpsnoop,https://github.com/felixge/httpsnoop/blob/v1.0.4/LICENSE.txt,MIT,linux|windows|darwin
 github.com/fsouza/go-dockerclient,https://github.com/fsouza/go-dockerclient/blob/v1.13.3/LICENSE,BSD-2-Clause,linux|windows|darwin
@@ -148,7 +150,7 @@ github.com/hashicorp/go-kms-wrapping/v2,https://github.com/hashicorp/go-kms-wrap
 github.com/hashicorp/go-memdb,https://github.com/hashicorp/go-memdb/blob/v1.3.5/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/go-msgpack/codec,https://github.com/hashicorp/go-msgpack/blob/v1.1.5/LICENSE,MIT,linux|windows|darwin
 github.com/hashicorp/go-multierror,https://github.com/hashicorp/go-multierror/blob/v1.1.1/LICENSE,MPL-2.0,linux|windows|darwin
-github.com/hashicorp/go-plugin,https://github.com/open-wander/go-plugin/blob/v1.4.10-wander.1/LICENSE,MPL-2.0,linux|windows|darwin
+github.com/hashicorp/go-plugin,https://github.com/open-wander/go-plugin/blob/v1.5.2-wander.1/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/go-retryablehttp,https://github.com/hashicorp/go-retryablehttp/blob/v0.7.7/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/go-rootcerts,https://github.com/hashicorp/go-rootcerts/blob/v1.0.2/LICENSE,MPL-2.0,linux|windows|darwin
 github.com/hashicorp/go-secure-stdlib/listenerutil,https://github.com/hashicorp/go-secure-stdlib/blob/listenerutil/v0.1.4/listenerutil/LICENSE,MPL-2.0,linux|windows|darwin

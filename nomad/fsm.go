@@ -69,6 +69,7 @@ const (
 	// never be renumbered or reused: they are written into Raft snapshots.
 	DynamicHostVolumeSnapshot      SnapshotType = 29
 	DynamicHostVolumeClaimSnapshot SnapshotType = 30
+	JobAdmissionSnapshot           SnapshotType = 31
 
 	// Namespace appliers were moved from enterprise and therefore start at 64
 	NamespaceSnapshot SnapshotType = 64
@@ -734,7 +735,7 @@ func (n *nomadFSM) applyUpsertJob(msgType structs.MessageType, buf []byte, index
 	 */
 	req.Job.Canonicalize()
 
-	if err := n.state.UpsertJob(msgType, index, req.Submission, req.Job); err != nil {
+	if err := n.state.UpsertJobWithAdmission(msgType, index, req.Submission, req.Admission, req.Job); err != nil {
 		n.logger.Error("UpsertJob failed", "error", err)
 		return err
 	}
@@ -2065,6 +2066,17 @@ func (n *nomadFSM) restoreImpl(old io.ReadCloser, filter *FSMFilter) error {
 				}
 			}
 
+		case JobAdmissionSnapshot:
+			record := new(structs.JobAdmissionRecord)
+			if err := dec.Decode(record); err != nil {
+				return err
+			}
+			if filter.Include(record) {
+				if err := restore.JobAdmissionRestore(record); err != nil {
+					return err
+				}
+			}
+
 		default:
 			// Check if this is an enterprise only object being restored
 			restorer, ok := n.enterpriseRestorers[snapType]
@@ -2609,6 +2621,10 @@ func (s *nomadSnapshot) Persist(sink raft.SnapshotSink) error {
 		_ = sink.Cancel()
 		return err
 	}
+	if err := s.persistJobAdmissions(sink, encoder); err != nil {
+		_ = sink.Cancel()
+		return err
+	}
 	if err := s.persistEnterpriseTables(sink, encoder); err != nil {
 		_ = sink.Cancel()
 		return err
@@ -3071,6 +3087,26 @@ func (s *nomadSnapshot) persistNamespaces(sink raft.SnapshotSink, encoder *codec
 			return err
 		}
 		if err := encoder.Encode(namespace); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// persistJobAdmissions persists the audit records of the external admission
+// controllers, one per admitted job version. Without this a snapshot restore
+// would leave a cluster with jobs whose records had vanished, and an operator
+// unable to tell whether a controller ever touched a running job.
+func (s *nomadSnapshot) persistJobAdmissions(sink raft.SnapshotSink, encoder *codec.Encoder) error {
+	records, err := s.snap.JobAdmissions(memdb.NewWatchSet())
+	if err != nil {
+		return err
+	}
+	for raw := records.Next(); raw != nil; raw = records.Next() {
+		if _, err := sink.Write([]byte{byte(JobAdmissionSnapshot)}); err != nil {
+			return err
+		}
+		if err := encoder.Encode(raw.(*structs.JobAdmissionRecord)); err != nil {
 			return err
 		}
 	}

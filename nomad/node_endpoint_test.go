@@ -4229,7 +4229,7 @@ func TestClientEndpoint_tasksNotUsingConnect(t *testing.T) {
 
 func mutateConnectJob(t *testing.T, job *structs.Job) {
 	var jch jobConnectHook
-	_, warnings, err := jch.Mutate(job)
+	_, warnings, err := jch.Mutate(nil, job)
 	require.Empty(t, warnings)
 	require.NoError(t, err)
 }

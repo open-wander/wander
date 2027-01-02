@@ -551,6 +551,13 @@ be refused until every server runs 0.1.2. The
 [dynamic host volumes guide](dynamic-host-volumes.md#upgrade-from-011) gives
 the order.
 
+Upgrading to 0.4.0 adds external admission controllers. Nothing changes on a
+server that configures none, apart from two job endpoint changes that apply
+either way; the
+[admission controllers guide](admission-controllers.md#upgrade-and-downgrade)
+describes both, and its [recovery runbook](admission-controllers.md#recovery)
+should be read before the first controller is configured.
+
 ## Upgrade from 0.1.x to 0.2.0
 
 Wander 0.2.0 upgrades in place from any 0.1.x release with the rolling
@@ -894,6 +901,11 @@ If a binary replacement fails before incompatible state has been written:
 The release gate rehearses rollback to Nomad 1.6.5 after a Wander rolling
 upgrade. A snapshot restore is a disaster-recovery action, not the first
 rollback step.
+
+Once an admission record exists, an older binary cannot read the cluster's
+snapshots either. See
+[downgrade limits](admission-controllers.md#downgrade-limits) before the first
+admission controller is configured.
 
 Once a dynamic host volume or claim exists, an older binary cannot read the
 cluster's snapshots, so this rollback no longer applies. See

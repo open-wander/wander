@@ -35,12 +35,18 @@ func (s *Server) serfEventHandler() {
 			case serf.EventMemberJoin:
 				s.nodeJoin(e.(serf.MemberEvent))
 				s.localMemberEvent(e.(serf.MemberEvent))
+				s.warnAdmissionMismatch()
 			case serf.EventMemberLeave, serf.EventMemberFailed:
 				s.nodeFailed(e.(serf.MemberEvent))
 				s.localMemberEvent(e.(serf.MemberEvent))
 			case serf.EventMemberReap:
 				s.localMemberEvent(e.(serf.MemberEvent))
-			case serf.EventMemberUpdate, serf.EventUser, serf.EventQuery: // Ignore
+			case serf.EventMemberUpdate:
+				// A peer changes its tags when it reloads, so this is how a
+				// server learns that a same-region peer's admission
+				// configuration no longer matches its own.
+				s.warnAdmissionMismatch()
+			case serf.EventUser, serf.EventQuery: // Ignore
 			default:
 				s.logger.Warn("unhandled serf event", "event", log.Fmt("%#v", e))
 			}
