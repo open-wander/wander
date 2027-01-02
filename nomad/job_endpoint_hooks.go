@@ -4,11 +4,14 @@
 package nomad
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dustin/go-humanize"
 	"github.com/hashicorp/go-multierror"
 	"github.com/open-wander/wander/helper"
+	"github.com/open-wander/wander/helper/uuid"
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/structs"
 )
 
@@ -66,25 +69,29 @@ type admissionController interface {
 	Name() string
 }
 
+// jobMutator and jobValidator are the two halves of job admission. Both are
+// given the request the job is being admitted for; the built-in hooks ignore
+// it, but an external controller cannot decide anything sound about a job
+// without knowing who asked and what for.
 type jobMutator interface {
 	admissionController
-	Mutate(*structs.Job) (out *structs.Job, warnings []error, err error)
+	Mutate(*admission.RequestContext, *structs.Job) (out *structs.Job, warnings []error, err error)
 }
 
 type jobValidator interface {
 	admissionController
-	Validate(*structs.Job) (warnings []error, err error)
+	Validate(*admission.RequestContext, *structs.Job) (warnings []error, err error)
 }
 
-func (j *Job) admissionControllers(job *structs.Job) (out *structs.Job, warnings []error, err error) {
+func (j *Job) admissionControllers(rctx *admission.RequestContext, job *structs.Job) (out *structs.Job, warnings []error, err error) {
 	// Mutators run first before validators, so validators view the final rendered job.
 	// So, mutators must handle invalid jobs.
-	out, warnings, err = j.admissionMutators(job)
+	out, warnings, err = j.admissionMutators(rctx, job)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	validateWarnings, err := j.admissionValidators(out)
+	validateWarnings, err := j.admissionValidators(rctx, out)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -94,12 +101,19 @@ func (j *Job) admissionControllers(job *structs.Job) (out *structs.Job, warnings
 }
 
 // admissionMutator returns an updated job as well as warnings or an error.
-func (j *Job) admissionMutators(job *structs.Job) (_ *structs.Job, warnings []error, err error) {
+func (j *Job) admissionMutators(rctx *admission.RequestContext, job *structs.Job) (_ *structs.Job, warnings []error, err error) {
 	var w []error
 	for _, mutator := range j.mutators {
-		job, w, err = mutator.Mutate(job)
+		job, w, err = mutator.Mutate(rctx, job)
 		j.logger.Trace("job mutate results", "mutator", mutator.Name(), "warnings", w, "error", err)
 		if err != nil {
+			// An admission error already says which controller refused and
+			// why; wrapping it would bury that under a second sentence and
+			// would hide the status code the caller should see.
+			var admissionErr *admission.Error
+			if errors.As(err, &admissionErr) {
+				return nil, nil, err
+			}
 			return nil, nil, fmt.Errorf("error in job mutator %s: %v", mutator.Name(), err)
 		}
 		warnings = append(warnings, w...)
@@ -109,7 +123,7 @@ func (j *Job) admissionMutators(job *structs.Job) (_ *structs.Job, warnings []er
 
 // admissionValidators returns a slice of validation warnings and a multierror
 // of validation failures.
-func (j *Job) admissionValidators(origJob *structs.Job) ([]error, error) {
+func (j *Job) admissionValidators(rctx *admission.RequestContext, origJob *structs.Job) ([]error, error) {
 	// ensure job is not mutated
 	job := origJob.Copy()
 
@@ -117,7 +131,7 @@ func (j *Job) admissionValidators(origJob *structs.Job) ([]error, error) {
 	var errs error
 
 	for _, validator := range j.validators {
-		w, err := validator.Validate(job)
+		w, err := validator.Validate(rctx, job)
 		j.logger.Trace("job validate results", "validator", validator.Name(), "warnings", w, "error", err)
 		if err != nil {
 			errs = multierror.Append(errs, err)
@@ -125,8 +139,36 @@ func (j *Job) admissionValidators(origJob *structs.Job) ([]error, error) {
 		warnings = append(warnings, w...)
 	}
 
-	return warnings, errs
+	if errs != nil {
+		// Wander will not accept this job whatever the operator's own
+		// controllers think of it, so they are not asked. A controller that
+		// rejects for its own reasons would otherwise be blamed for a job that
+		// was invalid to begin with.
+		return warnings, errs
+	}
 
+	// The operator's own controllers have the last word, and see the job as
+	// every built-in mutator left it.
+	if j.external.Enabled() {
+		w, err := j.external.Validate(rctx, job)
+		warnings = append(warnings, w...)
+		if err != nil {
+			return warnings, err
+		}
+	}
+
+	return warnings, nil
+}
+
+// admissionStatusError turns a refusal by admission control into an answer
+// with the right status on it: a job the rules say no to is the caller's to
+// fix, while a controller that could not be asked is the operator's.
+func admissionStatusError(err error) error {
+	var admissionErr *admission.Error
+	if errors.As(err, &admissionErr) {
+		return structs.NewErrRPCCoded(admissionErr.StatusCode(), admissionErr.Error())
+	}
+	return err
 }
 
 // jobCanonicalizer calls job.Canonicalize (sets defaults and initializes
@@ -139,7 +181,7 @@ func (c *jobCanonicalizer) Name() string {
 	return "canonicalize"
 }
 
-func (c *jobCanonicalizer) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+func (c *jobCanonicalizer) Mutate(_ *admission.RequestContext, job *structs.Job) (*structs.Job, []error, error) {
 	job.Canonicalize()
 
 	// If the job priority is not set, we fallback on the defaults specified in the server config
@@ -158,7 +200,7 @@ func (jobImpliedConstraints) Name() string {
 	return "constraints"
 }
 
-func (jobImpliedConstraints) Mutate(j *structs.Job) (*structs.Job, []error, error) {
+func (jobImpliedConstraints) Mutate(_ *admission.RequestContext, j *structs.Job) (*structs.Job, []error, error) {
 	// Get the Vault blocks in the job
 	vaultBlocks := j.Vault()
 
@@ -276,7 +318,7 @@ func (*jobValidate) Name() string {
 	return "validate"
 }
 
-func (v *jobValidate) Validate(job *structs.Job) (warnings []error, err error) {
+func (v *jobValidate) Validate(_ *admission.RequestContext, job *structs.Job) (warnings []error, err error) {
 	validationErrors := new(multierror.Error)
 	if err := job.Validate(); err != nil {
 		multierror.Append(validationErrors, err)
@@ -319,7 +361,7 @@ func (*memoryOversubscriptionValidate) Name() string {
 	return "memory_oversubscription"
 }
 
-func (v *memoryOversubscriptionValidate) Validate(job *structs.Job) (warnings []error, err error) {
+func (v *memoryOversubscriptionValidate) Validate(_ *admission.RequestContext, job *structs.Job) (warnings []error, err error) {
 	_, c, err := v.srv.State().SchedulerConfig()
 	if err != nil {
 		return nil, err
@@ -371,4 +413,69 @@ func (j *Job) submissionController(args *structs.JobRegisterRequest) error {
 		return fmt.Errorf("job source size of %s exceeds maximum of %s and will be discarded", totalSizeHuman, maxSizeHuman)
 	}
 	return nil
+}
+
+// requestContext describes the request a job is being admitted for. The
+// operation is this endpoint's own: it is never read from a field of the
+// request, because a caller could then claim an operation the configured
+// controllers stay out of.
+func (j *Job) requestContext(args structs.RequestWithIdentity, operation string, policyOverride, dryRun bool) (*admission.RequestContext, error) {
+	namespace := ""
+	if ns, ok := args.(interface{ RequestNamespace() string }); ok {
+		namespace = ns.RequestNamespace()
+	}
+	rctx := &admission.RequestContext{
+		RequestID:      uuid.Generate(),
+		Operation:      operation,
+		Namespace:      namespace,
+		Region:         j.srv.Region(),
+		DryRun:         dryRun,
+		PolicyOverride: policyOverride,
+		Identity:       args.GetIdentity(),
+		ACLsDisabled:   !j.srv.GetConfig().ACLEnabled,
+	}
+
+	// What a workload identity may do is in the policies attached to its job,
+	// which a controller has to be told along with who the caller is. Reading
+	// them costs a state read, so it only happens when there is somebody to
+	// tell. A workload whose policies cannot be resolved is not described as
+	// holding none: the request fails instead.
+	if claims := rctx.Identity.GetClaims(); claims != nil && j.external.Enabled() {
+		policies, err := j.srv.resolvePoliciesForClaims(claims)
+		if err != nil {
+			return nil, err
+		}
+		names := make([]string, 0, len(policies))
+		for _, policy := range policies {
+			names = append(names, policy.Name)
+		}
+		rctx.IdentityPolicies = names
+	}
+
+	return rctx, nil
+}
+
+// preserveTaskGroupCounts copies the counts of the stored job onto the
+// submitted one, for a caller that asked not to undo a scaling action with a
+// job file that does not know about it.
+func preserveTaskGroupCounts(existing, job *structs.Job) {
+	prevCounts := make(map[string]int, len(existing.TaskGroups))
+	for _, tg := range existing.TaskGroups {
+		prevCounts[tg.Name] = tg.Count
+	}
+	for _, tg := range job.TaskGroups {
+		if count, ok := prevCounts[tg.Name]; ok {
+			tg.Count = count
+		}
+	}
+}
+
+// jobModifyIndexOf is the stored job's modify index, and zero when there is no
+// stored job. A job that did not exist and one at index zero cannot be
+// confused: the first write of a job is at a non-zero Raft index.
+func jobModifyIndexOf(job *structs.Job) uint64 {
+	if job == nil {
+		return 0
+	}
+	return job.JobModifyIndex
 }

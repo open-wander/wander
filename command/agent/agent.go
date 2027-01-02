@@ -548,6 +548,21 @@ func convertServerConfig(agentConfig *Config) (*nomad.Config, error) {
 		conf.JobTrackedVersions = *agentConfig.Server.JobTrackedVersions
 	}
 
+	// External admission controllers. The agent validates the block before it
+	// starts, so a server never comes up with a configuration its peers would
+	// disagree with; this repeats Canonicalize because a test or a reload can
+	// reach here with a block that has not been through it.
+	if agentConfig.Server.Admission != nil {
+		admission := agentConfig.Server.Admission.Copy()
+		if err := admission.Canonicalize(); err != nil {
+			return nil, err
+		}
+		if _, err := admission.Validate(); err != nil {
+			return nil, err
+		}
+		conf.AdmissionConfig = admission
+	}
+
 	// Set up the bind addresses
 	rpcAddr, err := net.ResolveTCPAddr("tcp", agentConfig.normalizedAddrs.RPC)
 	if err != nil {

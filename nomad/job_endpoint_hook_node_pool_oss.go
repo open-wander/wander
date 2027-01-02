@@ -5,7 +5,10 @@
 
 package nomad
 
-import "github.com/open-wander/wander/nomad/structs"
+import (
+	"github.com/open-wander/wander/nomad/admission"
+	"github.com/open-wander/wander/nomad/structs"
+)
 
 // enterpriseValidation implements any admission hooks for node pools for Nomad
 // Enterprise.
@@ -22,7 +25,7 @@ func (c jobNodePoolMutatingHook) Name() string {
 	return "node-pool-mutation"
 }
 
-func (c jobNodePoolMutatingHook) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+func (c jobNodePoolMutatingHook) Mutate(_ *admission.RequestContext, job *structs.Job) (*structs.Job, []error, error) {
 	if job.NodePool == "" {
 		job.NodePool = structs.NodePoolDefault
 	}

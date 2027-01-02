@@ -109,14 +109,14 @@ func TestJobNamespaceConstraintCheckHook_validate(t *testing.T) {
 	job.TaskGroups[0].Tasks[1].Driver = "qemu"
 	job.TaskGroups[0].Tasks[2].Driver = "docker"
 	job.TaskGroups[0].Tasks[3].Driver = "qemu"
-	_, err := hook.Validate(job)
+	_, err := hook.Validate(nil, job)
 	require.Nil(t, err)
 
 	job.TaskGroups[0].Tasks[2].Driver = "raw_exec"
-	_, err = hook.Validate(job)
+	_, err = hook.Validate(nil, job)
 	require.Equal(t, err.Error(), "used task driver \"raw_exec\" is not allowed in namespace \"default\"")
 
 	job.TaskGroups[0].Tasks[1].Driver = "exec"
-	_, err = hook.Validate(job)
+	_, err = hook.Validate(nil, job)
 	require.Equal(t, err.Error(), "used task drivers [\"exec\" \"raw_exec\"] are not allowed in namespace \"default\"")
 }

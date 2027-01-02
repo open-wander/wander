@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-wander/wander/ci"
 	"github.com/open-wander/wander/helper/testlog"
+	"github.com/open-wander/wander/nomad/admission"
 	"github.com/open-wander/wander/nomad/mock"
 	"github.com/open-wander/wander/nomad/structs"
 	"github.com/shoenig/test/must"
@@ -764,7 +765,7 @@ func Test_jobImpliedConstraints_Mutate(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			impl := jobImpliedConstraints{}
-			actualJob, actualWarnings, actualError := impl.Mutate(tc.inputJob)
+			actualJob, actualWarnings, actualError := impl.Mutate(nil, tc.inputJob)
 			require.Equal(t, tc.expectedOutputJob, actualJob)
 			require.ElementsMatch(t, tc.expectedOutputWarnings, actualWarnings)
 			require.Equal(t, tc.expectedOutputError, actualError)
@@ -812,7 +813,7 @@ func Test_jobCanonicalizer_Mutate(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			impl := jobCanonicalizer{srv: &Server{config: &Config{JobDefaultPriority: serverJobDefaultPriority}}}
-			actualJob, actualWarnings, actualError := impl.Mutate(tc.inputJob)
+			actualJob, actualWarnings, actualError := impl.Mutate(nil, tc.inputJob)
 			must.Eq(t, tc.expectedOutputJob, actualJob)
 			must.NoError(t, actualError)
 			must.Nil(t, actualWarnings)
@@ -863,7 +864,7 @@ type copyingMutator struct{}
 
 func (copyingMutator) Name() string { return "copying-mutator" }
 
-func (copyingMutator) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+func (copyingMutator) Mutate(_ *admission.RequestContext, job *structs.Job) (*structs.Job, []error, error) {
 	out := job.Copy()
 	if out.Meta == nil {
 		out.Meta = map[string]string{}
@@ -877,7 +878,7 @@ type inPlaceMutator struct{}
 
 func (inPlaceMutator) Name() string { return "in-place-mutator" }
 
-func (inPlaceMutator) Mutate(job *structs.Job) (*structs.Job, []error, error) {
+func (inPlaceMutator) Mutate(_ *admission.RequestContext, job *structs.Job) (*structs.Job, []error, error) {
 	if job.Meta == nil {
 		job.Meta = map[string]string{}
 	}
@@ -890,7 +891,7 @@ type refuseMutatedValidator struct{}
 
 func (refuseMutatedValidator) Name() string { return "refuse-mutated" }
 
-func (refuseMutatedValidator) Validate(job *structs.Job) ([]error, error) {
+func (refuseMutatedValidator) Validate(_ *admission.RequestContext, job *structs.Job) ([]error, error) {
 	if job.Meta["mutated"] != "" {
 		return nil, errors.New("job was mutated")
 	}
@@ -918,7 +919,7 @@ func TestJob_admissionControllers_ValidatesMutatedJob(t *testing.T) {
 				mutators:   []jobMutator{tc.mutator},
 				validators: []jobValidator{refuseMutatedValidator{}},
 			}
-			out, _, err := j.admissionControllers(mock.Job())
+			out, _, err := j.admissionControllers(nil, mock.Job())
 			must.ErrorContains(t, err, "job was mutated")
 			must.Nil(t, out)
 		})

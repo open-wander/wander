@@ -282,6 +282,15 @@ func extraKeys(c *Config) error {
 		helper.RemoveEqualFold(&c.Server.ExtraKeysHCL, k)
 	}
 
+	// Remove the admission controller block labels, which HCL leaves behind as
+	// unused keys of the admission block the way it does for host_volume.
+	if c.Server.Admission != nil {
+		for _, ac := range c.Server.Admission.Controllers {
+			helper.RemoveEqualFold(&c.Server.Admission.ExtraKeysHCL, ac.Name)
+			helper.RemoveEqualFold(&c.Server.Admission.ExtraKeysHCL, "controller")
+		}
+	}
+
 	for _, k := range []string{"datadog_tags"} {
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, k)
 		helper.RemoveEqualFold(&c.ExtraKeysHCL, "telemetry")
